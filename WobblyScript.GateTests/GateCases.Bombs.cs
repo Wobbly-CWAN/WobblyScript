@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // Group C: single-instruction bombs.
+    internal static partial class GateCases
+    {
+        private const string Doubling = "local x='a' for i=1,40 do x=x..x end";
+
+        private static bool OnMono => Type.GetType("Mono.Runtime") != null;
+
+        // The code must end with a script error containing the text, and leave the pack usable.
+        private static string Refused(string code, string text)
+        {
+            var rig = new Rig();
+            var pack = rig.Case(code);
+            rig.Expect(text);
+            rig.NextCallWorks(pack);
+            return "";
+        }
+
+        private static string Outcome(Rig rig) =>
+            rig.Host.Logged("aborted: memory") ? "memory" : rig.Host.Logged("aborted: budget") ? "budget" : "none: " + rig.LastErrors();
+
+        private static string Bomb(Options options, string code, params string[] allowed)
+        {
+            var rig = new Rig(options: options);
+            var pack = rig.Case(code);
+            var outcome = Outcome(rig);
+            Check.That(allowed.Contains(outcome), outcome);
+            rig.NextCallWorks(pack);
+            return outcome;
+        }
+
+        private static void Bombs(List<GateCase> list)
+        {
+            Add(list, "C1", () => Refused("string.rep('x',1e9)", "too long"));
+            Add(list, "C2", () => Refused("('ab'):rep(2^30)", "too long"));
+            Add(list, "C3", () =>
+            {
+                var rig = new Rig();
+                var watch = Stopwatch.StartNew();
+                rig.Case("log.info('[' .. string.rep('',1e9) .. ']')");
+                Check.That(rig.Host.Logged("[case] []"), rig.LastErrors());
+                Check.That(watch.ElapsedMilliseconds < 2000, "slow: " + watch.ElapsedMilliseconds);
+                return "";
+            });
+            // Mono's collector says nothing about Boehm's: there the outcome is only recorded.
+            Add(list, "C4", () => Bomb(null, Doubling, OnMono ? new[] { "memory", "budget" } : new[] { "memory" }));
+            Add(list, "C4b", () =>
+            {
+                var options = new Options { MeterKind = MeterKind.Heap };
+                if (!OnMono) return Bomb(options, Doubling, "memory");
+                var rig = new Rig(options: options);
+                rig.Case("local x='a' for i=1,26 do x=x..x end log.info(#x)");
+                return "recorded: " + Outcome(rig);
+            });
+            Add(list, "C5", () =>
+            {
+                Refused("unpack({},1,1e7)", "too many");
+                return Refused("table.unpack({},1,1e7)", "too many");
+            });
+            Add(list, "C6", () => Refused("string.byte(('x'):rep(100000),1,-1)", "too many"));
+            Add(list, "C7", () => Refused("local t={} for i=1,50001 do t[i]=i end table.sort(t)", "too many"));
+            Add(list, "C8", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("T={} for i=1,50000 do T[i]=(i*7919)%50021 end");
+                var watch = Stopwatch.StartNew();
+                rig.Eval(pack, "table.sort(T)");
+                long ms = watch.ElapsedMilliseconds;
+                var sorted = rig.Eval(pack, "for i=2,#T do if T[i-1] > T[i] then return false end end return #T");
+                Check.That(sorted != null && sorted.Number == 50000, "not sorted: " + rig.LastErrors());
+                Check.That(OnMono || ms < 1500, "took " + ms + " ms");
+                return ms + " ms";
+            });
+            Add(list, "C9", () =>
+            {
+                var rig = new Rig();
+                rig.Case("local t={} for i=1,1000 do t[i]=i%7 end table.sort(t, function() return true end) log.info('finished')");
+                Check.That(rig.Host.Logged("[case] finished"), rig.LastErrors());
+                return "";
+            });
+            Add(list, "C10", () => Refused("local s=('x'):rep(64) local t={} for i=1,70000 do t[i]=s end table.concat(t)", "too long"));
+            Add(list, "C11", () => Refused("table.concat(setmetatable({}, {__index=function() return 'x' end}), '', 1, 3)", "aren't supported"));
+            Add(list, "C12", () => Refused("table.insert(setmetatable({}, {__len=function() return 2^31 end}), 1)", "aren't supported"));
+            Add(list, "C13", () => Refused("local t={} for i=1,100001 do t[i]=i end table.insert(t, 1, 0)", "too many"));
+            Add(list, "C14", () => Refused(
+                "local s=('x'):rep(100000) local big={} for i=1,1000 do big[i]=s end string.format(('%s'):rep(1000), unpack(big))", "too long"));
+            Add(list, "C15", () =>
+            {
+                var details = new List<string>();
+                foreach (var call in new[]
+                {
+                    "string.find(s, '.-.-.-.-.-.-.-.-b')", "string.match(s, '(a*)*b')", "string.gsub(s, '(a*)*b', '')",
+                })
+                {
+                    var rig = new Rig();
+                    var pack = rig.Case("S=('a'):rep(65536)");
+                    var watch = Stopwatch.StartNew();
+                    rig.Eval(pack, "local s=S " + call);
+                    long ms = watch.ElapsedMilliseconds;
+                    details.Add(ms + " ms");
+                    Check.That(OnMono || ms < 100, call + " took " + ms + " ms");
+                }
+                Refused("string.find(('a'):rep(65537), 'b.')", "too long");
+                return string.Join(", ", details);
+            });
+            Add(list, "C16", () => Refused("local s=('x'):rep(65536) string.gsub(s, '.', ('y'):rep(64))", "too long"));
+            Add(list, "C17", () => Refused("for i=1,10000 do coroutine.create(function() end) end", "too many live coroutines"));
+            Add(list, "C18", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("local t={} for i=1,1e8 do t[i]=i end");
+                var outcome = Outcome(rig);
+                Check.That(OnMono || outcome == "memory" || outcome == "budget", outcome);
+                rig.NextCallWorks(pack);
+                return outcome;
+            });
+        }
+    }
+}

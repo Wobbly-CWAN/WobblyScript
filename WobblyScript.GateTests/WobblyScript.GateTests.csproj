@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The offline gate suite: the engine-free Core compiled without BepInEx, Unity or the toolkit, on .NET 6 and Mono. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net6.0;net48</TargetFrameworks>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <!-- net6.0 is the Game Pass runtime; its end of support is not ours to fix here. -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <RollForward>LatestPatch</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../WobblyScript/Core/**/*.cs" />
+    <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="true" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
+  </ItemGroup>
+</Project>

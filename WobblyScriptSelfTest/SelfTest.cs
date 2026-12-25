@@ -104,7 +104,7 @@ namespace WobblyScriptSelfTest
         {
             Check("M1 the plugin is loaded", Ws != null);
             Num("init_ms", Ws.MoonSharpInitMs);
-            Check("M1 init takes at most 1500 ms", Ws.MoonSharpInitMs <= 1500, "init too slow");
+            Check("M1 init takes at most 1500 ms", Ws.MoonSharpInitMs <= 1500, Ws.MoonSharpInitMs <= 1500 ? "" : "init too slow");
             var snapshot = MoonSharpSetup.Snapshot();
             Check("M1 MoonSharp's settings are as set, with all plugins loaded", snapshot == MoonSharpSetup.ExpectedSnapshot, snapshot);
             Num("meter_kind", AllocMeter.Kind == MeterKind.Thread ? "thread" : "heap");

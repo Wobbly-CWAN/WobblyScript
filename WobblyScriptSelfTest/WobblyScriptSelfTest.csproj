@@ -1,0 +1,39 @@
+<Project Sdk="WobblyCWAN.Sdk/0.2.0">
+  <!-- In-game self-test for WobblyScript, both editions: runs the offline gate cases on the game's main thread, then test
+       packs in an offline world. Never released.
+       Build (WobblyScript first): dotnet build WobblyScriptSelfTest -c Release -p:KitDir=<ModdingToolkit/src/ModdingToolkit.Testing/bin/Release> -->
+  <PropertyGroup>
+    <AssemblyName>WobblyScriptSelfTest</AssemblyName>
+    <RootNamespace>WobblyScriptSelfTest</RootNamespace>
+    <Product>WobblyScriptSelfTest</Product>
+    <Version>0.0.1</Version>
+    <BepInExPluginGuid>cwan.wobblyscript.selftest</BepInExPluginGuid>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);BepInEx001</NoWarn>
+    <ToolkitVersion>0.5.0</ToolkitVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <!-- The self-test kit, this edition's build: <KitDir>/net472 or <KitDir>/net6.0. -->
+    <KitDll Condition="'$(KitDir)' != ''">$(KitDir)/$(TargetFramework)/ModdingToolkit.Testing.dll</KitDll>
+    <WobblyScriptDll Condition="'$(WobblyScriptDll)' == ''">$(MSBuildThisFileDirectory)../WobblyScript/bin/Release/$(TargetFramework)/WobblyScript.dll</WobblyScriptDll>
+  </PropertyGroup>
+
+  <Target Name="NeedKit" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(KitDll)' == ''" Text="Pass -p:KitDir=&lt;ModdingToolkit/src/ModdingToolkit.Testing/bin/Release&gt; (or -p:KitDll=&lt;one kit DLL&gt; with -f)." />
+    <Error Condition="'$(KitDll)' != '' And !Exists('$(KitDll)')" Text="No test kit for $(TargetFramework) at $(KitDll): build ModdingToolkit/src/ModdingToolkit.Testing in Release." />
+  </Target>
+
+  <ItemGroup>
+    <!-- The offline gate cases and their harness. -->
+    <Compile Include="../WobblyScript.GateTests/GateCases*.cs" />
+    <Compile Include="../WobblyScript.GateTests/Rig.cs" />
+    <Compile Include="../WobblyScript.GateTests/TestHost.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="ModdingToolkit.Testing" HintPath="$(KitDll)" Private="false" />
+    <Reference Include="WobblyScript" HintPath="$(WobblyScriptDll)" Private="false" />
+    <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="false" />
+    <GameReference Include="Game" />
+  </ItemGroup>
+</Project>

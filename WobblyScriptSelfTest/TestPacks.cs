@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace WobblyScriptSelfTest
+{
+    /// <summary>The script packs the self-test writes into CWAN/scripts/.</summary>
+    internal static class TestPacks
+    {
+        public const string Hello = "ws-test-hello";
+        public const string Modes = "ws-test-modes";
+        public const string Spin = "ws-test-spin";
+        public const string Crash = "ws-test-crash";
+        public const string Needs = "ws-test-needs";
+        public const string Bad = "ws-test-bad";
+        public const string Big = "ws-test-big";
+        public const string LoadCall = "ws-test-loadcall";
+
+        /// <summary>The packs switched on in the world, in this order (ws-test-bad is refused at the scan).</summary>
+        public static readonly string[] SwitchedOn = { Hello, Modes, Spin, Crash, Needs, Big, LoadCall };
+
+        private const int BigFileBytes = 250_000;
+
+        private const string HelloMain = @"addons.register{
+  id = ""greeter"",
+  name = ""Greeter"",
+  start = function()
+    log.info(""hello add-on"")
+    local count = 0
+    local first = players.all()[1]
+    log.info(""hello from "" .. (first and first.name or ""nobody""))
+    local ok, why = notify.banner(nil, ""WobblyScript says hello"")
+    log.info(ok and ""banner ok"" or (""banner "" .. tostring(why)))
+    timer.every(2, function()
+      count = count + 1
+      log.info(""tick "" .. count)
+    end)
+    events.on(""player_joined"", function(p)
+      log.info(""joined "" .. p.name .. "" host="" .. tostring(p.is_host) .. "" local="" .. tostring(p.is_local))
+      notify.banner(nil, ""Hi "" .. p.name .. ""!"")
+    end)
+    events.on(""player_left"", function(p)
+      log.info(""left "" .. p.name .. "" valid="" .. tostring(p:valid()))
+    end)
+    events.on(""world_unloading"", function() log.info(""unloading"") end)
+  end,
+}
+";
+
+        private const string ModesMain = @"local rounds = 0
+
+modes.register{
+  id = ""round"",
+  name = ""Round"",
+  on_start = function()
+    rounds = rounds + 1
+    log.info(""round started "" .. rounds)
+    local t = 0
+    timer.every(0.5, function() t = t + 1 end)
+    events.on(""player_joined"", function(p) log.info(""round saw "" .. p.name) end)
+    notify.banner(nil, ""Round "" .. rounds)
+  end,
+  on_stop = function()
+    log.info(""round stopped "" .. rounds)
+  end,
+}
+";
+
+        private const string SpinMain =
+            "addons.register{ id=\"spin\", start=function() timer.every(1, function() while true do end end) end }\n";
+
+        private const string CrashMain =
+            "addons.register{ id=\"crash\", start=function() log.info(\"crash pack fresh\") " +
+            "timer.after(3, function() local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000) end) end }\n";
+
+        /// <summary>Writes every pack under <paramref name="root"/> (CWAN/scripts).</summary>
+        public static void Write(string root)
+        {
+            Pack(root, Hello, Manifest(Hello, "Hello"), ("server/main.lua", HelloMain));
+            Pack(root, Modes, Manifest(Modes, "Rounds"), ("server/main.lua", ModesMain));
+            Pack(root, Spin, Manifest(Spin, "Spin"), ("server/main.lua", SpinMain));
+            Pack(root, Crash, Manifest(Crash, "Crash"), ("server/main.lua", CrashMain));
+            Pack(root, Needs, Manifest(Needs, "Needs", ", \"uses\": {\"test.cs\": 1}"), ("server/main.lua", "log.info(\"must not run\")\n"));
+            Pack(root, Bad, Manifest("Bad Id", "Bad"), ("server/main.lua", "log.info(\"must not run\")\n"));
+            Pack(root, LoadCall, Manifest(LoadCall, "Load call"), ("server/main.lua", "timer.after(1, function() end)\n"));
+
+            var files = new List<(string, string)> { ("server/main.lua", "log.info(\"big loaded\")\n") };
+            foreach (var name in new[] { "a", "b", "c", "d" }) files.Add(("server/" + name + ".lua", BigFile()));
+            Pack(root, Big, Manifest(Big, "Big"), files.ToArray());
+        }
+
+        // "local v<n> = <n>" lines in do blocks of 150 (under 200 locals per function), padded to the exact size.
+        private static string BigFile()
+        {
+            var s = new StringBuilder(BigFileBytes);
+            int n = 0;
+            while (true)
+            {
+                var block = new StringBuilder("do\n");
+                for (int i = 0; i < 150; i++)
+                {
+                    n++;
+                    block.Append("local v").Append(n).Append(" = ").Append(n).Append('\n');
+                }
+                block.Append("end\n");
+                if (s.Length + block.Length > BigFileBytes) break;
+                s.Append(block);
+            }
+            int left = BigFileBytes - s.Length;
+            if (left >= 2) s.Append("--").Append('x', left - 2);
+            return s.ToString();
+        }
+
+        private static string Manifest(string id, string name, string extra = "") =>
+            "{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }\n";
+
+        private static void Pack(string root, string folder, string manifest, params (string Path, string Text)[] files)
+        {
+            var dir = Path.Combine(root, folder);
+            Directory.CreateDirectory(Path.Combine(dir, "server"));
+            var utf8 = new UTF8Encoding(false);
+            File.WriteAllText(Path.Combine(dir, "wobblyscript.json"), manifest, utf8);
+            foreach (var f in files) File.WriteAllText(Path.Combine(dir, f.Path), f.Text, utf8);
+        }
+    }
+}

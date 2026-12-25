@@ -59,7 +59,7 @@ namespace WobblyScript.GateTests
                 var r = Compile(source);
                 double ms = watch.Elapsed.TotalMilliseconds;
                 Check.That(r.Error == null, r.Error);
-                Check.That(OnMono || ms < 100, "took " + ms + " ms");
+                TimeLimit("d2_ms", ms, 100, !OnMono, "");
                 return ms.ToString("F0") + " ms";
             });
             Add(list, "D3", () =>

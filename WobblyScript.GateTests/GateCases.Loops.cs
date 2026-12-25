@@ -57,7 +57,7 @@ namespace WobblyScript.GateTests
                 rig.Idle();
                 double ms = watch.Elapsed.TotalMilliseconds;
                 rig.Expect("aborted: deadline");
-                Check.That(ms < 120, "took " + ms + " ms");
+                TimeLimit("b10_ms", ms, 120, true, "");
                 return "aborted in " + ms.ToString("F0") + " ms (load " + loadMs.ToString("F0") + " ms)";
             });
 

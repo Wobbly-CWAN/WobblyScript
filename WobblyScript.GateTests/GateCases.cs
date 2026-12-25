@@ -5,6 +5,17 @@ namespace WobblyScript.GateTests
     /// <summary>The offline gate cases; the in-game self-test links the same files.</summary>
     internal static partial class GateCases
     {
+        /// <summary>
+        /// The in-game self-test sets this: the time limits of B10, C8, C15 and D2 are then recorded as numbers, not checked.
+        /// </summary>
+        internal static System.Action<string, double> TimeSink = null;
+
+        private static void TimeLimit(string key, double ms, double max, bool applies, string what)
+        {
+            if (TimeSink != null) TimeSink(key, ms);
+            else if (applies) Check.That(ms < max, what + "took " + ms + " ms");
+        }
+
         public static List<GateCase> All()
         {
             var list = new List<GateCase>();

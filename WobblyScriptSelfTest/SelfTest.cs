@@ -1,0 +1,524 @@
+// WobblyScriptSelfTest: in-game self-test for WobblyScript (cwan.wobblyscript), Steam or Game Pass. Never released.
+// On the title screen it runs the runtime's checks (MoonSharp set up once, the stack, the memory meter, the guard's
+// cost), writes its test packs into CWAN/scripts/ and runs the offline gate cases on the game's main thread. In an offline
+// world it switches the packs on, reloads, and checks load, timers, split-screen join and leave, aborts and faults, game
+// mode switches, the cost per frame and the unload. Numbers are logged as "[selftest] NUM <key>=<value>".
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using BepInEx;
+using ModdingToolkit;
+using ModdingToolkit.Testing;
+using MoonSharp.Interpreter;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using WobblyScript;
+using WobblyScript.Core;
+using WobblyScript.GateTests;
+
+namespace WobblyScriptSelfTest
+{
+    [BepInPlugin(Guid, "WobblyScript SelfTest", "0.0.1")]
+    [BepInDependency("cwan.moddingtoolkit")]
+    [BepInDependency("cwan.wobblyscript")]
+    public class SelfTest : SelfTestPlugin
+    {
+        public const string Guid = "cwan.wobblyscript.selftest";
+
+        private const string RoundKey = TestPacks.Modes + ":round";
+
+        protected override bool AutoPatch => false;
+
+        private static WobblyScriptPlugin Ws => WobblyScriptPlugin.Instance;
+
+        private static string ScriptsRoot => Path.Combine(Paths.GameRootPath, "CWAN", "scripts");
+
+        private LogCapture log;
+        private bool createdScripts, wrotePacks, unloaded;
+
+        // What Update and LateUpdate watch.
+        private readonly Dictionary<string, float> runningAt = new Dictionary<string, float>();
+        private float islandAt;
+        private double spinFrameMax, spinTickMax;
+
+        private void Awake()
+        {
+            if (Ws == null) return;
+            var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
+            var refused = Ws.Scheduler.Modules.Register(def);
+            if (refused != null) Check("test.cs registers", false, refused);
+        }
+
+        protected override void SceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name != "WobblyIsland") return;
+            islandAt = Time.realtimeSinceStartup;
+            runningAt.Clear();
+        }
+
+        private void Update()
+        {
+            if (Ws == null || islandAt <= 0) return;
+            foreach (var id in TestPacks.SwitchedOn)
+                if (!runningAt.ContainsKey(id) && Ws.Scheduler.Get(id)?.Info.State == PackState.Running)
+                    runningAt[id] = Time.realtimeSinceStartup;
+        }
+
+        private void LateUpdate()
+        {
+            var spin = Ws?.Scheduler.Get(TestPacks.Spin);
+            if (spin == null || spin.FrameMs <= 0) return;
+            spinFrameMax = Math.Max(spinFrameMax, spin.FrameMs);
+            spinTickMax = Math.Max(spinTickMax, Ws.LastTickMs);
+        }
+
+        private static void Num(string key, object value) =>
+            Info("NUM " + key + "=" + Convert.ToString(value, CultureInfo.InvariantCulture));
+
+        private static void Num(string key, double value) => Info("NUM " + key + "=" + value.ToString("0.###", CultureInfo.InvariantCulture));
+
+        // ---------------------------------------------------------------- title screen
+
+        protected override IEnumerator MenuChecks()
+        {
+            yield return Guard("M1 init", Sync(InitChecks));
+            yield return Guard("M2 stack", Sync(StackChecks));
+            yield return Guard("M4 memory meter", Sync(MeterChecks));
+            yield return Guard("M4b heap meter", Sync(HeapMeterChecks));
+            yield return Guard("M5 guard overhead", Sync(OverheadChecks));
+            yield return Guard("M6 packs on disk", Sync(PackChecks));
+            yield return Guard("M3 gate cases", Gates(), 1500f);
+        }
+
+        private static IEnumerator Sync(Action a)
+        {
+            yield return null;
+            a();
+        }
+
+        private void InitChecks()
+        {
+            Check("M1 the plugin is loaded", Ws != null);
+            Num("init_ms", Ws.MoonSharpInitMs);
+            Check("M1 init takes at most 1500 ms", Ws.MoonSharpInitMs <= 1500, "init too slow");
+            var snapshot = MoonSharpSetup.Snapshot();
+            Check("M1 MoonSharp's settings are as set, with all plugins loaded", snapshot == MoonSharpSetup.ExpectedSnapshot, snapshot);
+            Num("meter_kind", AllocMeter.Kind == MeterKind.Thread ? "thread" : "heap");
+            Num("meter_reason", AllocMeter.Reason ?? "-");
+        }
+
+        private void StackChecks()
+        {
+            bool known = StackInfo.TryLimits(out long low, out long high);
+#if NET6_0_OR_GREATER
+            Check("M2 the main thread's stack limits are known", known);
+#else
+            if (known) Check("M2 the main thread's stack limits are known", true);
+            else Skip("M2 stack limits", "Wine lacks GetCurrentThreadStackLimits");
+#endif
+            Num("stack_total_kb", known ? (high - low) / 1024 : -1);
+            Num("stack_left_kb", known ? StackInfo.Remaining() / 1024 : -1);
+            Num("stack_cap_kb", Ws.Scheduler.StackCap / 1024);
+        }
+
+        private static GateCase Case(string name) => GateCases.All().Single(c => c.Name == name);
+
+        private void MeterChecks()
+        {
+            var c4 = RunCase(Case("C4"));
+            Num("meter_c4_outcome", c4.Detail);
+            Check("M4 C4 ends with the memory abort", c4.Ok && c4.Detail == "memory", c4.Detail);
+            var c18 = RunCase(Case("C18"));
+            Check("M4 C18", c18.Ok, c18.Detail);
+
+            var script = new Script(MoonSharpSetup.AllowedModules);
+            var fn = script.LoadString("local t={} for i=1,1000000 do t[i]=i end");
+            long before = AllocMeter.Now();
+            script.Call(fn);
+            double mb = (AllocMeter.Now() - before) / 1048576.0;
+            Num("meter_alloc_mb", mb);
+            if (AllocMeter.Kind == MeterKind.Thread) Check("M4 the thread meter sees more than 8 MB for 1M entries", mb > 8, mb + " MB");
+        }
+
+        private void HeapMeterChecks()
+        {
+            var outcome = GateCases.DoublingOutcome(new Options { MeterKind = MeterKind.Heap });
+            Num("meter_heap_c4_outcome", outcome);
+#if NET6_0_OR_GREATER
+            Info("M4b recorded only on Game Pass");
+#else
+            Check("M4b C4 ends with the memory abort on the heap meter", outcome == "memory", outcome);
+#endif
+        }
+
+        private void OverheadChecks()
+        {
+            Num("loop_ms_bare", LoopMs(null));
+            Num("loop_ms_guard", AllocMeter.ThreadBound ? LoopMs(AllocMeter.For(MeterKind.Thread)) : -1);
+            Num("loop_ms_guard_heap", LoopMs(AllocMeter.For(MeterKind.Heap)));
+        }
+
+        // The loop inside a coroutine without AutoYieldCounter, so it can't pause; with a guard on the given meter, or bare.
+        private static double LoopMs(Func<long> meter)
+        {
+            var script = new Script(MoonSharpSetup.AllowedModules);
+            var fn = script.LoadString("local s=0 for i=1,2e6 do s=s+i end");
+            WobblyScript.Core.Guard guard = null;
+            if (meter != null)
+            {
+                guard = new WobblyScript.Core.Guard(Clock.Real(), meter);
+                script.AttachDebugger(guard);
+            }
+            var co = script.CreateCoroutine(fn);
+            var watch = Stopwatch.StartNew();
+            guard?.Arm(long.MaxValue, 10_000, long.MaxValue, long.MaxValue);
+            co.Coroutine.Resume();
+            double ms = watch.Elapsed.TotalMilliseconds;
+            guard?.Disarm();
+            if (co.Coroutine.State != CoroutineState.Dead) Check("M5 the loop finishes in one resume", false, co.Coroutine.State.ToString());
+            return ms;
+        }
+
+        private void PackChecks()
+        {
+            var cwan = Path.GetDirectoryName(ScriptsRoot);
+            bool existed = Directory.Exists(ScriptsRoot);
+            Info("CWAN/scripts " + (existed ? "existed" : "didn't exist") + " before the test (CWAN " + (Directory.Exists(cwan) ? "existed" : "didn't") + ")");
+            createdScripts = !existed;
+            wrotePacks = true;
+            TestPacks.Write(ScriptsRoot);
+            Ws.Rescan();
+            foreach (var id in TestPacks.SwitchedOn)
+            {
+                var info = Ws.Registry.Get(id);
+                Check("M6 " + id + " is found", info != null && info.State != PackState.Refused, info == null ? "not found" : info.State + " " + info.Reason);
+                Check("M6 " + id + " has its switch", Ws.PackSettings.ContainsKey(id));
+            }
+            var bad = Ws.Registry.Get(TestPacks.Bad);
+            Check("M6 ws-test-bad is refused with the manifest's reason",
+                bad != null && bad.State == PackState.Refused && bad.Reason.StartsWith("id must match"), bad?.State + " " + bad?.Reason);
+        }
+
+        private sealed class CaseResult
+        {
+            public bool Ok;
+            public string Detail;
+        }
+
+        // As the offline runner does, but on this thread: the game's main thread and its stack.
+        private static CaseResult RunCase(GateCase c)
+        {
+            var r = new CaseResult();
+            try
+            {
+                r.Detail = c.Run() ?? "";
+                r.Ok = true;
+            }
+            catch (GateFailure e) { r.Detail = e.Message; }
+            catch (Exception e) { r.Detail = e.ToString(); }
+            r.Detail = r.Detail.Replace("\r", "").Replace("\n", " | ");
+            return r;
+        }
+
+        // The crash-prone cases go last: a real stack overflow ends the game, and the RESULT line is then missing.
+        private IEnumerator Gates()
+        {
+            string[] risky = { "C15", "B12", "B14", "B15", "B17", "D1" };
+            var all = GateCases.All();
+            var ordered = all.Where(c => !risky.Contains(c.Name)).Concat(risky.Select(n => all.Single(c => c.Name == n))).ToList();
+            Info("gate cases: " + ordered.Count);
+            GateCases.TimeSink = (key, ms) => Num(key, ms);
+            try
+            {
+                foreach (var c in ordered)
+                {
+                    Info("gate " + c.Name + " starts");
+                    var watch = Stopwatch.StartNew();
+                    var r = RunCase(c);
+                    Check("gate " + c.Name, r.Ok, watch.ElapsedMilliseconds + " ms " + r.Detail);
+                    yield return null;
+                }
+            }
+            finally { GateCases.TimeSink = null; }
+        }
+
+        // ---------------------------------------------------------------- the world
+
+        protected override IEnumerator WorldChecks()
+        {
+            log = new LogCapture(true);
+            var loaded = new Outcome();
+            yield return Guard("W0 switch on", SwitchOn(loaded));
+            if (!loaded.Ok) yield break;
+            yield return Guard("W1 load, add-ons at mode none", LoadChecks());
+            yield return Guard("W2 add-on timer", TimerChecks());
+            yield return Guard("W3 split-screen", SplitScreenChecks());
+            yield return Guard("W4 spin", SpinChecks());
+            yield return Guard("W5 crash", CrashChecks());
+            yield return Guard("W6 mode cycles", CycleChecks());
+            yield return Guard("W7 cost", CostChecks());
+            yield return Guard("W8 unload", UnloadChecks());
+            Info("W-later (hosting mid-session) is untested: the kit has no way to host an offline world in this run");
+        }
+
+        private int reloadedAt;
+
+        // The pack's own log lines since the reload, without the level and source.
+        private IEnumerable<string> Lines() =>
+            log.Since(reloadedAt).Where(l => l.Contains(":WobblyScript] ") || l.Contains(":  WobblyScript] "))
+                .Select(l => l.Substring(l.IndexOf("] ", StringComparison.Ordinal) + 2));
+
+        private int CountLines(string part) => Lines().Count(l => l.Contains(part));
+
+        private bool Logged(string part) => Lines().Any(l => l.Contains(part));
+
+        private static PackRuntime Pack(string id) => Ws.Scheduler.Get(id);
+
+        private static string State(string id)
+        {
+            var info = Ws.Registry.Get(id);
+            return info == null ? "not found" : info.State + (info.Reason == null ? "" : " " + info.Reason);
+        }
+
+        private IEnumerator SwitchOn(Outcome result)
+        {
+            var o = new Outcome();
+            yield return Until(() => Ws.World.CanEdit, 30f, o);
+            Check("W0 the world settings can be edited", o.Ok);
+            if (!o.Ok) yield break;
+            foreach (var id in TestPacks.SwitchedOn) Ws.PackSettings[id].Value = true;
+            yield return Frames(3);
+            reloadedAt = log.Count;
+            yield return ReloadWorld(result);
+            Check("W0 the world reloads", result.Ok);
+        }
+
+        private IEnumerator LoadChecks()
+        {
+            var o = new Outcome();
+            yield return Until(() => Logged("packs started after IsLoaded"), 30f, o);
+            var line = Lines().LastOrDefault(l => l.Contains("packs started after IsLoaded"));
+            Check("W1 packs started after IsLoaded", line != null);
+            if (line != null)
+                Num("start_frame_gap", new string(line.Substring(line.IndexOf("frame gap", StringComparison.Ordinal)).Where(char.IsDigit).ToArray()));
+            foreach (var id in new[] { TestPacks.Hello, TestPacks.Modes, TestPacks.Spin, TestPacks.Crash, TestPacks.Big })
+            {
+                bool ran = runningAt.TryGetValue(id, out var at);
+                Check("W1 " + id + " is Running within 5 s of the island", ran && at - islandAt <= 5f,
+                    ran ? (at - islandAt).ToString("F1") + " s" : "never: " + State(id));
+            }
+            Check("W1 hello and modes are still Running", Pack(TestPacks.Hello)?.Info.State == PackState.Running && Pack(TestPacks.Modes)?.Info.State == PackState.Running,
+                State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
+            Check("W1 no mode is active", Ws.Scheduler.ActiveMode == null && Ws.ModeSetting.Value == "none",
+                (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", setting " + Ws.ModeSetting.Value);
+            Check("W1 hello's add-on started", Logged("[" + TestPacks.Hello + "] hello add-on"));
+            Check("W1 hello's banner is accepted", Logged("[" + TestPacks.Hello + "] banner ok"),
+                string.Join(" | ", Lines().Where(l => l.Contains("banner"))));
+            Check("W1 the big pack loaded", Logged("[" + TestPacks.Big + "] big loaded"), State(TestPacks.Big));
+            var needs = Ws.Registry.Get(TestPacks.Needs);
+            Check("W1 ws-test-needs is not loaded", needs != null && needs.State == PackState.NotLoaded &&
+                needs.Reason == "needs a CustomServers session (test.cs)", State(TestPacks.Needs));
+            var call = Ws.Registry.Get(TestPacks.LoadCall);
+            Check("W1 ws-test-loadcall faulted at load", call != null && call.State == PackState.Faulted &&
+                call.Reason.Contains("failed to load") && call.Reason.Contains("timer.after"), State(TestPacks.LoadCall));
+            Check("W1 nothing that must not run ran", !Logged("must not run"));
+            Num("pack_start_ms", Pack(TestPacks.Hello)?.StartMs ?? -1);
+            Num("pack_start_ms_big", Pack(TestPacks.Big)?.StartMs ?? -1);
+        }
+
+        private IEnumerator TimerChecks()
+        {
+            var o = new Outcome();
+            yield return Until(() => Logged("[" + TestPacks.Hello + "] tick 3"), 8f, o);
+            Check("W2 hello's timer ticks", o.Ok);
+            Check("W2 still at mode none", Ws.Scheduler.ActiveMode == null);
+        }
+
+        private IEnumerator SplitScreenChecks()
+        {
+            var o = new Outcome();
+            var joined = new Outcome();
+            yield return JoinLocalPlayer(joined);
+            Check("W3 a second local player joins", joined.Ok);
+            yield return Until(() => Lines().Any(l => l.Contains("[" + TestPacks.Hello + "] joined ") && l.Contains("host=false local=true")), 5f, o);
+            Check("W3 hello hears the join", o.Ok, string.Join(" | ", Lines().Where(l => l.Contains(" joined "))));
+            var dropped = new Outcome();
+            yield return DropLocalPlayer(dropped);
+            Check("W3 the second player leaves", dropped.Ok);
+            yield return Until(() => Lines().Any(l => l.Contains("[" + TestPacks.Hello + "] left ") && l.Contains("valid=false")), 5f, o);
+            Check("W3 hello hears the leave", o.Ok, string.Join(" | ", Lines().Where(l => l.Contains(" left "))));
+        }
+
+        private int Ticks() => CountLines("[" + TestPacks.Hello + "] tick ");
+
+        private IEnumerator SpinChecks()
+        {
+            var o = new Outcome();
+            yield return Until(() => Ws.Registry.Get(TestPacks.Spin).State == PackState.Faulted, 40f, o);
+            var info = Ws.Registry.Get(TestPacks.Spin);
+            Check("W4 the spinning pack is Faulted after its aborts", o.Ok && info.Reason.StartsWith("3 aborts"), State(TestPacks.Spin));
+            var full = Lines().Where(l => l.StartsWith("[" + TestPacks.Spin + "] ") && l.Contains(" aborted: ") && !l.Contains(" faulted: ")).ToList();
+            Check("W4 one full abort message", full.Count == 1, full.Count + ": " + string.Join(" | ", full));
+            int summaries = Lines().Count(l => l.StartsWith("same error ") && l.Contains(TestPacks.Spin));
+            Check("W4 at most one repeat summary", summaries <= 1, summaries.ToString());
+            int before = Ticks();
+            yield return Until(() => Ticks() >= before + 2, 8f, o);
+            Check("W4 hello keeps ticking", o.Ok);
+            Num("spin_frame_ms_max", spinFrameMax);
+            Num("spin_tick_ms_max", spinTickMax);
+        }
+
+        private IEnumerator CrashChecks()
+        {
+            var o = new Outcome();
+            yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 30f, o);
+            var info = Ws.Registry.Get(TestPacks.Crash);
+            Check("W5 the crashing pack is Faulted by the raw exception",
+                o.Ok && info.Reason.StartsWith("internal error in the script engine"), State(TestPacks.Crash));
+            Check("W5 its Script is dropped", Pack(TestPacks.Crash) != null && Pack(TestPacks.Crash).Script == null);
+            yield return Wait(5f);
+            Check("W5 it stays Faulted", Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, State(TestPacks.Crash));
+            Check("W5 it was started once", CountLines("crash pack fresh") == 1, CountLines("crash pack fresh").ToString());
+        }
+
+        private static Scope AddOnScope() => Pack(TestPacks.Hello)?.Scopes.FirstOrDefault(s => s.Id == "addon:greeter");
+
+        private static string Counts(Scope s) =>
+            s == null ? "no scope" : "timers=" + s.Timers.Count + " handlers=" + s.Handlers.Count + " coroutines=" + s.Coroutines.Count + " ended=" + s.Ended;
+
+        private readonly List<double> cycleMs = new List<double>();
+
+        // One request, then three frames; the time to the first frame with the new mode live.
+        private IEnumerator Switch(string target, Action request)
+        {
+            var watch = Stopwatch.StartNew();
+            request();
+            bool live = false;
+            for (int i = 0; i < 30 && !(i >= 3 && live); i++)
+            {
+                yield return null;
+                if (!live && (Ws.Scheduler.ActiveMode?.Key ?? "none") == target)
+                {
+                    live = true;
+                    cycleMs.Add(watch.Elapsed.TotalMilliseconds);
+                }
+            }
+        }
+
+        private IEnumerator CycleChecks()
+        {
+            var addOn = AddOnScope();
+            var counts = Counts(addOn);
+            Check("W6 hello's add-on scope is there", addOn != null, counts);
+            int hello = CountLines("hello add-on");
+            int started = CountLines("round started"), stopped = CountLines("round stopped");
+            int ticks = Ticks();
+            float t0 = Time.realtimeSinceStartup;
+            var replies = new List<string>();
+            var problems = new List<string>();
+            cycleMs.Clear();
+            for (int i = 0; i < 40 && problems.Count < 5; i++)
+            {
+                bool command = i >= 20;
+                Action on = command
+                    ? () => ModConsole.Execute(this, Net.LocalPlayers[0], "mode round", (t, e) => replies.Add(t))
+                    : (Action)(() => Ws.ModeSetting.Value = RoundKey);
+                Action off = command
+                    ? () => ModConsole.Execute(this, Net.LocalPlayers[0], "mode none", (t, e) => replies.Add(t))
+                    : (Action)(() => Ws.ModeSetting.Value = "none");
+                string at = "cycle " + (i + 1) + (command ? " (command)" : " (setting)") + ": ";
+
+                yield return Switch(RoundKey, on);
+                var active = Ws.Scheduler.ActiveMode;
+                if (active == null || active.Key != RoundKey)
+                {
+                    problems.Add(at + "the mode didn't start; " + replies.LastOrDefault());
+                    continue;
+                }
+                var scope = active.Scope;
+                if (CountLines("round started") != ++started) problems.Add(at + "'round started' logged " + CountLines("round started") + " times, not " + started);
+
+                yield return Switch("none", off);
+                if (Ws.Scheduler.ActiveMode != null) problems.Add(at + "the mode didn't stop");
+                if (CountLines("round stopped") != ++stopped) problems.Add(at + "'round stopped' logged " + CountLines("round stopped") + " times, not " + stopped);
+                if (!scope.Ended || scope.Timers.Count != 0 || scope.Handlers.Count != 0 || scope.Items != 0 || scope.Coroutines.Count != 0 || scope.QueuedBanners != 0)
+                    problems.Add(at + "left behind: " + scope);
+                if (AddOnScope() != addOn || addOn.Ended || Counts(addOn) != counts) problems.Add(at + "add-on scope changed: " + Counts(addOn));
+            }
+            float seconds = Time.realtimeSinceStartup - t0;
+            Check("W6 40 mode cycles, each clean", problems.Count == 0, string.Join(" | ", problems));
+            Check("W6 hello's add-on scope is unchanged", AddOnScope() == addOn && Counts(addOn) == counts, counts + " -> " + Counts(AddOnScope()));
+            yield return Wait(2f);
+            seconds = Time.realtimeSinceStartup - t0;
+            Check("W6 hello kept ticking", Ticks() - ticks >= (int)(seconds / 2f), (Ticks() - ticks) + " ticks in " + seconds.ToString("F1") + " s");
+            Check("W6 hello's add-on didn't start again", CountLines("hello add-on") == hello, CountLines("hello add-on") + " vs " + hello);
+            Num("cycle_ms_avg", cycleMs.Count > 0 ? cycleMs.Average() : -1);
+            Num("cycle_count", cycleMs.Count);
+            yield return Switch(RoundKey, () => Ws.ModeSetting.Value = RoundKey);
+            Check("W6 ends with the round mode on", Ws.Scheduler.ActiveMode?.Key == RoundKey);
+        }
+
+        private IEnumerator CostChecks()
+        {
+            var samples = new List<double>(300);
+            for (int i = 0; i < 300; i++)
+            {
+                yield return null;
+                samples.Add(Ws.LastTickMs);
+            }
+            Num("tick_ms_avg", samples.Average());
+            Num("tick_ms_max", samples.Max());
+            Check("W7 hello, the round mode and big are on", Pack(TestPacks.Hello)?.Info.State == PackState.Running &&
+                Pack(TestPacks.Big)?.Info.State == PackState.Running && Ws.Scheduler.ActiveMode?.Key == RoundKey);
+        }
+
+        private IEnumerator UnloadChecks()
+        {
+            foreach (var id in TestPacks.SwitchedOn) Ws.PackSettings[id].Value = false;
+            yield return Frames(3);
+            var packs = Ws.Scheduler.Packs.ToList();
+            var scopes = packs.SelectMany(p => p.Scopes).ToList();
+            var handles = packs.Select(p => p.Handles).ToList();
+            var addOn = AddOnScope();
+            var mode = Ws.Scheduler.ActiveMode?.Scope;
+            Check("W8 add-on and mode scopes are live before leaving", addOn != null && mode != null && scopes.Contains(addOn) && scopes.Contains(mode),
+                string.Join("; ", scopes));
+            int from = Lines().Count();
+            LeaveToMainMenu();
+            var o = new Outcome();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("W8 the main menu loads", o.Ok);
+            unloaded = o.Ok;
+            yield return Wait(2f);
+
+            var after = Lines().Skip(from).ToList();
+            int stop = after.FindIndex(l => l.Contains("round stopped"));
+            int unload = after.FindIndex(l => l.Contains("[" + TestPacks.Hello + "] unloading"));
+            Check("W8 the mode stops before hello hears world_unloading", stop >= 0 && unload > stop, "round stopped at " + stop + ", unloading at " + unload);
+            foreach (var p in packs)
+                Check("W8 " + p.Info.Id + " is stopped", p.Info.State == PackState.Stopped || p.Info.State == PackState.Faulted || p.Info.State == PackState.NotLoaded,
+                    p.Info.State.ToString());
+            Check("W8 no pack is left", Ws.Scheduler.Packs.Count == 0 && Ws.Scheduler.ActiveMode == null, Ws.Scheduler.Packs.Count.ToString());
+            Check("W8 the queues are empty", packs.All(p => p.Queue.Count == 0), string.Join(" ", packs.Select(p => p.Info.Id + "=" + p.Queue.Count)));
+            var left = scopes.Where(s => !s.Ended || s.Timers.Count != 0 || s.Handlers.Count != 0).ToList();
+            Check("W8 every scope is ended and empty", left.Count == 0, scopes.Count + " scopes; " + string.Join("; ", left));
+            Check("W8 no handle is left", handles.All(h => h.Count == 0), handles.Sum(h => h.Count).ToString());
+        }
+
+        // ---------------------------------------------------------------- cleanup
+
+        protected override void Restore()
+        {
+            log?.Dispose();
+            if (!unloaded && log != null) Info("NOTE world settings left on");
+            if (!wrotePacks || !Directory.Exists(ScriptsRoot)) return;
+            foreach (var dir in Directory.GetDirectories(ScriptsRoot, "ws-test-*")) Directory.Delete(dir, true);
+            if (createdScripts && !Directory.EnumerateFileSystemEntries(ScriptsRoot).Any()) Directory.Delete(ScriptsRoot);
+            Info("test packs removed; CWAN/scripts " + (Directory.Exists(ScriptsRoot) ? "kept" : "removed"));
+        }
+    }
+}

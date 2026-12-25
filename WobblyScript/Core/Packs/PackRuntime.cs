@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using MoonSharp.Interpreter;
 
@@ -49,6 +50,8 @@ namespace WobblyScript.Core
         public long FrameAlloc;
         public long TotalAlloc;
         public double StartedAt;
+        /// <summary>How long <see cref="Start"/> took, compile and debugger attach included.</summary>
+        public double StartMs;
         /// <summary>How many times a call was paused to go on next frame.</summary>
         public long Pauses;
         public Scope CurrentScope;
@@ -140,6 +143,7 @@ namespace WobblyScript.Core
         public bool Start()
         {
             Info.Reason = null;
+            var watch = Stopwatch.StartNew();
             if (!Scheduler.Options.HeapMeterAllowed && Scheduler.MeterKind == MeterKind.Heap)
                 return NotStarted(PackState.NotLoaded, "this game version can't measure script memory, so packs are off here (WobblyScript needs game 1.1 or later)");
             var reason = UsesCheck.Check(Info.Manifest, Side, Session, Scheduler.Modules);
@@ -180,6 +184,7 @@ namespace WobblyScript.Core
                 Done = _ => Loaded(),
                 Failed = why => Fault("failed to load: " + why),
             });
+            StartMs = watch.Elapsed.TotalMilliseconds;
             return true;
         }
 

@@ -75,7 +75,7 @@ namespace WobblyScript.GateTests
                 long ms = watch.ElapsedMilliseconds;
                 var sorted = rig.Eval(pack, "for i=2,#T do if T[i-1] > T[i] then return false end end return #T");
                 Check.That(sorted != null && sorted.Number == 50000, "not sorted: " + rig.LastErrors());
-                Check.That(OnMono || ms < 1500, "took " + ms + " ms");
+                TimeLimit("c8_ms", ms, 1500, !OnMono, "");
                 return ms + " ms";
             });
             Add(list, "C9", () =>
@@ -105,7 +105,7 @@ namespace WobblyScript.GateTests
                     rig.Eval(pack, "local s=S " + call);
                     long ms = watch.ElapsedMilliseconds;
                     details.Add(ms + " ms");
-                    Check.That(OnMono || ms < 100, call + " took " + ms + " ms");
+                    TimeLimit("c15_" + details.Count + "_ms", ms, 100, !OnMono, call + " ");
                 }
                 Refused("string.find(('a'):rep(65537), 'b.')", "too long");
                 return string.Join(", ", details);

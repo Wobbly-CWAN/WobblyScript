@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using BepInEx;
 using ModdingToolkit;
 using UnityEngine;
@@ -25,6 +26,10 @@ namespace WobblyScript
         internal Scheduler Scheduler { get; private set; }
         internal PackRegistry Registry { get; private set; }
         internal WorldConfigFile World { get; private set; }
+        /// <summary>How long MoonSharp's static constructor took.</summary>
+        internal double MoonSharpInitMs { get; private set; }
+        /// <summary>How long the last frame's <see cref="Core.Scheduler.Tick"/> took.</summary>
+        internal double LastTickMs { get; private set; }
         /// <summary>One switch per pack id, off by default.</summary>
         internal readonly Dictionary<string, WorldSetting<bool>> PackSettings = new Dictionary<string, WorldSetting<bool>>(StringComparer.Ordinal);
         internal WorldSetting<string> ModeSetting { get; private set; }
@@ -45,6 +50,7 @@ namespace WobblyScript
         {
             Instance = this;
             double ms = MoonSharpSetup.Init(s => Logger.LogWarning(s));
+            MoonSharpInitMs = ms;
             Logger.LogInfo("MoonSharp initialised in " + ms.ToString("F0") + " ms");
             Logger.LogInfo(AllocMeter.Kind == MeterKind.Thread
                 ? "memory meter: thread"
@@ -76,7 +82,9 @@ namespace WobblyScript
             try
             {
                 PollPlayers();
+                long began = Stopwatch.GetTimestamp();
                 Scheduler.Tick();
+                LastTickMs = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency;
             }
             catch (Exception e)
             {

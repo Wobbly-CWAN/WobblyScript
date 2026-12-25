@@ -30,14 +30,16 @@ namespace WobblyScript.Core
             Wrap(str, "find", "string.find", Find);
             Wrap(str, "match", "string.match", (o, c, a) => Pattern("string.match", o, a));
             Wrap(str, "gmatch", "string.gmatch", (o, c, a) => Pattern("string.gmatch", o, a));
-            Wrap(str, "gsub", "string.gsub", Gsub);
+            // By hand: gsub passes changed arguments on.
+            var gsubOriginal = str.Get("gsub").Callback;
+            str.Set("gsub", DynValue.NewCallback((ctx, a) => Gsub(gsubOriginal, ctx, a, pack), "string.gsub"));
 
             Wrap(tab, "concat", "table.concat", Concat);
             Wrap(tab, "unpack", "table.unpack", (o, c, a) => Unpack("table.unpack", o, a));
             Wrap(g, "unpack", "unpack", (o, c, a) => Unpack("unpack", o, a));
             Wrap(tab, "insert", "table.insert", (o, c, a) => Shift("table.insert", o, a, a.Count >= 3));
             Wrap(tab, "remove", "table.remove", (o, c, a) => Shift("table.remove", o, a, a.Count >= 2));
-            tab.Set("sort", DynValue.NewCallback(Sort, "table.sort"));
+            tab.Set("sort", DynValue.NewCallback((ctx, a) => Sort(ctx, a, pack), "table.sort"));
 
             Wrap(co, "create", "coroutine.create", (o, c, a) =>
             {
@@ -50,9 +52,35 @@ namespace WobblyScript.Core
             {
                 CheckCoroutines(pack);
                 var r = o();
-                if (r.Callback.AdditionalData is DynValue handle) pack.CurrentScope?.AddCoroutine(handle.Coroutine);
-                return r;
+                if (!(r.Callback.AdditionalData is DynValue handle)) throw new InvalidOperationException("coroutine.wrap has no coroutine");
+                pack.CurrentScope?.AddCoroutine(handle.Coroutine);
+                var inner = r.Callback;
+                var guarded = DynValue.NewCallback((c2, a2) =>
+                {
+                    pack.Charge();
+                    CheckResumable(pack, handle.Coroutine);
+                    return inner.Invoke(c2, a2.GetArray(), a2.IsMethodCall);
+                }, inner.Name);
+                guarded.Callback.AdditionalData = handle;     // the original reads it from the running callback
+                return guarded;
             });
+
+            Wrap(co, "resume", "coroutine.resume", (o, c, a) =>
+            {
+                if (a[0].Type == DataType.Thread) CheckResumable(pack, a[0].Coroutine);
+                return o();
+            });
+        }
+
+        // Only a live scope's own coroutines: never the scheduler's (coroutine.running() hands it out) or an ended
+        // scope's. A dead one goes to the original, which says so.
+        private static void CheckResumable(PackRuntime pack, Coroutine c)
+        {
+            // A finished handler's coroutine that the pool reused is "Recycled": upstream would throw a raw exception.
+            if (c.Type != Coroutine.CoroutineType.Recycled && c.State == CoroutineState.Dead) return;
+            foreach (var scope in pack.Scopes)
+                if (scope.Coroutines.Contains(c)) return;
+            throw new ScriptRuntimeException("coroutine.resume: this coroutine can't be resumed here (its scope ended, or it runs an event)");
         }
 
         private static void Wrap(Table table, string name, string label, Body body)
@@ -95,7 +123,28 @@ namespace WobblyScript.Core
             for (int i = 1; i < a.Count; i++)
                 if (a[i].Type == DataType.String) length += a[i].String.Length;
             if (length > Limits.MaxString) throw TooLong("string.format", "result", Limits.MaxString);
+            if (HasQuoted(fmt))
+            {
+                long quoted = 0;
+                for (int i = 1; i < a.Count; i++)
+                    if (a[i].Type == DataType.String) quoted += a[i].String.Length;
+                if (quoted > Limits.MaxString / 8) throw new ScriptRuntimeException("string.format: %q argument too long");
+            }
             return original();
+        }
+
+        // Whether the format has a %q spec (with any flags, width or precision); "%%" is skipped.
+        private static bool HasQuoted(string fmt)
+        {
+            for (int k = 0; k + 1 < fmt.Length; k++)
+            {
+                if (fmt[k] != '%') continue;
+                int j = k + 1;
+                while (j < fmt.Length && "-+ #.0123456789".IndexOf(fmt[j]) >= 0) j++;
+                if (j < fmt.Length && fmt[j] == 'q') return true;
+                k = j;
+            }
+            return false;
         }
 
         private static DynValue ByteRange(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
@@ -142,14 +191,40 @@ namespace WobblyScript.Core
             return original();
         }
 
-        private static DynValue Gsub(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        private static DynValue Gsub(CallbackFunction original, ScriptExecutionContext ctx, CallbackArguments a, PackRuntime pack)
         {
-            if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
+            var array = a.GetArray();
+            if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original.Invoke(ctx, array);
             PatternSize("string.gsub", p);
             SubjectSize("string.gsub", s);
-            if (Text(a[2], out var repl) && s.Length + (s.Length + 1L) * repl.Length > Limits.MaxString)
-                throw TooLong("string.gsub", "result", Limits.MaxString);
-            return original();
+            var repl = a[2];
+            if (Text(repl, out var r))
+            {
+                long escapes = 0;                       // %0-%9; "%%" is skipped
+                for (int k = 0; k + 1 < r.Length; k++)
+                    if (r[k] == '%') { if (char.IsDigit(r[k + 1])) escapes++; k++; }
+                if (s.Length + (s.Length + 1L) * (r.Length + 10 * escapes) > Limits.MaxString)
+                    throw TooLong("string.gsub", "result", Limits.MaxString);
+                return original.Invoke(ctx, array);
+            }
+            if (repl.Type == DataType.Table || repl.Type == DataType.Function || repl.Type == DataType.ClrFunction)
+            {
+                long total = s.Length;                  // unmatched and kept text together are at most #s
+                array[2] = DynValue.NewCallback((c2, a2) =>
+                {
+                    pack.Charge();
+                    var v = repl.Type == DataType.Table ? repl.Table.Get(a2[0])          // raw, as upstream
+                                                        : c2.Call(repl, a2.GetArray()).ToScalar();
+                    if (v.Type == DataType.String) total += v.String.Length;
+                    else if (v.Type == DataType.Number) total += 24;
+                    if (total > Limits.MaxString) throw TooLong("string.gsub", "result", Limits.MaxString);
+                    return v;
+                }, "string.gsub replacement");
+                return original.Invoke(ctx, array);
+            }
+            if (repl.Type == DataType.UserData)
+                throw new ScriptRuntimeException("bad argument #3 to 'gsub' (string/function/table expected)");
+            return original.Invoke(ctx, array);
         }
 
         private static bool Has(Table t, string metamethod) =>
@@ -220,7 +295,7 @@ namespace WobblyScript.Core
         }
 
         // A stable bottom-up merge sort: no recursion, one comparator call per comparison, nothing caught.
-        private static DynValue Sort(ScriptExecutionContext ctx, CallbackArguments a)
+        private static DynValue Sort(ScriptExecutionContext ctx, CallbackArguments a, PackRuntime pack)
         {
             var list = a.AsType(0, "sort", DataType.Table, false).Table;
             var lt = a[1];
@@ -240,7 +315,7 @@ namespace WobblyScript.Core
                     int mid = Math.Min(lo + width, n), hi = Math.Min(lo + 2 * width, n);
                     int l = lo, r = mid, k = lo;
                     while (l < mid && r < hi)
-                        to[k++] = Less(ctx, lt, from[r], from[l]) ? from[r++] : from[l++];
+                        to[k++] = Less(ctx, pack, lt, from[r], from[l]) ? from[r++] : from[l++];
                     while (l < mid) to[k++] = from[l++];
                     while (r < hi) to[k++] = from[r++];
                 }
@@ -250,11 +325,19 @@ namespace WobblyScript.Core
             return a[0];
         }
 
-        private static bool Less(ScriptExecutionContext ctx, DynValue lt, DynValue x, DynValue y)
+        private static bool Less(ScriptExecutionContext ctx, PackRuntime pack, DynValue lt, DynValue x, DynValue y)
         {
-            if (lt.IsNotNil()) return ctx.Call(lt, x, y).CastToBool();
+            if (lt.IsNotNil())
+            {
+                pack.Charge();
+                return ctx.Call(lt, x, y).CastToBool();
+            }
             var meta = ctx.GetBinaryMetamethod(x, y, "__lt");
-            if (meta != null && meta.IsNotNil()) return ctx.Call(meta, x, y).CastToBool();
+            if (meta != null && meta.IsNotNil())
+            {
+                pack.Charge();
+                return ctx.Call(meta, x, y).CastToBool();
+            }
             if (x.Type == DataType.Number && y.Type == DataType.Number) return x.Number.CompareTo(y.Number) < 0;
             if (x.Type == DataType.String && y.Type == DataType.String) return x.String.CompareTo(y.String) < 0;
             throw ScriptRuntimeException.CompareInvalidType(x, y);

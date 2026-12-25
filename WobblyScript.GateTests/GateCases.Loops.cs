@@ -116,6 +116,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "B17", () =>
             {
+                // The pattern is 498 chars: 199 "a?" is the most KopiLua recurses below MAXCCALLS = 200.
                 // The deepest nesting of sort in sort that stays under the cap, then the deepest pattern inside it.
                 int low = 1, high = 4000;
                 while (low < high)
@@ -135,6 +136,59 @@ namespace WobblyScript.GateTests
                 if (!normal) Check.That(rig.Host.Logged("aborted: stack") || rig.Host.Logged("pattern too complex"), rig.LastErrors());
                 return "depth " + low + (normal ? " ran" : " " + rig.LastErrors());
             });
+
+            // CLR calling CLR runs no instruction: the charge on every CLR function has to end these.
+            Add(list, "B18", () =>
+            {
+                Aborts("local t=setmetatable({}, {__call=pcall}) pcall(t)", "stack");
+                return Aborts("local t=setmetatable({}, {__call=xpcall}) xpcall(t, nil, unpack({}, 1, 1500))", "stack");
+            });
+            Add(list, "B19", () => Aborts("getmetatable('').__call = pcall; pcall('x')", "stack"));
+            Add(list, "B20", () =>
+            {
+                Aborts("for k in pairs(setmetatable({}, {__pairs=pairs})) do end", "stack");
+                return Aborts("for k in ipairs(setmetatable({}, {__ipairs=ipairs})) do end", "stack");
+            });
+            Add(list, "B21", () => Aborts("tostring(setmetatable({}, {__tostring=tostring}))", "stack"));
+            Add(list, "B22", () => Aborts("local x={} for i=1,20000 do x={table.sort,x} end table.sort(x, table.sort)", "stack"));
+            Add(list, "B23", () =>
+            {
+                var rig = new Rig(realClock: true);
+                rig.Start(Rig.Dir("case", Rig.AddOn("local t=setmetatable({}, {__pairs=pairs}) table.sort({t,t}, pairs)")));
+                rig.Frame();    // the main chunk
+                var watch = Stopwatch.StartNew();
+                rig.Idle();
+                double ms = watch.Elapsed.TotalMilliseconds;
+                rig.Expect("aborted: deadline");
+                Check.That(OnMono || ms < 120, "took " + ms + " ms");
+                return ms.ToString("F0") + " ms";
+            });
+            Add(list, "B24", () =>
+            {
+                var rig = new Rig(realClock: true);
+                var pack = rig.Start(Rig.Dir("case", Rig.AddOn(
+                    "local t={} for i=1,50000 do t[i]=50000-i end for i=1,300 do table.sort(t) end")));
+                double longest = 0;
+                for (int i = 0; i < 200 && (i == 0 || rig.Busy); i++)
+                {
+                    var watch = Stopwatch.StartNew();
+                    rig.Frame();
+                    longest = Math.Max(longest, watch.Elapsed.TotalMilliseconds);
+                }
+                Check.That(!rig.Busy && pack != null, "still busy");
+                rig.Expect("aborted: deadline");
+                Check.That(OnMono || longest < 250, "a resume took " + longest + " ms");
+                return longest.ToString("F0") + " ms";
+            });
+        }
+
+        private static string Aborts(string code, string kind)
+        {
+            var rig = new Rig();
+            var pack = rig.Case(code);
+            rig.Expect("aborted: " + kind);
+            rig.NextCallWorks(pack);
+            return "";
         }
 
         // A stack of Lua frames that fills the value stack: a raw exception, so the pack is dropped.

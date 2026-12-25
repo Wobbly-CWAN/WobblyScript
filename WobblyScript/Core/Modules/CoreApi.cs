@@ -76,6 +76,7 @@ namespace WobblyScript.Core
             string name = def.Name == fnName ? fnName : def.Name + "." + fnName;
             return DynValue.NewCallback((exec, args) =>
             {
+                pack.Charge();
                 if (pack.Phase == Phase.Loading && !f.LoadSafe)
                 {
                     var msg = name + " can't be called while the pack loads; do it in an add-on's start or a mode's on_start";

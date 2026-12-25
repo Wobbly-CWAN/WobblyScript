@@ -121,6 +121,41 @@ namespace WobblyScript.GateTests
                 rig.NextCallWorks(pack);
                 return outcome;
             });
+
+            Add(list, "C19", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("string.gsub(('x'):rep(100), 'x', {x = ('v'):rep(1000000)})");
+                rig.Expect("too long");
+                Check.That(OnMono || pack.TotalAlloc < 64L << 20, "allocated " + pack.TotalAlloc);
+                rig.NextCallWorks(pack);
+                return (pack.TotalAlloc >> 20) + " MB";
+            });
+            Add(list, "C20", () => Refused("string.gsub(('x1000000'):rep(300), '(x)(%d+)', string.rep)", "too long"));
+            Add(list, "C21", () => Refused("string.gsub(('y'):rep(65536), '()', ('%1'):rep(31))", "too long"));
+            Add(list, "C22", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("");
+                var r = rig.Eval(pack,
+                    "local r, n = string.gsub('hello world from lua', '(%w+)', {hello = 'HI', lua = 5.5}) " +
+                    "local r2 = string.gsub('abc', '%w', function(c) return c:upper() .. '.' end) " +
+                    "local r3 = ('x = $x, y = $y'):gsub('%$(%w+)', {x = 1}) " +
+                    "local r4 = string.gsub('abc', '()', '%1') " +
+                    "return r .. ' ' .. n .. ' | ' .. r2 .. ' | ' .. r3 .. ' | ' .. r4");
+                Check.That(r != null, rig.LastErrors());
+                Check.Equal("HI world from 5.5 4 | A.B.C. | x = 1, y = $y | 1a2b3c4", r.String, "gsub");
+                return "";
+            });
+            Add(list, "C23", () => Refused("string.gsub('a', 'a', players.all()[1])", "string/function/table expected"));
+            Add(list, "C24", () =>
+            {
+                Refused("string.format('%q', ('\\0'):rep(600000))", "too long");
+                var rig = new Rig();
+                var pack = rig.Case("local s = string.format('%q', ('\\0'):rep(400000)) log.info(#s > 400000)");
+                Check.That(rig.Host.Logged("[case] true"), "400 KB: " + rig.LastErrors());
+                return "";
+            });
         }
     }
 }

@@ -5,12 +5,18 @@ wrapper in `Wrappers.cs` checks the input first, "bounded" that its work is line
 (or in the number of arguments or table entries a call budget already bounds), "constant" that it does a fixed amount
 of work. The `..` operator runs in the VM and is covered by the allocation meter on every instruction.
 
+**Every CLR function a pack can reach charges the guard once per call.** CLR calling CLR (`pcall`, `__pairs`,
+`__tostring`, a sort comparator) runs no Lua instruction, so without the charge the guard would never look at the stack,
+budget, memory or deadline. `Sandbox.NewScript` wraps everything reachable from `_G`; module functions, the sort's
+comparator calls, gsub's replacement calls and the `coroutine.wrap` callbacks charge themselves. Not charged: the player
+handle's callbacks and the iterators that `gmatch`, `pairs` and `ipairs` return, which call nothing.
+
 ## Basic
 | Builtin | |
 |---|---|
 | `assert`, `error`, `type` | constant |
 | `select`, `tonumber` | bounded |
-| `tostring` | bounded (its `__tostring` runs Lua under the guard) |
+| `tostring` | bounded (its `__tostring` is charged or runs Lua under the guard) |
 | `collectgarbage`, `print` | removed |
 
 ## Global constants
@@ -48,7 +54,8 @@ All functions: constant.
 | Builtin | |
 |---|---|
 | `create`, `wrap` | cap (16 live) |
-| `resume`, `status`, `running`, `yield` | constant; resumed Lua runs under the guard |
+| `resume` | only a live scope's own coroutines (and dead ones, which it refuses itself); resumed Lua runs under the guard |
+| `status`, `running`, `yield` | constant |
 
 ## Removed besides the above
 `load`, `loadsafe`, `loadfile`, `loadfilesafe`, `dofile`, `require`, `package`, `getfenv`, `setfenv`. The IO, OS,

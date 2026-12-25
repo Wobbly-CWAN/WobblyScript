@@ -74,6 +74,18 @@ namespace WobblyScript.Core
             return false;
         }
 
+        /// <summary>A check from C#: one budget unit, and stack, memory and deadline on every call.</summary>
+        public void Charge()
+        {
+            if (!Armed) throw Trip("unarmed");
+            if (Tripped != null) throw Tripped;
+            if (++Count > Budget) throw Trip("budget");
+            int y;
+            if (SpBase - (long)&y > MaxStack) throw Trip("stack");
+            if (Meter() - AllocBase > MaxAlloc) throw Trip("memory");
+            if (Clock.Ticks() - StartTicks > DeadlineTicks) throw Trip("deadline");
+        }
+
         public DebuggerCaps GetDebuggerCaps() => 0;
         public void SetDebugService(DebugService debugService) { }
         public void SetSourceCode(SourceCode sourceCode) { }

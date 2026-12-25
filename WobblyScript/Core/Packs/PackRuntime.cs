@@ -54,6 +54,8 @@ namespace WobblyScript.Core
         public Scope CurrentScope;
         public bool Stopping;
         public PackFiles Files;
+        /// <summary>Every CLR function reachable from _G, each of which charges the guard.</summary>
+        public readonly HashSet<CallbackFunction> Charged = new HashSet<CallbackFunction>();
 
         private readonly Dictionary<ModuleDef, DynValue> moduleTables = new Dictionary<ModuleDef, DynValue>();
         private double logWindow;
@@ -85,6 +87,13 @@ namespace WobblyScript.Core
                 n += scope.Coroutines.Count;
             }
             return n;
+        }
+
+        /// <summary>Every CLR function a pack can reach calls this first: CLR calling CLR runs no instruction.</summary>
+        public void Charge()
+        {
+            if (Guard == null) throw new ScriptAbort("unarmed", 0);
+            Guard.Charge();
         }
 
         public DynValue ModuleTable(Script s, ModuleDef def)

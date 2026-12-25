@@ -10,7 +10,7 @@ namespace WobblyScript.GateTests
     internal static partial class GateCases
     {
         /// <summary>Every name reachable from _G by raw access, metatables included.</summary>
-        internal static SortedSet<string> Reachable(Script s)
+        internal static SortedSet<string> Reachable(Script s, Action<string, DynValue> visit = null)
         {
             var names = new SortedSet<string>(StringComparer.Ordinal);
             var seen = new HashSet<Table>();
@@ -21,6 +21,7 @@ namespace WobblyScript.GateTests
                 {
                     var name = prefix + (pair.Key.Type == DataType.String ? pair.Key.String : "[" + pair.Key.ToPrintString() + "]");
                     names.Add(name);
+                    visit?.Invoke(name, pair.Value);
                     if (pair.Value.Type == DataType.Table) Walk(pair.Value.Table, name + ".");
                 }
                 Walk(t.MetaTable, prefix + "<meta>.");
@@ -34,6 +35,7 @@ namespace WobblyScript.GateTests
                 {
                     var name = "<string>." + pair.Key.String;
                     names.Add(name);
+                    visit?.Invoke(name, pair.Value);
                     if (pair.Value.Type == DataType.Table) Walk(pair.Value.Table, name + ".");
                 }
                 Walk(strings.MetaTable, "<string>.<meta>.");
@@ -79,6 +81,7 @@ namespace WobblyScript.GateTests
                 return Escapes.Length + " refused";
             });
 
+            // The registered types are exactly MoonSharp's own five (by full name, in the snapshot); none from WobblyScript.
             Add(list, "A3", () =>
             {
                 new Rig().Load("case", "");
@@ -98,6 +101,53 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Logged("[case] userdata Alice nil true"), "handle: " + string.Join(" | ", rig.Host.Logs));
                 Check.That(rig.Host.Logged("[case] mt nil"), "getmetatable(p) reaches something: " + string.Join(" | ", rig.Host.Logs));
                 rig.Expect("add-on case failed to start");
+                return "";
+            });
+
+            Add(list, "A5", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var uncharged = new List<string>();
+                int count = 0;
+                Reachable(pack.Script, (name, v) =>
+                {
+                    if (v.Type != DataType.ClrFunction) return;
+                    count++;
+                    if (!pack.Charged.Contains(v.Callback)) uncharged.Add(name);
+                });
+                Check.That(count > 50 && uncharged.Count == 0, count + " functions, uncharged: " + string.Join(" ", uncharged));
+                return count + " functions";
+            });
+
+            Add(list, "A6", () =>
+            {
+                const string refused = "this coroutine can't be resumed here";
+                var rig = new Rig();
+                var pack = rig.Load("p",
+                    "addons.register{ id='x', start=function() done=coroutine.running() " +
+                    "mine=coroutine.create(function() return 7 end) wrapped=coroutine.wrap(function() return 8 end) end }" +
+                    "modes.register{ id='m', on_start=function() kept=coroutine.create(function() end) " +
+                    "keptw=coroutine.wrap(function() end) paused=coroutine.running() for i=1,1e6 do end end, " +
+                    "on_stop=function() log.info('stop', pcall(coroutine.resume, paused)) end }");
+                var r = rig.Eval(pack, "local ok = coroutine.resume(done) return ok");
+                Check.That(r == null || !r.Boolean, "a finished handler's coroutine resumed");
+                r = rig.Eval(pack, "local ok, v = coroutine.resume(mine) return ok and v + wrapped()");
+                Check.That(r != null && r.Type == DataType.Number && r.Number == 15, "a live one didn't resume: " + rig.LastErrors());
+                rig.S.RequestMode("p:m");
+                rig.Frame();
+                rig.S.RequestMode("none");
+                rig.Frame();
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[p] stop false") && l.Contains(refused)),
+                    "a paused handler: " + string.Join(" | ", rig.Host.Logs));
+                foreach (var code in new[] { "coroutine.resume(kept)", "keptw()" })
+                {
+                    rig.Host.Logs.Clear();
+                    rig.Host.Time += 11;
+                    Check.That(rig.Eval(pack, code + " return 1") == null, "resumed after its mode ended: " + code);
+                    rig.Expect(refused);
+                }
+                Check.Equal(PackState.Running, pack.Info.State, "state");
                 return "";
             });
         }

@@ -22,7 +22,9 @@ namespace WobblyScript.Core
         public const string ExpectedSnapshot =
             "platform=WsPlatform; loader=NoFileLoader; checkThread=True; rethrowNested=False; registration=DefaultRegistrationPolicy; " +
             // MoonSharp's own five (its math.random keeps its Random in one): we register none.
-            "types=AnonWrapper,EnumerableWrapper,EventFacade,JsonEmptyArray,JsonNull";
+            "types=MoonSharp.Interpreter.Interop.AnonWrapper,MoonSharp.Interpreter.Interop.EnumerableWrapper," +
+            "MoonSharp.Interpreter.Interop.StandardDescriptors.EventFacade,MoonSharp.Interpreter.Serialization.Json.JsonEmptyArray," +
+            "MoonSharp.Interpreter.Serialization.Json.JsonNull";
 
         /// <returns>The time MoonSharp's static constructor took, in ms.</returns>
         public static double Init(Action<string> warn)
@@ -52,7 +54,7 @@ namespace WobblyScript.Core
             "; checkThread=" + Script.DefaultOptions.CheckThreadAccess +
             "; rethrowNested=" + Script.GlobalOptions.RethrowExceptionNested +
             "; registration=" + UserData.RegistrationPolicy?.GetType().Name +
-            "; types=" + string.Join(",", UserData.GetRegisteredTypes().Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal));
+            "; types=" + string.Join(",", UserData.GetRegisteredTypes().Select(t => t.FullName).OrderBy(n => n, StringComparer.Ordinal));
     }
 
     internal sealed class WsPlatform : LimitedPlatformAccessor

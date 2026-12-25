@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
@@ -26,7 +28,27 @@ namespace WobblyScript.Core
             // math.randomseed is a CLR function, so this runs no Lua.
             long seed = Hash(pack.Info.Id) ^ pack.Clock.Ticks();
             s.Call(g.Get("math").Table.Get("randomseed"), DynValue.NewNumber((int)seed));
+
+            // Last: every CLR function a pack can reach now charges the guard.
+            ChargeAll(g, pack, new HashSet<Table>());
             return s;
+        }
+
+        private static void ChargeAll(Table t, PackRuntime pack, HashSet<Table> seen)
+        {
+            if (!seen.Add(t)) return;
+            foreach (var pair in t.Pairs.ToList())
+            {
+                var v = pair.Value;
+                if (v.Type == DataType.ClrFunction)
+                {
+                    var cb = v.Callback;
+                    var charged = DynValue.NewCallback((ctx, a) => { pack.Charge(); return cb.Invoke(ctx, a.GetArray(), a.IsMethodCall); }, cb.Name);
+                    pack.Charged.Add(charged.Callback);
+                    t.Set(pair.Key, charged);
+                }
+                else if (v.Type == DataType.Table) ChargeAll(v.Table, pack, seen);
+            }
         }
 
         private static long Hash(string text)

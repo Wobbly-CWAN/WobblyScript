@@ -361,7 +361,7 @@ namespace WobblyScriptSelfTest
             yield return Until(() => Ws.Registry.Get(TestPacks.Spin).State == PackState.Faulted, 40f, o);
             var info = Ws.Registry.Get(TestPacks.Spin);
             Check("W4 the spinning pack is Faulted after its aborts", o.Ok && info.Reason.StartsWith("3 aborts"), State(TestPacks.Spin));
-            var full = Lines().Where(l => l.StartsWith("[" + TestPacks.Spin + "] ") && l.Contains(" aborted: ") && !l.Contains(" faulted: ")).ToList();
+            var full = Lines().Where(l => l.StartsWith("[" + TestPacks.Spin + "] timer.") && l.Contains(" aborted: ")).ToList();
             Check("W4 one full abort message", full.Count == 1, full.Count + ": " + string.Join(" | ", full));
             int summaries = Lines().Count(l => l.StartsWith("same error ") && l.Contains(TestPacks.Spin));
             Check("W4 at most one repeat summary", summaries <= 1, summaries.ToString());

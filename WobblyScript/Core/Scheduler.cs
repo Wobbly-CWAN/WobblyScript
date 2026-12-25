@@ -1,0 +1,445 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    /// <summary>One thing to run: the main chunk, a start, an event or timer callback.</summary>
+    internal sealed class WorkItem
+    {
+        public PackRuntime Pack;
+        public Scope Scope;
+        public DynValue Fn;
+        public DynValue[] Args = new DynValue[0];
+        public string What;
+        /// <summary>The timer or handler it came from, or 0.</summary>
+        public long Token;
+        /// <summary>Null until the first resume.</summary>
+        public DynValue Co;
+        /// <summary>Instructions over all resumes.</summary>
+        public long Used;
+        public bool Started;
+        public Action<DynValue> Done;
+        public Action<string> Failed;
+    }
+
+    internal sealed class ActiveMode
+    {
+        public PackRuntime Pack;
+        public ModeDef Mode;
+        public Scope Scope;
+        public string Key => Pack.Info.Id + ":" + Mode.Id;
+    }
+
+    /// <summary>The only place Lua runs.</summary>
+    internal sealed class Scheduler
+    {
+        public readonly IHost Host;
+        public readonly Clock Clock;
+        public readonly Options Options;
+        public readonly ModuleRegistry Modules = new ModuleRegistry();
+        public readonly BannerLimiter Banners;
+        public readonly LogOnce Once;
+        public readonly Func<long> Meter;
+        public readonly MeterKind MeterKind;
+        public readonly List<PackRuntime> Packs = new List<PackRuntime>();
+        public ActiveMode ActiveMode;
+        /// <summary>How far below the resume point a script may take the stack.</summary>
+        public long StackCap = Limits.StackBytes;
+
+        private string pendingMode;
+        private bool noStack;
+        private long token;
+        private int first;
+        private long heapBase = -1;
+        private double lastHeapCheck;
+
+        public Scheduler(IHost host, Clock clock, Options options)
+        {
+            Host = host;
+            Clock = clock;
+            Options = options;
+            MeterKind = options.MeterKind ?? AllocMeter.Kind;
+            Meter = options.Meter ?? (options.MeterKind.HasValue ? AllocMeter.For(MeterKind) : AllocMeter.Now);
+            Banners = new BannerLimiter(host);
+            Once = new LogOnce(host);
+            CoreApi.Register(Modules);
+        }
+
+        /// <summary>Measures the stack left at the resume point and lowers the cap when it's short.</summary>
+        public void Init()
+        {
+            long left = StackInfo.Remaining();
+            if (left < 0 || left >= Limits.StackBytes + Limits.StackReserveBytes) return;
+            StackCap = left - Limits.StackReserveBytes;
+            if (StackCap < Limits.MinStackBytes)
+            {
+                noStack = true;
+                Host.Log(LogLevel.Error, "only " + left / 1024 + " KB of stack left: no script pack is started");
+                return;
+            }
+            Host.Log(LogLevel.Warning, "stack cap lowered to " + StackCap / 1024 + " KB (" + left / 1024 + " KB left)");
+        }
+
+        public long NextToken() => ++token;
+
+        public PackRuntime Get(string id) => Packs.FirstOrDefault(p => p.Info.Id == id);
+
+        /// <returns>The pack's runtime, or null when nothing started (the reason is on <paramref name="info"/>).</returns>
+        public PackRuntime StartPack(PackInfo info, Side side, SessionKind session)
+        {
+            if (noStack || info.State == PackState.Refused || info.State == PackState.Duplicate) return null;
+            var old = Get(info.Id);
+            if (old != null)
+            {
+                if (old.Live) return old;
+                Packs.Remove(old);
+            }
+            var pack = new PackRuntime(this, info, side, session);
+            if (!pack.Start()) return null;
+            Packs.Add(pack);
+            if (heapBase < 0)
+            {
+                heapBase = Options.HeapSize();
+                lastHeapCheck = Host.RealTime;
+            }
+            return pack;
+        }
+
+        /// <summary>Stops every pack, the one with the active mode first.</summary>
+        public void StopAll(string why, bool runLua)
+        {
+            foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
+            pendingMode = null;
+            heapBase = -1;
+            Once.Clear();
+        }
+
+        public void Enqueue(WorkItem w) => w.Pack.Queue.Add(w);
+
+        public void Tick()
+        {
+            if (pendingMode != null)
+            {
+                var key = pendingMode;
+                pendingMode = null;
+                SwitchMode(key);
+            }
+            FireTimers();
+
+            foreach (var p in Packs)
+            {
+                p.FrameMs = 0;
+                p.FrameAlloc = 0;
+                p.FlushDroppedLog();
+            }
+            double allMs = 0;
+            var order = Packs.Where(p => p.Live).ToList();
+            if (order.Count > 0)
+            {
+                int start = first++ % order.Count;
+                for (int i = 0; i < order.Count; i++)
+                {
+                    var pack = order[(start + i) % order.Count];
+                    while (pack.Live && pack.Queue.Count > 0 && pack.FrameMs < Limits.PackFrameMs && allMs < Limits.AllFrameMs
+                        && pack.FrameAlloc < Limits.PackFrameAllocBytes)
+                    {
+                        double before = pack.FrameMs;
+                        bool done = RunOne(pack.Queue[0]);
+                        allMs += pack.FrameMs - before;
+                        if (!done) break;       // paused: the pack is done for this frame
+                    }
+                }
+            }
+
+            Banners.Tick();
+            Once.Tick(Host.RealTime);
+            CheckHeap();
+        }
+
+        private void FireTimers()
+        {
+            double now = Host.RealTime;
+            foreach (var pack in Packs)
+            {
+                if (!pack.Live) continue;
+                var due = pack.Scopes.SelectMany(s => s.Timers).Where(t => !t.Busy && now >= t.Due).OrderBy(t => t.Token).ToList();
+                foreach (var timer in due)
+                {
+                    var t = timer;
+                    if (t.Repeat)
+                    {
+                        t.Due += t.Interval;
+                        if (t.Due <= now) t.Due = now + t.Interval;   // fell behind: once now, then on from here
+                        t.Busy = true;
+                    }
+                    else t.Scope.Timers.Remove(t);
+                    Enqueue(new WorkItem
+                    {
+                        Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token,
+                        Done = _ => t.Busy = false,
+                        Failed = _ => t.Busy = false,
+                    });
+                }
+            }
+        }
+
+        public void RaisePlayer(string name, uint id)
+        {
+            foreach (var pack in Packs)
+            {
+                if (!pack.Live || pack.Info.State != PackState.Running) continue;
+                foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == name).OrderBy(h => h.Token).ToList())
+                    Enqueue(new WorkItem
+                    {
+                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token,
+                        Args = new[] { pack.Handles.Get(id, Host) },
+                    });
+            }
+        }
+
+        // false when the item paused.
+        private bool RunOne(WorkItem w)
+        {
+            var pack = w.Pack;
+            var guard = pack.Guard;
+            DynValue result = null;
+            ScriptAbort abort = null;
+            InterpreterException error = null;
+            Exception raw = null;
+            long alloc = 0, began = 0;
+            try
+            {
+                if (w.Co == null) w.Co = Take(pack, w.Fn);
+                w.Co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
+                pack.CurrentScope = w.Scope;
+                alloc = Meter();
+                began = Clock.Ticks();
+                guard.Arm(Limits.CallInstructions - w.Used, Limits.ResumeMs, StackCap, Limits.ResumeAllocBytes);
+                result = w.Started ? w.Co.Coroutine.Resume() : w.Co.Coroutine.Resume(w.Args);
+            }
+            catch (ScriptAbort e) { abort = e; }
+            catch (InterpreterException e) { error = e; }
+            catch (Exception e) { raw = e; }
+            finally
+            {
+                w.Started = true;
+                long used = guard.Used;
+                guard.Disarm();
+                pack.CurrentScope = null;
+                w.Used += used;
+                pack.FrameMs += (Clock.Ticks() - began) / (double)Clock.TicksPerMs;
+                long grown = Math.Max(0, Meter() - alloc);
+                pack.FrameAlloc += grown;
+                pack.TotalAlloc += grown;
+            }
+
+            if (abort == null && error == null && raw == null)
+            {
+                switch (w.Co.Coroutine.State)
+                {
+                    case CoroutineState.ForceSuspended:
+                        pack.Pauses++;
+                        return false;
+                    case CoroutineState.Suspended:
+                        error = new ScriptRuntimeException("attempt to yield out of a handler");
+                        break;
+                    default:
+                        pack.Queue.Remove(w);
+                        pack.Pool.Push(w.Co);
+                        w.Done?.Invoke(result);
+                        return true;
+                }
+            }
+            pack.Queue.Remove(w);
+            Failure(pack, w.What, w.Failed, abort, error, raw);
+            return true;
+        }
+
+        /// <summary>One armed resume outside the queue, with no pause: a mode's on_stop and world_unloading handlers.</summary>
+        public void RunNow(PackRuntime pack, Scope scope, DynValue fn, DynValue[] args, string what)
+        {
+            var guard = pack.Guard;
+            var previous = pack.CurrentScope;
+            DynValue co = null;
+            ScriptAbort abort = null;
+            InterpreterException error = null;
+            Exception raw = null;
+            try
+            {
+                co = Take(pack, fn);
+                co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
+                pack.CurrentScope = scope;
+                guard.Arm(Limits.CallInstructions, Limits.ResumeMs, StackCap, Limits.ResumeAllocBytes);
+                co.Coroutine.Resume(args);
+            }
+            catch (ScriptAbort e) { abort = e; }
+            catch (InterpreterException e) { error = e; }
+            catch (Exception e) { raw = e; }
+            finally
+            {
+                guard.Disarm();
+                pack.CurrentScope = previous;
+            }
+
+            if (abort == null && error == null && raw == null)
+            {
+                switch (co.Coroutine.State)
+                {
+                    case CoroutineState.ForceSuspended: abort = new ScriptAbort("budget", Limits.SliceInstructions); break;
+                    case CoroutineState.Suspended: error = new ScriptRuntimeException("attempt to yield out of a handler"); break;
+                    default: pack.Pool.Push(co); return;
+                }
+            }
+            Failure(pack, what, null, abort, error, raw);
+        }
+
+        // Only coroutines that ended cleanly are in the pool.
+        private static DynValue Take(PackRuntime pack, DynValue fn) =>
+            pack.Pool.Count > 0 ? pack.Script.RecycleCoroutine(pack.Pool.Pop().Coroutine, fn) : pack.Script.CreateCoroutine(fn);
+
+        // An abort, a script error or a raw CLR exception: the coroutine is discarded.
+        private void Failure(PackRuntime pack, string what, Action<string> failed, ScriptAbort abort, InterpreterException error, Exception raw)
+        {
+            string head = "[" + pack.Info.Id + "] ";
+            if (raw != null)
+            {
+                Once.Log(LogLevel.Error, what, raw.GetType().Name, head + "raw exception in " + what + ": " + raw);
+                pack.Fault("internal error in the script engine: " + raw.GetType().Name);
+                return;
+            }
+            string message;
+            bool limit;
+            double now = Host.RealTime;
+            if (abort != null)
+            {
+                message = "aborted: " + abort.Kind;
+                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + " aborted: " + abort.Message);
+                limit = pack.Faults.Abort(now);
+            }
+            else
+            {
+                message = error.DecoratedMessage ?? error.Message;
+                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + Traceback(error));
+                limit = pack.Faults.Error(now);
+            }
+            // A load failure has its own reason, so it goes to the callback first.
+            if (limit && pack.Phase == Phase.Loaded)
+                pack.Fault((abort != null ? Limits.FaultAborts + " aborts" : Limits.FaultErrors + " errors") + " in " + Limits.FaultWindowSeconds + " s, last: " + message);
+            failed?.Invoke(message);
+        }
+
+        private static string Traceback(InterpreterException e)
+        {
+            if (e.CallStack == null) return "";
+            return string.Concat(e.CallStack.Take(12).Select(f => "\n    at " + (f.Name ?? "?")));
+        }
+
+        // ---- game modes
+
+        /// <summary>From the page or the console; applied at the start of the next Tick.</summary>
+        public void RequestMode(string key) => pendingMode = key;
+
+        /// <summary>The keys of every mode in a Running pack.</summary>
+        public IEnumerable<string> ModeKeys() =>
+            Packs.Where(p => p.Live && p.Info.State == PackState.Running)
+                .SelectMany(p => p.Modes.Select(m => p.Info.Id + ":" + m.Id));
+
+        /// <summary>A full key, "none", or a bare mode id that exactly one Running pack has.</summary>
+        /// <returns>The key, or null with why not.</returns>
+        public string ResolveModeKey(string text, out string error)
+        {
+            error = null;
+            var keys = ModeKeys().ToList();
+            if (text == "none" || keys.Contains(text)) return text;
+            var matches = keys.Where(k => k.Substring(k.IndexOf(':') + 1) == text).ToList();
+            if (matches.Count == 1) return matches[0];
+            error = matches.Count == 0 ? "unknown game mode " + text : "more than one pack has " + text + ": " + string.Join(", ", matches);
+            return null;
+        }
+
+        public void SwitchMode(string key)
+        {
+            string activeKey = ActiveMode?.Key ?? "none";
+            if (key == activeKey) return;
+            PackRuntime pack = null;
+            ModeDef mode = null;
+            if (key != "none")
+            {
+                (pack, mode) = FindMode(key);
+                if (mode == null)
+                {
+                    Unknown(key);
+                    return;
+                }
+            }
+            if (ActiveMode != null)
+            {
+                var old = ActiveMode;
+                old.Pack.EndScope(old.Scope, "mode switch", true);
+                if (ActiveMode == old) ActiveMode = null;
+            }
+            if (mode != null)
+            {
+                // The old mode's on_stop may have faulted this pack.
+                if (!pack.Live)
+                {
+                    Unknown(key);
+                    return;
+                }
+                StartMode(pack, mode);
+            }
+            Host.ModeChanged(ActiveMode?.Key ?? "none");
+        }
+
+        private (PackRuntime, ModeDef) FindMode(string key)
+        {
+            foreach (var p in Packs.Where(p => p.Live && p.Info.State == PackState.Running))
+                foreach (var m in p.Modes)
+                    if (p.Info.Id + ":" + m.Id == key) return (p, m);
+            return (null, null);
+        }
+
+        private void Unknown(string key)
+        {
+            Host.Log(LogLevel.Warning, "unknown game mode " + key);
+            Host.Feed("unknown game mode " + key);
+            Host.ModeChanged(ActiveMode?.Key ?? "none");
+        }
+
+        private void StartMode(PackRuntime pack, ModeDef mode)
+        {
+            var scope = pack.NewScope("mode:" + mode.Id);
+            scope.Mode = mode;
+            var active = new ActiveMode { Pack = pack, Mode = mode, Scope = scope };
+            ActiveMode = active;
+            scope.StartItem = new WorkItem
+            {
+                Pack = pack, Scope = scope, Fn = mode.OnStart, What = "mode:" + mode.Id + " on_start",
+                Failed = _ =>
+                {
+                    if (scope.Ended) return;
+                    pack.EndScope(scope, "on_start failed", false);
+                    if (ActiveMode == active) ActiveMode = null;
+                    Host.ModeChanged("none");
+                },
+            };
+            Enqueue(scope.StartItem);
+        }
+
+        // ---- retained memory
+
+        private void CheckHeap()
+        {
+            if (heapBase < 0 || Host.RealTime - lastHeapCheck < Limits.HeapCheckSeconds) return;
+            lastHeapCheck = Host.RealTime;
+            long size = Options.HeapSize();
+            long grown = size - heapBase;
+            if (grown <= Limits.HeapGrowthBytes) return;
+            var worst = Packs.Where(p => p.Live).OrderByDescending(p => p.TotalAlloc).FirstOrDefault();
+            worst?.Fault("the game's memory grew by " + grown / 1048576 + " MB while it ran (best guess: it allocated most)");
+            heapBase = size;
+        }
+    }
+}

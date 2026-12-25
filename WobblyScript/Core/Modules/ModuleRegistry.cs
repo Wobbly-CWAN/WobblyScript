@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    internal enum SessionNeeds { Any, CustomServers }
+
+    internal sealed class ModuleFn
+    {
+        public Func<CallCtx, DynValue> Fn;
+        /// <summary>Callable while the pack loads.</summary>
+        public bool LoadSafe;
+
+        public ModuleFn(Func<CallCtx, DynValue> fn, bool loadSafe = false)
+        {
+            Fn = fn;
+            LoadSafe = loadSafe;
+        }
+    }
+
+    internal sealed class ScriptCtx
+    {
+        public PackRuntime Pack;
+    }
+
+    internal sealed class ModuleDef
+    {
+        public string Name;
+        public int Major;
+        public int Minor = 0;
+        /// <summary>Server, Client or Both.</summary>
+        public Side Side = Side.Server;
+        public SessionNeeds Needs = SessionNeeds.Any;
+        public string Grant = null;
+        public string Label = null;
+        public string Owner;
+        public Dictionary<string, ModuleFn> Functions = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
+        public List<string> Events = new List<string>();
+        public Action<ScriptCtx> OnStart = null, OnStop = null;
+
+        public bool Fits(Side side, SessionKind session) =>
+            (Side == Side.Both || Side == side) && (Needs == SessionNeeds.Any || session == SessionKind.CustomServers);
+    }
+
+    /// <summary>One function call from Lua.</summary>
+    internal sealed class CallCtx
+    {
+        public PackRuntime Pack;
+        public Scope Scope;
+        public CallbackArguments Args;
+        public ScriptExecutionContext Exec;
+        public string Name;     // "module.fn", for messages
+
+        public string ArgString(int i) => Args.AsType(i, Name, DataType.String, false).String;
+        public double ArgNumber(int i) => Args.AsType(i, Name, DataType.Number, false).Number;
+        public string OptString(int i, string fallback) => Args[i].IsNil() ? fallback : ArgString(i);
+        public DynValue ArgFunction(int i) => Args.AsType(i, Name, DataType.Function, false);
+        public Table ArgTable(int i) => Args.AsType(i, Name, DataType.Table, false).Table;
+
+        public PlayerRef ArgPlayer(int i)
+        {
+            var v = Args.AsType(i, Name, DataType.UserData, false);
+            return v.UserData.Object as PlayerRef
+                ?? throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + Name + "' (player expected)");
+        }
+    }
+
+    internal sealed class ModuleRegistry
+    {
+        public const string CoreOwner = "wobblyscript";
+
+        /// <summary>Core's names, reserved now, slice 2's included: other owners add modules, never change core calls.</summary>
+        private static readonly string[] Reserved =
+        {
+            "log", "events", "timer", "players", "notify", "time", "use", "addons", "modes", "commands", "settings",
+            "require", "net", "teleport",
+        };
+
+        private readonly List<ModuleDef> modules = new List<ModuleDef>();
+
+        public IReadOnlyList<ModuleDef> All => modules;
+
+        /// <returns>null, or why it was refused.</returns>
+        public string Register(ModuleDef def)
+        {
+            if (def.Owner != CoreOwner && Reserved.Contains(def.Name))
+                return def.Name + " is a core name";
+            var same = modules.FirstOrDefault(m => m.Name == def.Name && m.Major == def.Major);
+            if (same != null) return def.Name + " " + def.Major + " is already registered by " + same.Owner;
+            modules.Add(def);
+            return null;
+        }
+
+        /// <summary>The module, only when the side and the session fit.</summary>
+        public ModuleDef Find(string name, int major, Side side, SessionKind session) =>
+            modules.FirstOrDefault(m => m.Name == name && m.Major == major && m.Fits(side, session));
+
+        public IEnumerable<ModuleDef> Named(string name) => modules.Where(m => m.Name == name);
+    }
+}

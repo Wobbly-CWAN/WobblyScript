@@ -1,0 +1,51 @@
+namespace WobblyScript.Core
+{
+    /// <summary>Every fixed limit of the runtime, in one place.</summary>
+    internal static class Limits
+    {
+        public const int MaxFileBytes = 262_144;
+        public const int MaxPackBytes = 1_048_576;
+        public const int MaxFiles = 64;
+        public const int MaxManifestBytes = 16_384;
+        public const int MaxNesting = 200;
+        public const int CompileStackBytes = 67_108_864;
+        public const int CompileTimeoutMs = 10_000;
+        public const int SliceInstructions = 50_000;
+        public const long CallInstructions = 2_000_000;
+        public const int ResumeMs = 50;
+        public const int StackBytes = 262_144;
+        public const int StackReserveBytes = 131_072;
+        public const int MinStackBytes = 65_536;
+        public const long ResumeAllocBytes = 67_108_864;
+        public const int MeterProbeBytes = 8_388_608;
+        public const double PackFrameMs = 2.0;
+        public const double AllFrameMs = 4.0;
+        public const long PackFrameAllocBytes = 134_217_728;
+        public const int MaxString = 4_194_304;
+        public const int MaxSort = 50_000;
+        public const int MaxUnpack = 8_000;
+        public const int MaxShift = 100_000;
+        public const int MaxConcatItems = 1_000_000;
+        public const int MaxPatternSubject = 65_536;
+        public const int MaxPattern = 512;
+        public const int MaxCoroutines = 16;
+        public const int MaxTimers = 64;
+        public const int MaxHandlers = 64;
+        public const int MaxAddOns = 16;
+        public const int MaxModes = 16;
+        public const int LogLinesPerSecond = 20;
+        public const int LogLineChars = 500;
+        public const int FaultErrors = 5;
+        public const int FaultAborts = 3;
+        public const int FaultWindowSeconds = 60;
+        public const int ErrorSummarySeconds = 10;
+        public const int HeapCheckSeconds = 5;
+        public const long HeapGrowthBytes = 536_870_912;
+        public const int BannerGapSeconds = 4;
+        public const int BannerQueue = 3;
+        public const int BannerDuplicateSeconds = 10;
+
+        /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
+        public static readonly System.Version RuntimeVersion = new System.Version(0, 1, 0);
+    }
+}

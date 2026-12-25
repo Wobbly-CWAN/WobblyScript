@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+
+namespace WobblyScript.Core
+{
+    /// <summary>One banner per 4 s per target, a queue of 3 per target, repeats dropped. Shared by all packs.</summary>
+    internal sealed class BannerLimiter
+    {
+        private sealed class Entry { public Scope Scope; public string Text; }
+
+        private sealed class Target
+        {
+            public uint? Id;
+            public double NextAllowed = double.MinValue;
+            public readonly List<Entry> Queue = new List<Entry>();
+            public readonly Dictionary<string, double> Recent = new Dictionary<string, double>(StringComparer.Ordinal);
+        }
+
+        private readonly Dictionary<long, Target> targets = new Dictionary<long, Target>();
+        private readonly IHost host;
+
+        public BannerLimiter(IHost host) { this.host = host; }
+
+        /// <returns>null when the banner was sent or queued, else why not.</returns>
+        public string Banner(Scope scope, uint? id, string text)
+        {
+            if (!host.IsAuthority) return "not the host";
+            double now = host.RealTime;
+            long key = id.HasValue ? id.Value : -1L;
+            if (!targets.TryGetValue(key, out var t)) targets[key] = t = new Target { Id = id };
+
+            if (t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return "duplicate";
+
+            if (t.Queue.Count == 0 && now >= t.NextAllowed)
+            {
+                var failed = Send(t, text, now);
+                if (failed != null) return failed;
+            }
+            else if (t.Queue.Count < Limits.BannerQueue)
+            {
+                t.Queue.Add(new Entry { Scope = scope, Text = text });
+                scope.QueuedBanners++;
+            }
+            else return "queue full";
+
+            Remember(t, text, now);
+            return null;
+        }
+
+        private static void Remember(Target t, string text, double now)
+        {
+            if (t.Recent.Count >= 64)
+            {
+                var old = new List<string>();
+                foreach (var pair in t.Recent)
+                    if (now - pair.Value >= Limits.BannerDuplicateSeconds) old.Add(pair.Key);
+                foreach (var k in old) t.Recent.Remove(k);
+                if (t.Recent.Count >= 64) t.Recent.Clear();
+            }
+            t.Recent[text] = now;
+        }
+
+        private string Send(Target t, string text, double now)
+        {
+            var result = host.Banner(t.Id, text);
+            if (result != "Queued" && result != "RanHere") return result;
+            t.NextAllowed = now + Limits.BannerGapSeconds;
+            return null;
+        }
+
+        public void Tick()
+        {
+            double now = host.RealTime;
+            foreach (var t in targets.Values)
+            {
+                if (t.Queue.Count == 0 || now < t.NextAllowed) continue;
+                var e = t.Queue[0];
+                t.Queue.RemoveAt(0);
+                e.Scope.QueuedBanners--;
+                if (!host.IsAuthority) continue;
+                var failed = Send(t, e.Text, now);
+                if (failed != null) host.Log(LogLevel.Warning, "a queued banner wasn't sent: " + failed);
+            }
+        }
+
+        public void DropScope(Scope scope)
+        {
+            foreach (var t in targets.Values) t.Queue.RemoveAll(e => e.Scope == scope);
+            scope.QueuedBanners = 0;
+        }
+
+        /// <summary>Queued banners of a scope, counted from the queues.</summary>
+        public int Count(Scope scope)
+        {
+            int n = 0;
+            foreach (var t in targets.Values)
+                foreach (var e in t.Queue)
+                    if (e.Scope == scope) n++;
+            return n;
+        }
+    }
+}

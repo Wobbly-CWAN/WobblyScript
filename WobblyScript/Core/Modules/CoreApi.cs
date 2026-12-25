@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// The core Lua API. Every call acts on the host only, or reaches players through the game's own replication or a
+    /// vanilla-visible channel, so friends without mods can play.
+    /// </summary>
+    internal static class CoreApi
+    {
+        private static readonly string[] EventNames = { "world_unloading", "player_joined", "player_left" };
+        private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
+
+        public static void Register(ModuleRegistry reg)
+        {
+            var log = Def("log");
+            log.Functions["info"] = new ModuleFn(c => Log(c, LogLevel.Info), true);
+            log.Functions["warn"] = new ModuleFn(c => Log(c, LogLevel.Warning), true);
+            log.Functions["error"] = new ModuleFn(c => Log(c, LogLevel.Error), true);
+
+            var time = Def("time");
+            time.Functions["real"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), true);
+            time.Functions["game"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.GameTime), true);
+
+            var addons = Def("addons");
+            addons.Functions["register"] = new ModuleFn(AddOnRegister, true);
+
+            var modes = Def("modes");
+            modes.Functions["register"] = new ModuleFn(ModeRegister, true);
+
+            var events = Def("events");
+            events.Events.AddRange(EventNames);
+            events.Functions["on"] = new ModuleFn(EventOn);
+            events.Functions["off"] = new ModuleFn(EventOff);
+
+            var timer = Def("timer");
+            timer.Functions["after"] = new ModuleFn(c => Timer(c, false));
+            timer.Functions["every"] = new ModuleFn(c => Timer(c, true));
+            timer.Functions["cancel"] = new ModuleFn(TimerCancel);
+
+            var players = Def("players");
+            players.Functions["all"] = new ModuleFn(PlayersAll);
+            players.Functions["find"] = new ModuleFn(PlayersFind);
+
+            var notify = Def("notify");
+            notify.Functions["banner"] = new ModuleFn(Banner);
+
+            var use = Def("use");
+            use.Functions["use"] = new ModuleFn(Use, true);
+
+            foreach (var d in new[] { log, time, addons, modes, events, timer, players, notify, use })
+                reg.Register(d);
+        }
+
+        private static ModuleDef Def(string name) => new ModuleDef { Name = name, Major = 1, Owner = ModuleRegistry.CoreOwner };
+
+        /// <summary>Core's modules as globals; "use" is a global function.</summary>
+        public static void Install(Script s, PackRuntime pack)
+        {
+            foreach (var def in pack.Scheduler.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner && m.Fits(pack.Side, pack.Session)))
+            {
+                if (def.Name == "use") s.Globals.Set("use", Boundary(pack, def, "use", def.Functions["use"]));
+                else s.Globals.Set(def.Name, pack.ModuleTable(s, def));
+            }
+        }
+
+        /// <summary>Wraps a module function: refused during load unless load-safe, and no CLR exception reaches Lua raw.</summary>
+        public static DynValue Boundary(PackRuntime pack, ModuleDef def, string fnName, ModuleFn f)
+        {
+            string name = def.Name == fnName ? fnName : def.Name + "." + fnName;
+            return DynValue.NewCallback((exec, args) =>
+            {
+                if (pack.Phase == Phase.Loading && !f.LoadSafe)
+                {
+                    var msg = name + " can't be called while the pack loads; do it in an add-on's start or a mode's on_start";
+                    if (pack.LoadRefused == null) pack.LoadRefused = msg;
+                    throw new ScriptRuntimeException(msg);
+                }
+                try
+                {
+                    return f.Fn(new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+                }
+                catch (InterpreterException) { throw; }
+                catch (ScriptAbort) { throw; }
+                catch (Exception e)
+                {
+                    pack.Scheduler.Once.Log(LogLevel.Error, "module " + name, name, "[" + pack.Info.Id + "] " + name + " failed: " + e);
+                    throw new ScriptRuntimeException(name + " failed (see log)");
+                }
+            }, name);
+        }
+
+        private static DynValue Log(CallCtx c, LogLevel level)
+        {
+            var b = new StringBuilder("[").Append(c.Pack.Info.Id).Append("] ");
+            for (int i = 0; i < c.Args.Count && b.Length < Limits.LogLineChars; i++)
+            {
+                if (i > 0) b.Append(' ');
+                var text = c.Args[i].ToPrintString() ?? "nil";      // raw: no __tostring
+                b.Append(text, 0, Math.Min(text.Length, Limits.LogLineChars));
+            }
+            if (b.Length > Limits.LogLineChars) b.Length = Limits.LogLineChars;
+            c.Pack.ScriptLog(level, b.ToString());
+            return DynValue.Nil;
+        }
+
+        private static string Field(CallCtx c, Table t, string key, string fallback)
+        {
+            var v = t.Get(key);
+            if (v.IsNil() && fallback != null) return fallback;
+            if (v.Type != DataType.String) throw new ScriptRuntimeException(c.Name + ": " + key + " must be a string");
+            return v.String;
+        }
+
+        private static DynValue Function(CallCtx c, Table t, string key, bool required)
+        {
+            var v = t.Get(key);
+            if (v.IsNil() && !required) return null;
+            if (v.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": " + key + " must be a function");
+            return v;
+        }
+
+        private static (string id, string name, Table t) Registration(CallCtx c)
+        {
+            if (c.Pack.Phase != Phase.Loading) throw new ScriptRuntimeException(c.Name + " only works while the pack loads");
+            var t = c.ArgTable(0);
+            var id = Field(c, t, "id", null);
+            if (!Id.IsMatch(id)) throw new ScriptRuntimeException(c.Name + ": id '" + id + "' must match [a-z0-9][a-z0-9_.-]{0,63}");
+            var name = Field(c, t, "name", id);
+            if (name.Length < 1 || name.Length > 64) throw new ScriptRuntimeException(c.Name + ": name must be 1 to 64 characters");
+            return (id, name, t);
+        }
+
+        private static DynValue AddOnRegister(CallCtx c)
+        {
+            var (id, name, t) = Registration(c);
+            var start = Function(c, t, "start", true);
+            if (c.Pack.AddOns.Any(a => a.Id == id)) throw new ScriptRuntimeException(c.Name + ": add-on '" + id + "' is already registered");
+            if (c.Pack.AddOns.Count >= Limits.MaxAddOns) throw new ScriptRuntimeException(c.Name + ": too many add-ons (max " + Limits.MaxAddOns + ")");
+            c.Pack.AddOns.Add(new AddOnDef { Id = id, Name = name, Start = start });
+            return DynValue.Nil;
+        }
+
+        private static DynValue ModeRegister(CallCtx c)
+        {
+            var (id, name, t) = Registration(c);
+            var start = Function(c, t, "on_start", true);
+            var stop = Function(c, t, "on_stop", false);
+            if (c.Pack.Modes.Any(m => m.Id == id)) throw new ScriptRuntimeException(c.Name + ": mode '" + id + "' is already registered");
+            if (c.Pack.Modes.Count >= Limits.MaxModes) throw new ScriptRuntimeException(c.Name + ": too many modes (max " + Limits.MaxModes + ")");
+            c.Pack.Modes.Add(new ModeDef { Id = id, Name = name, OnStart = start, OnStop = stop });
+            return DynValue.Nil;
+        }
+
+        private static string Where(CallCtx c) =>
+            c.Exec.CallingLocation == null ? "" : " " + c.Exec.CallingLocation.FormatLocation(c.Exec.GetScript(), true);
+
+        private static DynValue EventOn(CallCtx c)
+        {
+            var name = c.ArgString(0);
+            var fn = c.ArgFunction(1);
+            if (!EventNames.Contains(name))
+                throw new ScriptRuntimeException("unknown event '" + name + "' (known: " + string.Join(", ", EventNames) + ")");
+            if (c.Pack.HandlerCount >= Limits.MaxHandlers)
+                throw new ScriptRuntimeException(c.Name + ": too many handlers (max " + Limits.MaxHandlers + ")");
+            var h = new ScriptHandler
+            {
+                Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Event = name, Fn = fn,
+                What = "events." + name + Where(c),
+            };
+            if (!c.Scope.Ended) c.Scope.Handlers.Add(h);
+            return DynValue.NewNumber(h.Token);
+        }
+
+        private static DynValue EventOff(CallCtx c)
+        {
+            long token = (long)c.ArgNumber(0);
+            foreach (var scope in c.Pack.Scopes)
+                scope.Handlers.RemoveAll(h => h.Token == token);
+            c.Pack.Queue.RemoveAll(w => w.Token == token && !w.Started);
+            return DynValue.Nil;
+        }
+
+        private static DynValue Timer(CallCtx c, bool repeat)
+        {
+            double seconds = c.ArgNumber(0);
+            var fn = c.ArgFunction(1);
+            if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
+            if (c.Pack.TimerCount >= Limits.MaxTimers)
+                throw new ScriptRuntimeException(c.Name + ": too many timers (max " + Limits.MaxTimers + ")");
+            var t = new ScriptTimer
+            {
+                Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Fn = fn, Interval = seconds, Repeat = repeat,
+                Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c),
+            };
+            if (!c.Scope.Ended) c.Scope.Timers.Add(t);
+            return DynValue.NewNumber(t.Token);
+        }
+
+        private static DynValue TimerCancel(CallCtx c)
+        {
+            long token = (long)c.ArgNumber(0);
+            foreach (var scope in c.Pack.Scopes)
+                scope.Timers.RemoveAll(t => t.Token == token);
+            c.Pack.Queue.RemoveAll(w => w.Token == token && !w.Started);
+            return DynValue.Nil;
+        }
+
+        // The host's players first, then by id. Players without an id get no handle.
+        private static List<PlayerInfo> Sorted(CallCtx c)
+        {
+            bool authority = c.Pack.Host.IsAuthority;
+            return c.Pack.Host.Players().Where(p => p.Id != 0)
+                .OrderByDescending(p => authority && p.IsLocal).ThenBy(p => p.Id).ToList();
+        }
+
+        private static DynValue PlayersAll(CallCtx c)
+        {
+            var list = new Table(c.Exec.GetScript());
+            foreach (var p in Sorted(c)) list.Append(c.Pack.Handles.Get(p.Id, c.Pack.Host));
+            return DynValue.NewTable(list);
+        }
+
+        private static DynValue PlayersFind(CallCtx c)
+        {
+            var key = c.ArgString(0);
+            var all = Sorted(c);
+            foreach (var p in all)
+                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, c.Pack.Host);
+            foreach (var p in all)
+                if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, c.Pack.Host);
+            return DynValue.Nil;
+        }
+
+        private static DynValue Banner(CallCtx c)
+        {
+            uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
+            var text = c.ArgString(1);
+            var why = c.Pack.Scheduler.Banners.Banner(c.Scope, target, text);
+            return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
+        }
+
+        private static DynValue Use(CallCtx c)
+        {
+            var name = c.ArgString(0);
+            double major = c.ArgNumber(1);
+            var def = c.Pack.Scheduler.Modules.Find(name, (int)major, c.Pack.Side, c.Pack.Session);
+            if (def == null)
+                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't installed"));
+            return c.Pack.ModuleTable(c.Exec.GetScript(), def);
+        }
+    }
+}

@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// Caps on the builtins where one instruction can do unbounded work. Each wrapper checks its input, then calls the
+    /// original, which is kept where Lua can't reach it. Arguments of the wrong type go straight to the original, which
+    /// raises its own error.
+    /// </summary>
+    internal static class Wrappers
+    {
+        private const int MaxIndex = 1 << 30;   // beyond this the originals' int loops overflow and never end
+
+        private delegate DynValue Body(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments args);
+
+        public static void Install(Script s, PackRuntime pack)
+        {
+            var g = s.Globals;
+            var str = g.Get("string").Table;
+            var tab = g.Get("table").Table;
+            var co = g.Get("coroutine").Table;
+
+            Wrap(str, "rep", "string.rep", Rep);
+            Wrap(str, "format", "string.format", Format);
+            Wrap(str, "byte", "string.byte", ByteRange);
+            Wrap(str, "unicode", "string.unicode", ByteRange);
+            Wrap(str, "char", "string.char", Char);
+            Wrap(str, "find", "string.find", Find);
+            Wrap(str, "match", "string.match", (o, c, a) => Pattern("string.match", o, a));
+            Wrap(str, "gmatch", "string.gmatch", (o, c, a) => Pattern("string.gmatch", o, a));
+            Wrap(str, "gsub", "string.gsub", Gsub);
+
+            Wrap(tab, "concat", "table.concat", Concat);
+            Wrap(tab, "unpack", "table.unpack", (o, c, a) => Unpack("table.unpack", o, a));
+            Wrap(g, "unpack", "unpack", (o, c, a) => Unpack("unpack", o, a));
+            Wrap(tab, "insert", "table.insert", (o, c, a) => Shift("table.insert", o, a, a.Count >= 3));
+            Wrap(tab, "remove", "table.remove", (o, c, a) => Shift("table.remove", o, a, a.Count >= 2));
+            tab.Set("sort", DynValue.NewCallback(Sort, "table.sort"));
+
+            Wrap(co, "create", "coroutine.create", (o, c, a) =>
+            {
+                CheckCoroutines(pack);
+                var r = o();
+                pack.CurrentScope?.AddCoroutine(r.Coroutine);
+                return r;
+            });
+            Wrap(co, "wrap", "coroutine.wrap", (o, c, a) =>
+            {
+                CheckCoroutines(pack);
+                var r = o();
+                if (r.Callback.AdditionalData is DynValue handle) pack.CurrentScope?.AddCoroutine(handle.Coroutine);
+                return r;
+            });
+        }
+
+        private static void Wrap(Table table, string name, string label, Body body)
+        {
+            var original = table.Get(name).Callback;
+            if (original == null) throw new InvalidOperationException("MoonSharp has no " + label);
+            table.Set(name, DynValue.NewCallback((ctx, args) => body(() => original.Invoke(ctx, args.GetArray()), ctx, args), label));
+        }
+
+        private static ScriptRuntimeException TooLong(string name, string what, long max) =>
+            new ScriptRuntimeException(name + ": " + what + " too long (max " + max + ")");
+
+        private static ScriptRuntimeException TooMany(string name, string what, long max) =>
+            new ScriptRuntimeException(name + ": " + what + " too many (max " + max + ")");
+
+        // A string or a number, as the originals accept them.
+        private static bool Text(DynValue v, out string s)
+        {
+            s = v.Type == DataType.String || v.Type == DataType.Number ? v.CastToString() : null;
+            return s != null;
+        }
+
+        private static DynValue Rep(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (!Text(a[0], out var s)) return original();
+            double? n = a[1].CastToNumber();
+            if (n == null) return original();
+            if (double.IsNaN(n.Value) || double.IsInfinity(n.Value)) throw TooLong("string.rep", "result", Limits.MaxString);
+            if (s.Length == 0 || n.Value < 1) return DynValue.NewString("");
+            string sep = Text(a[2], out var p) ? p : "";
+            double length = s.Length * n.Value + sep.Length * Math.Max(n.Value - 1, 0);
+            if (length > Limits.MaxString) throw TooLong("string.rep", "result", Limits.MaxString);
+            return original();
+        }
+
+        private static DynValue Format(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (!Text(a[0], out var fmt)) return original();
+            long length = (long)fmt.Length * 50 + 32L * a.Count;
+            for (int i = 1; i < a.Count; i++)
+                if (a[i].Type == DataType.String) length += a[i].String.Length;
+            if (length > Limits.MaxString) throw TooLong("string.format", "result", Limits.MaxString);
+            return original();
+        }
+
+        private static DynValue ByteRange(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (!Text(a[0], out var s)) return original();
+            double i = a[1].CastToNumber() ?? 1;
+            double j = a[2].CastToNumber() ?? i;
+            if (i < 0) i += s.Length + 1;
+            if (j < 0) j += s.Length + 1;
+            if (Math.Min(j, s.Length) - Math.Max(i, 1) + 1 > Limits.MaxUnpack)
+                throw TooMany("string.byte", "values", Limits.MaxUnpack);
+            return original();
+        }
+
+        private static DynValue Char(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (a.Count > Limits.MaxUnpack) throw TooMany("string.char", "values", Limits.MaxUnpack);
+            return original();
+        }
+
+        private static void PatternSize(string name, string p)
+        {
+            if (p.Length > Limits.MaxPattern) throw TooLong(name, "pattern", Limits.MaxPattern);
+        }
+
+        private static void SubjectSize(string name, string s)
+        {
+            if (s.Length > Limits.MaxPatternSubject) throw TooLong(name, "subject", Limits.MaxPatternSubject);
+        }
+
+        private static DynValue Find(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
+            PatternSize("string.find", p);
+            if (!a[3].CastToBool()) SubjectSize("string.find", s);
+            return original();
+        }
+
+        private static DynValue Pattern(string name, Func<DynValue> original, CallbackArguments a)
+        {
+            if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
+            PatternSize(name, p);
+            SubjectSize(name, s);
+            return original();
+        }
+
+        private static DynValue Gsub(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
+            PatternSize("string.gsub", p);
+            SubjectSize("string.gsub", s);
+            if (Text(a[2], out var repl) && s.Length + (s.Length + 1L) * repl.Length > Limits.MaxString)
+                throw TooLong("string.gsub", "result", Limits.MaxString);
+            return original();
+        }
+
+        private static bool Has(Table t, string metamethod) =>
+            t.MetaTable != null && t.MetaTable.RawGet(metamethod) != null;
+
+        private static void Refuse(string name, Table t, bool index)
+        {
+            if (Has(t, "__len") || (index && Has(t, "__index")))
+                throw new ScriptRuntimeException(name + ": tables with " + (index ? "__len or __index" : "__len") + " aren't supported");
+        }
+
+        // An index argument; the fallback when it's nil. False when it isn't a number at all.
+        private static bool Index(string name, DynValue v, long fallback, long max, out long result)
+        {
+            result = fallback;
+            if (v.IsNil()) return true;
+            double? d = v.CastToNumber();
+            if (d == null) return false;
+            if (double.IsNaN(d.Value) || Math.Abs(d.Value) >= MaxIndex) throw TooMany(name, "items", max);
+            result = (long)d.Value;
+            return true;
+        }
+
+        private static DynValue Concat(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            if (a[0].Type != DataType.Table) return original();
+            var t = a[0].Table;
+            Refuse("table.concat", t, index: true);
+            string sep = a[1].IsNil() ? "" : Text(a[1], out var x) ? x : null;
+            if (sep == null || !Index("table.concat", a[2], 1, Limits.MaxConcatItems, out long i)
+                || !Index("table.concat", a[3], t.Length, Limits.MaxConcatItems, out long j))
+                return original();
+            if (j - i + 1 > Limits.MaxConcatItems) throw TooMany("table.concat", "items", Limits.MaxConcatItems);
+            long length = 0;
+            for (long k = i; k <= j; k++)
+            {
+                var v = t.RawGet((int)k);
+                if (v == null) break;                       // the original raises there, having built no more
+                if (v.Type == DataType.String) length += v.String.Length;
+                else if (v.Type == DataType.Number) length += 24;
+                else break;
+                if (k > i) length += sep.Length;
+                if (length > Limits.MaxString) throw TooLong("table.concat", "result", Limits.MaxString);
+            }
+            return original();
+        }
+
+        private static DynValue Unpack(string name, Func<DynValue> original, CallbackArguments a)
+        {
+            if (a[0].Type != DataType.Table) return original();
+            var t = a[0].Table;
+            if (a[2].IsNil()) Refuse(name, t, index: false);
+            if (!Index(name, a[1], 1, Limits.MaxUnpack, out long i) || !Index(name, a[2], t.Length, Limits.MaxUnpack, out long j))
+                return original();
+            if (j - i + 1 > Limits.MaxUnpack) throw TooMany(name, "values", Limits.MaxUnpack);
+            if (j < i) return DynValue.NewTuple();   // the original builds a negative array
+            return original();
+        }
+
+        // insert and remove honour __len, whose value their loops trust, so it is refused with or without a position.
+        private static DynValue Shift(string name, Func<DynValue> original, CallbackArguments a, bool positional)
+        {
+            if (a[0].Type != DataType.Table) return original();
+            var t = a[0].Table;
+            Refuse(name, t, index: false);
+            if (positional && t.Length > Limits.MaxShift) throw TooMany(name, "items", Limits.MaxShift);
+            return original();
+        }
+
+        // A stable bottom-up merge sort: no recursion, one comparator call per comparison, nothing caught.
+        private static DynValue Sort(ScriptExecutionContext ctx, CallbackArguments a)
+        {
+            var list = a.AsType(0, "sort", DataType.Table, false).Table;
+            var lt = a[1];
+            if (lt.Type != DataType.Function && lt.Type != DataType.ClrFunction && lt.IsNotNil())
+                a.AsType(1, "sort", DataType.Function, false);
+            Refuse("table.sort", list, index: true);
+            int n = list.Length;
+            if (n > Limits.MaxSort) throw TooMany("table.sort", "items", Limits.MaxSort);
+
+            var from = new DynValue[n];
+            var to = new DynValue[n];
+            for (int i = 0; i < n; i++) from[i] = list.Get(i + 1);
+            for (int width = 1; width < n; width *= 2)
+            {
+                for (int lo = 0; lo < n; lo += 2 * width)
+                {
+                    int mid = Math.Min(lo + width, n), hi = Math.Min(lo + 2 * width, n);
+                    int l = lo, r = mid, k = lo;
+                    while (l < mid && r < hi)
+                        to[k++] = Less(ctx, lt, from[r], from[l]) ? from[r++] : from[l++];
+                    while (l < mid) to[k++] = from[l++];
+                    while (r < hi) to[k++] = from[r++];
+                }
+                var swap = from; from = to; to = swap;
+            }
+            for (int i = 0; i < n; i++) list.Set(i + 1, from[i]);
+            return a[0];
+        }
+
+        private static bool Less(ScriptExecutionContext ctx, DynValue lt, DynValue x, DynValue y)
+        {
+            if (lt.IsNotNil()) return ctx.Call(lt, x, y).CastToBool();
+            var meta = ctx.GetBinaryMetamethod(x, y, "__lt");
+            if (meta != null && meta.IsNotNil()) return ctx.Call(meta, x, y).CastToBool();
+            if (x.Type == DataType.Number && y.Type == DataType.Number) return x.Number.CompareTo(y.Number) < 0;
+            if (x.Type == DataType.String && y.Type == DataType.String) return x.String.CompareTo(y.String) < 0;
+            throw ScriptRuntimeException.CompareInvalidType(x, y);
+        }
+
+        private static void CheckCoroutines(PackRuntime pack)
+        {
+            if (pack.LiveCoroutines() >= Limits.MaxCoroutines)
+                throw new ScriptRuntimeException("too many live coroutines (max " + Limits.MaxCoroutines + ")");
+        }
+    }
+}

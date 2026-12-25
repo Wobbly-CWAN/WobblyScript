@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    internal enum Phase { Loading, Loaded }
+
+    internal sealed class AddOnDef
+    {
+        public string Id;
+        public string Name;
+        public DynValue Start;
+        public Scope Scope;
+        public bool Failed;
+    }
+
+    internal sealed class ModeDef
+    {
+        public string Id;
+        public string Name;
+        public DynValue OnStart;
+        public DynValue OnStop;
+    }
+
+    /// <summary>One started pack on one side: its Script, guard, scopes and queue.</summary>
+    internal sealed class PackRuntime
+    {
+        public readonly Scheduler Scheduler;
+        public readonly PackInfo Info;
+        public readonly Side Side;
+        public readonly SessionKind Session;
+        public Script Script;
+        public Guard Guard;
+        public Phase Phase = Phase.Loading;
+        /// <summary>The message of the first call refused during load.</summary>
+        public string LoadRefused;
+        public Scope LoadScope;
+        /// <summary>The live scopes: load, add-ons and the active mode.</summary>
+        public readonly List<Scope> Scopes = new List<Scope>();
+        public readonly List<AddOnDef> AddOns = new List<AddOnDef>();
+        public readonly List<ModeDef> Modes = new List<ModeDef>();
+        public readonly List<WorkItem> Queue = new List<WorkItem>();
+        public readonly Stack<DynValue> Pool = new Stack<DynValue>();
+        public readonly FaultCounter Faults = new FaultCounter();
+        public readonly HandleTable Handles = new HandleTable();
+        public double FrameMs;
+        public long FrameAlloc;
+        public long TotalAlloc;
+        public double StartedAt;
+        /// <summary>How many times a call was paused to go on next frame.</summary>
+        public long Pauses;
+        public Scope CurrentScope;
+        public bool Stopping;
+        public PackFiles Files;
+
+        private readonly Dictionary<ModuleDef, DynValue> moduleTables = new Dictionary<ModuleDef, DynValue>();
+        private double logWindow;
+        private int logLines, logDropped;
+
+        public PackRuntime(Scheduler scheduler, PackInfo info, Side side, SessionKind session)
+        {
+            Scheduler = scheduler;
+            Info = info;
+            Side = side;
+            Session = session;
+        }
+
+        public IHost Host => Scheduler.Host;
+        public Clock Clock => Scheduler.Clock;
+        public string Name => Info.Manifest?.Name ?? Info.Id;
+        public bool Live => Script != null && (Info.State == PackState.Loading || Info.State == PackState.Running);
+
+        public int TimerCount => Scopes.Sum(s => s.Timers.Count);
+        public int HandlerCount => Scopes.Sum(s => s.Handlers.Count);
+
+        /// <summary>The coroutines Lua created that aren't finished; finished ones are dropped here.</summary>
+        public int LiveCoroutines()
+        {
+            int n = 0;
+            foreach (var scope in Scopes)
+            {
+                scope.Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
+                n += scope.Coroutines.Count;
+            }
+            return n;
+        }
+
+        public DynValue ModuleTable(Script s, ModuleDef def)
+        {
+            if (!moduleTables.TryGetValue(def, out var v))
+            {
+                var t = new Table(s);
+                foreach (var pair in def.Functions) t.Set(pair.Key, CoreApi.Boundary(this, def, pair.Key, pair.Value));
+                moduleTables[def] = v = DynValue.NewTable(t);
+            }
+            return v;
+        }
+
+        public Scope NewScope(string id)
+        {
+            var scope = new Scope(id, this) { HostScope = Host.BeginScope(Info.Id + "/" + id) };
+            Scopes.Add(scope);
+            return scope;
+        }
+
+        public void ScriptLog(LogLevel level, string line)
+        {
+            FlushDroppedLog();
+            if (logLines >= Limits.LogLinesPerSecond) { logDropped++; return; }
+            logLines++;
+            Host.Log(level, line);
+        }
+
+        /// <summary>Starts a new one-second window of the log limit when it's due.</summary>
+        public void FlushDroppedLog()
+        {
+            double now = Host.RealTime;
+            if (now - logWindow < 1.0) return;
+            logWindow = now;
+            logLines = 0;
+            if (logDropped == 0) return;
+            Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + logDropped + " log lines dropped");
+            logDropped = 0;
+        }
+
+        // ---- start
+
+        /// <summary>UsesCheck, read, build the Script, compile, then queue the main chunk. Sets Info's state.</summary>
+        public bool Start()
+        {
+            Info.Reason = null;
+            if (!Scheduler.Options.HeapMeterAllowed && Scheduler.MeterKind == MeterKind.Heap)
+                return NotStarted(PackState.NotLoaded, "this game version can't measure script memory, so packs are off here (WobblyScript needs game 1.1 or later)");
+            var reason = UsesCheck.Check(Info.Manifest, Side, Session, Scheduler.Modules);
+            if (reason != null) return NotStarted(PackState.NotLoaded, reason);
+            Files = PackSource.ReadFiles(Info.Dir, Side);
+            if (Files.Error != null) return NotStarted(PackState.Refused, Files.Error);
+            Info.Manifest = Files.Manifest;
+
+            CompileResult compiled;
+            try
+            {
+                Script = Sandbox.NewScript(this);
+                compiled = Compiler.CompileAll(Script, Info.Id, Files.Files);
+            }
+            catch (Exception e)
+            {
+                Script = null;
+                Host.Log(LogLevel.Error, "[" + Info.Id + "] couldn't be set up: " + e);
+                return NotStarted(PackState.Refused, "internal error: " + e.GetType().Name);
+            }
+            if (compiled.Error != null)
+            {
+                Script = null;
+                return NotStarted(PackState.Refused, compiled.Error);
+            }
+            Host.Log(LogLevel.Info, "[" + Info.Id + "] compiled " + Files.Files.Count + " files in " + compiled.Ms + " ms");
+
+            Guard = new Guard(Clock, Scheduler.Meter);
+            Script.AttachDebugger(Guard);
+            Info.State = PackState.Loading;
+            Phase = Phase.Loading;
+            StartedAt = Host.RealTime;
+            LoadScope = NewScope("load");
+            var entry = Side == Side.Client ? Info.Manifest.EntryClient : Info.Manifest.EntryServer;
+            Scheduler.Enqueue(new WorkItem
+            {
+                Pack = this, Scope = LoadScope, Fn = compiled.Chunks[entry], What = "main chunk " + Info.Id + "/" + entry,
+                Done = _ => Loaded(),
+                Failed = why => Fault("failed to load: " + why),
+            });
+            return true;
+        }
+
+        private bool NotStarted(PackState state, string reason)
+        {
+            Info.State = state;
+            Info.Reason = reason;
+            Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + (state == PackState.NotLoaded ? "not loaded: " : "refused: ") + reason);
+            return false;
+        }
+
+        private void Loaded()
+        {
+            if (LoadRefused != null)
+            {
+                Fault("failed to load: " + LoadRefused);
+                return;
+            }
+            Phase = Phase.Loaded;
+            Info.State = PackState.Running;
+            foreach (var def in Scheduler.Modules.All.Where(m => m.OnStart != null && m.Fits(Side, Session)))
+                RunHook(def.OnStart, def);
+            foreach (var addOn in AddOns)
+            {
+                var a = addOn;
+                a.Scope = NewScope("addon:" + a.Id);
+                Scheduler.Enqueue(new WorkItem
+                {
+                    Pack = this, Scope = a.Scope, Fn = a.Start, What = "addon:" + a.Id + " start",
+                    Failed = why =>
+                    {
+                        a.Failed = true;
+                        Host.Log(LogLevel.Warning, "[" + Info.Id + "] add-on " + a.Id + " failed to start: " + why);
+                        EndScope(a.Scope, "start failed", false);
+                    },
+                });
+            }
+        }
+
+        private void RunHook(Action<ScriptCtx> hook, ModuleDef def)
+        {
+            try { hook(new ScriptCtx { Pack = this }); }
+            catch (Exception e) { Host.Log(LogLevel.Error, "module " + def.Name + " of " + def.Owner + " failed: " + e); }
+        }
+
+        // ---- end
+
+        /// <summary>Removes everything a scope holds; for a started mode, after its on_stop when asked.</summary>
+        public void EndScope(Scope scope, string why, bool runOnStop)
+        {
+            if (scope.Ended || scope.Ending) return;
+            scope.Ending = true;
+            if (runOnStop && scope.Mode?.OnStop != null && scope.StartItem != null && scope.StartItem.Started && Script != null)
+                Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop");
+            scope.Ended = true;
+            scope.Timers.Clear();
+            scope.Handlers.Clear();
+            Queue.RemoveAll(w => w.Scope == scope);
+            Scheduler.Banners.DropScope(scope);
+            for (int i = scope.Ends.Count - 1; i >= 0; i--) scope.Run(scope.Ends[i]);
+            scope.Ends.Clear();
+            scope.Run(scope.HostScope.End);
+            scope.Coroutines.Clear();
+            Scopes.Remove(scope);
+        }
+
+        /// <summary>Ends every scope and drops the Script. Without Lua when the authority is gone or the pack faulted.</summary>
+        public void Stop(string why, bool runLua)
+        {
+            if (Stopping || Script == null) return;
+            Stopping = true;
+            var active = Scheduler.ActiveMode;
+            if (active != null && active.Pack == this)
+            {
+                Scheduler.ActiveMode = null;
+                EndScope(active.Scope, why, runLua);
+            }
+            if (runLua && Info.State == PackState.Running)
+            {
+                var handlers = Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == "world_unloading").OrderBy(h => h.Token).ToList();
+                foreach (var h in handlers)
+                {
+                    if (Info.State == PackState.Faulted || Script == null) break;
+                    Scheduler.RunNow(this, h.Scope, h.Fn, new DynValue[0], h.What);
+                }
+            }
+            foreach (var scope in Scopes.Where(s => s != LoadScope).ToList()) EndScope(scope, why, false);
+            if (LoadScope != null) EndScope(LoadScope, why, false);
+            foreach (var def in Scheduler.Modules.All.Where(m => m.OnStop != null && m.Fits(Side, Session)))
+                RunHook(def.OnStop, def);
+            Queue.Clear();
+            Handles.Clear();
+            Pool.Clear();
+            moduleTables.Clear();
+            Script.DetachDebugger();
+            Script = null;
+            Guard = null;
+            if (Info.State != PackState.Faulted) Info.State = PackState.Stopped;
+            Host.Log(LogLevel.Info, "[" + Info.Id + "] stopped: " + why);
+        }
+
+        /// <summary>Drops the pack until the world unloads.</summary>
+        public void Fault(string reason)
+        {
+            if (Info.State == PackState.Faulted) return;
+            Info.State = PackState.Faulted;
+            Info.Reason = reason;
+            Host.Log(LogLevel.Error, "[" + Info.Id + "] faulted: " + reason);
+            Host.Feed(Name + " stopped: " + reason);
+            bool hadMode = Scheduler.ActiveMode?.Pack == this;
+            Stop(reason, false);
+            if (hadMode) Host.ModeChanged("none");
+        }
+    }
+}

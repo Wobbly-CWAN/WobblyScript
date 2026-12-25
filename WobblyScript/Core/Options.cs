@@ -1,0 +1,17 @@
+using System;
+
+namespace WobblyScript.Core
+{
+    /// <summary>The settable behaviour of a <see cref="Scheduler"/>.</summary>
+    internal sealed class Options
+    {
+        /// <summary>False turns packs off where only the whole-game heap meter is available.</summary>
+        public bool HeapMeterAllowed = true;
+        /// <summary>The allocation meter; null is <see cref="AllocMeter.Now"/>.</summary>
+        public Func<long> Meter = null;
+        /// <summary>The kind of <see cref="Meter"/> when it is forced.</summary>
+        public MeterKind? MeterKind = null;
+        /// <summary>The managed heap's size, for the retained-memory check.</summary>
+        public Func<long> HeapSize = () => GC.GetTotalMemory(false);
+    }
+}

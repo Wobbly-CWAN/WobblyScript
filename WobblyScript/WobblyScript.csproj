@@ -1,0 +1,31 @@
+<Project Sdk="WobblyCWAN.Sdk/0.2.0">
+  <!-- Built with WobblyCWAN.Sdk for Steam (net472) and PC Game Pass (net6.0); see its README for the settings.
+       No game references: the game side only uses UnityEngine and the toolkit, both of which the SDK brings. -->
+  <PropertyGroup>
+    <!-- The DLL file name must equal the assembly name (BepInEx Chainloader constraint). -->
+    <AssemblyName>WobblyScript</AssemblyName>
+    <RootNamespace>WobblyScript</RootNamespace>
+    <Product>WobblyScript</Product>
+    <Version>0.1.0</Version>
+    <BepInExPluginGuid>cwan.wobblyscript</BepInExPluginGuid>
+    <BepInExPluginName>WobblyScript</BepInExPluginName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <ToolkitVersion>0.5.0</ToolkitVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="true" />
+    <InternalsVisibleTo Include="WobblyScriptSelfTest" />
+  </ItemGroup>
+
+  <!-- CwanPack and Deploy carry only the mod's own DLL, PDB and XML; MoonSharp ships next to them. -->
+  <Target Name="WsAddMoonSharp" AfterTargets="_WobblyOutputFiles">
+    <ItemGroup>
+      <_WobblyOutputFile Include="$(TargetDir)MoonSharp.Interpreter.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

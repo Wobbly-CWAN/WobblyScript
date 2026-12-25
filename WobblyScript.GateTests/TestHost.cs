@@ -21,10 +21,10 @@ namespace WobblyScript.GateTests
         public readonly List<string> ModeKeys = new List<string>();
         public readonly List<TestScope> Scopes = new List<TestScope>();
 
-        public TestHost() => AddPlayer(1, "Alice", true);
+        public TestHost() => AddPlayer(1, "Alice", true, primary: true);
 
-        public void AddPlayer(uint id, string name, bool local) =>
-            PlayerList.Add(new PlayerInfo { Id = id, Name = name, IsLocal = local, HasPosition = true, X = id, Y = 2, Z = 3 });
+        public void AddPlayer(uint id, string name, bool local, bool primary = false) =>
+            PlayerList.Add(new PlayerInfo { Id = id, Name = name, IsLocal = local, IsPrimary = primary, HasPosition = true, X = id, Y = 2, Z = 3 });
 
         public void RemovePlayer(uint id) => PlayerList.RemoveAll(p => p.Id == id);
 

@@ -13,6 +13,8 @@ namespace WobblyScript.Core
         public uint Id;
         public string Name;
         public bool IsLocal;
+        /// <summary>The first local player on their PC (the toolkit's <c>ModPlayer.IsPrimary</c>).</summary>
+        public bool IsPrimary;
         public bool HasPosition;
         public float X, Y, Z;
     }

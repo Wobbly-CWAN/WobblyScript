@@ -28,7 +28,7 @@ namespace WobblyScriptSelfTest
     log.info(""hello add-on"")
     local count = 0
     local first = players.all()[1]
-    log.info(""hello from "" .. (first and first.name or ""nobody""))
+    log.info(""hello from "" .. (first and first.name or ""nobody"") .. "" host="" .. tostring(first and first.is_host))
     local ok, why = notify.banner(nil, ""WobblyScript says hello"")
     log.info(ok and ""banner ok"" or (""banner "" .. tostring(why)))
     timer.every(2, function()

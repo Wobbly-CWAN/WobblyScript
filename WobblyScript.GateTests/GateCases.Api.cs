@@ -139,15 +139,23 @@ end, on_stop = function() log.info('mode stopped') end }
             {
                 var rig = new Rig();
                 rig.Case(
+                    "log.info('p1', players.all()[1].name, players.all()[1].is_host) " +
                     "local joined " +
                     "events.on('player_joined', function(p) joined=p log.info('joined', p.name, p:valid(), p.is_host, p.is_local) end) " +
-                    "events.on('player_left', function(p) log.info('left', p==joined, p:valid(), p.name) end)");
+                    "events.on('player_left', function(p) log.info('left', p==joined, p:valid(), p.name, " +
+                    "p.is_local, p.is_host, p:position(), notify.banner(p, 'bye')) end)");
+                // a pack that first meets the handle in the leave event
+                rig.Load("l",
+                    "addons.register{ id='l', start=function() " +
+                    "events.on('player_left', function(p) log.info('late', p.name) end) end }");
                 rig.Host.AddPlayer(2, "Bob", true);
                 rig.Run(3);
                 rig.Host.RemovePlayer(2);
                 rig.Run(3);
-                Check.Equal(1, rig.Host.LogCount("[case] joined Bob true true true"), "joined: " + string.Join(" | ", rig.Host.Logs));
-                Check.Equal(1, rig.Host.LogCount("[case] left true false nil"), "left: " + string.Join(" | ", rig.Host.Logs));
+                Check.Equal(1, rig.Host.LogCount("[case] joined Bob true false true"), "joined: " + string.Join(" | ", rig.Host.Logs));
+                Check.Equal(1, rig.Host.LogCount("[case] p1 Alice true"), "p1: " + string.Join(" | ", rig.Host.Logs));
+                Check.Equal(1, rig.Host.LogCount("[case] left true false Bob true false nil false player left"), "left: " + string.Join(" | ", rig.Host.Logs));
+                Check.Equal(1, rig.Host.LogCount("[l] late Bob"), "late: " + string.Join(" | ", rig.Host.Logs));
                 return "";
             });
 
@@ -356,10 +364,13 @@ end, on_stop = function() log.info('mode stopped') end }
                         HeapSize = Heap,
                         HeapSizeCollected = () => { collected++; return retained ? Heap() : start; },
                     });
-                    var pack = rig.Start(Rig.Dir("case", Rig.AddOn(
-                        "timer.every(0, function() for i=1,4 do local s=('x'):rep(4000000) end end)")));
+                    // retained keeps its strings, so the fake heap (the metered total) matches what is really held
+                    var pack = rig.Start(Rig.Dir("case", Rig.AddOn(retained
+                        ? "local keep = {} timer.every(0, function() for i=1,4 do keep[#keep+1] = ('x'):rep(4000000) end end)"
+                        : "timer.every(0, function() for i=1,4 do local s=('x'):rep(4000000) end end)")));
+                    int max = rig.S.MeterKind == MeterKind.Thread ? 400 : 200;
                     int frames = 0;
-                    while (frames < 400 && pack.Info.State != PackState.Faulted)
+                    while (frames < max && pack.Info.State != PackState.Faulted)
                     {
                         rig.Frame();
                         frames++;
@@ -368,11 +379,18 @@ end, on_stop = function() log.info('mode stopped') end }
                     {
                         Check.Equal(PackState.Faulted, pack.Info.State, "retained: " + rig.LastErrors());
                         Check.That(pack.Info.Reason.Contains("memory grew") && frames <= 40, frames + " frames: " + pack.Info.Reason);
+                        double seen = pack.TotalAlloc / (frames * 4 * 8_000_000.0);
+                        Record("e16_retained_frames", frames);
+                        Record("e16_retained_seen_pct", seen * 100);
+                        Check.That(seen >= 0.6, "the meter saw " + (seen * 100).ToString("F0") + "% of the kept memory");
                     }
                     else
                     {
                         Check.Equal(PackState.Running, pack.Info.State, "garbage: " + pack.Info.Reason);
-                        Check.That(collected >= 1 && collected <= frames * 0.016 + 1, "forced " + collected + " times in " + frames);
+                        Record("e16_garbage_mb_per_frame", pack.TotalAlloc / (double)frames / 1048576);
+                        Record("e16_garbage_forced", collected);
+                        Check.That(collected <= frames * 0.016 + 1, "forced " + collected + " times in " + frames);
+                        if (rig.S.MeterKind == MeterKind.Thread) Check.That(collected >= 1, "never forced a collection in " + frames);
                     }
                 }
                 return "";

@@ -10,6 +10,8 @@ namespace WobblyScript.GateTests
         /// </summary>
         internal static System.Action<string, double> TimeSink = null;
 
+        private static void Record(string key, double value) => TimeSink?.Invoke(key, value);
+
         private static void TimeLimit(string key, double ms, double max, bool applies, string what)
         {
             if (TimeSink != null) TimeSink(key, ms);

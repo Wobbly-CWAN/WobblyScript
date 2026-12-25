@@ -224,7 +224,7 @@ namespace WobblyScript.Core
         private static DynValue PlayersAll(CallCtx c)
         {
             var list = new Table(c.Exec.GetScript());
-            foreach (var p in Sorted(c)) list.Append(c.Pack.Handles.Get(p.Id, c.Pack.Host));
+            foreach (var p in Sorted(c)) list.Append(c.Pack.Handles.Get(p.Id, c.Pack.Host, p));
             return DynValue.NewTable(list);
         }
 
@@ -233,9 +233,9 @@ namespace WobblyScript.Core
             var key = c.ArgString(0);
             var all = Sorted(c);
             foreach (var p in all)
-                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, c.Pack.Host);
+                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, c.Pack.Host, p);
             foreach (var p in all)
-                if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, c.Pack.Host);
+                if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, c.Pack.Host, p);
             return DynValue.Nil;
         }
 
@@ -243,6 +243,8 @@ namespace WobblyScript.Core
         {
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
             var text = Texts.Cut(c.ArgString(1), Limits.BannerChars);
+            if (target.HasValue && c.Pack.Host.PlayerById(target.Value) == null)
+                return DynValue.NewTuple(DynValue.False, DynValue.NewString("player left"));
             var why = c.Pack.Scheduler.Banners.Banner(c.Scope, target, text);
             return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         }

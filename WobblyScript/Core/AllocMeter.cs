@@ -8,6 +8,8 @@ namespace WobblyScript.Core
     /// <summary>
     /// How much memory a resume allocates. The thread counter where the runtime has a working one; otherwise the whole
     /// process's managed heap, which is coarser.
+    /// Heap: net growth of the managed heap over the window; garbage the GC frees inside it isn't counted, memory a
+    /// script keeps is.
     /// </summary>
     internal static class AllocMeter
     {

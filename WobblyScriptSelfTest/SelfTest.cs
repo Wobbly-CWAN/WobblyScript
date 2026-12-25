@@ -318,6 +318,9 @@ namespace WobblyScriptSelfTest
             Check("W1 hello's add-on started", Logged("[" + TestPacks.Hello + "] hello add-on"));
             Check("W1 hello's banner is accepted", Logged("[" + TestPacks.Hello + "] banner ok"),
                 string.Join(" | ", Lines().Where(l => l.Contains("banner"))));
+            var hello = Lines().FirstOrDefault(l => l.Contains("[" + TestPacks.Hello + "] hello from "));
+            Check("W1 hello sees player 1 as the host", hello != null && hello.TrimEnd().EndsWith(" host=true", StringComparison.Ordinal) &&
+                !hello.Contains("hello from nobody "), hello ?? "no hello line");
             Check("W1 the big pack loaded", Logged("[" + TestPacks.Big + "] big loaded"), State(TestPacks.Big));
             var needs = Ws.Registry.Get(TestPacks.Needs);
             Check("W1 ws-test-needs is not loaded", needs != null && needs.State == PackState.NotLoaded &&
@@ -346,10 +349,17 @@ namespace WobblyScriptSelfTest
             Check("W3 a second local player joins", joined.Ok);
             yield return Until(() => Lines().Any(l => l.Contains("[" + TestPacks.Hello + "] joined ") && l.Contains("host=false local=true")), 5f, o);
             Check("W3 hello hears the join", o.Ok, string.Join(" | ", Lines().Where(l => l.Contains(" joined "))));
+            var join = Lines().FirstOrDefault(l => l.Contains("[" + TestPacks.Hello + "] joined ") && l.Contains("host=false local=true"));
+            string name = null;
+            if (join != null)
+            {
+                int from = join.IndexOf("] joined ", StringComparison.Ordinal) + "] joined ".Length;
+                name = join.Substring(from, join.LastIndexOf(" host=", StringComparison.Ordinal) - from);
+            }
             var dropped = new Outcome();
             yield return DropLocalPlayer(dropped);
             Check("W3 the second player leaves", dropped.Ok);
-            yield return Until(() => Lines().Any(l => l.Contains("[" + TestPacks.Hello + "] left ") && l.Contains("valid=false")), 5f, o);
+            yield return Until(() => Lines().Any(l => name != null && l.Contains("[" + TestPacks.Hello + "] left " + name + " valid=false")), 5f, o);
             Check("W3 hello hears the leave", o.Ok, string.Join(" | ", Lines().Where(l => l.Contains(" left "))));
         }
 

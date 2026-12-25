@@ -5,11 +5,13 @@ using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What a player handle holds: only the id, resolved on every call.</summary>
+    /// <summary>What a player handle holds: the id, resolved on every call, and the last info seen.</summary>
     internal sealed class PlayerRef
     {
         public readonly uint Id;
         public readonly IHost Host;
+        /// <summary>The player as last seen, so their identity stays readable after they leave.</summary>
+        public PlayerInfo? Last;
         public PlayerRef(uint id, IHost host) { Id = id; Host = host; }
     }
 
@@ -20,17 +22,28 @@ namespace WobblyScript.Core
 
         public int Count => handles.Count;
 
-        public DynValue Get(uint id, IHost host)
+        public DynValue Get(uint id, IHost host, PlayerInfo? seen = null)
         {
             if (!handles.TryGetValue(id, out var v))
                 handles[id] = v = UserData.Create(new PlayerRef(id, host), PlayerDescriptor.Instance);
+            if (seen.HasValue) ((PlayerRef)v.UserData.Object).Last = seen;
             return v;
         }
 
         public void Clear() => handles.Clear();
     }
 
-    /// <summary>What Lua sees of a player: six read-only members.</summary>
+    /// <summary>
+    /// What Lua sees of a player, all read-only:
+    /// <list type="bullet">
+    /// <item><c>id</c>: the NetworkId as a string.</item>
+    /// <item><c>name</c>.</item>
+    /// <item><c>is_local</c>: plays on this PC. On the host, that means the host's PC, split-screen guests included.</item>
+    /// <item><c>is_host</c>: the host's player 1 only, the one who sets host rules (D106); split-screen guests are false.</item>
+    /// <item><c>valid()</c>, <c>position()</c>.</item>
+    /// </list>
+    /// After the player leaves, id, name, is_local and is_host stay readable as last seen; position() is nil and valid() false.
+    /// </summary>
     internal sealed class PlayerDescriptor : IUserDataDescriptor
     {
         public static readonly PlayerDescriptor Instance = new PlayerDescriptor();
@@ -45,9 +58,9 @@ namespace WobblyScript.Core
             switch (name)
             {
                 case "id": return DynValue.NewString(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                case "name": return Of(p, i => DynValue.NewString(i.Name ?? ""));
-                case "is_local": return Of(p, i => DynValue.NewBoolean(i.IsLocal));
-                case "is_host": return Of(p, i => DynValue.NewBoolean(i.IsLocal && p.Host.IsAuthority));
+                case "name": return Fact(p, i => DynValue.NewString(i.Name ?? ""));
+                case "is_local": return Fact(p, i => DynValue.NewBoolean(i.IsLocal));
+                case "is_host": return Fact(p, i => DynValue.NewBoolean(i.IsPrimary && p.Host.IsAuthority));
                 case "valid":
                     return DynValue.NewCallback((c, a) => DynValue.NewBoolean(Read(p) != null), "player.valid");
                 case "position":
@@ -60,7 +73,12 @@ namespace WobblyScript.Core
 
         private static PlayerInfo? Read(PlayerRef p)
         {
-            try { return p.Host.PlayerById(p.Id); }
+            try
+            {
+                var info = p.Host.PlayerById(p.Id);
+                if (info.HasValue) p.Last = info;
+                return info;
+            }
             catch (Exception e)
             {
                 p.Host.Log(LogLevel.Warning, "reading player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
@@ -71,6 +89,13 @@ namespace WobblyScript.Core
         private static DynValue Of(PlayerRef p, Func<PlayerInfo, DynValue> read)
         {
             var info = Read(p);
+            return info.HasValue ? read(info.Value) : DynValue.Nil;
+        }
+
+        // Identity: the live value, else the last one seen.
+        private static DynValue Fact(PlayerRef p, Func<PlayerInfo, DynValue> read)
+        {
+            var info = Read(p) ?? p.Last;
             return info.HasValue ? read(info.Value) : DynValue.Nil;
         }
 

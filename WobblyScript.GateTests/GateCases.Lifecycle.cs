@@ -211,7 +211,7 @@ end }
                         "addons.register{ id='u', start=function() " +
                         "ticks=0 timer.every(0, function() ticks=ticks+1 end) " +
                         "events.on('player_joined', function(p) log.info('u saw', p.name) end) " +
-                        "events.on('player_left', function(p) if p.name == nil then while true do end end end) " +
+                        "events.on('player_left', function(p) if not p:valid() then while true do end end end) " +
                         "use('test.spawn',1).spawn() log.info('u started', 1) end }");
                     Check.Equal("none", rig.S.ActiveMode?.Key ?? "none", "mode at start");
                     rig.Load("g",

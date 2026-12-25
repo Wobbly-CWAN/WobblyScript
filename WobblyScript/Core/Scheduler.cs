@@ -191,7 +191,7 @@ namespace WobblyScript.Core
             }
         }
 
-        public void RaisePlayer(string name, uint id)
+        public void RaisePlayer(string name, uint id, PlayerInfo info)
         {
             foreach (var pack in Packs)
             {
@@ -200,7 +200,7 @@ namespace WobblyScript.Core
                     Enqueue(new WorkItem
                     {
                         Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token,
-                        Args = new[] { pack.Handles.Get(id, Host) },
+                        Args = new[] { pack.Handles.Get(id, Host, info) },
                     });
             }
         }

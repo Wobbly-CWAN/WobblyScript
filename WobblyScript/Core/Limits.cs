@@ -1,5 +1,12 @@
 namespace WobblyScript.Core
 {
+    internal static class Texts
+    {
+        /// <summary>At most <paramref name="max"/> characters, the last one "…" when it was cut.</summary>
+        public static string Cut(string s, int max) =>
+            s == null || s.Length <= max ? s : s.Substring(0, max - 1) + "\u2026";
+    }
+
     /// <summary>Every fixed limit of the runtime, in one place.</summary>
     internal static class Limits
     {
@@ -41,6 +48,12 @@ namespace WobblyScript.Core
         public const int ErrorSummarySeconds = 10;
         public const int HeapCheckSeconds = 5;
         public const long HeapGrowthBytes = 536_870_912;
+        public const long HeapCheckAllocBytes = 268_435_456;
+        public const int HeapForcedGapSeconds = 1;
+        /// <summary>A pack's reason on the Mods page, the feed and the log.</summary>
+        public const int ReasonChars = 300;
+        public const int TraceNameChars = 100;
+        public const int BannerChars = 200;
         public const int BannerGapSeconds = 4;
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;

@@ -54,6 +54,9 @@ namespace WobblyScript.Core
         private int first;
         private long heapBase = -1;
         private double lastHeapCheck;
+        private long allocAtCheck;
+        private double lastForced = double.NegativeInfinity;
+        private bool forcedLogged;
 
         public Scheduler(IHost host, Clock clock, Options options)
         {
@@ -103,6 +106,7 @@ namespace WobblyScript.Core
             {
                 heapBase = Options.HeapSize();
                 lastHeapCheck = Host.RealTime;
+                allocAtCheck = LiveAlloc();
             }
             return pack;
         }
@@ -113,6 +117,8 @@ namespace WobblyScript.Core
             foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
             pendingMode = null;
             heapBase = -1;
+            lastForced = double.NegativeInfinity;
+            forcedLogged = false;
             Once.Clear();
         }
 
@@ -269,7 +275,7 @@ namespace WobblyScript.Core
             try
             {
                 co = Take(pack, fn);
-                co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
+                co.Coroutine.AutoYieldCounter = 0;     // no pause: the guard's whole call budget, or 50 ms
                 pack.CurrentScope = scope;
                 guard.Arm(Limits.CallInstructions, Limits.ResumeMs, StackCap, Limits.ResumeAllocBytes);
                 co.Coroutine.Resume(args);
@@ -320,7 +326,7 @@ namespace WobblyScript.Core
             }
             else
             {
-                message = error.DecoratedMessage ?? error.Message;
+                message = Texts.Cut(error.DecoratedMessage ?? error.Message, Limits.LogLineChars);   // script text
                 Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + Traceback(error));
                 limit = pack.Faults.Error(now);
             }
@@ -333,7 +339,7 @@ namespace WobblyScript.Core
         private static string Traceback(InterpreterException e)
         {
             if (e.CallStack == null) return "";
-            return string.Concat(e.CallStack.Take(12).Select(f => "\n    at " + (f.Name ?? "?")));
+            return string.Concat(e.CallStack.Take(12).Select(f => "\n    at " + Texts.Cut(f.Name ?? "?", Limits.TraceNameChars)));
         }
 
         // ---- game modes
@@ -430,12 +436,27 @@ namespace WobblyScript.Core
 
         // ---- retained memory
 
+        private long LiveAlloc() => Packs.Where(p => p.Live).Sum(p => p.TotalAlloc);
+
+        // Every 5 s, or sooner when the packs allocated a lot: retained memory can grow by gigabytes in 5 s.
         private void CheckHeap()
         {
-            if (heapBase < 0 || Host.RealTime - lastHeapCheck < Limits.HeapCheckSeconds) return;
+            if (heapBase < 0) return;
+            long alloc = LiveAlloc();
+            if (Host.RealTime - lastHeapCheck < Limits.HeapCheckSeconds && alloc - allocAtCheck < Limits.HeapCheckAllocBytes) return;
             lastHeapCheck = Host.RealTime;
-            long size = Options.HeapSize();
+            allocAtCheck = alloc;
+            if (Options.HeapSize() - heapBase <= Limits.HeapGrowthBytes) return;
+            // It may be garbage: only what survives a collection counts, and one is forced at most once a second.
+            if (Host.RealTime - lastForced < Limits.HeapForcedGapSeconds) return;
+            lastForced = Host.RealTime;
+            long size = Options.HeapSizeCollected();
             long grown = size - heapBase;
+            if (!forcedLogged)
+            {
+                forcedLogged = true;
+                Host.Log(LogLevel.Info, "memory check: " + grown / 1048576 + " MB more than at the start after a collection");
+            }
             if (grown <= Limits.HeapGrowthBytes) return;
             var worst = Packs.Where(p => p.Live).OrderByDescending(p => p.TotalAlloc).FirstOrDefault();
             worst?.Fault("the game's memory grew by " + grown / 1048576 + " MB while it ran (best guess: it allocated most)");

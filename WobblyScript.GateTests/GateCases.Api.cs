@@ -186,7 +186,7 @@ end, on_stop = function() log.info('mode stopped') end }
             Add(list, "E8", () =>
             {
                 long heap = 100L << 20;
-                var rig = new Rig(options: new Options { HeapSize = () => heap });
+                var rig = new Rig(options: new Options { HeapSize = () => heap, HeapSizeCollected = () => heap });
                 var small = rig.Load("small", Rig.AddOn("timer.every(0, function() local t={} for i=1,10 do t[i]=i end end)"));
                 var large = rig.Load("large", Rig.AddOn("timer.every(0, function() local t={} for i=1,3000 do t[i]=i end end)"));
                 rig.Run(400);
@@ -339,6 +339,57 @@ end, on_stop = function() log.info('mode stopped') end }
                     }
                     if (!allowed) Check.Equal(0, rig.Host.LogCount("] main") + rig.Host.LogCount("] ran"), "code ran");
                 }
+                return "";
+            });
+
+            // Retained memory is checked by allocation, and blamed only when it survives a collection.
+            Add(list, "E16", () =>
+            {
+                foreach (bool retained in new[] { true, false })
+                {
+                    const long start = 100L << 20;
+                    int collected = 0;
+                    Rig rig = null;
+                    long Heap() => start + rig.S.Packs.Where(p => p.Live).Sum(p => p.TotalAlloc);
+                    rig = new Rig(options: new Options
+                    {
+                        HeapSize = Heap,
+                        HeapSizeCollected = () => { collected++; return retained ? Heap() : start; },
+                    });
+                    var pack = rig.Start(Rig.Dir("case", Rig.AddOn(
+                        "timer.every(0, function() for i=1,4 do local s=('x'):rep(4000000) end end)")));
+                    int frames = 0;
+                    while (frames < 400 && pack.Info.State != PackState.Faulted)
+                    {
+                        rig.Frame();
+                        frames++;
+                    }
+                    if (retained)
+                    {
+                        Check.Equal(PackState.Faulted, pack.Info.State, "retained: " + rig.LastErrors());
+                        Check.That(pack.Info.Reason.Contains("memory grew") && frames <= 40, frames + " frames: " + pack.Info.Reason);
+                    }
+                    else
+                    {
+                        Check.Equal(PackState.Running, pack.Info.State, "garbage: " + pack.Info.Reason);
+                        Check.That(collected >= 1 && collected <= frames * 0.016 + 1, "forced " + collected + " times in " + frames);
+                    }
+                }
+                return "";
+            });
+
+            Add(list, "E17", () =>
+            {
+                const string boom = "error(('y'):rep(4000000))";
+                var rig = new Rig();
+                var pack = rig.Case("for i=1,3 do timer.after(0, function() " + boom + " end) end");
+                Check.Equal(PackState.Running, pack.Info.State, "after 3 errors");
+                for (int i = 0; i < 2 && pack.Script != null; i++) rig.Eval(pack, boom);
+                Check.Equal(PackState.Faulted, pack.Info.State, "state: " + rig.LastErrors().Length);
+                Check.That(rig.Host.Logged("yyyy"), "the message isn't logged");
+                Check.That(rig.Host.Logs.All(l => l.Length <= 1000), "a log line of " + rig.Host.Logs.Max(l => l.Length));
+                Check.That(rig.Host.Feeds.Count == 1 && rig.Host.Feeds[0].Length <= 400, "feed " + rig.Host.Feeds.Max(l => l.Length));
+                Check.That(pack.Info.Reason.Length <= 300, "reason of " + pack.Info.Reason.Length);
                 return "";
             });
         }

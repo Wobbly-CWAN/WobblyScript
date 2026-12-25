@@ -185,6 +185,7 @@ namespace WobblyScript.Core
 
         private bool NotStarted(PackState state, string reason)
         {
+            reason = Texts.Cut(reason, Limits.ReasonChars);
             Info.State = state;
             Info.Reason = reason;
             Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + (state == PackState.NotLoaded ? "not loaded: " : "refused: ") + reason);
@@ -212,7 +213,7 @@ namespace WobblyScript.Core
                     Failed = why =>
                     {
                         a.Failed = true;
-                        Host.Log(LogLevel.Warning, "[" + Info.Id + "] add-on " + a.Id + " failed to start: " + why);
+                        Host.Log(LogLevel.Warning, "[" + Info.Id + "] add-on " + a.Id + " failed to start: " + Texts.Cut(why, Limits.ReasonChars));
                         EndScope(a.Scope, "start failed", false);
                     },
                 });
@@ -285,6 +286,7 @@ namespace WobblyScript.Core
         public void Fault(string reason)
         {
             if (Info.State == PackState.Faulted) return;
+            reason = Texts.Cut(reason, Limits.ReasonChars);
             Info.State = PackState.Faulted;
             Info.Reason = reason;
             Host.Log(LogLevel.Error, "[" + Info.Id + "] faulted: " + reason);

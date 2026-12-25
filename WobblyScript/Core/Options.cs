@@ -13,5 +13,7 @@ namespace WobblyScript.Core
         public MeterKind? MeterKind = null;
         /// <summary>The managed heap's size, for the retained-memory check.</summary>
         public Func<long> HeapSize = () => GC.GetTotalMemory(false);
+        /// <summary>The same after a forced collection, to confirm growth before a pack is blamed for it.</summary>
+        public Func<long> HeapSizeCollected = () => GC.GetTotalMemory(true);
     }
 }

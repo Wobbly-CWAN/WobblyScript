@@ -242,7 +242,7 @@ namespace WobblyScript.Core
         private static DynValue Banner(CallCtx c)
         {
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
-            var text = c.ArgString(1);
+            var text = Texts.Cut(c.ArgString(1), Limits.BannerChars);
             var why = c.Pack.Scheduler.Banners.Banner(c.Scope, target, text);
             return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         }

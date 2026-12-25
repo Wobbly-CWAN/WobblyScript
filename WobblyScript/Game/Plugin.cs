@@ -13,6 +13,7 @@ namespace WobblyScript
     /// </summary>
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
     [BepInDependency(ModdingToolkitPlugin.PluginGuid, MyPluginInfo.TOOLKIT_MIN)]
+    [ModNetwork(NetworkSide.Host)]
     public sealed class WobblyScriptPlugin : ToolkitMod
     {
         private const int PlayerPollFrames = 15;
@@ -137,7 +138,11 @@ namespace WobblyScript
 
         private void OnSessionChanged()
         {
-            if (!Net.IsAuthority) ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("not the host any more", false));
+            // Also a world hosted mid-session: the game's Host button stays vanilla (D133). StartedThisWorld stays true,
+            // so nothing restarts until the next world load.
+            if (Net.IsAuthority && Host.Session == SessionKind.Offline) return;
+            var why = !Net.IsAuthority ? "not the host any more" : "the session went online; packs run offline in this version";
+            ModSafe.Run(this, "stop packs", () => Scheduler.StopAll(why, false));
         }
 
         internal void SetModeSetting(string key)

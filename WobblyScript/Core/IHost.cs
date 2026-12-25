@@ -27,7 +27,7 @@ namespace WobblyScript.Core
         SessionKind Session { get; }
         IReadOnlyList<PlayerInfo> Players();
         PlayerInfo? PlayerById(uint id);
-        /// <param name="target">null is everyone.</param>
+        /// <summary>A banner to one player, or to everyone when the target is null.</summary>
         /// <returns>The ModSendResult name.</returns>
         string Banner(uint? target, string text);
         void Feed(string text);

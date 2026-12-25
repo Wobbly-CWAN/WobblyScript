@@ -14,6 +14,7 @@ namespace WobblyScript.Core
         /// <summary>Hex SHA-256 of the bytes read.</summary>
         public string Sha256;
         public string Source;
+        public int Bytes;
         public PackOrigin Origin;
     }
 }

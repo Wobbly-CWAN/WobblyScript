@@ -22,7 +22,7 @@ namespace WobblyScript.Core
         public string EntryServer = "server/main.lua";
         public string EntryClient = "client/main.lua";
 
-        /// <param name="folder">The pack folder's name, which the id must equal.</param>
+        /// <summary>Parses and checks a manifest; <c>folder</c> is the pack folder's name, which the id must equal.</summary>
         public static PackManifest Parse(string json, string folder, out string error)
         {
             var m = new PackManifest();

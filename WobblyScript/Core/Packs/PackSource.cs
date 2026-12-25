@@ -92,6 +92,7 @@ namespace WobblyScript.Core
                         Path = path,
                         Side = path.StartsWith("shared/", StringComparison.Ordinal) ? Side.Shared : side,
                         Sha256 = Hash(bytes),
+                        Bytes = bytes.Length,
                         Source = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'),
                         Origin = PackOrigin.Local,
                     });

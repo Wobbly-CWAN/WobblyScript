@@ -35,6 +35,11 @@ namespace WobblyScript.Core
         public const int MaxConcatItems = 1_000_000;
         public const int MaxPatternSubject = 65_536;
         public const int MaxPattern = 512;
+        /// <summary>KopiLua's matcher can't be stopped mid-call: #subject x (#pattern + 400) bounds its steps (about 15 ns each).</summary>
+        public const long MaxPatternWork = 8_000_000;
+        public const int PatternWorkPerChar = 400;
+        /// <summary>%b scans to the end of the subject from every start: quadratic.</summary>
+        public const int MaxBalanceSubject = 4_096;
         public const int MaxCoroutines = 16;
         public const int MaxTimers = 64;
         public const int MaxHandlers = 64;

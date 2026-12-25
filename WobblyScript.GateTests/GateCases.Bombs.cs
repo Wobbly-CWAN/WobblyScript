@@ -100,7 +100,7 @@ namespace WobblyScript.GateTests
                 })
                 {
                     var rig = new Rig();
-                    var pack = rig.Case("S=('a'):rep(65536)");
+                    var pack = rig.Case("S=('a'):rep(19000)");
                     var watch = Stopwatch.StartNew();
                     rig.Eval(pack, "local s=S " + call);
                     long ms = watch.ElapsedMilliseconds;
@@ -154,6 +154,79 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = rig.Case("local s = string.format('%q', ('\\0'):rep(400000)) log.info(#s > 400000)");
                 Check.That(rig.Host.Logged("[case] true"), "400 KB: " + rig.LastErrors());
+                return "";
+            });
+            Add(list, "C25", () =>
+            {
+                Refused("string.find(('a'):rep(4097), '%bab')", "for a %b pattern");
+                var rig = new Rig(realClock: true);
+                var pack = rig.Case("S=('a'):rep(4096)");
+                var watch = Stopwatch.StartNew();
+                var r = rig.Eval(pack, "return S:find('%bab')");
+                long ms = watch.ElapsedMilliseconds;
+                Check.That(!rig.Host.Logged("subject too long"), "refused at 4096: " + rig.LastErrors());
+                Check.That(r != null || rig.Host.Logged("aborted: memory"), "4096: " + rig.LastErrors());
+                Check.That(OnMono || ms < 150, "%b on 4096 took " + ms + " ms");
+                return ms + " ms " + (r != null ? "finished" : "memory");
+            });
+            Add(list, "C26", () =>
+            {
+                var details = new List<string>();
+                foreach (var (subject, call) in new[]
+                {
+                    ("('a'):rep(65536)", "string.match(S, ('a'):rep(511)..'b')"),
+                    ("(('a'):rep(150)..'c'):rep(430)", "string.find(S, 'a*b')"),
+                    ("('a'):rep(65536)", "string.gsub(S, 'a*b', '')"),
+                    ("('a'):rep(65536)", "string.gmatch(S, 'a*b')"),
+                })
+                {
+                    var rig = new Rig();
+                    var pack = rig.Case("S=" + subject);
+                    var watch = Stopwatch.StartNew();
+                    rig.Eval(pack, call);
+                    long ms = watch.ElapsedMilliseconds;
+                    details.Add(ms + " ms");
+                    rig.Expect("subject too long for this pattern");
+                    Check.That(ms < 100, call + " took " + ms + " ms");
+                    rig.NextCallWorks(pack);
+                }
+                return string.Join(", ", details);
+            });
+            Add(list, "C27", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("");
+                var r = rig.Eval(pack,
+                    "local a = ('a'):rep(65536):find(('a'):rep(511)..'b', 1, true) " +
+                    "local b = ('a'):rep(65536):find('ab') " +
+                    "local n = select(2, ('word '):rep(3800):gsub('%s+', ' ')) " +
+                    "local words = {} for w in string.gmatch('a bb c', '%a+') do words[#words+1] = w end " +
+                    "return tostring(a) .. ' ' .. tostring(b) .. ' ' .. n .. ' ' .. table.concat(words, ',')");
+                Check.That(r != null, rig.LastErrors());
+                Check.Equal("nil nil 3800 a,bb,c", r.String, "patterns");
+                return "";
+            });
+            Add(list, "C28", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("");
+                var r = rig.Eval(pack, "return string.gmatch('ab', 'a')");
+                Check.That(r != null && r.Type == MoonSharp.Interpreter.DataType.ClrFunction, "no iterator: " + rig.LastErrors());
+                Check.That(pack.Charged.Contains(r.Callback), "the gmatch iterator doesn't charge");
+                return "";
+            });
+            Add(list, "C29", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("");
+                foreach (var call in new[] { "coroutine.create, pcall", "coroutine.wrap, tostring" })
+                {
+                    var r = rig.Eval(pack, "local ok, e = pcall(" + call + ") return tostring(ok) .. ' ' .. tostring(e)");
+                    Check.That(r != null, rig.LastErrors());
+                    Check.That(r.String.StartsWith("false ") && r.String.Contains("needs a Lua function"), call + ": " + r.String);
+                }
+                Check.Equal(PackState.Running, pack.Info.State, "state");
+                rig.NextCallWorks(pack);
                 return "";
             });
         }

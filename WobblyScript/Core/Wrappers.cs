@@ -29,7 +29,16 @@ namespace WobblyScript.Core
             Wrap(str, "char", "string.char", Char);
             Wrap(str, "find", "string.find", Find);
             Wrap(str, "match", "string.match", (o, c, a) => Pattern("string.match", o, a));
-            Wrap(str, "gmatch", "string.gmatch", (o, c, a) => Pattern("string.gmatch", o, a));
+            Wrap(str, "gmatch", "string.gmatch", (o, c, a) =>
+            {
+                var it = Pattern("string.gmatch", o, a);
+                if (it.Type != DataType.ClrFunction) return it;
+                var inner = it.Callback;
+                var charged = DynValue.NewCallback((c2, a2) => { pack.Charge(); return inner.Invoke(c2, a2.GetArray(), a2.IsMethodCall); }, inner.Name);
+                charged.Callback.AdditionalData = inner.AdditionalData;     // the original reads its state from the running callback
+                pack.Charged.Add(charged.Callback);
+                return charged;
+            });
             // By hand: gsub passes changed arguments on.
             var gsubOriginal = str.Get("gsub").Callback;
             str.Set("gsub", DynValue.NewCallback((ctx, a) => Gsub(gsubOriginal, ctx, a, pack), "string.gsub"));
@@ -43,6 +52,7 @@ namespace WobblyScript.Core
 
             Wrap(co, "create", "coroutine.create", (o, c, a) =>
             {
+                LuaFunctionOnly("coroutine.create", a);
                 CheckCoroutines(pack);
                 var r = o();
                 pack.CurrentScope?.AddCoroutine(r.Coroutine);
@@ -50,6 +60,7 @@ namespace WobblyScript.Core
             });
             Wrap(co, "wrap", "coroutine.wrap", (o, c, a) =>
             {
+                LuaFunctionOnly("coroutine.wrap", a);
                 CheckCoroutines(pack);
                 var r = o();
                 if (!(r.Callback.AdditionalData is DynValue handle)) throw new InvalidOperationException("coroutine.wrap has no coroutine");
@@ -165,6 +176,22 @@ namespace WobblyScript.Core
             return original();
         }
 
+        // MoonSharp can't resume a coroutine made from a CLR function: it throws a raw exception that drops the pack.
+        private static void LuaFunctionOnly(string name, CallbackArguments a)
+        {
+            if (a[0].Type == DataType.ClrFunction) throw new ScriptRuntimeException(name + ": needs a Lua function, not a builtin");
+        }
+
+        // KopiLua's matcher runs to the end inside one call, out of the guard's reach: bound its work before it starts.
+        private static void PatternWork(string name, string s, string p)
+        {
+            if (p.Contains("%b") && s.Length > Limits.MaxBalanceSubject)
+                throw new ScriptRuntimeException(name + ": subject too long for a %b pattern (at most " + Limits.MaxBalanceSubject + " characters)");
+            if ((long)s.Length * (p.Length + Limits.PatternWorkPerChar) > Limits.MaxPatternWork)
+                throw new ScriptRuntimeException(name + ": subject too long for this pattern (#subject * (#pattern + " +
+                    Limits.PatternWorkPerChar + ") is over " + Limits.MaxPatternWork + ")");
+        }
+
         private static void PatternSize(string name, string p)
         {
             if (p.Length > Limits.MaxPattern) throw TooLong(name, "pattern", Limits.MaxPattern);
@@ -175,11 +202,15 @@ namespace WobblyScript.Core
             if (s.Length > Limits.MaxPatternSubject) throw TooLong(name, "subject", Limits.MaxPatternSubject);
         }
 
+        private static readonly char[] Specials = "^$*+?.([%-".ToCharArray();     // KopiLua's SPECIALS
+
         private static DynValue Find(Func<DynValue> original, ScriptExecutionContext ctx, CallbackArguments a)
         {
             if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
             PatternSize("string.find", p);
-            if (!a[3].CastToBool()) SubjectSize("string.find", s);
+            if (a[3].CastToBool()) return original();
+            SubjectSize("string.find", s);
+            if (p.IndexOfAny(Specials) >= 0) PatternWork("string.find", s, p);     // no specials: a plain search
             return original();
         }
 
@@ -188,6 +219,7 @@ namespace WobblyScript.Core
             if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
             PatternSize(name, p);
             SubjectSize(name, s);
+            PatternWork(name, s, p);
             return original();
         }
 
@@ -205,6 +237,7 @@ namespace WobblyScript.Core
                     if (r[k] == '%') { if (char.IsDigit(r[k + 1])) escapes++; k++; }
                 if (s.Length + (s.Length + 1L) * (r.Length + 10 * escapes) > Limits.MaxString)
                     throw TooLong("string.gsub", "result", Limits.MaxString);
+                PatternWork("string.gsub", s, p);
                 return original.Invoke(ctx, array);
             }
             if (repl.Type == DataType.Table || repl.Type == DataType.Function || repl.Type == DataType.ClrFunction)
@@ -220,6 +253,7 @@ namespace WobblyScript.Core
                     if (total > Limits.MaxString) throw TooLong("string.gsub", "result", Limits.MaxString);
                     return v;
                 }, "string.gsub replacement");
+                PatternWork("string.gsub", s, p);
                 return original.Invoke(ctx, array);
             }
             if (repl.Type == DataType.UserData)

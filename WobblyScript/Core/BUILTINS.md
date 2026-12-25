@@ -8,8 +8,8 @@ of work. The `..` operator runs in the VM and is covered by the allocation meter
 **Every CLR function a pack can reach charges the guard once per call.** CLR calling CLR (`pcall`, `__pairs`,
 `__tostring`, a sort comparator) runs no Lua instruction, so without the charge the guard would never look at the stack,
 budget, memory or deadline. `Sandbox.NewScript` wraps everything reachable from `_G`; module functions, the sort's
-comparator calls, gsub's replacement calls and the `coroutine.wrap` callbacks charge themselves. Not charged: the player
-handle's callbacks and the iterators that `gmatch`, `pairs` and `ipairs` return, which call nothing.
+comparator calls, gsub's replacement calls, the `gmatch` iterator and the `coroutine.wrap` callbacks charge themselves.
+Not charged: the player handle's callbacks and the iterators that `pairs` and `ipairs` return, which call nothing.
 
 ## Basic
 | Builtin | |
@@ -31,9 +31,12 @@ handle's callbacks and the iterators that `gmatch`, `pairs` and `ipairs` return,
 ## String
 | Builtin | |
 |---|---|
-| `rep`, `format`, `byte`, `unicode`, `char`, `find`, `match`, `gmatch`, `gsub` | cap |
+| `rep`, `format`, `byte`, `unicode`, `char` | cap |
+| `find`, `match`, `gmatch`, `gsub` | cap; work cap: #subject × (#pattern + 400) ≤ 8,000,000, and a `%b` subject ≤ 4,096; a plain find is exempt |
 | `len`, `lower`, `upper`, `reverse`, `sub`, `startsWith`, `endsWith`, `contains` | bounded |
 | `dump` | removed |
+
+The matcher can't be stopped mid-call, hence the work cap: long subjects need short patterns.
 
 ## Table
 | Builtin | |
@@ -53,7 +56,7 @@ All functions: constant.
 ## Coroutine
 | Builtin | |
 |---|---|
-| `create`, `wrap` | cap (16 live) |
+| `create`, `wrap` | cap (16 live); Lua functions only |
 | `resume` | only a live scope's own coroutines (and dead ones, which it refuses itself); resumed Lua runs under the guard |
 | `status`, `running`, `yield` | constant |
 

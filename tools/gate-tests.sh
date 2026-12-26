@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds the offline gate suite and runs every case in its own process, on .NET 6 and on the system Mono. On CoreCLR a
 # real stack overflow kills the process, so one process per case names the case that crashed.
-# Usage: tools/gate-tests.sh [output folder]
+# Set WINE to a wine binary to run them on Windows .NET 6 too, the Game Pass runtime: only there does an error crossing
+# nested calls pile up stack (B12, B25). A crash there can hang under Wine; the timeout counts it as one.
+# Usage: [WINE=/path/to/wine WINEPREFIX=/a/scratch/prefix] tools/gate-tests.sh [output folder]
 set -u
 cd "$(dirname "$0")/.." || exit 2
 out=${1:-WobblyScript.GateTests/bin/gates}
@@ -34,4 +36,13 @@ run_suite() {   # name, command...
 
 run_suite net6.0 dotnet "$bin/net6.0/WobblyScript.GateTests.dll"
 run_suite net48 mono "$bin/net48/WobblyScript.GateTests.exe"
+if [ -n "${WINE:-}" ]; then
+    # 6.0.7 is what BepInEx be.794 ships. The Wine build may lack the ICU that .NET wants.
+    dotnet publish WobblyScript.GateTests -c Release -f net6.0 -r win-x64 --self-contained true \
+        -p:RuntimeFrameworkVersion=6.0.7 -m:2 -o "$bin/win-x64" || exit 2
+    export WINEDEBUG=-all DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+    run_suite win-x64 "$WINE" "$bin/win-x64/WobblyScript.GateTests.exe"
+else
+    echo "win-x64: skipped (WINE isn't set)"
+fi
 exit $status

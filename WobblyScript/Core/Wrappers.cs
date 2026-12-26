@@ -34,7 +34,7 @@ namespace WobblyScript.Core
                 var it = Pattern("string.gmatch", o, a);
                 if (it.Type != DataType.ClrFunction) return it;
                 var inner = it.Callback;
-                var charged = DynValue.NewCallback((c2, a2) => { pack.Charge(); return inner.Invoke(c2, a2.GetArray(), a2.IsMethodCall); }, inner.Name);
+                var charged = DynValue.NewCallback((c2, a2) => pack.Enter(inner, c2, a2), inner.Name);
                 charged.Callback.AdditionalData = inner.AdditionalData;     // the original reads its state from the running callback
                 pack.Charged.Add(charged.Callback);
                 return charged;
@@ -87,9 +87,8 @@ namespace WobblyScript.Core
                 var inner = r.Callback;
                 var guarded = DynValue.NewCallback((c2, a2) =>
                 {
-                    pack.Charge();
                     CheckResumable(pack, handle.Coroutine);
-                    return inner.Invoke(c2, a2.GetArray(), a2.IsMethodCall);
+                    return pack.Enter(inner, c2, a2);
                 }, inner.Name);
                 guarded.Callback.AdditionalData = handle;     // the original reads it from the running callback
                 return guarded;

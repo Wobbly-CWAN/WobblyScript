@@ -7,4 +7,5 @@
 - `mode` works in hosted games as well as offline.
 - The manifest's `modes` lists a pack's game modes, so the host window can offer them.
 - A faulted pack stays off until the main menu, even if the world reloads.
+- An error deep in nested callbacks (a sort inside a sort) no longer crashes the Game Pass game. A script error that crosses very many nested calls can end as "aborted: stack".
 - `pcall` and `xpcall` work with builtins and module functions given to them directly.

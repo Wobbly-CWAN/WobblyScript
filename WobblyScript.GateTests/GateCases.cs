@@ -23,6 +23,7 @@ namespace WobblyScript.GateTests
             var list = new List<GateCase>();
             Sandbox(list);
             Loops(list);
+            Stack(list);
             Bombs(list);
             Compiling(list);
             Api(list);

@@ -81,7 +81,7 @@ namespace WobblyScript.Core
         /// <summary>Measures the stack left at the resume point and lowers the cap when it's short.</summary>
         public void Init()
         {
-            long left = StackInfo.Remaining();
+            long left = Options.StackLeft();
             if (left < 0 || left >= Limits.StackBytes + Limits.StackReserveBytes) return;
             StackCap = left - Limits.StackReserveBytes;
             if (StackCap < Limits.MinStackBytes)
@@ -91,6 +91,14 @@ namespace WobblyScript.Core
                 return;
             }
             Host.Log(LogLevel.Warning, "stack cap lowered to " + StackCap / 1024 + " KB (" + left / 1024 + " KB left)");
+        }
+
+        // Measured before every resume: a stop can come from deep in the game's or another mod's code. At or below 0 the call is
+        // aborted on its first instruction.
+        private long CapNow()
+        {
+            long left = Options.StackLeft();
+            return left < 0 ? StackCap : Math.Min(StackCap, left - Limits.StackReserveBytes);
         }
 
         public long NextToken() => ++token;
@@ -244,7 +252,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = w.Scope;
                 alloc = Meter();
                 began = Clock.Ticks();
-                guard.Arm(Limits.CallInstructions - w.Used, Limits.ResumeMs, StackCap, Limits.ResumeAllocBytes);
+                guard.Arm(Limits.CallInstructions - w.Used, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 result = w.Started ? w.Co.Coroutine.Resume() : w.Co.Coroutine.Resume(w.Args);
             }
             catch (ScriptAbort e) { abort = e; }
@@ -299,7 +307,7 @@ namespace WobblyScript.Core
                 co = Take(pack, fn);
                 co.Coroutine.AutoYieldCounter = 0;     // no pause: the guard's whole call budget, or 50 ms
                 pack.CurrentScope = scope;
-                guard.Arm(Limits.CallInstructions, Limits.ResumeMs, StackCap, Limits.ResumeAllocBytes);
+                guard.Arm(Limits.CallInstructions, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 co.Coroutine.Resume(args);
             }
             catch (ScriptAbort e) { abort = e; }

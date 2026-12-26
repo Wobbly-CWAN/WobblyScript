@@ -234,7 +234,7 @@ namespace WobblyScriptSelfTest
         // The crash-prone cases go last: a real stack overflow ends the game, and the RESULT line is then missing.
         private IEnumerator Gates()
         {
-            string[] risky = { "C15", "B12", "B14", "B15", "B17", "D1" };
+            string[] risky = { "B25", "B26", "C15", "B12", "B14", "B15", "B17", "D1" };
             var all = GateCases.All();
             var ordered = all.Where(c => !risky.Contains(c.Name)).Concat(risky.Select(n => all.Single(c => c.Name == n))).ToList();
             Info("gate cases: " + ordered.Count);

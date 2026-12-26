@@ -43,7 +43,7 @@ namespace WobblyScript.Core
                 if (v.Type == DataType.ClrFunction)
                 {
                     var cb = v.Callback;
-                    var charged = DynValue.NewCallback((ctx, a) => { pack.Charge(); return cb.Invoke(ctx, a.GetArray(), a.IsMethodCall); }, cb.Name);
+                    var charged = DynValue.NewCallback((ctx, a) => pack.Enter(cb, ctx, a), cb.Name);
                     pack.Charged.Add(charged.Callback);
                     t.Set(pair.Key, charged);
                 }

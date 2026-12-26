@@ -21,7 +21,10 @@ namespace WobblyScript.Core
         public const long CallInstructions = 2_000_000;
         public const int ResumeMs = 50;
         public const int StackBytes = 262_144;
-        public const int StackReserveBytes = 131_072;
+        /// <summary>What a script error may use on top of StackBytes while it crosses nested calls.</summary>
+        public const int UnwindBytes = 131_072;
+        /// <summary>Kept free under the cap: UnwindBytes, one level's rethrows, the pattern matcher and .NET itself.</summary>
+        public const int StackReserveBytes = 262_144;
         public const int MinStackBytes = 65_536;
         public const long ResumeAllocBytes = 67_108_864;
         public const int MeterProbeBytes = 8_388_608;

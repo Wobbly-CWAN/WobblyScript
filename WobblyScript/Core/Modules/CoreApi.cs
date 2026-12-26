@@ -83,17 +83,15 @@ namespace WobblyScript.Core
                     if (pack.LoadRefused == null) pack.LoadRefused = msg;
                     throw new ScriptRuntimeException(msg);
                 }
+                Exception error;
                 try
                 {
                     return f.Fn(new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
                 }
-                catch (InterpreterException) { throw; }
-                catch (ScriptAbort) { throw; }
-                catch (Exception e)
-                {
-                    pack.Scheduler.Once.Log(LogLevel.Error, "module " + name, name, "[" + pack.Info.Id + "] " + name + " failed: " + e);
-                    throw new ScriptRuntimeException(name + " failed (see log)");
-                }
+                catch (Exception e) { error = e; }      // no throw in here: see PackRuntime.Enter
+                if (error is ScriptAbort || error is InterpreterException) throw error;
+                pack.Scheduler.Once.Log(LogLevel.Error, "module " + name, name, "[" + pack.Info.Id + "] " + name + " failed: " + error);
+                throw new ScriptRuntimeException(name + " failed (see log)");
             }, name);
         }
 

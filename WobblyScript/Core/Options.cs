@@ -9,6 +9,8 @@ namespace WobblyScript.Core
         public bool HeapMeterAllowed = true;
         /// <summary>The allocation meter; null is <see cref="AllocMeter.Now"/>.</summary>
         public Func<long> Meter = null;
+        /// <summary>Bytes of stack left, or -1 when unknown.</summary>
+        public Func<long> StackLeft = StackInfo.Remaining;
         /// <summary>The kind of <see cref="Meter"/> when it is forced.</summary>
         public MeterKind? MeterKind = null;
         /// <summary>The managed heap's size, for the retained-memory check.</summary>

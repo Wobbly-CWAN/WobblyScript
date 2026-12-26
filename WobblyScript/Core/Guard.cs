@@ -90,7 +90,19 @@ namespace WobblyScript.Core
         public void SetDebugService(DebugService debugService) { }
         public void SetSourceCode(SourceCode sourceCode) { }
         public void SetByteCode(string[] byteCode) { }
-        public bool SignalRuntimeException(ScriptRuntimeException ex) => false;
+
+        /// <summary>
+        /// MoonSharp calls this at every level a script error crosses. PackRuntime.Enter keeps that cheap; levels without a
+        /// CLR function (the __iterator metamethod) still pile up on Windows .NET. Past the allowance the error becomes an
+        /// abort, which MoonSharp doesn't catch and rethrow there.
+        /// </summary>
+        public bool SignalRuntimeException(ScriptRuntimeException ex)
+        {
+            int y;
+            if (Armed && SpBase - (long)&y - Limits.UnwindBytes > MaxStack) throw Tripped ?? Trip("stack");
+            return false;
+        }
+
         public DebuggerAction GetAction(int ip, SourceRef sourceref) => new DebuggerAction { Action = DebuggerAction.ActionType.Run };
         public void SignalExecutionEnded() { }
         public void Update(WatchType watchType, IEnumerable<WatchItem> items, int stackFrameIndex) { }

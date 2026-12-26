@@ -32,6 +32,8 @@ namespace WobblyScript
         internal double MoonSharpInitMs { get; private set; }
         /// <summary>How long the last frame's <see cref="Core.Scheduler.Tick"/> took.</summary>
         internal double LastTickMs { get; private set; }
+        /// <summary>When the packs last started, in seconds since the game did.</summary>
+        internal float PacksStartedAt { get; private set; }
         /// <summary>One switch per pack id, off by default.</summary>
         internal readonly Dictionary<string, WorldSetting<bool>> PackSettings = new Dictionary<string, WorldSetting<bool>>(StringComparer.Ordinal);
         internal WorldSetting<string> ModeSetting { get; private set; }
@@ -199,6 +201,7 @@ namespace WobblyScript
 
         private void StartPacks()
         {
+            PacksStartedAt = Time.realtimeSinceStartup;
             Logger.LogInfo("packs started after IsLoaded (frame gap " + (Time.frameCount - loadedFrame) + ")");
             Rescan(newWorld: true);
             // A world load starts at mode "none"; only a hosted session's first world has a starting mode.

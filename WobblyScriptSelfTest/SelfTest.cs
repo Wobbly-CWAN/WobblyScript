@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using BepInEx;
 using ModdingToolkit;
 using ModdingToolkit.Testing;
@@ -55,6 +56,9 @@ namespace WobblyScriptSelfTest
             if (stage == 3 && GameInfo.Flavour == BuildFlavour.Steam) InstallSafeHost();
 #endif
             if (Ws == null) return;
+#if !NET6_0_OR_GREATER
+            if (stage == 3) RegisterGrantModule();
+#endif
             var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
             var refused = Ws.Scheduler.Modules.Register(def);
             if (refused != null) Check("test.cs registers", false, refused);
@@ -311,12 +315,19 @@ namespace WobblyScriptSelfTest
             var line = Lines().LastOrDefault(l => l.Contains("packs started after IsLoaded"));
             Check("W1 packs started after IsLoaded", line != null);
             if (line != null)
-                Num("start_frame_gap", new string(line.Substring(line.IndexOf("frame gap", StringComparison.Ordinal)).Where(char.IsDigit).ToArray()));
+            {
+                var digits = new string(line.Substring(line.IndexOf("frame gap", StringComparison.Ordinal)).Where(char.IsDigit).ToArray());
+                int gap = digits.Length > 0 ? int.Parse(digits, CultureInfo.InvariantCulture) : -1;
+                Num("start_frame_gap", gap);
+                Check("W1 packs start at most a frame after the world has loaded", gap >= 0 && gap <= 1, line);
+            }
+            // The game's own loading of the island, then ours: only ours has a limit.
+            Num("island_to_start_s", Ws.PacksStartedAt - islandAt);
             foreach (var id in new[] { TestPacks.Hello, TestPacks.Modes, TestPacks.Spin, TestPacks.Crash, TestPacks.Big })
             {
                 bool ran = runningAt.TryGetValue(id, out var at);
-                Check("W1 " + id + " is Running within 5 s of the island", ran && at - islandAt <= 5f,
-                    ran ? (at - islandAt).ToString("F1") + " s" : "never: " + State(id));
+                Check("W1 " + id + " is Running within 3 s of the packs' start", ran && at - Ws.PacksStartedAt <= 3f,
+                    ran ? (at - Ws.PacksStartedAt).ToString("F1") + " s" : "never: " + State(id));
             }
             Check("W1 hello and modes are still Running", Pack(TestPacks.Hello)?.Info.State == PackState.Running && Pack(TestPacks.Modes)?.Info.State == PackState.Running,
                 State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
@@ -426,6 +437,15 @@ namespace WobblyScriptSelfTest
             }
         }
 
+        // What the round mode counted itself, from its last "round started" line: starts, stops and player_joined seen.
+        private (int Rounds, int Stops, int Saw) LastRound()
+        {
+            var match = Lines().Select(l => Regex.Match(l, "\\[" + TestPacks.Modes + "\\] round started (\\d+) stops=(\\d+) saw=(\\d+)"))
+                .LastOrDefault(m => m.Success);
+            int Group(int i) => int.Parse(match.Groups[i].Value, CultureInfo.InvariantCulture);
+            return match == null ? (0, 0, 0) : (Group(1), Group(2), Group(3));
+        }
+
         // count switches to the round mode and back; command(i) says whether the i-th goes through the console.
         private IEnumerator CycleChecks(int count, Func<int, bool> byCommand)
         {
@@ -433,13 +453,14 @@ namespace WobblyScriptSelfTest
             var counts = Counts(addOn);
             Check("W6 hello's add-on scope is there", addOn != null, counts);
             int hello = CountLines("hello add-on");
-            int started = CountLines("round started"), stopped = CountLines("round stopped");
+            var first = LastRound();        // the mode is off here: each of these rounds has stopped
+            int done = 0, commands = 0;
             int ticks = Ticks();
             float t0 = Time.realtimeSinceStartup;
             var replies = new List<string>();
             var problems = new List<string>();
             cycleMs.Clear();
-            for (int i = 0; i < count && problems.Count < 5; i++)
+            for (int i = 0; i < count; i++)
             {
                 bool command = byCommand(i);
                 Action on = command
@@ -458,26 +479,34 @@ namespace WobblyScriptSelfTest
                     continue;
                 }
                 var scope = active.Scope;
-                if (CountLines("round started") != ++started) problems.Add(at + "'round started' logged " + CountLines("round started") + " times, not " + started);
+                if (scope.Timers.Count != 1 || scope.Handlers.Count != 1) problems.Add(at + "on_start didn't run once: " + scope);
 
                 yield return Switch("none", off);
                 if (Ws.Scheduler.ActiveMode != null) problems.Add(at + "the mode didn't stop");
-                if (CountLines("round stopped") != ++stopped) problems.Add(at + "'round stopped' logged " + CountLines("round stopped") + " times, not " + stopped);
                 if (!scope.Ended || scope.Timers.Count != 0 || scope.Handlers.Count != 0 || scope.Items != 0 || scope.Coroutines.Count != 0 || scope.QueuedBanners != 0)
                     problems.Add(at + "left behind: " + scope);
                 if (AddOnScope() != addOn || addOn.Ended || Counts(addOn) != counts) problems.Add(at + "add-on scope changed: " + Counts(addOn));
+                done++;
+                if (command) commands++;
             }
             float seconds = Time.realtimeSinceStartup - t0;
-            Check("W6 " + count + " mode cycles, each clean", problems.Count == 0, string.Join(" | ", problems));
+            Check("W6 " + count + " mode cycles, each clean", problems.Count == 0 && done == count,
+                done + " done, " + problems.Count + " problems: " + string.Join(" | ", problems.Take(5)));
+            int wanted = Enumerable.Range(0, count).Count(byCommand);
+            Check("W6 " + wanted + " of them by the mode command", commands == wanted, commands.ToString());
             Check("W6 hello's add-on scope is unchanged", AddOnScope() == addOn && Counts(addOn) == counts, counts + " -> " + Counts(AddOnScope()));
-            yield return Wait(2f);
+            yield return Wait(2f);      // the log limit's allowance is back too
             seconds = Time.realtimeSinceStartup - t0;
             Check("W6 hello kept ticking", Ticks() - ticks >= (int)(seconds / 2f), (Ticks() - ticks) + " ticks in " + seconds.ToString("F1") + " s");
             Check("W6 hello's add-on didn't start again", CountLines("hello add-on") == hello, CountLines("hello add-on") + " vs " + hello);
             Num("cycle_ms_avg", cycleMs.Count > 0 ? cycleMs.Average() : -1);
             Num("cycle_count", cycleMs.Count);
+            Num("cycle_command_count", commands);
             yield return Switch(RoundKey, () => Ws.ModeSetting.Value = RoundKey);
             Check("W6 ends with the round mode on", Ws.Scheduler.ActiveMode?.Key == RoundKey);
+            var last = LastRound();
+            Check("W6 every round started and stopped once", last.Rounds == first.Rounds + done + 1 && last.Stops == first.Rounds + done,
+                "started " + first.Rounds + " -> " + last.Rounds + ", stopped " + last.Stops + ", " + done + " cycles");
         }
 
         private IEnumerator CostChecks()

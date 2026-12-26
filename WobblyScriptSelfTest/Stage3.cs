@@ -12,6 +12,7 @@ using ModdingToolkit.Testing;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using WobblyScript;
 using WobblyScript.Core;
 
 namespace WobblyScriptSelfTest
@@ -39,6 +40,28 @@ namespace WobblyScriptSelfTest
         private bool hostNoted;
         private string notedPacks, notedMode;
 
+        // The permission the grant pack needs, and what the host is asked.
+        private const string GrantName = "wstest.use", GrantLabel = "Use the self-test's module";
+        private const string AllowRow = "Allow Grant test: " + GrantLabel;
+        private const string RefusedLine = TestPacks.Grant + " can't run in this game: needs your OK: " + GrantLabel;
+        private const string NotOk = "needs your OK: " + GrantLabel;
+        private ScriptModule grantModule;
+        private int grantCalls;
+        private bool grantNoted, notedGrant;
+
+        // Through the public API, as another mod does it.
+        private void RegisterGrantModule()
+        {
+            grantModule = ScriptModules.Register(this, "test.grant", 1, grant: GrantName, grantLabel: GrantLabel);
+            grantModule.Function("go", c =>
+            {
+                grantCalls++;
+                c.Return(ScriptValue.Of(1.0));
+            });
+        }
+
+        private static ConfigEntry<bool> Approved() => Ws.Approval(TestPacks.Grant, GrantName);
+
         private void InstallSafeHost()
         {
             try { SafeHost.Install(); installError = null; }
@@ -59,6 +82,10 @@ namespace WobblyScriptSelfTest
             yield return WaitForSaveList(300f);
             log = new LogCapture(true);
             yield return Guard("M6 packs on disk", Sync(PackChecks));
+            TestPacks.WriteGrant(ScriptsRoot);
+            notedGrant = Approved().Value;
+            grantNoted = true;
+            Approved().Value = false;
             var ready = new Outcome();
             yield return Guard("H0 prepare", PrepareHosting(ready));
             if (!ready.Ok) { Finish(); yield break; }
@@ -76,11 +103,13 @@ namespace WobblyScriptSelfTest
             if (tripped) yield break;
             yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
             if (tripped) yield break;
-            yield return Guard("H6 world page", WorldPageNote("These switches are for offline play", "world-page-hosted"));
+            yield return Guard("H6 world page", WorldPageNote("This game's packs were picked", "world-page-hosted", HostedPage));
             if (tripped) yield break;
             yield return Guard("H7 trip to Space", TravelToSpace(), 300f);
             if (tripped) yield break;
             yield return Guard("H8 leave", LeaveHosted());
+            if (tripped) yield break;
+            yield return Guard("H8b hosting with the permission", AllowedGame(), 900f);
             if (tripped) yield break;
             yield return Guard("H9 the game's own Host button", VanillaHost(), 600f);
             if (tripped) yield break;
@@ -93,6 +122,7 @@ namespace WobblyScriptSelfTest
         {
             yield return null;
             ready.Ok = false;
+            Check("H0 the module that needs a permission registers", grantModule != null && grantModule.Registered, grantModule?.Problem ?? "");
             var why = installError ?? SafeHost.Prepare();
             Check("H0 hosting is closed to others: direct IP, the probe socket on this PC only, no lobby call", why == null, why ?? "");
             if (why != null) yield break;
@@ -142,38 +172,38 @@ namespace WobblyScriptSelfTest
         }
 
         /// <summary>The window is open and picked: Start, the slot, the character, and the hosted world.</summary>
-        private IEnumerator HostFromWindow(int slot, Outcome hosted)
+        private IEnumerator HostFromWindow(string at, int slot, int sockets, Outcome hosted)
         {
             hosted.Ok = false;
             var o = new Outcome();
             var why = SafeHost.Problem();
             Check("SAFE still closed to others before Start", why == null, why ?? "");
             if (why != null || tripped) yield break;
-            Check("H3 no custom session before Start", !ModHostSetup.IsCustomSession);
+            Check(at + " no custom session before Start", !ModHostSetup.IsCustomSession);
             KitProbe.Press(null, "Start");
             var picker = UnitySingleton<UISaveSystemCanvas>.Instance;
             var load = picker ? picker.saveSystemLoad : null;
             yield return Until(() => load && load.IsShowing() && load.buttons.Count > 0 && load.loadingCount <= 0, 20f, o);
-            Check("H3 Start opens the save slot picker", o.Ok);
+            Check(at + " Start opens the save slot picker", o.Ok);
             if (!o.Ok) yield break;
             var button = load.buttons.FirstOrDefault(b => b && b.saveSlot == slot && b.slotInfo != null);
-            Check("H3 the picker lists slot " + slot, button != null);
+            Check(at + " the picker lists slot " + slot, button != null);
             if (button == null) yield break;
             int character = Math.Max(0, button.slotInfo.lastSelectedPlayerSlot);
             button.onPressed?.Invoke(slot, button.slotInfo);
             var chooser = picker.playerSelector;
             yield return Until(() => chooser && chooser.IsShowing(), 20f, o);
-            Check("H3 the slot opens the character picker", o.Ok);
+            Check(at + " the slot opens the character picker", o.Ok);
             if (!o.Ok) yield break;
             yield return Frames(3);
             chooser.OnPressed(character);
             yield return UntilInWorld(240f, o);
             var m = HawkNetworkManager.DefaultInstance;
             hosted.Ok = o.Ok && !tripped && m.IsServer() && !m.IsOffline();
-            Check("H3 the game is hosted and the world is in", hosted.Ok, KitProbe.NetProxy("state"));
-            Check("H3 one socket for the probe, one for the game, no lobby call", SafeHost.SocketStarts == 2 && SafeHost.LobbyCalls == 0,
+            Check(at + " the game is hosted and the world is in", hosted.Ok, KitProbe.NetProxy("state"));
+            Check(at + " " + sockets + " sockets so far (the probe's and one a game), no lobby call", SafeHost.SocketStarts == sockets && SafeHost.LobbyCalls == 0,
                 SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
-            Check("H3 it is a custom session on the picked slot", ModHostSetup.IsCustomSession && ModHostSetup.Current?.Slot == slot);
+            Check(at + " it is a custom session on the picked slot", ModHostSetup.IsCustomSession && ModHostSetup.Current?.Slot == slot);
         }
 
         private static string RowLabel(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
@@ -182,6 +212,7 @@ namespace WobblyScriptSelfTest
 
         private void RestoreHostConfig()
         {
+            if (grantNoted) Approved().Value = notedGrant;
             if (!hostNoted) return;
             HostEntry("Packs").Value = notedPacks;
             HostEntry("Mode").Value = notedMode;
@@ -196,6 +227,11 @@ namespace WobblyScriptSelfTest
         }
 
         private bool Ticked(string id) => Box(KitProbe.Rows(null), id)?.Checked == true;
+
+        private static KitProbeRow AllowBox(IReadOnlyList<KitProbeRow> rows) =>
+            rows.FirstOrDefault(r => r.Kind == "checkbox" && r.Label == AllowRow);
+
+        private bool Allowed() => AllowBox(KitProbe.Rows(null))?.Checked == true;
 
         private IEnumerator CancelledWindow(Outcome reopened)
         {
@@ -224,6 +260,14 @@ namespace WobblyScriptSelfTest
             var badBox = Box(rows, TestPacks.Bad);
             Check("H2 ws-test-bad is read-only", badBox != null && !badBox.Enabled && badBox.Checked != true, badBox?.ToString() ?? "no row");
             Check("H2 ws-test-bad shows its reason", bad?.Reason != null && rows.Any(r => r.Kind == "note" && r.Label.Contains(bad.Reason)), bad?.Reason);
+            var allow = AllowBox(rows);
+            int under = allow == null ? -1 : rows.ToList().IndexOf(allow) + 1;
+            Check("H2 the Allow row, unticked, with its icon and its note", allow != null && allow.HasIcon && allow.Checked != true
+                && under < rows.Count && rows[under].Label == "Won't load without this permission", allow?.ToString() ?? all);
+            var modeBox = Box(rows, TestPacks.Modes);
+            var helloBox = Box(rows, TestPacks.Hello);
+            Check("H2 pack rows say what they are", modeBox?.Help == "Game modes: Round" && helloBox?.Help == "Add-on: runs the whole game",
+                modeBox?.Help + " | " + helloBox?.Help);
             yield return Shot("host-window");
 
             for (int i = 0; i < 10 && Ws.Draft.Picks.Mode != RoundKey; i++)
@@ -232,12 +276,22 @@ namespace WobblyScriptSelfTest
                 yield return Frames(3);
             }
             Check("H2 the mode row picks the round mode", Ws.Draft.Picks.Mode == RoundKey, Ws.Draft.Picks.Mode);
+            var chosen = KitProbe.Rows(null).FirstOrDefault(r => r.Label == "Starting game mode");
+            Check("H2 the row shows the mode's name, the help line all of it", chosen != null && chosen.Value == "Round"
+                && chosen.Help == "Starts with Round (Rounds).", chosen?.Value + " / " + chosen?.Help);
             Check("H2 picking a mode ticks its pack on screen", Ticked(TestPacks.Modes));
             KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Hello)));
             KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Crash)));
             yield return Frames(3);
             Check("H2 hello and crash are ticked", Ticked(TestPacks.Hello) && Ticked(TestPacks.Crash), string.Join(",", Ws.Draft.Picks.Packs));
             yield return Shot("host-window-picked");
+            KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Grant)));
+            KitProbe.Press(null, AllowRow);
+            yield return Frames(3);
+            Check("H2 the grant pack and its permission are ticked", Ticked(TestPacks.Grant) && Allowed(), string.Join(",", Ws.Draft.Picks.Packs));
+            KitProbe.Focus(null, AllowRow);
+            yield return Frames(3);
+            yield return Shot("host-window-allow");
 
             KitProbe.ClickClose(null);
             var o = new Outcome();
@@ -246,6 +300,7 @@ namespace WobblyScriptSelfTest
             Check("H2 cancel leaves [Host] unchanged", HostEntry("Packs").Value == notedPacks && HostEntry("Mode").Value == notedMode,
                 "Packs='" + HostEntry("Packs").Value + "' Mode='" + HostEntry("Mode").Value + "'");
             Check("H2 no custom session after cancel", !ModHostSetup.IsCustomSession);
+            Check("H2 cancel approves nothing", !Approved().Value);
 
             TestPacks.WriteGone(ScriptsRoot);
             yield return OpenHostWindow(open);
@@ -255,6 +310,10 @@ namespace WobblyScriptSelfTest
             var picked = again.FirstOrDefault(r => r.Label == "Starting game mode");
             Check("H2 the picks are still there", Ticked(TestPacks.Hello) && Ticked(TestPacks.Crash) && Ticked(TestPacks.Modes)
                 && picked != null && picked.Value.Contains("Round"), string.Join(" | ", again.Select(r => r.ToString())));
+            Check("H2 the permission's tick is still there", Ticked(TestPacks.Grant) && Allowed());
+            KitProbe.Press(null, AllowRow);         // the first game is hosted without it
+            yield return Frames(3);
+            Check("H2 the permission is unticked", !Allowed());
             reopened.Ok = true;
         }
 
@@ -267,7 +326,7 @@ namespace WobblyScriptSelfTest
             Check("H3 ws-test-gone is ticked", Ws.Draft.Picks.Packs.Contains(TestPacks.Gone), string.Join(",", Ws.Draft.Picks.Packs));
             Directory.Delete(Path.Combine(ScriptsRoot, TestPacks.Gone), true);
             reloadedAt = log.Count;
-            yield return HostFromWindow(SaveSlot.Value, hosted);
+            yield return HostFromWindow("H3", SaveSlot.Value, 2, hosted);
             if (!hosted.Ok) yield break;
             yield return Until(() => DocksLoaded, 30f);
             yield return Wait(SettleSeconds);
@@ -305,13 +364,20 @@ namespace WobblyScriptSelfTest
 
             var saved = HostEntry("Packs").Value;
             var ids = saved.Split(',').OrderBy(x => x, StringComparer.Ordinal).ToList();
-            var wanted = new[] { TestPacks.Crash, TestPacks.Hello, TestPacks.Modes }.OrderBy(x => x, StringComparer.Ordinal);
+            var wanted = new[] { TestPacks.Crash, TestPacks.Grant, TestPacks.Hello, TestPacks.Modes }.OrderBy(x => x, StringComparer.Ordinal);
             Check("H4 [Host] holds the picks without ws-test-gone", ids.SequenceEqual(wanted) && HostEntry("Mode").Value == RoundKey,
                 "Packs='" + saved + "' Mode='" + HostEntry("Mode").Value + "'");
             const string missing = "ws-test-gone isn't installed; hosting without it";
             Check("H4 the log says ws-test-gone isn't installed", Logged(missing));
             var feed = FeedTexts();
             Check("H4 the feed says ws-test-gone isn't installed", feed.Any(x => x.Contains(missing)), string.Join(" | ", feed));
+
+            var grant = Ws.Registry.Get(TestPacks.Grant);
+            Check("H4 the pack without its permission isn't loaded", grant.State == PackState.NotLoaded && grant.Reason == NotOk, State(TestPacks.Grant));
+            Check("H4 its module was never called", grantCalls == 0 && !Logged("grant ran"), grantCalls.ToString());
+            yield return Until(() => FeedTexts().Any(x => x.Contains(RefusedLine)), 10f, o);
+            Check("H4 the feed says it isn't allowed", o.Ok, string.Join(" | ", FeedTexts()));
+            Check("H4 hosting without the tick approves nothing", !Approved().Value);
 
             yield return Switch("none", () => ModConsole.Execute(this, Net.LocalPlayers[0], "mode none", (t, e) => Info("console: " + t)));
             Check("H4 mode none by console ends the starting mode", Ws.Scheduler.ActiveMode == null);
@@ -330,6 +396,7 @@ namespace WobblyScriptSelfTest
             var joined = new Outcome();
             bool done = false;
             int from = log.Count;
+            var before = LastRound();       // nobody joined since that line
             StartCoroutine(JoinThen(joined, () => done = true));
             for (int i = 0; !done; i++)
             {
@@ -345,8 +412,13 @@ namespace WobblyScriptSelfTest
             yield return Wait(2f);
             var lines = heard();
             Check("H5 the join is seen once", lines.Count == 1, lines.Count + ": " + string.Join(" | ", lines));
-            var saw = log.Since(from).Where(l => l.Contains("round saw ")).ToList();
-            Check("H5 the mode sees it at most once", saw.Count <= 1, string.Join(" | ", saw));
+            // A new round's line carries the pack's own count of the joins it saw, whatever was dropped from the log.
+            var mid = LastRound();
+            yield return Switch("none", () => Ws.ModeSetting.Value = "none");
+            yield return Switch(RoundKey, () => Ws.ModeSetting.Value = RoundKey);
+            var after = LastRound();
+            Check("H5 the mode sees it at most once", after.Rounds > mid.Rounds && after.Saw - before.Saw <= 1,
+                "saw " + before.Saw + " -> " + after.Saw + ", rounds " + mid.Rounds + " -> " + after.Rounds);
             var dropped = new Outcome();
             yield return DropLocalPlayer(dropped);
             Check("H5 the second player leaves", dropped.Ok);
@@ -357,7 +429,8 @@ namespace WobblyScriptSelfTest
         private static List<Button> Buttons(Component root) => root.GetComponentsInChildren<Button>(false).ToList();
 
         // Pause menu > Mods > This world > WobblyScript, as a player opens it.
-        private IEnumerator WorldPageNote(string note, string shot)
+        // look runs before the screenshot; change edits rows after it, and then the window is closed with Apply.
+        private IEnumerator WorldPageNote(string note, string shot, Action<UICanvas, List<string>> look = null, Action<UICanvas> change = null)
         {
             var player = Net.LocalPlayers.FirstOrDefault();
             var pc = player == null ? null : player.GameController as PlayerController;
@@ -381,11 +454,101 @@ namespace WobblyScriptSelfTest
             yield return Frames(5);
             var texts = window.GetComponentsInChildren<TMP_Text>(false).Select(t => t.text).ToList();
             Check(shot + ": the note '" + note + "' shows", texts.Any(t => t.Contains(note)), string.Join(" | ", texts));
+            look?.Invoke(window, texts);
+            yield return Frames(3);
             yield return Shot(shot);
-            var discard = Buttons(window).FirstOrDefault(b => b.name == "Discard Button");
-            if (discard != null) discard.onClick.Invoke();
+            change?.Invoke(window);
+            yield return Frames(2);
+            var close = Buttons(window).FirstOrDefault(b => b.name == (change == null ? "Discard Button" : "Apply Button"));
+            if (close != null) close.onClick.Invoke();
             yield return Until(() => !window.gameObject.activeSelf, 3f, o);
             Check(shot + ": the window closes", o.Ok);
+        }
+
+        private static List<UIOptionsMenuSettingBase> PageRows(UICanvas window) =>
+            window.GetComponentsInChildren<UIOptionsMenuSettingBase>(false).ToList();
+
+        private static UIOptionsMenuSettingSelection PageRow(UICanvas window, string label) =>
+            window.GetComponentsInChildren<UIOptionsMenuSettingSelection>(false).FirstOrDefault(r => r.name == "Row: " + label);
+
+        private static void ScrollTo(Component row)
+        {
+            var scroll = row.GetComponentInParent<ScrollRect>();
+            if (!scroll) return;
+            Canvas.ForceUpdateCanvases();
+            var view = scroll.viewport ? scroll.viewport : (RectTransform)scroll.transform;
+            float hidden = scroll.content.rect.height - view.rect.height;
+            if (hidden <= 0) return;
+            var at = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.content, row.transform);
+            float above = scroll.content.rect.yMax - at.center.y - view.rect.height / 2;
+            scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(above / hidden);
+        }
+
+        // A custom game's page: the picked packs and their permissions, no offline switches.
+        private void HostedPage(UICanvas window, List<string> texts)
+        {
+            var rows = PageRows(window).Select(r => r.name).ToList();
+            var hello = RowLabel(Ws.Registry.Get(TestPacks.Hello));
+            Check("H6 no offline switch for a pack", !rows.Contains("Row: " + hello), string.Join(" | ", rows));
+            Check("H6 the picked packs say their state", texts.Any(t => t.Contains(hello + ": Running")), string.Join(" | ", texts));
+            var allow = PageRow(window, AllowRow);
+            Check("H6 the Allow row, off", allow && allow.GetCurrentOption() == 0, string.Join(" | ", rows));
+            if (allow) ScrollTo(allow);
+        }
+
+        private IEnumerator AllowedGame()
+        {
+            var open = new Outcome();
+            yield return OpenHostWindow(open);
+            Check("H8b the window opens", open.Ok);
+            if (!open.Ok) yield break;
+            Check("H8b the grant pack is still ticked, its permission isn't", Ticked(TestPacks.Grant) && !Allowed());
+            KitProbe.Press(null, AllowRow);
+            yield return Frames(3);
+            Check("H8b the permission is ticked", Allowed());
+            int refused = FeedTexts().Count(x => x.Contains(RefusedLine));
+            var hosted = new Outcome();
+            reloadedAt = log.Count;
+            yield return HostFromWindow("H8b", SaveSlot.Value, 3, hosted);
+            if (!hosted.Ok)
+            {
+                SafeHost.Leave();
+                yield break;
+            }
+            yield return Until(() => DocksLoaded, 30f);
+            yield return Wait(SettleSeconds);
+            yield return SkipDialogs();
+            var o = new Outcome();
+            yield return Until(() => Logged("[" + TestPacks.Grant + "] grant ran 1"), 30f, o);
+            Check("H8b with the tick it loads and calls the module", o.Ok && grantCalls == 1
+                && Ws.Registry.Get(TestPacks.Grant).State == PackState.Running, grantCalls + " calls, " + State(TestPacks.Grant));
+            Check("H8b the tick is saved", Approved().Value);
+            Check("H8b nothing says it isn't allowed", !Logged("needs your OK") && FeedTexts().Count(x => x.Contains(RefusedLine)) <= refused,
+                string.Join(" | ", FeedTexts()));
+
+            yield return WorldPageNote("This game's packs were picked", "world-page-allowed", (w, texts) =>
+            {
+                var row = PageRow(w, AllowRow);
+                Check("H8b the Allow row is on", row && row.GetCurrentOption() == 1);
+                if (row) ScrollTo(row);
+            }, w =>
+            {
+                var row = PageRow(w, AllowRow);
+                if (row) row.OnSelectedIndexMoved(1);       // wraps to off
+            });
+            Check("H8b the permission is taken back on the world page", !Approved().Value);
+            Check("H8b the running pack runs on", Ws.Registry.Get(TestPacks.Grant).State == PackState.Running, State(TestPacks.Grant));
+            LeaveToMainMenu();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("H8b back on the main menu", o.Ok);
+            yield return Wait(3f);
+            yield return OpenHostWindow(open);
+            Check("H8b the window opens again", open.Ok);
+            if (!open.Ok) yield break;
+            Check("H8b the window shows the permission as taken back", Ticked(TestPacks.Grant) && !Allowed());
+            KitProbe.ClickClose(null);
+            yield return Until(() => KitProbe.Window(null) == null, 5f, o);
+            Check("H8b the window closes", o.Ok);
         }
 
         private IEnumerator TravelToSpace()
@@ -478,12 +641,16 @@ namespace WobblyScriptSelfTest
             ModConsole.Execute(this, Net.LocalPlayers[0], "mode round", (t, e) => replies.Add(t));
             yield return Wait(1f);
             Check("H9 mode answers with the vanilla text", replies.Any(r => r.Contains("the game's own Host button stays vanilla")), string.Join(" | ", replies));
-            yield return WorldPageNote("own Host button", "world-page-vanilla");
+            yield return WorldPageNote("own Host button", "world-page-vanilla", (w, texts) =>
+            {
+                Check("H9 the page shows no saved mode and no rows", !texts.Any(t => t.Contains(RoundKey)) && PageRows(w).Count == 0,
+                    string.Join(" | ", texts));
+            });
             LeaveToMainMenu();
             yield return Until(() => OnMainMenu, 120f, o);
             Check("H9 back on the main menu", o.Ok);
             yield return Wait(3f);
-            Check("H9 three sockets (probe and two games), no lobby call", SafeHost.SocketStarts == 3 && SafeHost.LobbyCalls == 0,
+            Check("H9 four sockets (probe and three games), no lobby call", SafeHost.SocketStarts == 4 && SafeHost.LobbyCalls == 0,
                 SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
         }
 

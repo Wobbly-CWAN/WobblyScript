@@ -17,6 +17,8 @@ namespace WobblyScriptSelfTest
         public const string LoadCall = "ws-test-loadcall";
         /// <summary>Stage 3 picks it and then deletes its folder before the game is hosted.</summary>
         public const string Gone = "ws-test-gone";
+        /// <summary>Stage 3 only: uses a module that needs the host's permission.</summary>
+        public const string Grant = "ws-test-grant";
 
         /// <summary>The packs switched on in the world, in this order (ws-test-bad is refused at the scan).</summary>
         public static readonly string[] SwitchedOn = { Hello, Modes, Spin, Crash, Needs, Big, LoadCall };
@@ -49,20 +51,25 @@ namespace WobblyScriptSelfTest
 }
 ";
 
-        private const string ModesMain = @"local rounds = 0
+        // The pack counts itself and says it all in one line at each start: a fast loop of switches can run into the log limit.
+        private const string ModesMain = @"local rounds, stops, saw = 0, 0, 0
 
 modes.register{
   id = ""round"",
   name = ""Round"",
   on_start = function()
     rounds = rounds + 1
-    log.info(""round started "" .. rounds)
+    log.info(""round started "" .. rounds .. "" stops="" .. stops .. "" saw="" .. saw)
     local t = 0
     timer.every(0.5, function() t = t + 1 end)
-    events.on(""player_joined"", function(p) log.info(""round saw "" .. p.name) end)
+    events.on(""player_joined"", function(p)
+      saw = saw + 1
+      log.info(""round saw "" .. p.name)
+    end)
     notify.banner(nil, ""Round "" .. rounds)
   end,
   on_stop = function()
+    stops = stops + 1
     log.info(""round stopped "" .. rounds)
   end,
 }
@@ -93,6 +100,10 @@ modes.register{
 
         public static void WriteGone(string root) =>
             Pack(root, Gone, Manifest(Gone, "Gone"), ("server/main.lua", "log.info(\"must not run\")\n"));
+
+        public static void WriteGrant(string root) =>
+            Pack(root, Grant, Manifest(Grant, "Grant test", ", \"uses\": {\"test.grant\": 1}, \"grants\": [\"wstest.use\"]"),
+                ("server/main.lua", "addons.register{ id=\"grant\", start=function() log.info(\"grant ran \" .. use(\"test.grant\", 1).go()) end }\n"));
 
         // "local v<n> = <n>" lines in do blocks of 150 (under 200 locals per function), padded to the exact size.
         private static string BigFile()

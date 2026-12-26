@@ -97,14 +97,16 @@ namespace WobblyScript.Core
             }, name);
         }
 
-        // A module core doesn't own: its code may throw anything.
+        // A module core doesn't own: its code may be slow, and may throw anything.
         private static DynValue ModuleCall(ModuleDef def, ModuleFn f, CallCtx c)
         {
             var pack = c.Pack;
             DynValue result = null;
             Exception error = null;
+            long began = pack.Clock.Ticks();
             try { result = f.Fn(c); }
             catch (Exception e) { error = e; }      // no throw in here: see PackRuntime.Enter
+            finally { Timed(def, c, (pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs); }
             if (error != null && !(error is ScriptAbort || error is InterpreterException))
             {
                 Complain(def, pack, c.Name, c.Name, error);
@@ -113,6 +115,15 @@ namespace WobblyScript.Core
             pack.Charge();      // the call may have used up the time or the memory
             if (error != null) throw error;
             return result;
+        }
+
+        private static void Timed(ModuleDef def, CallCtx c, double ms)
+        {
+            var pack = c.Pack;
+            pack.Guard?.Excuse(ms);
+            if (ms <= Limits.SlowCallMs) return;
+            Complain(def, pack, c.Name, "slow " + c.Name, new TimeoutException("took " + (long)ms + " ms; the game froze for that long"));
+            if (pack.Faults.Slow(pack.Host.RealTime)) pack.PendingFault = "too many slow calls to " + c.Name;
         }
 
         private static void Complain(ModuleDef def, PackRuntime pack, string name, string what, Exception e)

@@ -216,6 +216,65 @@ namespace WobblyScript.GateTests
                 Logged(rig, "core table");
                 return "";
             });
+
+            // Slow module calls: their time isn't the script's, up to a point, and ten of them fault the pack.
+            Add(list, "P9", () =>
+            {
+                Rig rig = null;
+                int calls = 0;
+                PackRuntime Slow(string code)
+                {
+                    rig = new Rig();
+                    calls = 0;
+                    rig.Module("t.slow").Function("go", c =>
+                    {
+                        calls++;
+                        rig.Clock.Advance(c.Args.Number(0));
+                    });
+                    return rig.Load("case", "local m = use('t.slow', 1) " + code, Uses(("t.slow", 1)));
+                }
+                string Once(string body) => "addons.register{ id='a', start=function() " + body + " end }";
+
+                var pack = Slow(Once("m.go(60) log.info('finished')"));
+                Logged(rig, "finished");
+                Check.Equal(1, rig.Reports.Count(r => r.What == "slow t.slow.go"), "slow report");
+
+                pack = Slow(Once("m.go(60) m.go(60) seen = true"));
+                Check.That(rig.Host.Logged("aborted: deadline"), "not aborted: " + Lines(rig));
+                var r2 = rig.Eval(pack, "return seen == nil");
+                Check.That(r2 != null && r2.Boolean, "the line after the second slow call ran");
+
+                pack = Slow(Once("for i = 1, 20 do m.go(1) end m.go(0) m.go(60) log.info('finished')"));
+                Logged(rig, "finished");
+                Check.That(!rig.Host.Logged("aborted"), Lines(rig));
+
+                pack = Slow(Once("m.go(400) seen = true"));
+                Check.That(rig.Host.Logged("aborted: deadline"), "400 ms was excused: " + Lines(rig));
+
+                pack = Slow("addons.register{ id='a', start=function() local n = 0 " +
+                    "timer.every(0, function() n = n + 1 m.go(60) log.info('after', n) end) end }");
+                for (int i = 0; i < 100 && calls < 9; i++) rig.Frame();
+                Check.Equal(9, calls, "calls");
+                Check.Equal(PackState.Running, pack.Info.State, "after 9 slow calls");
+                for (int i = 0; i < 100 && pack.Info.State == PackState.Running; i++) rig.Frame();
+                Check.Equal(PackState.Faulted, pack.Info.State, "after the 10th");
+                Check.Equal(10, calls, "calls at the fault");
+                Logged(rig, "after 10");
+                Check.Equal("too many slow calls to t.slow.go", pack.Info.Reason, "reason");
+
+                // the tenth in a mode's on_stop, which runs outside the queue
+                pack = Slow("addons.register{ id='a', start=function() timer.every(0, function() if (n or 0) < 9 then n = (n or 0) + 1 m.go(60) end end) end } " +
+                    "modes.register{ id='m', on_start=function() end, on_stop=function() m.go(60) log.info('stopped') end }");
+                rig.S.RequestMode("case:m");
+                for (int i = 0; i < 100 && calls < 9; i++) rig.Frame();
+                rig.Run(3);
+                Check.Equal(PackState.Running, pack.Info.State, "before on_stop");
+                rig.S.RequestMode("none");
+                rig.Run(2);
+                Logged(rig, "stopped");
+                Check.Equal(PackState.Faulted, pack.Info.State, "after on_stop");
+                return "";
+            });
         }
     }
 }

@@ -276,6 +276,13 @@ namespace WobblyScript.Core
                 pack.TotalAlloc += grown;
             }
 
+            if (pack.PendingFault != null)
+            {
+                pack.Queue.Remove(w);
+                pack.Fault(pack.PendingFault);
+                return true;
+            }
+
             if (abort == null && error == null && raw == null)
             {
                 switch (w.Co.Coroutine.State)
@@ -322,6 +329,12 @@ namespace WobblyScript.Core
             {
                 guard.Disarm();
                 pack.CurrentScope = previous;
+            }
+
+            if (pack.PendingFault != null)
+            {
+                pack.Fault(pack.PendingFault);
+                return;
             }
 
             if (abort == null && error == null && raw == null)

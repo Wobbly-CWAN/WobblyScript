@@ -54,6 +54,11 @@ namespace WobblyScript.Core
         public const int MaxTableKeys = 512;
         public const int MaxValues = 4_096;
         public const int MaxValueChars = 262_144;
+        /// <summary>A module call over this is reported, and counts towards the pack's fault.</summary>
+        public const int SlowCallMs = 50;
+        /// <summary>At most this much of a resume's longest module call doesn't count against its time.</summary>
+        public const int MaxExcusedMs = 250;
+        public const int FaultSlowCalls = 10;
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
         public const int FaultErrors = 5;

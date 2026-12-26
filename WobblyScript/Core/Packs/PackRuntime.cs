@@ -56,6 +56,8 @@ namespace WobblyScript.Core
         /// <summary>How many times a call was paused to go on next frame.</summary>
         public long Pauses;
         public Scope CurrentScope;
+        /// <summary>Why the pack is faulted once the running resume ends.</summary>
+        public string PendingFault;
         public bool Stopping;
         public PackFiles Files;
         /// <summary>Every CLR function reachable from _G, each of which charges the guard.</summary>

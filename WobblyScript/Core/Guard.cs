@@ -24,6 +24,7 @@ namespace WobblyScript.Core
         /// <summary>The latch: once tripped, every further instruction throws again until disarmed.</summary>
         public ScriptAbort Tripped;
         public bool Armed;
+        private double excused;
 
         public Guard(Clock clock, Func<long> meter)
         {
@@ -45,6 +46,7 @@ namespace WobblyScript.Core
             Count = 0;
             Tripped = null;
             Armed = true;
+            excused = 0;
             AllocBase = Meter();
             StartTicks = Clock.Ticks();
             DeadlineTicks = (long)(ms * Clock.TicksPerMs);
@@ -54,6 +56,15 @@ namespace WobblyScript.Core
         {
             Armed = false;
             Tripped = null;
+        }
+
+        /// <summary>A module call's time isn't the script's: the longest one of a resume is added to the deadline.</summary>
+        public void Excuse(double ms)
+        {
+            ms = Math.Min(ms, Limits.MaxExcusedMs);
+            if (ms <= excused) return;
+            DeadlineTicks += (long)((ms - excused) * Clock.TicksPerMs);
+            excused = ms;
         }
 
         private ScriptAbort Trip(string kind)

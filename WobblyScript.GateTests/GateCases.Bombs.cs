@@ -36,6 +36,16 @@ namespace WobblyScript.GateTests
             return outcome;
         }
 
+        // Runs the code in a fresh pack and notes it unless the script logged exactly these lines and the pack still works.
+        private static void Differs(List<string> wrong, string label, string code, params string[] expected)
+        {
+            var rig = new Rig();
+            var pack = rig.Case(code);
+            var got = rig.Host.Logs.Where(l => l.StartsWith("Info [case] ") && !l.Contains("] compiled ")).Select(l => l.Substring(5)).ToList();
+            if (!got.SequenceEqual(expected) || pack.Info.State != PackState.Running)
+                wrong.Add(label + " -> " + string.Join(" / ", got) + " (" + pack.Info.State + ") " + rig.LastErrors());
+        }
+
         private static void Bombs(List<GateCase> list)
         {
             Add(list, "C1", () => Refused("string.rep('x',1e9)", "too long"));
@@ -228,6 +238,70 @@ namespace WobblyScript.GateTests
                 Check.Equal(PackState.Running, pack.Info.State, "state");
                 rig.NextCallWorks(pack);
                 return "";
+            });
+            // pcall and xpcall given a builtin or module function: each case by exact output, in the add-on's own body and
+            // inside a coroutine, with the caller's locals read back afterwards.
+            Add(list, "C30", () =>
+            {
+                const string setup =
+                    "local go = use('test.call',1).go " +
+                    "local function f() error('boom') end " +
+                    "local function h() return 'h' end " +
+                    "local function saw(ok, e) return tostring(ok) .. ' ' .. tostring(tostring(e):find('boom') ~= nil) end ";
+                var cases = new (string Code, string Out)[]
+                {
+                    ("log.info(saw(pcall(table.sort, {2,1}, f)))", "false true"),
+                    ("log.info(saw(pcall(string.gsub, 'abc', 'b', f)))", "false true"),
+                    ("log.info(saw(pcall(coroutine.wrap(f))))", "false true"),
+                    ("log.info(pcall(('abc'):gmatch('b')))", "true b"),
+                    ("log.info(saw(pcall(go, f)))", "false true"),
+                    ("log.info(xpcall(table.sort, h, {2,1}, f))", "false h"),
+                    ("log.info(xpcall(string.gsub, h, 'abc', 'b', f))", "false h"),
+                    ("log.info(xpcall(coroutine.wrap(f), h))", "false h"),
+                    ("log.info(xpcall(('abc'):gmatch('b'), h))", "true b"),
+                    ("log.info(xpcall(go, h, f))", "false h"),
+                    ("local ok, x, y = pcall(pcall, table.sort, {2,1}, f) log.info(ok, saw(x, y))", "true false true"),
+                    ("local ok, x, y = pcall(xpcall, go, h, f) log.info(ok, x, y)", "true false h"),
+                    ("local ok, x, y = xpcall(pcall, h, string.gsub, 'a', 'a', f) log.info(ok, x, y)", "true false h"),
+                    ("log.info(pcall(function() local r = saw(pcall(go, f)) return r .. ' ' .. saw(pcall(table.sort, {2,1}, f)) end))",
+                        "true false true false true"),
+                    ("log.info(saw(pcall(table.sort, {2,1}, function() pcall(string.gsub, 'a', 'a', f) f() end)))", "false true"),
+                    ("log.info(saw(pcall(go, function() pcall(go, f) f() end)))", "false true"),
+                    ("log.info(pcall(string.gsub, 'abc', 'b', function() return 'X' end))", "true aXc 1"),
+                    ("log.info(pcall(go, function() return 1, nil, 3 end))", "true 1 nil 3"),
+                    ("log.info(xpcall(select, h, '#', nil, nil))", "true 2"),
+                    // Ordinary Lua functions: the values MoonSharp gave before the shim.
+                    ("log.info(pcall(function() return 1, nil, 3 end))", "true 1 nil 3"),
+                    ("log.info(pcall(function(...) return select('#', ...), ... end, nil, nil))", "true 2 nil nil"),
+                    ("log.info(pcall(function() error('x') end))", "false case/server/main.lua:2: x"),
+                    ("log.info(pcall(function() error('x', 0) end))", "false x"),
+                    ("log.info(xpcall(function() error('x') end, function(m) return 'h:' .. m end))",
+                        "false h:case/server/main.lua:2: x"),
+                    ("log.info(xpcall(function(v) return v end, h, 5))", "true 5"),
+                };
+                var wrong = new List<string>();
+                foreach (var (code, expected) in cases)
+                    foreach (var inCoroutine in new[] { false, true })
+                    {
+                        var body = "local a, b = 'A', 'B' " + code + " log.info('END', a, b)";
+                        if (inCoroutine) body = "coroutine.wrap(function() " + body + " end)()";
+                        Differs(wrong, code + (inCoroutine ? " [coroutine]" : ""), setup + body, "[case] " + expected, "[case] END A B");
+                    }
+                Check.That(wrong.Count == 0, wrong.Count + " of " + cases.Length * 2 + " wrong: " + string.Join(" ;; ", wrong));
+
+                // What a pack reaches as pcall and xpcall still charges the guard.
+                var guarded = new Rig();
+                var pack = guarded.Case("");
+                foreach (var name in new[] { "pcall", "xpcall" })
+                {
+                    var r = guarded.Eval(pack, "return rawget(_G, '" + name + "')");
+                    Check.That(r != null && pack.Charged.Contains(r.Callback), name + " doesn't charge");
+                    var kind = "none";
+                    try { r.Callback.Invoke(null, new MoonSharp.Interpreter.DynValue[0]); }
+                    catch (ScriptAbort e) { kind = e.Kind; }
+                    Check.Equal("unarmed", kind, name + " with the guard disarmed");
+                }
+                return cases.Length * 2 + " cases";
             });
         }
     }

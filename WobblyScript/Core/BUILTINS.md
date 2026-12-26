@@ -45,7 +45,8 @@ The matcher can't be stopped mid-call, hence the work cap: long subjects need sh
 | `pack` (also global) | bounded |
 
 ## ErrorHandling
-`pcall`, `xpcall`: constant; the called function runs under the guard. A guard abort passes through both.
+`pcall`, `xpcall`: constant; the called function runs under the guard. A guard abort passes through both. A builtin or
+module function given to them is called through a Lua shim: MoonSharp's direct call leaves the VM's stack wrong.
 
 ## Math
 All functions and constants: constant.

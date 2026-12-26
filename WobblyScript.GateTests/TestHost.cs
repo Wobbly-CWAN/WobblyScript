@@ -101,7 +101,10 @@ namespace WobblyScript.GateTests
             var client = Def("test.client");
             client.Side = Side.Client;
             client.Functions["hello"] = new ModuleFn(c => MoonSharp.Interpreter.DynValue.Nil);
-            foreach (var d in new[] { boom, cs, spawn, client }) reg.Register(d);
+            // Calls a script function from C#, as a module with a callback does.
+            var call = Def("test.call");
+            call.Functions["go"] = new ModuleFn(c => c.Exec.Call(c.Args[0]));
+            foreach (var d in new[] { boom, cs, spawn, client, call }) reg.Register(d);
             return t;
         }
 

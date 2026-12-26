@@ -43,6 +43,23 @@ namespace WobblyScript.Core
             var gsubOriginal = str.Get("gsub").Callback;
             str.Set("gsub", DynValue.NewCallback((ctx, a) => Gsub(gsubOriginal, ctx, a, pack), "string.gsub"));
 
+            // MoonSharp calls a CLR function given to pcall directly: no callback data, no yield, and an error under a nested
+            // Lua call leaves the VM's stack wrong. A Lua shim makes it an ordinary call.
+            var shim = s.Call(s.LoadString("return function(f, ...) return f(...) end", null, "pcall"));
+            foreach (var name in new[] { "pcall", "xpcall" })
+            {
+                int at = name == "pcall" ? 1 : 2;
+                var original = g.Get(name).Callback;
+                g.Set(name, DynValue.NewCallback((ctx, a) =>
+                {
+                    if (a.Count < at || a[0].Type != DataType.ClrFunction) return original.Invoke(ctx, a.GetArray());
+                    var list = new List<DynValue>(a.GetArray());
+                    list.Insert(at, list[0]);
+                    list[0] = shim;
+                    return original.Invoke(ctx, list);
+                }, name));
+            }
+
             Wrap(tab, "concat", "table.concat", Concat);
             Wrap(tab, "unpack", "table.unpack", (o, c, a) => Unpack("table.unpack", o, a));
             Wrap(g, "unpack", "unpack", (o, c, a) => Unpack("unpack", o, a));

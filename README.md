@@ -2,11 +2,40 @@
 
 Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Friends who play without any mods can join, because the host simulates the game.
 
-The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is switched off until the world is left.
+The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
 Other mods will be able to add their own modules to the scripts. That API isn't public yet.
 
-**Not released yet.** Packs currently run offline only: put them in `CWAN/scripts/<id>/` in the game folder and switch them on per world under pause > Mods.
+**Not released yet.** Put packs in `CWAN/scripts/<id>/` in the game folder.
+
+## Running packs
+
+- **Offline:** switch packs on per world under pause > Mods. A change takes effect the next time the world loads.
+- **Hosting:** the "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
+- **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
+
+The hosting side hasn't been tested in the game yet.
+
+## Writing a pack
+
+`wobblyscript.json` sits next to a `server/main.lua`:
+
+```json
+{
+  "id": "party",
+  "name": "Party Pack",
+  "version": "0.1.0",
+  "wobblyscript": "0.1",
+  "modes": [ { "id": "round", "name": "Round" } ]
+}
+```
+
+`modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mismatch is logged as a warning.
+
+Two things to watch for with players:
+
+- Key your own tables by `player.id`. Names can repeat and change hands.
+- `player_joined` can name someone you already have, for example from `players.all()` in `on_start`: a full queue can delay `on_start`. Adding a player twice should do no harm.
 
 ## Building
 

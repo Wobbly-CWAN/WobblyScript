@@ -3,3 +3,8 @@
 ## Unreleased
 
 - First slice: the sandbox, server packs offline, add-ons and game modes.
+- A "Script packs" section in the Custom Multiplayer Game window: pick the packs and the starting game mode. The picks are remembered.
+- `mode` works in hosted games as well as offline.
+- The manifest's `modes` lists a pack's game modes, so the host window can offer them.
+- A faulted pack stays off until the main menu, even if the world reloads.
+- `pcall` and `xpcall` work with builtins and module functions given to them directly.

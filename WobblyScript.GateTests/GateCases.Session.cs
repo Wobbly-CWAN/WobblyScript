@@ -268,7 +268,7 @@ namespace WobblyScript.GateTests
             {
                 string long64 = new string('a', 64);
                 var picks = HostPicks.Parse("a,b,,A,x y, c,d\n," + long64 + "a," + long64 + ",a,b.c-d_e", "b:round");
-                Check.Equal("a,b," + long64 + ",b.c-d_e", picks.Format(), "ids");
+                Check.Equal("a,b,c," + long64 + ",b.c-d_e", picks.Format(), "ids");
                 Check.Equal("b:round", picks.Mode, "mode");
                 foreach (var mode in new[] { null, "", "none", "z:round", "b", "b:", "b:Round", "b:round:x", "b:round\n", ":round" })
                     Check.Equal("none", HostPicks.Parse("a,b", mode).Mode, "mode " + mode);
@@ -277,6 +277,9 @@ namespace WobblyScript.GateTests
                 Check.Equal(picks.Mode, again.Mode, "round trip mode");
                 var empty = HostPicks.Parse(null, null);
                 Check.That(empty.Packs.Count == 0 && empty.Format() == "" && empty.Mode == "none", "empty");
+                var spaced = HostPicks.Parse("a, b , c d", "b:round");
+                Check.Equal("a,b", spaced.Format(), "spaces around names");
+                Check.Equal("b:round", spaced.Mode, "mode of a spaced name");
                 return "";
             });
 
@@ -319,6 +322,35 @@ namespace WobblyScript.GateTests
                 var extra = new Rig();
                 extra.Load("p", Register);
                 extra.Expect("registered but not declared: a");
+                return "";
+            });
+
+            Add(list, "F13", () =>
+            {
+                var draft = new HostDraft();
+                draft.Load("a", "none");
+                draft.SetMode("b:round");
+                Check.Equal("b:round", draft.Picks.Mode, "mode");
+                Check.Equal("a,b", draft.Picks.Format(), "the mode ticks its pack");
+                draft.SetMode("b:other");
+                Check.Equal("a,b", draft.Picks.Format(), "ticked once");
+
+                var snapshot = draft.Snapshot();
+                draft.SetPack("a", false);
+                Check.Equal("b:other", draft.Picks.Mode, "unticking another pack keeps the mode");
+                draft.SetPack("b", false);
+                Check.Equal("none", draft.Picks.Mode, "unticking the mode's pack");
+                Check.Equal("", draft.Picks.Format(), "unticked");
+                draft.SetPack("c", true);
+                Check.Equal("a,b", snapshot.Format(), "snapshot packs");
+                Check.Equal("b:other", snapshot.Mode, "snapshot mode");
+
+                draft.SetMode("none");
+                Check.Equal("c", draft.Picks.Format(), "none leaves the ticks");
+                // "b" isn't "bb": only the unticked pack's own mode is reset.
+                draft.SetMode("bb:round");
+                draft.SetPack("b", false);
+                Check.Equal("bb:round", draft.Picks.Mode, "a longer id");
                 return "";
             });
         }

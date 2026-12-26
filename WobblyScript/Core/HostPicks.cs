@@ -13,8 +13,11 @@ namespace WobblyScript.Core
         public static HostPicks Parse(string packs, string mode)
         {
             var picks = new HostPicks();
-            foreach (var id in (packs ?? "").Split(','))
+            foreach (var entry in (packs ?? "").Split(','))
+            {
+                var id = entry.Trim(' ');   // "a, b", as typed into the config command
                 if (PackManifest.IdRule.IsMatch(id) && !picks.Packs.Contains(id)) picks.Packs.Add(id);
+            }
             var parts = (mode ?? "").Split(':');
             if (parts.Length == 2 && PackManifest.IdRule.IsMatch(parts[0]) && PackManifest.IdRule.IsMatch(parts[1])
                 && picks.Packs.Contains(parts[0]))

@@ -68,6 +68,8 @@ namespace WobblyScript.Core
         /// <summary>Queued work per pack beyond which script callbacks and module events aren't queued.</summary>
         public const int MaxQueue = 256;
         public const int MaxScopeUndos = 1_024;
+        /// <summary>A pack's script log: what a quiet pack can write at once, and how fast that allowance comes back.</summary>
+        public const int LogBurstLines = 100;
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
         public const int FaultErrors = 5;

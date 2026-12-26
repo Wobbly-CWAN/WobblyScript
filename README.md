@@ -32,6 +32,8 @@ The hosting side hasn't been tested in the game yet.
 
 `modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mismatch is logged as a warning.
 
+A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many.
+
 A module of another mod can need the host's permission. A pack that lists it in `uses` also lists the permission in `"grants": ["mymod.admin.manage"]` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page.
 
 `player:has_perm("some.capability")` is true only when the player definitely has it. A pack can ask about 32 different names.

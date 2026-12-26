@@ -249,6 +249,27 @@ namespace WobblyScript.GateTests
                 rig.NextCallWorks(pack);
                 return "";
             });
+            // The script log: 100 lines at once, then 20 a second; what's dropped is counted and said once.
+            Add(list, "C31", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("");
+                Func<string, int> lines = tag => rig.Host.LogCount("] " + tag + " ");
+                rig.Eval(pack, "for i = 1, 101 do log.info('first ' .. i) end");
+                Check.Equal(100, lines("first"), "a burst");
+                Check.That(!rig.Host.Logged("first 101"), "the 101st line was logged");
+                Check.Equal(0, rig.Host.LogCount("log lines dropped"), "dropped lines said at once");
+                rig.Host.Time += 1.001 - Rig.FrameSeconds;     // the eval's frame is the rest
+                rig.Eval(pack, "for i = 1, 30 do log.info('second ' .. i) end");
+                Check.Equal(20, lines("second"), "after one second");
+                Check.Equal(1, rig.Host.LogCount("1 log lines dropped"), "the dropped line");
+                Check.Equal(1, rig.Host.LogCount("log lines dropped"), "dropped lines said");
+                rig.Host.Time += 60;
+                rig.Eval(pack, "for i = 1, 150 do log.info('third ' .. i) end");
+                Check.Equal(100, lines("third"), "a long quiet time still allows one burst");
+                Check.Equal(1, rig.Host.LogCount("10 log lines dropped"), "the second eval's drops");
+                return "";
+            });
             // pcall and xpcall given a builtin or module function: each case by exact output, in the add-on's own body and
             // inside a coroutine, with the caller's locals read back afterwards.
             Add(list, "C30", () =>

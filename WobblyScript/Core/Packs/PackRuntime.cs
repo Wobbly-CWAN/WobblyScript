@@ -77,8 +77,8 @@ namespace WobblyScript.Core
         private readonly Dictionary<ModuleDef, ScriptContext> contexts = new Dictionary<ModuleDef, ScriptContext>();
         /// <summary>The modules this pack's load started; their OnStop hooks run when it stops.</summary>
         private readonly List<ModuleDef> started = new List<ModuleDef>();
-        private double logWindow;
-        private int logLines, logDropped;
+        private double logAllowance = Limits.LogBurstLines, logRefilled, logDroppedSince;
+        private int logDropped;
 
         public PackRuntime(Scheduler scheduler, PackInfo info, Side side, SessionKind session)
         {
@@ -165,19 +165,22 @@ namespace WobblyScript.Core
         public void ScriptLog(LogLevel level, string line)
         {
             FlushDroppedLog();
-            if (logLines >= Limits.LogLinesPerSecond) { logDropped++; return; }
-            logLines++;
+            if (logAllowance < 1)
+            {
+                if (logDropped++ == 0) logDroppedSince = Host.RealTime;
+                return;
+            }
+            logAllowance--;
             Host.Log(level, line);
         }
 
-        /// <summary>Starts a new one-second window of the log limit when it's due.</summary>
+        /// <summary>Gives back the log allowance for the time passed, and says what was dropped, at most once a second.</summary>
         public void FlushDroppedLog()
         {
             double now = Host.RealTime;
-            if (now - logWindow < 1.0) return;
-            logWindow = now;
-            logLines = 0;
-            if (logDropped == 0) return;
+            logAllowance = Math.Min(Limits.LogBurstLines, logAllowance + (now - logRefilled) * Limits.LogLinesPerSecond);
+            logRefilled = now;
+            if (logDropped == 0 || now - logDroppedSince < 1.0) return;
             Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + logDropped + " log lines dropped");
             logDropped = 0;
         }

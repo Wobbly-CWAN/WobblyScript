@@ -131,7 +131,7 @@ end, on_stop = function() log.info('mode stopped') end }
                     string.Join(" | ", rig.Host.Logs));
                 Check.Equal(1, rig.Host.LogCount("InvalidOperationException"), "log lines");
                 Check.Equal(PackState.Running, pack.Info.State, "state");
-                Check.That(rig.Host.Logged("[case] nil test.client 1 isn't installed"), "client module found");
+                Check.That(rig.Host.Logged("[case] nil test.client 1 isn't in this pack's uses"), "client module found");
                 return "";
             });
 

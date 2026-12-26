@@ -62,6 +62,7 @@ namespace WobblyScript.Core
         public readonly HashSet<CallbackFunction> Charged = new HashSet<CallbackFunction>();
 
         private readonly Dictionary<ModuleDef, DynValue> moduleTables = new Dictionary<ModuleDef, DynValue>();
+        private ScriptContext context;
         private double logWindow;
         private int logLines, logDropped;
 
@@ -74,6 +75,7 @@ namespace WobblyScript.Core
         }
 
         public IHost Host => Scheduler.Host;
+        public ScriptContext Context => context ?? (context = new ScriptContext(this));
         public Clock Clock => Scheduler.Clock;
         public string Name => Info.Manifest?.Name ?? Info.Id;
         public bool Live => Script != null && (Info.State == PackState.Loading || Info.State == PackState.Running);

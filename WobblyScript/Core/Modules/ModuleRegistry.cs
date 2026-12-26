@@ -36,6 +36,8 @@ namespace WobblyScript.Core
         public string Grant = null;
         public string Label = null;
         public string Owner;
+        /// <summary>Logs under the owning mod, once per "what"; null for modules without one.</summary>
+        public Action<string, Exception> Report = null;
         public Dictionary<string, ModuleFn> Functions = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
         public List<string> Events = new List<string>();
         public Action<ScriptCtx> OnStart = null, OnStop = null;

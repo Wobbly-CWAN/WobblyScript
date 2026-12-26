@@ -48,6 +48,12 @@ namespace WobblyScript.Core
         public const int MaxHandlers = 64;
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
+        public const int MaxModuleName = 64;
+        /// <summary>What one call of another mod's module may pass in, and get back.</summary>
+        public const int MaxValueDepth = 8;
+        public const int MaxTableKeys = 512;
+        public const int MaxValues = 4_096;
+        public const int MaxValueChars = 262_144;
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
         public const int FaultErrors = 5;

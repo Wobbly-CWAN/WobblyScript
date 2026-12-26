@@ -57,8 +57,26 @@ namespace WobblyScript.GateTests
         public static string Manifest(string id, string extra = "") =>
             "{ \"id\": \"" + id + "\", \"name\": \"" + id + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }";
 
+        /// <summary>What modules made with <see cref="Module"/> reported.</summary>
+        public readonly List<(string What, Exception Error)> Reports = new List<(string, Exception)>();
+
+        /// <summary>A module of another mod, through the public facade.</summary>
+        public ScriptModule Module(string name, int major = 1) => ScriptModule.Create(S, "testmod", (what, e) => Reports.Add((what, e)),
+            name, major, 0, ScriptSide.Server, ScriptSession.Any, null, null);
+
+        // Another mod's module is only there for a pack that lists it: the test modules are listed for the packs that use them.
+        private static string WithUses(string manifestExtra, string main, (string Path, string Text)[] files)
+        {
+            if (manifestExtra.Contains("\"uses\"")) return manifestExtra;
+            var used = new[] { "test.spawn", "test.boom", "test.call" }.Where(m =>
+                (main != null && main.Contains("use('" + m + "'")) || files.Any(f => f.Text.Contains("use('" + m + "'"))).ToList();
+            return used.Count == 0 ? manifestExtra
+                : manifestExtra + ", \"uses\": { " + string.Join(", ", used.Select(m => "\"" + m + "\": 1")) + " }";
+        }
+
         public static PackDir Dir(string id, string main, string manifestExtra = "", params (string Path, string Text)[] files)
         {
+            manifestExtra = WithUses(manifestExtra, main, files);
             var memory = new Dictionary<string, byte[]>(StringComparer.Ordinal)
             {
                 [PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, manifestExtra)),

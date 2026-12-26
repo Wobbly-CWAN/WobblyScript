@@ -1,0 +1,118 @@
+using System;
+using System.Text.RegularExpressions;
+using WobblyScript.Core;
+
+namespace WobblyScript
+{
+    /// <summary>
+    /// A module one mod offers to script packs, as <c>use("name", major)</c>. A module that didn't register
+    /// (<see cref="Registered"/>) ignores every call.
+    /// </summary>
+    public sealed partial class ScriptModule
+    {
+        private static readonly Regex ModuleName = new Regex("^[a-z0-9_]+(\\.[a-z0-9_]+)+\\z");
+        private static readonly Regex MemberName = new Regex("^[a-z][a-z0-9_]{0,31}\\z");
+
+        private readonly Scheduler scheduler;
+        private readonly Action<string, Exception> report;
+        private ModuleDef def;
+
+        internal readonly string Name;
+
+        private ScriptModule(Scheduler scheduler, Action<string, Exception> report, string name)
+        {
+            this.scheduler = scheduler;
+            this.report = report;
+            Name = name;
+        }
+
+        public bool Registered => def != null;
+        /// <summary>Why it didn't register, or null.</summary>
+        public string Problem { get; private set; }
+
+        /// <summary>A module that exists only to say why it can't.</summary>
+        internal static ScriptModule Refused(Action<string, Exception> report, string name, string problem)
+        {
+            var m = new ScriptModule(null, report, name) { Problem = problem };
+            m.Complain("script module " + name, problem);
+            return m;
+        }
+
+        internal static ScriptModule Create(Scheduler scheduler, string owner, Action<string, Exception> report, string name,
+            int major, int minor, ScriptSide side, ScriptSession needs, string grant, string grantLabel)
+        {
+            var m = new ScriptModule(scheduler, report, name);
+            if (!m.OnMainThread())
+            {
+                m.Problem = "not registered on the main thread";
+                return m;
+            }
+            if (name == null || name.Length > Limits.MaxModuleName || !ModuleName.IsMatch(name))
+                return Refused(report, name, "a module name is lowercase words with a dot between them, like mymod.admin, at most " +
+                    Limits.MaxModuleName + " characters");
+            if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
+                return Refused(report, name, "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own");
+            var def = new ModuleDef
+            {
+                Name = name, Major = major, Minor = minor, Owner = owner, Report = report, Grant = grant,
+                Label = grant == null ? null : grantLabel ?? grant,
+                Side = side == ScriptSide.Client ? Core.Side.Client : side == ScriptSide.Both ? Core.Side.Both : Core.Side.Server,
+                Needs = needs == ScriptSession.CustomServers ? SessionNeeds.CustomServers : SessionNeeds.Any,
+            };
+            var problem = scheduler.Modules.Register(def);
+            if (problem != null) return Refused(report, name, problem);
+            m.def = def;
+            return m;
+        }
+
+        /// <summary>A function scripts can call. Its arguments and return values are copies.</summary>
+        public void Function(string name, Action<ScriptCall> run)
+        {
+            if (!CanAdd(name)) return;
+            if (run == null)
+            {
+                Complain("function " + Name + "." + name, "no function was given");
+                return;
+            }
+            def.Functions[name] = new ModuleFn(c => Invoke(c, name, run));
+        }
+
+        /// <summary>An event scripts can listen to.</summary>
+        public void Event(string name)
+        {
+            if (CanAdd(name)) def.Events.Add(name);
+        }
+
+        private bool CanAdd(string name)
+        {
+            if (!Registered || !OnMainThread()) return false;
+            string problem = null;
+            if (name == null || !MemberName.IsMatch(name)) problem = "the name must match [a-z][a-z0-9_]{0,31}";
+            else if (def.Functions.ContainsKey(name) || def.Events.Contains(name)) problem = "the module already has that name";
+            if (problem == null) return true;
+            Complain(Name + "." + name, problem);
+            return false;
+        }
+
+        // Runs inside CoreApi.Boundary, which times it and keeps the module's own exceptions from the script.
+        private MoonSharp.Interpreter.DynValue Invoke(CallCtx c, string fn, Action<ScriptCall> run)
+        {
+            var values = Values.Arguments(c);
+            var call = new ScriptCall(this, c.Pack.Context, fn, values);
+            try { run(call); }
+            finally { call.Ended = true; }
+            if (call.Problem != null) throw new MoonSharp.Interpreter.ScriptRuntimeException(call.Problem);
+            return Values.Returns(c, call.Returns);
+        }
+
+        internal bool OnMainThread()
+        {
+            if (scheduler == null || scheduler.OnMainThread) return true;
+            Complain("script module " + Name + " used from another thread", "only the game's main thread may use it");
+            return false;
+        }
+
+        // The mod's log prints each "what" once.
+        internal void Complain(string what, string why) => report?.Invoke(what, new InvalidOperationException(why));
+    }
+}

@@ -83,16 +83,42 @@ namespace WobblyScript.Core
                     if (pack.LoadRefused == null) pack.LoadRefused = msg;
                     throw new ScriptRuntimeException(msg);
                 }
+                var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
+                if (def.Owner != ModuleRegistry.CoreOwner) return ModuleCall(def, f, call);
                 Exception error;
                 try
                 {
-                    return f.Fn(new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+                    return f.Fn(call);
                 }
                 catch (Exception e) { error = e; }      // no throw in here: see PackRuntime.Enter
                 if (error is ScriptAbort || error is InterpreterException) throw error;
                 pack.Scheduler.Once.Log(LogLevel.Error, "module " + name, name, "[" + pack.Info.Id + "] " + name + " failed: " + error);
                 throw new ScriptRuntimeException(name + " failed (see log)");
             }, name);
+        }
+
+        // A module core doesn't own: its code may throw anything.
+        private static DynValue ModuleCall(ModuleDef def, ModuleFn f, CallCtx c)
+        {
+            var pack = c.Pack;
+            DynValue result = null;
+            Exception error = null;
+            try { result = f.Fn(c); }
+            catch (Exception e) { error = e; }      // no throw in here: see PackRuntime.Enter
+            if (error != null && !(error is ScriptAbort || error is InterpreterException))
+            {
+                Complain(def, pack, c.Name, c.Name, error);
+                error = new ScriptRuntimeException(c.Name + " failed (see log)");
+            }
+            pack.Charge();      // the call may have used up the time or the memory
+            if (error != null) throw error;
+            return result;
+        }
+
+        private static void Complain(ModuleDef def, PackRuntime pack, string name, string what, Exception e)
+        {
+            if (def.Report != null) def.Report(what, e);
+            else pack.Scheduler.Once.Log(LogLevel.Error, "module " + what, name, "[" + pack.Info.Id + "] " + what + " failed: " + e);
         }
 
         private static DynValue Log(CallCtx c, LogLevel level)
@@ -251,7 +277,13 @@ namespace WobblyScript.Core
         {
             var name = c.ArgString(0);
             double major = c.ArgNumber(1);
-            var def = c.Pack.Scheduler.Modules.Find(name, (int)major, c.Pack.Side, c.Pack.Session);
+            // Another mod's module only with the name and major the manifest lists: UsesCheck and grants go by that list.
+            var modules = c.Pack.Scheduler.Modules;
+            if (!modules.Named(name).Any(d => d.Owner == ModuleRegistry.CoreOwner)
+                && !(c.Pack.Info.Manifest.Uses.TryGetValue(name, out int listed) && listed == major))
+                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(
+                    name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't in this pack's uses"));
+            var def = modules.Find(name, (int)major, c.Pack.Side, c.Pack.Session);
             if (def == null)
                 return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't installed"));
             return c.Pack.ModuleTable(c.Exec.GetScript(), def);

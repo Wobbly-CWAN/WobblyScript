@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
@@ -37,6 +38,7 @@ namespace WobblyScript.Core
     {
         public readonly IHost Host;
         public readonly Clock Clock;
+        private readonly int thread = Thread.CurrentThread.ManagedThreadId;
         public readonly Options Options;
         public readonly ModuleRegistry Modules = new ModuleRegistry();
         public readonly BannerLimiter Banners;
@@ -77,6 +79,9 @@ namespace WobblyScript.Core
             Once = new LogOnce(host);
             CoreApi.Register(Modules);
         }
+
+        /// <summary>Whether this is the thread the scheduler was made on.</summary>
+        public bool OnMainThread => Thread.CurrentThread.ManagedThreadId == thread;
 
         /// <summary>Measures the stack left at the resume point and lowers the cap when it's short.</summary>
         public void Init()

@@ -1,0 +1,59 @@
+using System.Globalization;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript
+{
+    /// <summary>
+    /// What the script passed, copied. <c>i</c> starts at 0; a wrong type is a script error. The Opt forms give the fallback
+    /// for nil or a missing argument. After the function returned, they give nothing.
+    /// </summary>
+    public sealed partial class ScriptArgs
+    {
+        private readonly ScriptCall call;
+        private readonly ScriptValue[] values;
+
+        internal ScriptArgs(ScriptCall call, ScriptValue[] values)
+        {
+            this.call = call;
+            this.values = values;
+        }
+
+        public int Count => call.Usable() ? values.Length : 0;
+
+        public double Number(int i) => call.Usable() ? Need(i, ScriptValueType.Number, "number").AsNumber : 0;
+        public double OptNumber(int i, double fallback) => call.Usable() && !Missing(i) ? Number(i) : fallback;
+        public string Text(int i) => call.Usable() ? Need(i, ScriptValueType.Text, "string").AsText : null;
+        public string OptText(int i, string fallback) => call.Usable() && !Missing(i) ? Text(i) : fallback;
+        public bool Bool(int i) => call.Usable() && Need(i, ScriptValueType.Boolean, "boolean").AsBool;
+        public bool OptBool(int i, bool fallback) => call.Usable() && !Missing(i) ? Bool(i) : fallback;
+        public ScriptTable Table(int i) => call.Usable() ? Need(i, ScriptValueType.Table, "table").AsTable : null;
+        public ScriptTable OptTable(int i, ScriptTable fallback) => call.Usable() && !Missing(i) ? Table(i) : fallback;
+
+        private ScriptValue At(int i) => i >= 0 && i < values.Length ? values[i] : ScriptValue.Nil;
+
+        private bool Missing(int i) => At(i).Type == ScriptValueType.Nil;
+
+        private ScriptValue Need(int i, ScriptValueType type, string expected)
+        {
+            var v = At(i);
+            if (v.Type != type) throw Bad(i, expected + " expected");
+            return v;
+        }
+
+        private ScriptRuntimeException Bad(int i, string what) => new ScriptRuntimeException(
+            "bad argument #" + (i + 1).ToString(CultureInfo.InvariantCulture) + " to '" + call.Function + "' (" + what + ")");
+
+        // The id behind a player argument; 0 after the function returned.
+        internal uint PlayerId(int i) => call.Usable() ? Need(i, ScriptValueType.Player, "player").PlayerId : 0;
+
+        internal bool OptPlayerId(int i, out uint id)
+        {
+            id = 0;
+            if (!call.Usable() || Missing(i)) return false;
+            id = PlayerId(i);
+            return true;
+        }
+
+        internal ScriptRuntimeException Gone(int i) => Bad(i, "player is gone");
+    }
+}

@@ -27,6 +27,7 @@ namespace WobblyScript.GateTests
             Bombs(list);
             Compiling(list);
             Api(list);
+            Modules(list);
             Lifecycle(list);
             Session(list);
             return list;

@@ -397,8 +397,24 @@ namespace WobblyScriptSelfTest
                 yield break;
             }
             int crashStarts = CountLines("crash pack fresh");
-            Info("travel: " + ModWorld.Travel(player, WorldKind.Space));
+            var result = ModWorld.Travel(player, WorldKind.Space);
+            Info("travel: " + result);
+            if (result == ModTravelResult.RequirementsNotMet)
+            {
+                Skip("H7 trip to Space", "the game's requirement for Space isn't met on this save; F3 and F9 cover the logic");
+                yield break;
+            }
+            Check("H7 the trip starts", result == ModTravelResult.Started, result.ToString());
+            if (result != ModTravelResult.Started) yield break;
+            // The game asks Yes/No first, as the NPC by the rocket does.
+            Func<Button> yes = () => UnityEngine.Object.FindObjectsOfType<UIPlayerBasedPromptBasicPrompt>()
+                .SelectMany(p => p.GetComponentsInChildren<Button>()).FirstOrDefault(b => b && b.isActiveAndEnabled && b.interactable);
             var o = new Outcome();
+            yield return Until(() => yes() != null, 10f, o);
+            var button = yes();
+            Check("H7 the game asks first", button != null);
+            if (button == null) yield break;
+            button.onClick.Invoke();
             yield return Until(() => ModWorld.Kind == WorldKind.Space && LocalPc(0) != null && LocalPc(0).GetPlayerCharacter() != null, 180f, o);
             Check("H7 Space loads", o.Ok, ModWorld.Kind.ToString());
             if (!o.Ok) yield break;

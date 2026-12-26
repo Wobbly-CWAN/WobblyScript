@@ -56,9 +56,7 @@ namespace WobblyScriptSelfTest
             if (stage == 3 && GameInfo.Flavour == BuildFlavour.Steam) InstallSafeHost();
 #endif
             if (Ws == null) return;
-#if !NET6_0_OR_GREATER
-            if (stage == 3) RegisterGrantModule();
-#endif
+            RegisterGrantModule();
             var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
             var refused = Ws.Scheduler.Modules.Register(def);
             if (refused != null) Check("test.cs registers", false, refused);
@@ -73,6 +71,7 @@ namespace WobblyScriptSelfTest
 
         private void Update()
         {
+            Ping();
             if (Ws == null || islandAt <= 0) return;
             foreach (var id in TestPacks.SwitchedOn)
                 if (!runningAt.ContainsKey(id) && Ws.Scheduler.Get(id)?.Info.State == PackState.Running)
@@ -114,6 +113,7 @@ namespace WobblyScriptSelfTest
         private void InitChecks()
         {
             Check("M1 the plugin is loaded", Ws != null);
+            CheckRegistered("M1");
             Num("init_ms", Ws.MoonSharpInitMs);
             Check("M1 init takes at most 1500 ms", Ws.MoonSharpInitMs <= 1500, Ws.MoonSharpInitMs <= 1500 ? "" : "init too slow");
             var snapshot = MoonSharpSetup.Snapshot();
@@ -266,6 +266,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("W0 switch on", SwitchOn(loaded));
             if (!loaded.Ok) yield break;
             yield return Guard("W1 load, add-ons at mode none", LoadChecks());
+            yield return Guard("W1b another mod's module", ModuleChecks());
             yield return Guard("W2 add-on timer", TimerChecks());
             yield return Guard("W3 split-screen", SplitScreenChecks());
             yield return Guard("W4 spin", SpinChecks());
@@ -302,6 +303,8 @@ namespace WobblyScriptSelfTest
             Check("W0 the world settings can be edited", o.Ok);
             if (!o.Ok) yield break;
             foreach (var id in TestPacks.SwitchedOn) Ws.PackSettings[id].Value = true;
+            NoteApproval();
+            Approved().Value = true;
             yield return Frames(3);
             reloadedAt = log.Count;
             yield return ReloadWorld(result);
@@ -323,7 +326,7 @@ namespace WobblyScriptSelfTest
             }
             // The game's own loading of the island, then ours: only ours has a limit.
             Num("island_to_start_s", Ws.PacksStartedAt - islandAt);
-            foreach (var id in new[] { TestPacks.Hello, TestPacks.Modes, TestPacks.Spin, TestPacks.Crash, TestPacks.Big })
+            foreach (var id in new[] { TestPacks.Hello, TestPacks.Modes, TestPacks.Spin, TestPacks.Crash, TestPacks.Big, TestPacks.Grant })
             {
                 bool ran = runningAt.TryGetValue(id, out var at);
                 Check("W1 " + id + " is Running within 3 s of the packs' start", ran && at - Ws.PacksStartedAt <= 3f,
@@ -349,6 +352,12 @@ namespace WobblyScriptSelfTest
             Check("W1 nothing that must not run ran", !Logged("must not run"));
             Num("pack_start_ms", Pack(TestPacks.Hello)?.StartMs ?? -1);
             Num("pack_start_ms_big", Pack(TestPacks.Big)?.StartMs ?? -1);
+        }
+
+        private IEnumerator ModuleChecks()
+        {
+            yield return GrantStarted("W1b");
+            yield return GrantChange("W1b calls and events work", true);
         }
 
         private IEnumerator TimerChecks()
@@ -554,6 +563,7 @@ namespace WobblyScriptSelfTest
             var left = scopes.Where(s => !s.Ended || s.Timers.Count != 0 || s.Handlers.Count != 0).ToList();
             Check("W8 every scope is ended and empty", left.Count == 0, scopes.Count + " scopes; " + string.Join("; ", left));
             Check("W8 no handle is left", handles.All(h => h.Count == 0), handles.Sum(h => h.Count).ToString());
+            Check("W8 the module's undo ran once per start", made > 0 && undone == made, made + " made, " + undone + " undone");
         }
 
         // ---------------------------------------------------------------- cleanup
@@ -563,6 +573,7 @@ namespace WobblyScriptSelfTest
 #if !NET6_0_OR_GREATER
             RestoreHostConfig();
 #endif
+            if (grantNoted) Approved().Value = notedGrant;
             log?.Dispose();
             if (!unloaded && log != null) Info("NOTE world settings left on");
             if (!wrotePacks || !Directory.Exists(ScriptsRoot)) return;

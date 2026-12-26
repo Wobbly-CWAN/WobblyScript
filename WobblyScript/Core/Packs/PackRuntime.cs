@@ -101,6 +101,10 @@ namespace WobblyScript.Core
         public bool Lists(ModuleDef def) =>
             def.Fits(Side, Session) && (def.Owner == ModuleRegistry.CoreOwner
                 || Info.Manifest.Uses.TryGetValue(def.Name, out int major) && major == def.Major);
+
+        /// <summary>False once the host took back the permission a module needs, also while the pack runs.</summary>
+        public bool Allowed(ModuleDef def) =>
+            def.Grant == null || Scheduler.Options.GrantApproved != null && Scheduler.Options.GrantApproved(Info.Id, def.Grant);
         public Clock Clock => Scheduler.Clock;
         public string Name => Info.Manifest?.Name ?? Info.Id;
         public bool Live => Script != null && (Info.State == PackState.Loading || Info.State == PackState.Running);

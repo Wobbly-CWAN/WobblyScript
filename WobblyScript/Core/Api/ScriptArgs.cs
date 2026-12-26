@@ -20,7 +20,17 @@ namespace WobblyScript
 
         public int Count => call.Usable() ? values.Length : 0;
 
-        public double Number(int i) => call.Usable() ? Need(i, ScriptValueType.Number, "number").AsNumber : 0;
+        /// <summary>The argument as it is, for functions that take more than one type; nil when it's missing.</summary>
+        public ScriptValue this[int i] => call.Usable() ? At(i) : ScriptValue.Nil;
+
+        /// <summary>Never NaN or infinite. Check the range yourself: math.huge arrives as double.MaxValue.</summary>
+        public double Number(int i)
+        {
+            if (!call.Usable()) return 0;
+            double n = Need(i, ScriptValueType.Number, "number").AsNumber;
+            if (double.IsNaN(n) || double.IsInfinity(n)) throw Bad(i, "finite number expected");
+            return n;
+        }
         public double OptNumber(int i, double fallback) => call.Usable() && !Missing(i) ? Number(i) : fallback;
         public string Text(int i) => call.Usable() ? Need(i, ScriptValueType.Text, "string").AsText : null;
         public string OptText(int i, string fallback) => call.Usable() && !Missing(i) ? Text(i) : fallback;
@@ -57,8 +67,13 @@ namespace WobblyScript
             return v;
         }
 
-        private ScriptRuntimeException Bad(int i, string what) => new ScriptRuntimeException(
-            "bad argument #" + (i + 1).ToString(CultureInfo.InvariantCulture) + " to '" + call.Function + "' (" + what + ")");
+        // Also recorded on the call: a module that catches everything can't hide it from the script.
+        private ScriptRuntimeException Bad(int i, string what)
+        {
+            var text = "bad argument #" + (i + 1).ToString(CultureInfo.InvariantCulture) + " to '" + call.Function + "' (" + what + ")";
+            call.Fail(text);
+            return new ScriptRuntimeException(text);
+        }
 
         // The id behind a player argument; 0 after the function returned.
         internal uint PlayerId(int i) => call.Usable() ? Need(i, ScriptValueType.Player, "player").PlayerId : 0;

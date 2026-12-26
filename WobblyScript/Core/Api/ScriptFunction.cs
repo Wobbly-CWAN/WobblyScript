@@ -31,8 +31,9 @@ namespace WobblyScript
 
         /// <summary>
         /// Queues the call; the script runs it later, never inside this method. <see cref="ScriptCallResult.Stopped"/> once
-        /// the add-on, mode or pack that passed the function is gone; <see cref="ScriptCallResult.Busy"/> when nothing was
-        /// queued, because the pack has too much waiting or an argument can't be passed (reported under your mod).
+        /// the add-on, mode or pack that passed the function is gone; <see cref="ScriptCallResult.Busy"/> when the
+        /// pack has too much waiting; <see cref="ScriptCallResult.Refused"/> when an argument can't be passed (logged), so
+        /// that trying again is no use. Only Queued means it was queued.
         /// </summary>
         public ScriptCallResult Call(params ScriptValue[] args)
         {
@@ -43,12 +44,12 @@ namespace WobblyScript
             catch (InvalidOperationException e)
             {
                 def.Report?.Invoke(what, e);
-                return ScriptCallResult.Busy;
+                return ScriptCallResult.Refused;
             }
             catch (InterpreterException e)
             {
                 Pack.Scheduler.Once.Log(LogLevel.Warning, Pack.Info.Id + " " + what, e.Message, "[" + Pack.Info.Id + "] " + what + " not queued: " + e.Message);
-                return ScriptCallResult.Busy;
+                return ScriptCallResult.Refused;
             }
             Pack.Scheduler.Enqueue(new WorkItem { Pack = Pack, Scope = scope, Fn = Fn, Args = converted, What = what, Actor = actor });
             return ScriptCallResult.Queued;

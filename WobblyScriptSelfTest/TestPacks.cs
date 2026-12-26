@@ -21,7 +21,10 @@ namespace WobblyScriptSelfTest
         public const string Grant = "ws-test-grant";
 
         /// <summary>The packs switched on in the world, in this order (ws-test-bad is refused at the scan).</summary>
-        public static readonly string[] SwitchedOn = { Hello, Modes, Spin, Crash, Needs, Big, LoadCall };
+        public static readonly string[] SwitchedOn = { Hello, Modes, Spin, Crash, Needs, Big, LoadCall, Grant };
+
+        /// <summary>How many calls the grant pack makes between its two marks.</summary>
+        public const int TimedCalls = 100;
 
         private const int BigFileBytes = 250_000;
 
@@ -92,6 +95,7 @@ modes.register{
             Pack(root, Needs, Manifest(Needs, "Needs", ", \"uses\": {\"test.cs\": 1}"), ("server/main.lua", "log.info(\"must not run\")\n"));
             Pack(root, Bad, Manifest("Bad Id", "Bad"), ("server/main.lua", "log.info(\"must not run\")\n"));
             Pack(root, LoadCall, Manifest(LoadCall, "Load call"), ("server/main.lua", "timer.after(1, function() end)\n"));
+            WriteGrant(root);
 
             var files = new List<(string, string)> { ("server/main.lua", "log.info(\"big loaded\")\n") };
             foreach (var name in new[] { "a", "b", "c", "d" }) files.Add(("server/" + name + ".lua", BigFile()));
@@ -101,9 +105,32 @@ modes.register{
         public static void WriteGone(string root) =>
             Pack(root, Gone, Manifest(Gone, "Gone"), ("server/main.lua", "log.info(\"must not run\")\n"));
 
+        private static readonly string GrantMain = @"local calls, errs, pings, last = 0, 0, 0, ""none""
+addons.register{ id=""grant"", start=function()
+  local g = use(""test.grant"", 1)
+  log.info(""grant ran "" .. g.go())
+  g.make()
+  events.on(""test.grant.ping"", function() pings = pings + 1 end)
+  g.mark() for i = 1, " + TimedCalls + @" do g.nop() end g.mark()
+  local p = players.all()[1]
+  if p then
+    log.info(""grant player same="" .. tostring(g.who(p) == p.name) .. "" thing="" .. g.read(g.thing())
+      .. "" cap="" .. tostring(p:has_perm(""wobblyscript.selftest.cap""))
+      .. "" unknown="" .. tostring(p:has_perm(""wobblyscript.selftest.none"")))
+  else log.info(""grant has no player"") end
+  timer.every(0.25, function()
+    local ok, e = pcall(g.nop)
+    if ok then calls = calls + 1 else errs = errs + 1 last = tostring(e) end
+  end)
+  timer.every(1, function()
+    log.info(""grant state calls="" .. calls .. "" errs="" .. errs .. "" pings="" .. pings .. "" last="" .. last)
+  end)
+end }
+";
+
         public static void WriteGrant(string root) =>
-            Pack(root, Grant, Manifest(Grant, "Grant test", ", \"uses\": {\"test.grant\": 1}, \"grants\": [\"wstest.use\"]"),
-                ("server/main.lua", "addons.register{ id=\"grant\", start=function() log.info(\"grant ran \" .. use(\"test.grant\", 1).go()) end }\n"));
+            Pack(root, Grant, Manifest(Grant, "Grant test", ", \"uses\": {\"test.grant\": 1}, \"grants\": [\"test.use\"]"),
+                ("server/main.lua", GrantMain));
 
         // "local v<n> = <n>" lines in do blocks of 150 (under 200 locals per function), padded to the exact size.
         private static string BigFile()

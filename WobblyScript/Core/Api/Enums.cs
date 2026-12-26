@@ -10,5 +10,5 @@ namespace WobblyScript
     public enum ScriptValueType { Nil, Boolean, Number, Text, Table, Function, Player, Handle }
 
     /// <summary>What happened to a call into a script.</summary>
-    public enum ScriptCallResult { Queued, Stopped, Busy }
+    public enum ScriptCallResult { Queued, Stopped, Busy, Refused }
 }

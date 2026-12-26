@@ -106,8 +106,15 @@ namespace WobblyScript
         private void OnHostSettingChanged(object sender, EventArgs e) => LoadDraft();
 
         /// <summary>Whether the host approved a pack's permission; asked once per PC, so kept in the config file.</summary>
-        internal ConfigEntry<bool> Approval(string pack, string grant) => Config.Bind("Approved", HostDraft.GrantKey(pack, grant), false,
-            "Whether the script pack '" + pack + "' may use " + grant);
+        internal ConfigEntry<bool> Approval(string pack, string grant)
+        {
+            var key = HostDraft.GrantKey(pack, grant);
+            if (!approvals.TryGetValue(key, out var entry))     // asked on every call of a module that needs it
+                approvals[key] = entry = Config.Bind("Approved", key, false, "Whether the script pack '" + pack + "' may use " + grant);
+            return entry;
+        }
+
+        private readonly Dictionary<string, ConfigEntry<bool>> approvals = new Dictionary<string, ConfigEntry<bool>>(StringComparer.Ordinal);
 
         // The world page and the config command write the store; the window then shows that.
         private void OnAnySettingChanged(object sender, SettingChangedEventArgs e)

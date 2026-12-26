@@ -71,7 +71,7 @@ namespace WobblyScript.GateTests
                 // bad arguments are the module's fault; 256 waiting, then busy
                 var cycle = new ScriptTable();
                 cycle["self"] = ScriptValue.Of(cycle);
-                Check.Equal(ScriptCallResult.Busy, stored.Call(ScriptValue.Of(cycle)), "a bad value");
+                Check.Equal(ScriptCallResult.Refused, stored.Call(ScriptValue.Of(cycle)), "a bad value");
                 Check.That(rig.Reports.Last().Error.Message.Contains("was given a bad value"), "no report for a bad value");
                 for (int i = 0; i < 256; i++) Check.Equal(ScriptCallResult.Queued, stored.Call(), "item " + (i + 1));
                 Check.Equal(ScriptCallResult.Busy, stored.Call(), "item 257");

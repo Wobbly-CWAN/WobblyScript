@@ -248,7 +248,7 @@ namespace WobblyScript.Core
             var full = def.Name + "." + name;
             foreach (var pack in Packs)
             {
-                if (!pack.Live || pack.Info.State != PackState.Running || !pack.Lists(def)) continue;
+                if (!pack.Live || pack.Info.State != PackState.Running || !pack.Lists(def) || !pack.Allowed(def)) continue;
                 foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == full).OrderBy(h => h.Token).ToList())
                 {
                     if (pack.Queue.Count >= Limits.MaxQueue)

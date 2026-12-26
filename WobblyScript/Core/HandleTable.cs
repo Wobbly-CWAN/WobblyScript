@@ -90,7 +90,9 @@ namespace WobblyScript.Core
                         var cap = a.Count > 0 && a[0].UserData?.Object is PlayerRef ? a[1] : a[0];
                         if (cap.Type != DataType.String || !PackManifest.GrantRule.IsMatch(cap.String))
                             throw new ScriptRuntimeException("bad argument #1 to 'has_perm' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
-                        return DynValue.NewBoolean(Has(p, cap.String));
+                        bool has = Has(p, cap.String);
+                        p.Pack.Charge();        // other mods' policies ran: they may have been slow, or ended the world
+                        return DynValue.NewBoolean(has);
                     }, "player.has_perm");
                 default: return DynValue.Nil;
             }

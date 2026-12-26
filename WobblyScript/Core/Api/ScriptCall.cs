@@ -42,7 +42,16 @@ namespace WobblyScript
         /// <summary>The script gets this error once the function returns. The first one wins.</summary>
         public void Error(string text)
         {
-            if (Usable() && Problem == null) Problem = Texts.Cut(text ?? name + " failed", Limits.ReasonChars);
+            if (Usable()) Fail(text ?? name + " failed");
+        }
+
+        /// <summary>Whether the script acts for a player, one who has left included. False: it acts for itself.</summary>
+        public bool ForPlayer => ActorId != 0;
+
+        // The first problem wins.
+        internal void Fail(string text)
+        {
+            if (Problem == null) Problem = Texts.Cut(text, Limits.ReasonChars);
         }
 
         /// <summary>
@@ -61,30 +70,40 @@ namespace WobblyScript
 
         /// <summary>
         /// Runs <paramref name="undo"/> when the calling add-on or game mode ends, newest first; at once when it has ended.
+        /// An add-on can run for hours and may hold 1,024 of these: when the thing is gone earlier, use what this returns.
+        /// Never null.
         /// </summary>
-        public void OnEnd(Action undo)
+        public ScriptUndo OnEnd(Action undo)
         {
-            if (!module.OnMainThread()) return;
-            if (undo == null) module.Complain(name + " OnEnd", "no undo was given");
-            else Undo(undo);
+            if (!module.OnMainThread()) return ScriptUndo.Nothing;
+            if (undo != null) return Undo(undo) ?? ScriptUndo.Nothing;
+            module.Complain(name + " OnEnd", "no undo was given");
+            return ScriptUndo.Nothing;
         }
 
         /// <summary>
         /// Counts one of <paramref name="name"/> for this pack, unless it already has <paramref name="max"/>. It is given back
-        /// when the calling add-on or game mode ends.
+        /// when the calling add-on or game mode ends. False once that has ended.
         /// </summary>
-        public bool Quota(string name, int max)
+        public bool Quota(string name, int max) => Quota(name, max, out _);
+
+        /// <summary>The same; <c>slot.Run()</c> gives it back earlier, when the thing it counts is gone. Never null.</summary>
+        public bool Quota(string name, int max, out ScriptUndo slot)
         {
-            if (!module.OnMainThread()) return false;
+            slot = ScriptUndo.Nothing;
+            if (!module.OnMainThread() || scope.Ended) return false;
             var key = module.Name + " " + module.Def.Major.ToString(CultureInfo.InvariantCulture) + " " + name;
             pack.Quotas.TryGetValue(key, out int used);
             if (used >= max) return false;
             pack.Quotas[key] = used + 1;
-            return Undo(() => pack.Quotas[key]--);
+            var held = Undo(() => pack.Quotas[key]--);
+            if (held == null) return false;
+            slot = held;
+            return true;
         }
 
-        // false when the scope holds too many: the undo ran at once.
-        private bool Undo(Action undo)
+        // null when the scope holds too many: the undo ran at once.
+        private ScriptUndo Undo(Action undo)
         {
             Action safe = () =>
             {
@@ -97,11 +116,9 @@ namespace WobblyScript
                 var why = "too many things to undo (max " + Limits.MaxScopeUndos + ")";
                 if (Ended) module.Complain(name, why);
                 else Error(name + ": " + why);
-                return false;
+                return null;
             }
-            if (!scope.Ended) scope.ModuleUndos++;
-            scope.OnEnd(safe);
-            return true;
+            return new ScriptUndo(module, scope, safe);
         }
 
         internal bool Usable()

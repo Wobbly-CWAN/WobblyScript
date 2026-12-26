@@ -30,6 +30,7 @@ namespace WobblyScript.GateTests
             Modules(list);
             Callbacks(list);
             GrantCases(list);
+            Review(list);
             Lifecycle(list);
             Session(list);
             return list;

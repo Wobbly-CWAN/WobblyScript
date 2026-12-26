@@ -43,6 +43,13 @@ namespace WobblyScript
         public ScriptTable AsTable => reference as ScriptTable;
         /// <summary>null unless the value is a function.</summary>
         public ScriptFunction AsFunction => reference as ScriptFunction;
+        /// <summary>The object behind a handle of this kind; null for anything else, and when the object is gone.</summary>
+        public T AsHandleOf<T>(ScriptHandleKind<T> kind) where T : class
+        {
+            Core.IHandleKind wanted = kind;
+            var handle = AsHandle;
+            return handle != null && wanted != null && handle.Kind == wanted && wanted.IsValid(handle.Item) ? (T)handle.Item : null;
+        }
         internal Core.HandleValue AsHandle => reference as Core.HandleValue;
         internal uint PlayerId => type == ScriptValueType.Player ? (uint)number : 0;
 

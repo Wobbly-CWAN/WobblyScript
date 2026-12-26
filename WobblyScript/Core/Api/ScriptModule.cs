@@ -50,8 +50,14 @@ namespace WobblyScript
             if (name == null || name.Length > Limits.MaxModuleName || !ModuleName.IsMatch(name))
                 return Refused(report, name, "a module name is lowercase words with a dot between them, like mymod.admin, at most " +
                     Limits.MaxModuleName + " characters");
+            if (owner == ModuleRegistry.CoreOwner)      // it would count as core: no uses, no permission
+                return Refused(report, name, "a mod can't be called " + ModuleRegistry.CoreOwner);
             if (grant != null && !PackManifest.GrantRule.IsMatch(grant))
                 return Refused(report, name, "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'");
+            // Packs are approved by the permission's name, so two mods must not share one by accident.
+            var prefix = name.Substring(0, name.IndexOf('.') + 1);
+            if (grant != null && !grant.StartsWith(prefix, StringComparison.Ordinal))
+                return Refused(report, name, "the permission's name must start with " + prefix + " like the module's");
             if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
                 return Refused(report, name, "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own");
             var def = new ModuleDef
@@ -135,10 +141,15 @@ namespace WobblyScript
         // Runs inside CoreApi.Boundary, which times it and keeps the module's own exceptions from the script.
         private MoonSharp.Interpreter.DynValue Invoke(CallCtx c, string fn, Action<ScriptCall> run)
         {
+            if (c.Args.IsMethodCall) throw new MoonSharp.Interpreter.ScriptRuntimeException(c.Name + ": call it with '.', not ':'");
             var values = Values.Arguments(c);
             var call = new ScriptCall(this, c, fn, values);
+            Exception foreign = null;
             try { run(call); }
+            // ScriptArgs recorded its own; any other one is the module's, and its text isn't for the script.
+            catch (MoonSharp.Interpreter.InterpreterException e) { if (call.Problem == null) foreign = e; }
             finally { call.Ended = true; }
+            if (foreign != null) throw new InvalidOperationException("a script engine error of the module's own", foreign);
             if (call.Problem != null) throw new MoonSharp.Interpreter.ScriptRuntimeException(call.Problem);
             return Values.Returns(c, call.Returns);
         }

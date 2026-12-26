@@ -84,7 +84,11 @@ namespace WobblyScript.Core
                     throw new ScriptRuntimeException(msg);
                 }
                 var call = new CallCtx { Pack = pack, Def = def, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
-                if (def.Owner != ModuleRegistry.CoreOwner) return ModuleCall(def, f, call);
+                if (def.Owner != ModuleRegistry.CoreOwner)
+                {
+                    if (!pack.Allowed(def)) throw new ScriptRuntimeException(name + ": the host took back the permission");
+                    return ModuleCall(def, f, call);
+                }
                 Exception error;
                 try
                 {

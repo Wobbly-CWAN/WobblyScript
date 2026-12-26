@@ -40,27 +40,9 @@ namespace WobblyScriptSelfTest
         private bool hostNoted;
         private string notedPacks, notedMode;
 
-        // The permission the grant pack needs, and what the host is asked.
-        private const string GrantName = "wstest.use", GrantLabel = "Use the self-test's module";
         private const string AllowRow = "Allow Grant test: " + GrantLabel;
         private const string RefusedLine = TestPacks.Grant + " can't run in this game: needs your OK: " + GrantLabel;
         private const string NotOk = "needs your OK: " + GrantLabel;
-        private ScriptModule grantModule;
-        private int grantCalls;
-        private bool grantNoted, notedGrant;
-
-        // Through the public API, as another mod does it.
-        private void RegisterGrantModule()
-        {
-            grantModule = ScriptModules.Register(this, "test.grant", 1, grant: GrantName, grantLabel: GrantLabel);
-            grantModule.Function("go", c =>
-            {
-                grantCalls++;
-                c.Return(ScriptValue.Of(1.0));
-            });
-        }
-
-        private static ConfigEntry<bool> Approved() => Ws.Approval(TestPacks.Grant, GrantName);
 
         private void InstallSafeHost()
         {
@@ -83,8 +65,7 @@ namespace WobblyScriptSelfTest
             log = new LogCapture(true);
             yield return Guard("M6 packs on disk", Sync(PackChecks));
             TestPacks.WriteGrant(ScriptsRoot);
-            notedGrant = Approved().Value;
-            grantNoted = true;
+            NoteApproval();
             Approved().Value = false;
             var ready = new Outcome();
             yield return Guard("H0 prepare", PrepareHosting(ready));
@@ -105,11 +86,9 @@ namespace WobblyScriptSelfTest
             if (tripped) yield break;
             yield return Guard("H6 world page", WorldPageNote("This game's packs were picked", "world-page-hosted", HostedPage));
             if (tripped) yield break;
-            yield return Guard("H7 trip to Space", TravelToSpace(), 300f);
-            if (tripped) yield break;
             yield return Guard("H8 leave", LeaveHosted());
             if (tripped) yield break;
-            yield return Guard("H8b hosting with the permission", AllowedGame(), 900f);
+            yield return Guard("H8b hosting with the permission, H7 trip to Space", AllowedGame(), 1200f);
             if (tripped) yield break;
             yield return Guard("H9 the game's own Host button", VanillaHost(), 600f);
             if (tripped) yield break;
@@ -122,7 +101,7 @@ namespace WobblyScriptSelfTest
         {
             yield return null;
             ready.Ok = false;
-            Check("H0 the module that needs a permission registers", grantModule != null && grantModule.Registered, grantModule?.Problem ?? "");
+            CheckRegistered("H0");
             var why = installError ?? SafeHost.Prepare();
             Check("H0 hosting is closed to others: direct IP, the probe socket on this PC only, no lobby call", why == null, why ?? "");
             if (why != null) yield break;
@@ -212,7 +191,6 @@ namespace WobblyScriptSelfTest
 
         private void RestoreHostConfig()
         {
-            if (grantNoted) Approved().Value = notedGrant;
             if (!hostNoted) return;
             HostEntry("Packs").Value = notedPacks;
             HostEntry("Mode").Value = notedMode;
@@ -374,7 +352,7 @@ namespace WobblyScriptSelfTest
 
             var grant = Ws.Registry.Get(TestPacks.Grant);
             Check("H4 the pack without its permission isn't loaded", grant.State == PackState.NotLoaded && grant.Reason == NotOk, State(TestPacks.Grant));
-            Check("H4 its module was never called", grantCalls == 0 && !Logged("grant ran"), grantCalls.ToString());
+            Check("H4 its module was never called", grantCalls == 0 && made == 0 && nops == 0 && !Logged("grant ran"), grantCalls + ", " + made + ", " + nops);
             yield return Until(() => FeedTexts().Any(x => x.Contains(RefusedLine)), 10f, o);
             Check("H4 the feed says it isn't allowed", o.Ok, string.Join(" | ", FeedTexts()));
             Check("H4 hosting without the tick approves nothing", !Approved().Value);
@@ -519,12 +497,21 @@ namespace WobblyScriptSelfTest
             yield return Wait(SettleSeconds);
             yield return SkipDialogs();
             var o = new Outcome();
-            yield return Until(() => Logged("[" + TestPacks.Grant + "] grant ran 1"), 30f, o);
-            Check("H8b with the tick it loads and calls the module", o.Ok && grantCalls == 1
-                && Ws.Registry.Get(TestPacks.Grant).State == PackState.Running, grantCalls + " calls, " + State(TestPacks.Grant));
+            yield return GrantStarted("H8b");
+            Check("H8b its module was called once", grantCalls == 1, grantCalls.ToString());
             Check("H8b the tick is saved", Approved().Value);
             Check("H8b nothing says it isn't allowed", !Logged("needs your OK") && FeedTexts().Count(x => x.Contains(RefusedLine)) <= refused,
                 string.Join(" | ", FeedTexts()));
+
+            yield return GrantChange("H8b calls and events work with the permission", true);
+            var samples = new List<double>(300);
+            for (int i = 0; i < 300; i++)
+            {
+                yield return null;
+                samples.Add(Ws.LastTickMs);
+            }
+            Num("tick_ms_grant_avg", samples.Average());
+            Num("tick_ms_grant_max", samples.Max());
 
             yield return WorldPageNote("This game's packs were picked", "world-page-allowed", (w, texts) =>
             {
@@ -537,7 +524,33 @@ namespace WobblyScriptSelfTest
                 if (row) row.OnSelectedIndexMoved(1);       // wraps to off
             });
             Check("H8b the permission is taken back on the world page", !Approved().Value);
-            Check("H8b the running pack runs on", Ws.Registry.Get(TestPacks.Grant).State == PackState.Running, State(TestPacks.Grant));
+            yield return GrantChange("H8b taken back: calls fail and events stop", false);
+
+            yield return WorldPageNote("This game's packs were picked", "world-page-revoked", (w, texts) =>
+            {
+                var row = PageRow(w, AllowRow);
+                Check("H8b the Allow row is off", row && row.GetCurrentOption() == 0);
+                if (row) ScrollTo(row);
+            }, w =>
+            {
+                var row = PageRow(w, AllowRow);
+                if (row) row.OnSelectedIndexMoved(1);
+            });
+            Check("H8b the permission is given back on the world page", Approved().Value);
+            yield return GrantChange("H8b given back: calls and events work again", true);
+
+            yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 40f, o);
+            Check("H7 the crash pack has crashed before the trip", o.Ok, State(TestPacks.Crash));
+            yield return TravelToSpace();
+            if (tripped) yield break;
+
+            // Taken back again, so that the window on the main menu has something to show.
+            yield return WorldPageNote("This game's packs were picked", "world-page-before-leave", null, w =>
+            {
+                var row = PageRow(w, AllowRow);
+                if (row) row.OnSelectedIndexMoved(1);
+            });
+            Check("H8b the permission is taken back once more", !Approved().Value);
             LeaveToMainMenu();
             yield return Until(() => OnMainMenu, 120f, o);
             Check("H8b back on the main menu", o.Ok);
@@ -559,7 +572,7 @@ namespace WobblyScriptSelfTest
                 Skip("H7 trip to Space", "ModWorld.CanTravel says no on this save; F3 and F9 cover the logic");
                 yield break;
             }
-            int crashStarts = CountLines("crash pack fresh");
+            int crashStarts = CountLines("crash pack fresh"), madeBefore = made, undoneBefore = undone;
             var result = ModWorld.Travel(player, WorldKind.Space);
             Info("travel: " + result);
             if (result == ModTravelResult.RequirementsNotMet)
@@ -585,6 +598,11 @@ namespace WobblyScriptSelfTest
             yield return SkipDialogs();
             Check("H7 the picked packs run again", Ws.Registry.Get(TestPacks.Hello).State == PackState.Running && Ws.Registry.Get(TestPacks.Modes).State == PackState.Running,
                 State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
+            var back = new Outcome();
+            yield return Until(() => made > madeBefore, 30f, back);
+            Check("H7 the approved pack runs again, its undo ran once", back.Ok && made == madeBefore + 1 && undone == undoneBefore + 1
+                && Ws.Registry.Get(TestPacks.Grant).State == PackState.Running,
+                "made " + madeBefore + " -> " + made + ", undone " + undoneBefore + " -> " + undone + ", " + State(TestPacks.Grant));
             Check("H7 the trip starts at mode none", Ws.Scheduler.ActiveMode == null && Ws.ModeSetting.Value == "none",
                 (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", setting " + Ws.ModeSetting.Value);
             Check("H7 the faulted pack stays dropped", Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted && CountLines("crash pack fresh") == crashStarts,

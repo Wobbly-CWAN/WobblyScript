@@ -16,3 +16,4 @@
 - Host window: the starting mode's name is no longer cut off, packs with game modes come first, and each pack says what it is.
 - World page: a custom game shows only the packs picked for it, and a game from the game's own Host button says only that packs don't run.
 - `player:has_perm(name)` tells a script whether a player has a capability.
+- Taking a permission back stops the running pack's calls and events at once. For mod authors: `ScriptCall.OnEnd` and `Quota` can be given back early, and a permission's name starts with the module's first word.

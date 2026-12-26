@@ -27,6 +27,7 @@ namespace WobblyScript.GateTests
             Compiling(list);
             Api(list);
             Lifecycle(list);
+            Session(list);
             return list;
         }
 

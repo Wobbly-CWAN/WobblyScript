@@ -5,11 +5,17 @@ using System.Text.RegularExpressions;
 
 namespace WobblyScript.Core
 {
+    internal sealed class ModeDecl
+    {
+        public string Id;
+        public string Name;
+    }
+
     /// <summary>wobblyscript.json.</summary>
     internal sealed class PackManifest
     {
         public const string FileName = "wobblyscript.json";
-        private static readonly Regex IdRule = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
+        internal static readonly Regex IdRule = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
 
         public string Id;
         public string Name;
@@ -19,6 +25,8 @@ namespace WobblyScript.Core
         /// <summary>Module name to major version.</summary>
         public readonly Dictionary<string, int> Uses = new Dictionary<string, int>(StringComparer.Ordinal);
         public readonly List<string> Grants = new List<string>();
+        /// <summary>The game modes the pack declares ("modes").</summary>
+        public readonly List<ModeDecl> Modes = new List<ModeDecl>();
         public string EntryServer = "server/main.lua";
         public string EntryClient = "client/main.lua";
 
@@ -60,6 +68,21 @@ namespace WobblyScript.Core
                 if (!(grants is List<object> g)) return "grants must be a list";
                 foreach (var x in g) Grants.Add(Convert.ToString(x, CultureInfo.InvariantCulture));
                 if (Grants.Count > 0) return "asks for permissions, which come in a later WobblyScript";
+            }
+            if (o.TryGetValue("modes", out var modes))
+            {
+                if (!(modes is List<object> list)) return "modes must be a list";
+                if (list.Count > Limits.MaxModes) return "too many modes (max " + Limits.MaxModes + ")";
+                foreach (var x in list)
+                {
+                    if (!(x is Dictionary<string, object> mode)) return "modes: each one needs an id and a name";
+                    var id = Str(mode, "id");
+                    if (id == null || !IdRule.IsMatch(id)) return "modes: id must match [a-z0-9][a-z0-9_.-]{0,63}";
+                    var name = Str(mode, "name");
+                    if (name == null || name.Length < 1 || name.Length > 64) return "modes: name must be 1 to 64 characters";
+                    if (Modes.Exists(m => m.Id == id)) return "modes: '" + id + "' is declared twice";
+                    Modes.Add(new ModeDecl { Id = id, Name = name });
+                }
             }
             if (o.TryGetValue("entry", out var entry))
             {

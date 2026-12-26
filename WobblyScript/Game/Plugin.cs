@@ -33,12 +33,13 @@ namespace WobblyScript
         /// <summary>One switch per pack id, off by default.</summary>
         internal readonly Dictionary<string, WorldSetting<bool>> PackSettings = new Dictionary<string, WorldSetting<bool>>(StringComparer.Ordinal);
         internal WorldSetting<string> ModeSetting { get; private set; }
-        /// <summary>Packs were started in the loaded world.</summary>
-        internal bool StartedThisWorld { get; private set; }
+        /// <summary>When the packs start and stop.</summary>
+        internal readonly SessionFlow Flow = new SessionFlow();
+        /// <summary>What the host picked for the game being hosted; nothing until the host window sets it.</summary>
+        internal HostPicks SessionPicks = new HostPicks();
 
         private readonly PlayerDiff diff = new PlayerDiff();
         private readonly HashSet<Type> updateErrors = new HashSet<Type>();
-        private bool loadedSeen;
         private bool suppressModeEvent;
         private int loadedFrame;
         private int nextPoll;
@@ -62,6 +63,8 @@ namespace WobblyScript
             Host = new GameHost(this);
             Scheduler = new Scheduler(Host, Clock.Real(), new Options { HeapMeterAllowed = true });
             Scheduler.Init();
+            Scheduler.BeforeModeSwitch = () => diff.Poll(Scheduler, Host);
+            Flow.SessionEnded = () => Scheduler.SessionFaults.Clear();
             Registry = new PackRegistry(Host, new CwanScriptsSource());
 
             World = WorldConfig.For(this);
@@ -81,6 +84,7 @@ namespace WobblyScript
         {
             try
             {
+                UpdateFlow();
                 PollPlayers();
                 long began = Stopwatch.GetTimestamp();
                 Scheduler.Tick();
@@ -94,7 +98,7 @@ namespace WobblyScript
 
         private void PollPlayers()
         {
-            if (!StartedThisWorld || Time.frameCount < nextPoll) return;
+            if (!Flow.Started || Time.frameCount < nextPoll) return;
             nextPoll = Time.frameCount + PlayerPollFrames;
             diff.Poll(Scheduler, Host);
         }
@@ -110,47 +114,69 @@ namespace WobblyScript
 
         private void OnLoaded(WorldKind kind)
         {
-            if (kind == WorldKind.None || kind == WorldKind.MainMenu) return;
-            loadedSeen = true;
-            loadedFrame = Time.frameCount;
-            TryStartWorld();
+            if (kind == WorldKind.None) return;
+            Flow.WorldLoaded(kind == WorldKind.MainMenu);
+            if (kind != WorldKind.MainMenu) loadedFrame = Time.frameCount;
+            UpdateFlow();
         }
 
-        private void OnWorldChanged() => TryStartWorld();
+        private void OnWorldChanged() => UpdateFlow();
 
-        // Per-world values can load before or after the world does: whichever comes last starts the packs.
-        private void TryStartWorld()
+        private void OnSessionChanged() => UpdateFlow();
+
+        // Per-world values, the world and the network come up in any order: whichever is last starts the packs.
+        private void UpdateFlow()
         {
-            if (!loadedSeen || StartedThisWorld || !World.IsLoaded || Host.Session != SessionKind.Offline) return;
-            StartedThisWorld = true;
+            var net = new NetState
+            {
+                InSession = Net.InSession,
+                Authority = Net.IsAuthority,
+                Offline = Net.IsOffline,
+                CustomWindow = ModHostSetup.IsCustomSession,
+            };
+            switch (Flow.Update(net, World.IsLoaded))
+            {
+                case FlowAction.Start:
+                    StartPacks();
+                    break;
+                case FlowAction.Stop:
+                    ModSafe.Run(this, "stop packs", () => Scheduler.StopAll(Flow.StopReason, false));
+                    break;
+            }
+        }
+
+        private void StartPacks()
+        {
             Logger.LogInfo("packs started after IsLoaded (frame gap " + (Time.frameCount - loadedFrame) + ")");
             Rescan(newWorld: true);
-            // A world load always starts at mode "none".
+            // A world load starts at mode "none"; only a hosted session's first world has a starting mode.
             SetModeSetting("none");
             diff.Reset();
             nextPoll = 0;
+            bool hosted = Flow.RunningAs == SessionKind.CustomGame;
+            var picks = SessionPicks;
             foreach (var info in Registry.Packs)
             {
                 if (info.State == PackState.Refused || info.State == PackState.Duplicate) continue;
-                info.Enabled = PackSettings[info.Id].Value;
-                if (info.Enabled) ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Host.Session));
+                info.Enabled = hosted ? picks.Packs.Contains(info.Id) : PackSettings[info.Id].Value;
+                if (info.Enabled) ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
             }
+            if (hosted)
+                foreach (var id in picks.Packs)
+                {
+                    if (Registry.Get(id) != null) continue;
+                    var text = id + " isn't installed; hosting without it";
+                    Logger.LogWarning(text);
+                    Host.Feed(text);
+                }
+            Scheduler.StartingMode = hosted && Flow.FirstWorld ? picks.Mode : "none";
         }
 
         private void OnUnloading(WorldKind kind)
         {
             ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("world unloading", true));
             Scheduler.Packs.Clear();
-            loadedSeen = StartedThisWorld = false;
-        }
-
-        private void OnSessionChanged()
-        {
-            // Also a world hosted mid-session: the game's Host button stays vanilla (D133). StartedThisWorld stays true,
-            // so nothing restarts until the next world load.
-            if (Net.IsAuthority && Host.Session == SessionKind.Offline) return;
-            var why = !Net.IsAuthority ? "not the host any more" : "the session went online; packs run offline in this version";
-            ModSafe.Run(this, "stop packs", () => Scheduler.StopAll(why, false));
+            Flow.WorldUnloading();
         }
 
         internal void SetModeSetting(string key)
@@ -163,7 +189,7 @@ namespace WobblyScript
         // A world load fires Changed with the file's old value: ignored until the packs started.
         private void OnModeSettingChanged(string value)
         {
-            if (!suppressModeEvent && StartedThisWorld) Scheduler.RequestMode(value);
+            if (!suppressModeEvent && Flow.Started) Scheduler.RequestMode(value);
         }
     }
 }

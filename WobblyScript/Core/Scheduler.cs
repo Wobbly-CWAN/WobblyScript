@@ -48,6 +48,14 @@ namespace WobblyScript.Core
         /// <summary>How far below the resume point a script may take the stack.</summary>
         public long StackCap = Limits.StackBytes;
 
+        /// <summary>The mode to switch on once every started pack has loaded.</summary>
+        public string StartingMode;
+        /// <summary>Runs before a mode switch changes anything.</summary>
+        public Action BeforeModeSwitch;
+        /// <summary>Pack id to why it faulted: it stays dropped until the session ends.</summary>
+        public readonly Dictionary<string, string> SessionFaults = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, PackInfo> asked = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
         private string pendingMode;
         private bool noStack;
         private long token;
@@ -92,12 +100,19 @@ namespace WobblyScript.Core
         /// <returns>The pack's runtime, or null when nothing started (the reason is on <paramref name="info"/>).</returns>
         public PackRuntime StartPack(PackInfo info, Side side, SessionKind session)
         {
+            if (info.State != PackState.Duplicate) asked[info.Id] = info;
             if (noStack || info.State == PackState.Refused || info.State == PackState.Duplicate) return null;
             var old = Get(info.Id);
             if (old != null)
             {
                 if (old.Live) return old;
                 Packs.Remove(old);
+            }
+            if (SessionFaults.TryGetValue(info.Id, out var fault))
+            {
+                info.State = PackState.Faulted;
+                info.Reason = Texts.Cut("stopped earlier in this session: " + fault, Limits.ReasonChars);
+                return null;
             }
             var pack = new PackRuntime(this, info, side, session);
             if (!pack.Start()) return null;
@@ -116,6 +131,7 @@ namespace WobblyScript.Core
         {
             foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
             pendingMode = null;
+            StartingMode = null;
             heapBase = -1;
             lastForced = double.NegativeInfinity;
             forcedLogged = false;
@@ -126,6 +142,12 @@ namespace WobblyScript.Core
 
         public void Tick()
         {
+            if (StartingMode != null && !Packs.Any(p => p.Live && p.Info.State == PackState.Loading))
+            {
+                var key = StartingMode;
+                StartingMode = null;
+                if (key != "none") SwitchMode(key);
+            }
             if (pendingMode != null)
             {
                 var key = pendingMode;
@@ -345,7 +367,11 @@ namespace WobblyScript.Core
         // ---- game modes
 
         /// <summary>From the page or the console; applied at the start of the next Tick.</summary>
-        public void RequestMode(string key) => pendingMode = key;
+        public void RequestMode(string key)
+        {
+            pendingMode = key;
+            StartingMode = null;
+        }
 
         /// <summary>The keys of every mode in a Running pack.</summary>
         public IEnumerable<string> ModeKeys() =>
@@ -369,6 +395,7 @@ namespace WobblyScript.Core
         {
             string activeKey = ActiveMode?.Key ?? "none";
             if (key == activeKey) return;
+            BeforeModeSwitch?.Invoke();
             PackRuntime pack = null;
             ModeDef mode = null;
             if (key != "none")
@@ -409,8 +436,12 @@ namespace WobblyScript.Core
 
         private void Unknown(string key)
         {
-            Host.Log(LogLevel.Warning, "unknown game mode " + key);
-            Host.Feed("unknown game mode " + key);
+            int colon = key.IndexOf(':');
+            var reason = "unknown";
+            if (colon > 0 && asked.TryGetValue(key.Substring(0, colon), out var info)) reason = info.Reason ?? "the pack has no such mode";
+            var text = "game mode " + key + " can't start: " + reason;
+            Host.Log(LogLevel.Warning, text);
+            Host.Feed(text);
             Host.ModeChanged(ActiveMode?.Key ?? "none");
         }
 

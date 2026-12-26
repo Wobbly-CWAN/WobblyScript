@@ -219,6 +219,7 @@ namespace WobblyScript.GateTests
             rig.Host.GameTime = 1;
             var fresh = rig.S.Packs.FirstOrDefault(p => p.Info.Id == "case");
             fresh?.Stop("world unloading", true);
+            rig.S.SessionFaults.Clear();      // the session ended: a faulted pack stays dropped until then
             var again = rig.Start(dir);
             rig.Idle();
             Check.That(again != null && again.Info.State == PackState.Running && rig.Host.Logged("[case] ran"), "a fresh load doesn't run");

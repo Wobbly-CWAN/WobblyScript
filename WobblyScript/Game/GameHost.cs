@@ -25,7 +25,7 @@ namespace WobblyScript
         public double RealTime => Time.unscaledTimeAsDouble;
         public double GameTime => Time.timeAsDouble;
         public bool IsAuthority => Net.IsAuthority;
-        public SessionKind Session => Net.IsOffline ? SessionKind.Offline : SessionKind.Vanilla;
+        public SessionKind Session => plugin.Flow.Kind ?? SessionKind.Vanilla;
 
         public IReadOnlyList<PlayerInfo> Players()
         {

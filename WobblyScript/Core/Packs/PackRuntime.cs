@@ -206,6 +206,7 @@ namespace WobblyScript.Core
             }
             Phase = Phase.Loaded;
             Info.State = PackState.Running;
+            CheckDeclaredModes();
             foreach (var def in Scheduler.Modules.All.Where(m => m.OnStart != null && m.Fits(Side, Session)))
                 RunHook(def.OnStart, def);
             foreach (var addOn in AddOns)
@@ -223,6 +224,20 @@ namespace WobblyScript.Core
                     },
                 });
             }
+        }
+
+        // The host window offers what the manifest declares, before any pack has run.
+        private void CheckDeclaredModes()
+        {
+            var declared = Info.Manifest.Modes.Select(m => m.Id).ToList();
+            var registered = Modes.Select(m => m.Id).ToList();
+            var missing = declared.Except(registered).ToList();
+            var extra = registered.Except(declared).ToList();
+            if (missing.Count == 0 && extra.Count == 0) return;
+            var parts = new List<string>();
+            if (missing.Count > 0) parts.Add("declared but not registered: " + string.Join(", ", missing));
+            if (extra.Count > 0) parts.Add("registered but not declared: " + string.Join(", ", extra));
+            Host.Log(LogLevel.Warning, "[" + Info.Id + "] the manifest's modes don't match modes.register; " + string.Join("; ", parts));
         }
 
         private void RunHook(Action<ScriptCtx> hook, ModuleDef def)
@@ -287,13 +302,14 @@ namespace WobblyScript.Core
             Host.Log(LogLevel.Info, "[" + Info.Id + "] stopped: " + why);
         }
 
-        /// <summary>Drops the pack until the world unloads.</summary>
+        /// <summary>Drops the pack until the session ends.</summary>
         public void Fault(string reason)
         {
             if (Info.State == PackState.Faulted) return;
             reason = Texts.Cut(reason, Limits.ReasonChars);
             Info.State = PackState.Faulted;
             Info.Reason = reason;
+            Scheduler.SessionFaults[Info.Id] = reason;
             Host.Log(LogLevel.Error, "[" + Info.Id + "] faulted: " + reason);
             Host.Feed(Name + " stopped: " + reason);
             bool hadMode = Scheduler.ActiveMode?.Pack == this;

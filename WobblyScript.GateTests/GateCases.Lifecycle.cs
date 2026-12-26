@@ -198,7 +198,7 @@ end }
                 Check.That(!rig.S.ModeKeys().Any(), "its mode is listed");
                 rig.S.RequestMode("p:m");
                 rig.Run(1);
-                rig.Expect("unknown game mode p:m");
+                rig.Expect("game mode p:m can't start");
                 return "";
             });
 

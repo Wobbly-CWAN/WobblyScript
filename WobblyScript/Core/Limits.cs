@@ -86,6 +86,9 @@ namespace WobblyScript.Core
         public const int FaultAborts = 3;
         public const int FaultWindowSeconds = 60;
         public const int ErrorSummarySeconds = 10;
+        /// <summary>A pack's errors kept for <c>ws errors</c>.</summary>
+        public const int KeptErrors = 20;
+        public const int DevPollSeconds = 1;
         public const int HeapCheckSeconds = 5;
         public const long HeapGrowthBytes = 536_870_912;
         public const long HeapCheckAllocBytes = 268_435_456;

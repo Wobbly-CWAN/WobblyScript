@@ -72,6 +72,11 @@ namespace WobblyScript.Core
         private readonly Dictionary<uint, double> remoteShutOut = new Dictionary<uint, double>();
         public double FrameMs;
         public long FrameAlloc;
+        /// <summary>Instructions of the queued work this frame; with the two above and the peaks, <c>ws budget</c>.</summary>
+        public long FrameInstructions;
+        public long PeakInstructions;
+        public double PeakMs;
+        public long PeakAlloc;
         public long TotalAlloc;
         public double StartedAt;
         /// <summary>How long <see cref="Start"/> took, compile and debugger attach included.</summary>
@@ -284,7 +289,9 @@ namespace WobblyScript.Core
             reason = Texts.Cut(reason, Limits.ReasonChars);
             Info.State = state;
             Info.Reason = reason;
-            Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + (state == PackState.NotLoaded ? "not loaded: " : "refused: ") + reason);
+            var what = (state == PackState.NotLoaded ? "not loaded: " : "refused: ") + reason;
+            Scheduler.KeepError(Info.Id, what);
+            Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + what);
             return false;
         }
 
@@ -417,6 +424,7 @@ namespace WobblyScript.Core
             Info.State = PackState.Faulted;
             Info.Reason = reason;
             Scheduler.SessionFaults[Info.Id] = reason;
+            Scheduler.KeepError(Info.Id, "faulted: " + reason);
             Host.Log(LogLevel.Error, "[" + Info.Id + "] faulted: " + reason);
             Host.Feed(Name + " stopped: " + reason);
             bool hadMode = Scheduler.ActiveMode?.Pack == this;

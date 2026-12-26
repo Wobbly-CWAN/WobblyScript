@@ -107,6 +107,30 @@ namespace WobblyScript.Core
             return result;
         }
 
+        /// <summary>
+        /// What a reload would read of a pack held in a folder: the path, length and write time of the manifest and of the
+        /// server's and shared .lua files. Nothing for a pack held in memory.
+        /// </summary>
+        public static void Stamp(PackDir d, StringBuilder into)
+        {
+            if (d.Memory != null) return;
+            into.Append(' ').Append(d.Folder);
+            try
+            {
+                var paths = new List<string> { PackManifest.FileName };
+                foreach (var folder in new[] { "server", "shared" })
+                    Walk(new DirectoryInfo(Path.Combine(d.Folder, folder)), folder, paths, 0);
+                paths.Sort(StringComparer.Ordinal);
+                foreach (var path in paths)
+                {
+                    var file = new FileInfo(Path.Combine(d.Folder, path));
+                    if (file.Exists) into.Append('\n').Append(path).Append(' ').Append(file.Length).Append(' ').Append(file.LastWriteTimeUtc.Ticks);
+                }
+            }
+            catch (IOException) { into.Append(" unreadable"); }
+            catch (UnauthorizedAccessException) { into.Append(" unreadable"); }
+        }
+
         private static PackFiles Fail(PackFiles f, string error)
         {
             f.Error = error;

@@ -32,6 +32,7 @@ namespace WobblyScript.GateTests
             GrantCases(list);
             Requires(list);
             Tasks(list);
+            Dev(list);
             Review(list);
             Lifecycle(list);
             Session(list);

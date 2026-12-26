@@ -44,6 +44,13 @@ namespace WobblyScript
         /// <summary>What the Custom Multiplayer Game window shows; lives until the game closes.</summary>
         internal readonly HostDraft Draft = new HostDraft();
 
+        private ConfigEntry<bool> devMode;
+        internal bool DevMode => devMode.Value;
+        private DevWatch watch;
+        private bool reloadRequested;
+        /// <summary>The packs picked for this session, by id: what a reload starts again.</summary>
+        private List<string> sessionPacks = new List<string>();
+
         private ConfigEntry<string> hostPacks;
         private ConfigEntry<string> hostMode;
 
@@ -78,7 +85,11 @@ namespace WobblyScript
             Scheduler.Init();
             Scheduler.BeforeModeSwitch = () => diff.Poll(Scheduler, Host);
             Flow.SessionEnded = () => Scheduler.SessionFaults.Clear();
-            Registry = new PackRegistry(Host, new CwanScriptsSource());
+            devMode = Config.Bind("Dev", "DevMode", false, "For script authors: also load packs from CWAN/scripts-dev/, " +
+                "reload the packs when their files change, and allow ws reload and ws run");
+            var sources = FolderSource.Installed(Paths.GameRootPath, () => DevMode);
+            Registry = new PackRegistry(Host, sources);
+            watch = new DevWatch(sources);
 
             World = WorldConfig.For(this);
             ModeSetting = World.Bind("Mode", "active", "none", "The game mode running in this world");
@@ -146,6 +157,7 @@ namespace WobblyScript
             {
                 UpdateFlow();
                 Host.FlushFeed();
+                UpdateDev();
                 PollPlayers();
                 long began = Stopwatch.GetTimestamp();
                 Scheduler.Tick();
@@ -218,10 +230,19 @@ namespace WobblyScript
             bool hosted = Flow.RunningAs == SessionKind.CustomGame;
             var picks = SessionPicks;
             if (hosted && Flow.FirstWorld) ModSafe.Run(this, "save the picks", () => SavePicks(picks));
+            sessionPacks = hosted ? new List<string>(picks.Packs)
+                : Registry.Packs.Where(p => p.State != PackState.Duplicate && PackSettings[p.Id].Value).Select(p => p.Id).ToList();
+            StartPicked(hosted);
+            Scheduler.StartingMode = hosted && Flow.FirstWorld ? picks.Mode : "none";
+        }
+
+        private void StartPicked(bool hosted)
+        {
+            watch.Watch(sessionPacks, Time.unscaledTimeAsDouble, DevMode);
             foreach (var info in Registry.Packs)
             {
                 if (info.State == PackState.Duplicate) continue;
-                info.Enabled = hosted ? picks.Packs.Contains(info.Id) : PackSettings[info.Id].Value;
+                info.Enabled = sessionPacks.Contains(info.Id);
                 if (!info.Enabled) continue;
                 // A refused pack starts nothing, but the scheduler then knows why its game mode can't start.
                 ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
@@ -229,20 +250,51 @@ namespace WobblyScript
                     Host.Feed(info.Id + " can't run in this game: " + info.Reason);
             }
             if (hosted)
-                foreach (var id in picks.Packs)
+                foreach (var id in sessionPacks)
                 {
                     if (Registry.Get(id) != null) continue;
                     var text = id + " isn't installed; hosting without it";
                     Logger.LogWarning(text);
                     Host.Feed(text);
                 }
-            Scheduler.StartingMode = hosted && Flow.FirstWorld ? picks.Mode : "none";
+        }
+
+        /// <summary><c>ws reload</c>: at the next update, never inside the console's callback.</summary>
+        /// <returns>False when no packs run in this world.</returns>
+        internal bool RequestReload()
+        {
+            if (!Flow.Started) return false;
+            reloadRequested = true;
+            return true;
+        }
+
+        private void UpdateDev()
+        {
+            bool asked = reloadRequested;
+            reloadRequested = false;
+            if (!Flow.Started || !DevMode) return;
+            if (asked) Reload("ws reload");
+            else if (watch.Poll(Time.unscaledTimeAsDouble)) Reload("files changed");
+        }
+
+        // The same packs from what is on disk now, at mode "none". The window's ticked permissions aren't saved again: one
+        // taken back since stays taken back.
+        private void Reload(string why)
+        {
+            Logger.LogInfo("reloading the script packs: " + why);
+            ModSafe.Run(this, "stop packs", () => Scheduler.UnloadAll("reload"));
+            Rescan(newWorld: true);
+            SetModeSetting("none");
+            diff.Reset();
+            nextPoll = 0;
+            StartPicked(Flow.RunningAs == SessionKind.CustomGame);
         }
 
         private void OnUnloading(WorldKind kind)
         {
             ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("world unloading", true));
             Scheduler.Packs.Clear();
+            reloadRequested = false;
             Host.DropFeed();
             Flow.WorldUnloading();
         }

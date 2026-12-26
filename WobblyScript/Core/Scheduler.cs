@@ -66,6 +66,9 @@ namespace WobblyScript.Core
         /// <summary>Pack id to why it faulted: it stays dropped until the session ends.</summary>
         public readonly Dictionary<string, string> SessionFaults = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        /// <summary>Each pack's last errors with their time, oldest first: <c>ws errors</c>. Kept until the game closes.</summary>
+        public readonly Dictionary<string, Queue<string>> Errors = new Dictionary<string, Queue<string>>(StringComparer.Ordinal);
+
         private readonly Dictionary<string, PackInfo> asked = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
         private string pendingMode;
         private bool noStack;
@@ -161,6 +164,24 @@ namespace WobblyScript.Core
             Once.Clear();
         }
 
+        /// <summary>
+        /// A reload in dev mode: every pack stops, with its Lua, and the faults are forgotten. The caller reads the packs
+        /// anew and starts them with <see cref="StartPack"/>, which checks every module and permission again.
+        /// </summary>
+        public void UnloadAll(string why)
+        {
+            StopAll(why, true);
+            SessionFaults.Clear();
+            Packs.Clear();
+        }
+
+        public void KeepError(string pack, string text)
+        {
+            if (!Errors.TryGetValue(pack, out var kept)) Errors[pack] = kept = new Queue<string>();
+            kept.Enqueue(DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " " + text);
+            while (kept.Count > Limits.KeptErrors) kept.Dequeue();
+        }
+
         public void Enqueue(WorkItem w) => w.Pack.Queue.Add(w);
 
         public void Tick()
@@ -184,6 +205,7 @@ namespace WobblyScript.Core
             {
                 p.FrameMs = 0;
                 p.FrameAlloc = 0;
+                p.FrameInstructions = 0;
                 p.FlushDroppedLog();
             }
             double allMs = 0;
@@ -341,6 +363,10 @@ namespace WobblyScript.Core
                 long grown = Math.Max(0, Meter() - alloc);
                 pack.FrameAlloc += grown;
                 pack.TotalAlloc += grown;
+                pack.FrameInstructions += used;
+                pack.PeakInstructions = Math.Max(pack.PeakInstructions, pack.FrameInstructions);
+                pack.PeakMs = Math.Max(pack.PeakMs, pack.FrameMs);
+                pack.PeakAlloc = Math.Max(pack.PeakAlloc, pack.FrameAlloc);
             }
 
             // A module call can end the world inside the pack's own resume: the pack is stopped, nothing more to judge.
@@ -444,6 +470,7 @@ namespace WobblyScript.Core
             if (raw != null)
             {
                 Once.Log(LogLevel.Error, what, raw.GetType().Name, head + "raw exception in " + what + ": " + raw);
+                KeepError(pack.Info.Id, "raw exception in " + what + ": " + Texts.Cut(raw.ToString(), Limits.LogLineChars));
                 pack.Fault("internal error in the script engine: " + raw.GetType().Name);
                 return;
             }
@@ -454,12 +481,15 @@ namespace WobblyScript.Core
             {
                 message = "aborted: " + abort.Kind;
                 Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + " aborted: " + abort.Message);
+                KeepError(pack.Info.Id, what + " aborted: " + abort.Message);
                 limit = remote == 0 && pack.Faults.Abort(now);
             }
             else
             {
                 message = Texts.Cut(error.DecoratedMessage ?? error.Message, Limits.LogLineChars);   // script text
-                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + Traceback(error));
+                var trace = Traceback(error);
+                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + trace);
+                KeepError(pack.Info.Id, what + ": " + message + trace);
                 limit = remote == 0 && pack.Faults.Error(now);
             }
             // A joined player can't kill a pack: what their cmd does wrong only shuts that player out for a while.

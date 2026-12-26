@@ -4,12 +4,12 @@ using WobblyScript.Core;
 
 namespace WobblyScript
 {
-    /// <summary>The console commands: ws list and mode for the host, and cmd for the packs' own commands.</summary>
+    /// <summary>The console commands: ws and mode for the host, and cmd for the packs' own commands.</summary>
     internal static class ConsoleCommands
     {
         public static void Add(WobblyScriptPlugin plugin)
         {
-            ModConsole.Add(plugin, new ModCommand("ws", "ws list: the script packs and what they run", c => Ws(plugin, c))
+            ModConsole.Add(plugin, new ModCommand("ws", "ws list|errors|budget|modules: the script packs; ws reload|run: dev mode", c => Ws(plugin, c))
                 { Audience = ModAudience.HostOnly });
             ModConsole.Add(plugin, new ModCommand("mode", "mode [<key>|<id>|none]: show or switch the game mode", c => Mode(plugin, c))
                 { Audience = ModAudience.HostOnly });
@@ -31,9 +31,10 @@ namespace WobblyScript
 
         private static void Ws(WobblyScriptPlugin plugin, ConsoleCall call)
         {
-            if (call.Args.Count != 1 || call.Args[0] != "list")
+            if (call.Words.Count != 1 || call.Words[0] != "list")
             {
-                call.Error("usage: ws list");
+                uint actor = call.Player == null ? 0 : call.Player.NetworkId;
+                WsCommands.Run(plugin.Scheduler, call.Words, call.Line, actor, plugin.DevMode, plugin.RequestReload, call.Reply, call.Error);
                 return;
             }
             var packs = plugin.Registry.Packs;

@@ -81,6 +81,11 @@ namespace WobblyScript.GateTests
                 Check.Equal(FlowAction.Stop, ended.Update(Solo, true), "the hosted game drops");
                 Check.Equal("the hosted game ended", ended.StopReason, "reason");
 
+                var dropped = InWorld();
+                dropped.Update(Solo, true);
+                Check.Equal(FlowAction.Stop, dropped.Update(new NetState(), true), "the offline session ends");
+                Check.Equal("the session ended", dropped.StopReason, "reason");
+
                 var client = InWorld();
                 int sessions = 0;
                 client.SessionEnded = () => sessions++;
@@ -89,6 +94,13 @@ namespace WobblyScript.GateTests
                 Check.Equal("not the host any more", client.StopReason, "reason");
                 client.Update(Joined, true);
                 Check.Equal(1, sessions, "SessionEnded once");
+
+                var joined = InWorld();
+                joined.Update(CustomHosting, true);
+                joined.Update(Joined, true);
+                Trip(joined);
+                Check.Equal(FlowAction.None, joined.Update(Hosting, true), "a vanilla host after joining someone");
+                Check.Equal(SessionKind.Vanilla, joined.Kind, "the latch after joining someone");
                 return "";
             });
 
@@ -177,6 +189,7 @@ namespace WobblyScript.GateTests
                 rig.Run(1);
                 rig.S.StartingMode = "p:m";
                 rig.S.RequestMode("none");
+                Check.Equal(null, rig.S.StartingMode, "a request leaves the starting mode");
                 rig.Run(2);
                 Check.That(rig.S.ActiveMode == null && rig.S.StartingMode == null, "a request doesn't clear it");
                 rig.S.StartingMode = "p:m";

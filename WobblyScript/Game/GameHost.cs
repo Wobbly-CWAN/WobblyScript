@@ -60,9 +60,23 @@ namespace WobblyScript
 
         public void Feed(string text)
         {
-            var local = Net.LocalPlayers;
-            if (local.Count > 0) ModNotify.Show(plugin, local[0], ModNotifyPlace.Feed, text);
+            if (waiting.Count < MaxWaitingFeed) waiting.Enqueue(text);
+            FlushFeed();
         }
+
+        // Packs can start before the host's player is there: the lines wait for it.
+        private const int MaxWaitingFeed = 16;
+        private readonly Queue<string> waiting = new Queue<string>();
+
+        public void FlushFeed()
+        {
+            if (waiting.Count == 0) return;
+            var local = Net.LocalPlayers;
+            if (local.Count == 0) return;
+            while (waiting.Count > 0) ModNotify.Show(plugin, local[0], ModNotifyPlace.Feed, waiting.Dequeue());
+        }
+
+        public void DropFeed() => waiting.Clear();
 
         public IHostScope BeginScope(string name) => new HostScope(ModScope.Begin(plugin, "pack " + name));
 

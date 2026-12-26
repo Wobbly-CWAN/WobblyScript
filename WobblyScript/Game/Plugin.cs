@@ -115,6 +115,7 @@ namespace WobblyScript
             try
             {
                 UpdateFlow();
+                Host.FlushFeed();
                 PollPlayers();
                 long began = Stopwatch.GetTimestamp();
                 Scheduler.Tick();
@@ -188,9 +189,13 @@ namespace WobblyScript
             if (hosted && Flow.FirstWorld) ModSafe.Run(this, "save the picks", () => SavePicks(picks));
             foreach (var info in Registry.Packs)
             {
-                if (info.State == PackState.Refused || info.State == PackState.Duplicate) continue;
+                if (info.State == PackState.Duplicate) continue;
                 info.Enabled = hosted ? picks.Packs.Contains(info.Id) : PackSettings[info.Id].Value;
-                if (info.Enabled) ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
+                if (!info.Enabled) continue;
+                // A refused pack starts nothing, but the scheduler then knows why its game mode can't start.
+                ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
+                if (hosted && (info.State == PackState.Refused || info.State == PackState.NotLoaded))
+                    Host.Feed(info.Id + " can't run in this game: " + info.Reason);
             }
             if (hosted)
                 foreach (var id in picks.Packs)
@@ -207,6 +212,7 @@ namespace WobblyScript
         {
             ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("world unloading", true));
             Scheduler.Packs.Clear();
+            Host.DropFeed();
             Flow.WorldUnloading();
         }
 

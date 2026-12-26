@@ -76,6 +76,7 @@ namespace WobblyScript.Core
                 Started = false;
                 blocked = true;
                 StopReason = client ? "not the host any more"
+                    : Kind == null && RunningAs == SessionKind.Offline ? "the session ended"
                     : RunningAs == SessionKind.Offline ? "the session went online; packs picked for offline play stop"
                     : "the hosted game ended";
                 return FlowAction.Stop;

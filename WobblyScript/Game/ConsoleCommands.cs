@@ -67,6 +67,7 @@ namespace WobblyScript
                 return;
             }
             plugin.ModeSetting.Value = key;     // the page's path: Changed requests the switch
+            scheduler.RequestMode(key);         // no Changed when the value is the same: "none" also drops a starting mode
             call.Reply("game mode: " + key);
         }
     }

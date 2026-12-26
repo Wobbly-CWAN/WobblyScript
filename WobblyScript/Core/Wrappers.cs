@@ -52,7 +52,9 @@ namespace WobblyScript.Core
                 var original = g.Get(name).Callback;
                 g.Set(name, DynValue.NewCallback((ctx, a) =>
                 {
-                    if (a.Count < at || a[0].Type != DataType.ClrFunction) return original.Invoke(ctx, a.GetArray());
+                    // Upstream sizes an array with Count - 1 here: a raw exception.
+                    if (a.Count == 0) throw new ScriptRuntimeException("bad argument #1 to '" + name + "' (value expected)");
+                    if (a.Count < at || !NeedsShim(ctx, a[0])) return original.Invoke(ctx, a.GetArray());
                     var list = new List<DynValue>(a.GetArray());
                     list.Insert(at, list[0]);
                     list[0] = shim;
@@ -98,6 +100,17 @@ namespace WobblyScript.Core
                 if (a[0].Type == DataType.Thread) CheckResumable(pack, a[0].Coroutine);
                 return o();
             });
+        }
+
+        // Whether pcall needs the shim: a CLR function, or a value whose __call is one. Not error and assert, which run no Lua:
+        // through the shim their message would gain "pcall:1:". Not a __call that is pcall or xpcall: that calls itself for ever,
+        // and on the direct path the stack cap ends it (B18, B19).
+        private static bool NeedsShim(ScriptExecutionContext ctx, DynValue f)
+        {
+            if (f.Type == DataType.ClrFunction) return f.Callback.Name != "error" && f.Callback.Name != "assert";
+            if (f.Type == DataType.Function) return false;
+            var call = ctx.GetMetamethod(f, "__call");
+            return call != null && call.Type == DataType.ClrFunction && call.Callback.Name != "pcall" && call.Callback.Name != "xpcall";
         }
 
         // Only a live scope's own coroutines: never the scheduler's (coroutine.running() hands it out) or an ended

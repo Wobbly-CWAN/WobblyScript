@@ -29,6 +29,23 @@ namespace WobblyScript
         public ScriptTable Table(int i) => call.Usable() ? Need(i, ScriptValueType.Table, "table").AsTable : null;
         public ScriptTable OptTable(int i, ScriptTable fallback) => call.Usable() && !Missing(i) ? Table(i) : fallback;
 
+        public ScriptFunction Function(int i) => call.Usable() ? Need(i, ScriptValueType.Function, "function").AsFunction : null;
+        public ScriptFunction OptFunction(int i, ScriptFunction fallback) => call.Usable() && !Missing(i) ? Function(i) : fallback;
+
+        /// <summary>The object behind a handle of this kind; one that is gone is a script error.</summary>
+        public T Handle<T>(ScriptHandleKind<T> kind, int i) where T : class
+        {
+            if (!call.Usable()) return null;
+            Core.IHandleKind wanted = kind;
+            var handle = Need(i, ScriptValueType.Handle, wanted.Name).AsHandle;
+            if (handle.Kind != wanted) throw Bad(i, wanted.Name + " expected");
+            if (!wanted.IsValid(handle.Item)) throw Bad(i, wanted.Name + " is gone");
+            return (T)handle.Item;
+        }
+
+        public T OptHandle<T>(ScriptHandleKind<T> kind, int i, T fallback) where T : class =>
+            call.Usable() && !Missing(i) ? Handle(kind, i) : fallback;
+
         private ScriptValue At(int i) => i >= 0 && i < values.Length ? values[i] : ScriptValue.Nil;
 
         private bool Missing(int i) => At(i).Type == ScriptValueType.Nil;

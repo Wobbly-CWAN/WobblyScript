@@ -59,6 +59,12 @@ namespace WobblyScript.Core
         /// <summary>At most this much of a resume's longest module call doesn't count against its time.</summary>
         public const int MaxExcusedMs = 250;
         public const int FaultSlowCalls = 10;
+        /// <summary>Handles to modules' objects per pack; the dead ones are dropped at most once per gap.</summary>
+        public const int MaxHandles = 1_024;
+        public const int HandleSweepSeconds = 1;
+        /// <summary>Queued work per pack beyond which script callbacks and module events aren't queued.</summary>
+        public const int MaxQueue = 256;
+        public const int MaxScopeUndos = 1_024;
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
         public const int FaultErrors = 5;

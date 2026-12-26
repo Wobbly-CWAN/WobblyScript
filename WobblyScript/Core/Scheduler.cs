@@ -16,6 +16,8 @@ namespace WobblyScript.Core
         public string What;
         /// <summary>The timer or handler it came from, or 0.</summary>
         public long Token;
+        /// <summary>The player it acts for, or 0: copied from whatever created the timer, handler or function.</summary>
+        public uint Actor;
         /// <summary>Null until the first resume.</summary>
         public DynValue Co;
         /// <summary>Instructions over all resumes.</summary>
@@ -218,7 +220,7 @@ namespace WobblyScript.Core
                     else t.Scope.Timers.Remove(t);
                     Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token,
+                        Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor,
                         Done = _ => t.Busy = false,
                         Failed = _ => t.Busy = false,
                     });
@@ -234,9 +236,43 @@ namespace WobblyScript.Core
                 foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == name).OrderBy(h => h.Token).ToList())
                     Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token,
+                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor,
                         Args = new[] { pack.Handles.Get(id, Host, info) },
                     });
+            }
+        }
+
+        /// <summary>A module's event: queued for every listener in the running packs that list the module and major.</summary>
+        public void Raise(ModuleDef def, string name, ScriptValue[] args)
+        {
+            var full = def.Name + "." + name;
+            foreach (var pack in Packs)
+            {
+                if (!pack.Live || pack.Info.State != PackState.Running || !pack.Lists(def)) continue;
+                foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == full).OrderBy(h => h.Token).ToList())
+                {
+                    if (pack.Queue.Count >= Limits.MaxQueue)
+                    {
+                        if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] too much waiting: event " + full + " dropped");
+                        pack.QueueFullLogged = true;
+                        break;
+                    }
+                    DynValue[] converted;
+                    try { converted = Values.Queued(pack, full, args); }      // a copy of its own for each listener
+                    catch (Values.ForeignFunction) { break; }                  // only the function's own pack gets it
+                    catch (InvalidOperationException e)
+                    {
+                        def.Report?.Invoke(full, e);
+                        return;
+                    }
+                    catch (InterpreterException e)
+                    {
+                        Once.Log(LogLevel.Warning, pack.Info.Id + " " + full, e.Message,
+                            "[" + pack.Info.Id + "] event " + full + " dropped: " + e.Message);
+                        break;
+                    }
+                    Enqueue(new WorkItem { Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = converted, What = h.What, Token = h.Token, Actor = h.Actor });
+                }
             }
         }
 
@@ -250,8 +286,10 @@ namespace WobblyScript.Core
             InterpreterException error = null;
             Exception raw = null;
             long alloc = 0, began = 0;
+            uint previousActor = pack.CurrentActor;
             try
             {
+                pack.CurrentActor = w.Actor;
                 if (w.Co == null) w.Co = Take(pack, w.Fn);
                 w.Co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
                 pack.CurrentScope = w.Scope;
@@ -269,12 +307,16 @@ namespace WobblyScript.Core
                 long used = guard.Used;
                 guard.Disarm();
                 pack.CurrentScope = null;
+                pack.CurrentActor = previousActor;
                 w.Used += used;
                 pack.FrameMs += (Clock.Ticks() - began) / (double)Clock.TicksPerMs;
                 long grown = Math.Max(0, Meter() - alloc);
                 pack.FrameAlloc += grown;
                 pack.TotalAlloc += grown;
             }
+
+            // A module call can end the world inside the pack's own resume: the pack is stopped, nothing more to judge.
+            if (pack.Script == null) return true;
 
             if (pack.PendingFault != null)
             {
@@ -306,10 +348,11 @@ namespace WobblyScript.Core
         }
 
         /// <summary>One armed resume outside the queue, with no pause: a mode's on_stop and world_unloading handlers.</summary>
-        public void RunNow(PackRuntime pack, Scope scope, DynValue fn, DynValue[] args, string what)
+        public void RunNow(PackRuntime pack, Scope scope, DynValue fn, DynValue[] args, string what, uint actor)
         {
             var guard = pack.Guard;
             var previous = pack.CurrentScope;
+            uint previousActor = pack.CurrentActor;
             DynValue co = null;
             ScriptAbort abort = null;
             InterpreterException error = null;
@@ -319,6 +362,7 @@ namespace WobblyScript.Core
                 co = Take(pack, fn);
                 co.Coroutine.AutoYieldCounter = 0;     // no pause: the guard's whole call budget, or 50 ms
                 pack.CurrentScope = scope;
+                pack.CurrentActor = actor;
                 guard.Arm(Limits.CallInstructions, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 co.Coroutine.Resume(args);
             }
@@ -329,8 +373,10 @@ namespace WobblyScript.Core
             {
                 guard.Disarm();
                 pack.CurrentScope = previous;
+                pack.CurrentActor = previousActor;
             }
 
+            if (pack.Script == null) return;
             if (pack.PendingFault != null)
             {
                 pack.Fault(pack.PendingFault);

@@ -47,6 +47,13 @@ namespace WobblyScript.Core
         public readonly Stack<DynValue> Pool = new Stack<DynValue>();
         public readonly FaultCounter Faults = new FaultCounter();
         public readonly HandleTable Handles = new HandleTable();
+        public readonly ObjectHandles ObjectHandles;
+        /// <summary>What modules counted for this pack (ScriptCall.Quota).</summary>
+        public readonly Dictionary<string, int> Quotas = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>The player the running resume acts for, or 0.</summary>
+        public uint CurrentActor;
+        /// <summary>A module event was dropped on a full queue: it is logged once.</summary>
+        public bool QueueFullLogged;
         public double FrameMs;
         public long FrameAlloc;
         public long TotalAlloc;
@@ -64,7 +71,9 @@ namespace WobblyScript.Core
         public readonly HashSet<CallbackFunction> Charged = new HashSet<CallbackFunction>();
 
         private readonly Dictionary<ModuleDef, DynValue> moduleTables = new Dictionary<ModuleDef, DynValue>();
-        private ScriptContext context;
+        private readonly Dictionary<ModuleDef, ScriptContext> contexts = new Dictionary<ModuleDef, ScriptContext>();
+        /// <summary>The modules this pack's load started; their OnStop hooks run when it stops.</summary>
+        private readonly List<ModuleDef> started = new List<ModuleDef>();
         private double logWindow;
         private int logLines, logDropped;
 
@@ -74,10 +83,20 @@ namespace WobblyScript.Core
             Info = info;
             Side = side;
             Session = session;
+            ObjectHandles = new ObjectHandles(this);
         }
 
         public IHost Host => Scheduler.Host;
-        public ScriptContext Context => context ?? (context = new ScriptContext(this));
+        public ScriptContext ContextFor(ModuleDef def)
+        {
+            if (!contexts.TryGetValue(def, out var context)) contexts[def] = context = new ScriptContext(this, def);
+            return context;
+        }
+
+        /// <summary>Whether the pack has this module: core's, or one its manifest lists by name and major.</summary>
+        public bool Lists(ModuleDef def) =>
+            def.Fits(Side, Session) && (def.Owner == ModuleRegistry.CoreOwner
+                || Info.Manifest.Uses.TryGetValue(def.Name, out int major) && major == def.Major);
         public Clock Clock => Scheduler.Clock;
         public string Name => Info.Manifest?.Name ?? Info.Id;
         public bool Live => Script != null && (Info.State == PackState.Loading || Info.State == PackState.Running);
@@ -229,8 +248,12 @@ namespace WobblyScript.Core
             Phase = Phase.Loaded;
             Info.State = PackState.Running;
             CheckDeclaredModes();
-            foreach (var def in Scheduler.Modules.All.Where(m => m.OnStart != null && m.Fits(Side, Session)))
-                RunHook(def.OnStart, def);
+            foreach (var def in Scheduler.Modules.All.Where(m => Lists(m)).ToList())
+            {
+                started.Add(def);
+                if (def.OnStart != null) RunHook(def.OnStart, def);
+                if (Script == null) return;
+            }
             foreach (var addOn in AddOns)
             {
                 var a = addOn;
@@ -276,7 +299,7 @@ namespace WobblyScript.Core
             if (scope.Ended || scope.Ending) return;
             scope.Ending = true;
             if (runOnStop && scope.Mode?.OnStop != null && scope.StartItem != null && scope.StartItem.Started && Script != null)
-                Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop");
+                Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop", 0);
             scope.Ended = true;
             scope.Timers.Clear();
             scope.Handlers.Clear();
@@ -306,15 +329,18 @@ namespace WobblyScript.Core
                 foreach (var h in handlers)
                 {
                     if (Info.State == PackState.Faulted || Script == null) break;
-                    Scheduler.RunNow(this, h.Scope, h.Fn, new DynValue[0], h.What);
+                    Scheduler.RunNow(this, h.Scope, h.Fn, new DynValue[0], h.What, h.Actor);
                 }
             }
             foreach (var scope in Scopes.Where(s => s != LoadScope).ToList()) EndScope(scope, why, false);
             if (LoadScope != null) EndScope(LoadScope, why, false);
-            foreach (var def in Scheduler.Modules.All.Where(m => m.OnStop != null && m.Fits(Side, Session)))
-                RunHook(def.OnStop, def);
+            foreach (var def in started)
+                if (def.OnStop != null) RunHook(def.OnStop, def);
+            started.Clear();
+            foreach (var context in contexts.Values) context.Drop();
             Queue.Clear();
             Handles.Clear();
+            ObjectHandles.Clear();
             Pool.Clear();
             moduleTables.Clear();
             Script.DetachDebugger();

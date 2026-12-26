@@ -22,4 +22,13 @@ namespace WobblyScript
 
         public ModPlayer OptPlayer(int i, ModPlayer fallback) => OptPlayerId(i, out _) ? Player(i) : fallback;
     }
+
+    public sealed partial class ScriptCall
+    {
+        /// <summary>
+        /// The player the script is acting for. null when it acts for no player, or when that player has left
+        /// (<see cref="Require"/> then says no).
+        /// </summary>
+        public ModPlayer Actor => ActorId == 0 ? null : Net.PlayerById(ActorId);
+    }
 }

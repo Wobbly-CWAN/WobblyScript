@@ -77,11 +77,47 @@ namespace WobblyScript
             def.Functions[name] = new ModuleFn(c => Invoke(c, name, run));
         }
 
-        /// <summary>An event scripts can listen to.</summary>
+        /// <summary>An event scripts can listen to, as <c>events.on("name.event", fn)</c>.</summary>
         public void Event(string name)
         {
             if (CanAdd(name)) def.Events.Add(name);
         }
+
+        /// <summary>
+        /// Calls the listeners of an event in every running pack that lists this module and major. They run later, never
+        /// inside this method. A pack with too much waiting misses it.
+        /// </summary>
+        public void Raise(string name, params ScriptValue[] args)
+        {
+            if (!Registered || !OnMainThread()) return;
+            if (name == null || !def.Events.Contains(name)) Complain(Name + "." + name, "the module has no such event");
+            else scheduler.Raise(def, name, args ?? new ScriptValue[0]);
+        }
+
+        /// <summary>Runs when a pack that lists this module and major has loaded.</summary>
+        public void OnScriptStart(Action<ScriptContext> a) => Hook(a, "OnScriptStart", h => def.OnStart += h);
+
+        /// <summary>Runs when a pack that <see cref="OnScriptStart"/> ran for stops.</summary>
+        public void OnScriptStop(Action<ScriptContext> a) => Hook(a, "OnScriptStop", h => def.OnStop += h);
+
+        private void Hook(Action<ScriptContext> a, string kind, Action<Action<ScriptCtx>> add)
+        {
+            if (!Registered || !OnMainThread()) return;
+            if (a == null)
+            {
+                Complain(kind + " of " + Name, "no action was given");
+                return;
+            }
+            add(c =>
+            {
+                try { a(c.Pack.ContextFor(def)); }
+                catch (Exception e) { Report(kind + " of " + Name, e); }
+            });
+        }
+
+        internal ModuleDef Def => def;
+
+        internal void Report(string what, Exception e) => report?.Invoke(what, e);
 
         private bool CanAdd(string name)
         {
@@ -98,7 +134,7 @@ namespace WobblyScript
         private MoonSharp.Interpreter.DynValue Invoke(CallCtx c, string fn, Action<ScriptCall> run)
         {
             var values = Values.Arguments(c);
-            var call = new ScriptCall(this, c.Pack.Context, fn, values);
+            var call = new ScriptCall(this, c, fn, values);
             try { run(call); }
             finally { call.Ended = true; }
             if (call.Problem != null) throw new MoonSharp.Interpreter.ScriptRuntimeException(call.Problem);

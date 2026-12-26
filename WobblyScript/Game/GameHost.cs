@@ -41,6 +41,12 @@ namespace WobblyScript
             return p != null && p.IsValid ? Info(p) : (PlayerInfo?)null;
         }
 
+        public bool HasPermission(uint id, string capability)
+        {
+            var p = Net.PlayerById(id);
+            return p != null && p.IsValid && ModPermissions.Can(p, capability).State == ModPermissionState.Yes;
+        }
+
         private static PlayerInfo Info(ModPlayer p)
         {
             var info = new PlayerInfo { Id = p.NetworkId, Name = p.Name, IsLocal = p.IsLocal, IsPrimary = p.IsPrimary };

@@ -10,3 +10,4 @@
 - An error deep in nested callbacks (a sort inside a sort) no longer crashes the Game Pass game. A script error that crosses very many nested calls can end as "aborted: stack".
 - `pcall` and `xpcall` work with builtins and module functions given to them directly.
 - WobblyScript 0.3.0. Other mods can offer their own modules to script packs (`ScriptModules.Register`). A pack gets one only if its manifest lists the name and major version in `uses`.
+- A module can hand scripts opaque handles to its own objects (`ScriptHandles.Kind`), take Lua functions to call later, raise events a pack listens to with `events.on("mymod.admin.event", fn)`, run code when a pack starts and stops, and undo what a game mode or add-on made when it ends.

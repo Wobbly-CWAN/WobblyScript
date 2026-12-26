@@ -83,7 +83,7 @@ namespace WobblyScript.Core
                     if (pack.LoadRefused == null) pack.LoadRefused = msg;
                     throw new ScriptRuntimeException(msg);
                 }
-                var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
+                var call = new CallCtx { Pack = pack, Def = def, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
                 if (def.Owner != ModuleRegistry.CoreOwner) return ModuleCall(def, f, call);
                 Exception error;
                 try
@@ -194,24 +194,37 @@ namespace WobblyScript.Core
             return DynValue.Nil;
         }
 
-        private static string Where(CallCtx c) =>
+        internal static string Where(CallCtx c) =>
             c.Exec.CallingLocation == null ? "" : " " + c.Exec.CallingLocation.FormatLocation(c.Exec.GetScript(), true);
 
         private static DynValue EventOn(CallCtx c)
         {
             var name = c.ArgString(0);
             var fn = c.ArgFunction(1);
-            if (!EventNames.Contains(name))
+            int dot = name.LastIndexOf('.');
+            if (dot >= 0) ModuleEvent(c, name, name.Substring(0, dot), name.Substring(dot + 1));
+            else if (!EventNames.Contains(name))
                 throw new ScriptRuntimeException("unknown event '" + name + "' (known: " + string.Join(", ", EventNames) + ")");
             if (c.Pack.HandlerCount >= Limits.MaxHandlers)
                 throw new ScriptRuntimeException(c.Name + ": too many handlers (max " + Limits.MaxHandlers + ")");
             var h = new ScriptHandler
             {
-                Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Event = name, Fn = fn,
+                Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Event = name, Fn = fn, Actor = c.Pack.CurrentActor,
                 What = "events." + name + Where(c),
             };
             if (!c.Scope.Ended) c.Scope.Handlers.Add(h);
             return DynValue.NewNumber(h.Token);
+        }
+
+        // "<module>.<event>": only of a module the pack lists, in the listed major.
+        private static void ModuleEvent(CallCtx c, string full, string module, string name)
+        {
+            var pack = c.Pack;
+            if (!pack.Info.Manifest.Uses.TryGetValue(module, out int major))
+                throw new ScriptRuntimeException(c.Name + ": " + module + " isn't in this pack's uses");
+            var def = pack.Scheduler.Modules.Find(module, major, pack.Side, pack.Session);
+            if (def == null || def.Owner == ModuleRegistry.CoreOwner || !def.Events.Contains(name))
+                throw new ScriptRuntimeException("unknown event '" + full + "'");
         }
 
         private static DynValue EventOff(CallCtx c)
@@ -233,6 +246,7 @@ namespace WobblyScript.Core
             var t = new ScriptTimer
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Fn = fn, Interval = seconds, Repeat = repeat,
+                Actor = c.Pack.CurrentActor,
                 Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c),
             };
             if (!c.Scope.Ended) c.Scope.Timers.Add(t);

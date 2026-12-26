@@ -9,6 +9,7 @@ of work. The `..` operator runs in the VM and is covered by the allocation meter
 `__tostring`, a sort comparator) runs no Lua instruction, so without the charge the guard would never look at the stack,
 budget, memory or deadline. `Sandbox.NewScript` wraps everything reachable from `_G`; module functions, the sort's
 comparator calls, gsub's replacement calls, the `gmatch` iterator and the `coroutine.wrap` callbacks charge themselves.
+A handle to a module's object has its own `__tostring` and `__eq`, which charge and run no Lua.
 Not charged: the player handle's callbacks and the iterators that `pairs` and `ipairs` return, which call nothing.
 
 ## Basic

@@ -50,6 +50,7 @@ namespace WobblyScript.Core
     internal sealed class CallCtx
     {
         public PackRuntime Pack;
+        public ModuleDef Def;
         public Scope Scope;
         public CallbackArguments Args;
         public ScriptExecutionContext Exec;

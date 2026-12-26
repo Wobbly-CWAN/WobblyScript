@@ -28,6 +28,10 @@ namespace WobblyScript.GateTests
 
         public void RemovePlayer(uint id) => PlayerList.RemoveAll(p => p.Id == id);
 
+        /// <summary>"id capability" of everyone who may.</summary>
+        public readonly HashSet<string> Permissions = new HashSet<string>();
+        public bool HasPermission(uint id, string capability) => Permissions.Contains(id + " " + capability);
+
         public void Log(LogLevel l, string msg) => Logs.Add(l + " " + msg);
         public double RealTime => Time;
         public IReadOnlyList<PlayerInfo> Players() => PlayerList.ToList();

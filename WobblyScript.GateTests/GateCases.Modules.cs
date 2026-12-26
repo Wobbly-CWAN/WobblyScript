@@ -89,7 +89,7 @@ namespace WobblyScript.GateTests
                     "local ok, e = pcall(m.give, k) log.info('give', k, ok, e) end log.info(table.concat(got, ' '))"), Uses(("t.limits", 1)));
                 rig.Idle();
                 Logged(rig, "depth8=true depth9=false keys512=true keys513=false values4096=true values4097=false chars=true " +
-                    "chars+1=false charskey=false cycle=false niled512=true niled513=false tablekey=false function=false clr=false thread=false");
+                    "chars+1=false charskey=false cycle=false niled512=true niled513=false tablekey=false function=true clr=false thread=false");
                 foreach (var k in new[] { "deep", "cycle", "keys", "chars", "values" })
                     Check.That(rig.Host.Logs.Any(l => l.Contains("[case] give " + k + " false") && l.Contains("t.limits.give failed (see log)")),
                         "give " + k + ": " + Lines(rig));
@@ -191,6 +191,58 @@ namespace WobblyScript.GateTests
                 rig.Load("one", "addons.register{ id='a', start=function() log.info(use('t.ver', 1).which()) end }", Uses(("t.ver", 1)));
                 rig.Load("two", "addons.register{ id='a', start=function() log.info(use('t.ver', 2).which()) end }", Uses(("t.ver", 2)));
                 Check.That(rig.Host.Logged("[one] 1") && rig.Host.Logged("[two] 2"), Lines(rig));
+                return "";
+            });
+
+            // Events of two majors never mix; only the listed one can be listened to.
+            Add(list, "P6e", () =>
+            {
+                var rig = new Rig();
+                var v1 = rig.Module("t.ver", 1);
+                var v2 = rig.Module("t.ver", 2);
+                var other = rig.Module("t.other", 1);
+                v1.Event("done");
+                v2.Event("done");
+                other.Event("done");
+                string Listen(string extra) => "addons.register{ id='a', start=function() " +
+                    "events.on('t.ver.done', function(a, t, p) log.info('got', a, t and t.n, p and p.name) end) " + extra + " end }";
+                var one = rig.Load("one", Listen("log.info(pcall(events.on, 't.ver.nope', function() end)) " +
+                    "events.on('t.other.done', function() end)"), Uses(("t.ver", 1), ("t.other", 1)));
+                var two = rig.Load("two", Listen(""), Uses(("t.ver", 2)));
+                var none = rig.Load("three", "addons.register{ id='a', start=function() log.info('unlisted', pcall(events.on, 't.ver.done', function() end)) " +
+                    "local n = events.on('player_joined', function() end) events.off(n) end }");
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[one] false") && l.Contains("unknown event 't.ver.nope'")), Lines(rig));
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[three] unlisted false") && l.Contains("t.ver isn't in this pack's uses")), Lines(rig));
+
+                var table = new ScriptTable();
+                table["n"] = ScriptValue.Of(7.0);
+                v1.Raise("done", ScriptValue.Of("x1"), ScriptValue.Of(table), ScriptValue.PlayerWithId(1));
+                Check.That(!rig.Host.Logged("] got "), "a listener ran inside Raise");
+                rig.Idle();
+                Check.That(rig.Host.Logged("[one] got x1 7 Alice"), Lines(rig));
+                Check.That(!rig.Host.Logged("[two] got"), "v2 heard v1's event: " + Lines(rig));
+                v2.Raise("done", ScriptValue.Of("x2"));
+                rig.Idle();
+                Check.That(rig.Host.Logged("[two] got x2 nil nil") && !rig.Host.Logged("[one] got x2"), Lines(rig));
+
+                int reports = rig.Reports.Count;
+                v1.Raise("nope");
+                Check.Equal(reports + 1, rig.Reports.Count, "an unknown event is reported");
+                var deep = new ScriptTable();
+                deep["self"] = ScriptValue.Of(deep);
+                v1.Raise("done", ScriptValue.Of(deep));
+                Check.That(rig.Reports.Count == reports + 2 && rig.Reports.Last().Error.Message.Contains("was given a bad value"), "a bad value");
+                var thread = new Thread(() => v1.Raise("done", ScriptValue.Of("thread")));
+                thread.Start();
+                thread.Join();
+                rig.Idle();
+                Check.That(!rig.Host.Logged("got thread"), "raised from another thread");
+
+                // a full queue drops the event, with one line
+                for (int i = 0; i < 300; i++) v1.Raise("done", ScriptValue.Of("many"));
+                Check.Equal(256, one.Queue.Count, "queued");
+                Check.Equal(1, rig.Host.LogCount("event t.ver.done dropped"), "drop lines");
+                Check.Equal(0, two.Queue.Count, "two");
                 return "";
             });
 

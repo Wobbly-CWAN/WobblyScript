@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using WobblyScript.Core;
 
 namespace WobblyScript
@@ -9,15 +10,21 @@ namespace WobblyScript
         private readonly ScriptModule module;
         private readonly string name;       // "module.fn"
         private readonly ScriptArgs args;
+        private readonly PackRuntime pack;
+        private readonly Scope scope;       // the calling add-on's or mode's
+        internal readonly uint ActorId;     // the player the script is acting for, or 0
         internal readonly string Function;
         internal ScriptValue[] Returns;
         internal string Problem;
         internal bool Ended;
 
-        internal ScriptCall(ScriptModule module, ScriptContext script, string function, ScriptValue[] values)
+        internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values)
         {
             this.module = module;
-            Script = script;
+            pack = c.Pack;
+            scope = c.Scope;
+            ActorId = pack.CurrentActor;
+            Script = pack.ContextFor(c.Def);
             Function = function;
             name = module.Name + "." + function;
             args = new ScriptArgs(this, values);
@@ -36,6 +43,65 @@ namespace WobblyScript
         public void Error(string text)
         {
             if (Usable() && Problem == null) Problem = Texts.Cut(text ?? name + " failed", Limits.ReasonChars);
+        }
+
+        /// <summary>
+        /// False, and the script gets "not allowed", when the script acts for a player who doesn't have the capability or
+        /// has left. True when it acts for no player.
+        /// <para>This stops honest packs from lending their rights by accident. It is no boundary against the pack: a command
+        /// handler can leave a value for an existing timer to act on. Grants decide what a pack may do.</para>
+        /// </summary>
+        public bool Require(string capability)
+        {
+            if (!module.OnMainThread()) return false;
+            bool allowed = ActorId == 0 || pack.Host.PlayerById(ActorId).HasValue && pack.Host.HasPermission(ActorId, capability);
+            if (!allowed && !Ended) Error(name + ": not allowed");
+            return allowed;
+        }
+
+        /// <summary>
+        /// Runs <paramref name="undo"/> when the calling add-on or game mode ends, newest first; at once when it has ended.
+        /// </summary>
+        public void OnEnd(Action undo)
+        {
+            if (!module.OnMainThread()) return;
+            if (undo == null) module.Complain(name + " OnEnd", "no undo was given");
+            else Undo(undo);
+        }
+
+        /// <summary>
+        /// Counts one of <paramref name="name"/> for this pack, unless it already has <paramref name="max"/>. It is given back
+        /// when the calling add-on or game mode ends.
+        /// </summary>
+        public bool Quota(string name, int max)
+        {
+            if (!module.OnMainThread()) return false;
+            var key = module.Name + " " + module.Def.Major.ToString(CultureInfo.InvariantCulture) + " " + name;
+            pack.Quotas.TryGetValue(key, out int used);
+            if (used >= max) return false;
+            pack.Quotas[key] = used + 1;
+            return Undo(() => pack.Quotas[key]--);
+        }
+
+        // false when the scope holds too many: the undo ran at once.
+        private bool Undo(Action undo)
+        {
+            Action safe = () =>
+            {
+                try { undo(); }
+                catch (Exception e) { module.Report(name + " undo", e); }
+            };
+            if (!scope.Ended && scope.ModuleUndos >= Limits.MaxScopeUndos)
+            {
+                safe();
+                var why = "too many things to undo (max " + Limits.MaxScopeUndos + ")";
+                if (Ended) module.Complain(name, why);
+                else Error(name + ": " + why);
+                return false;
+            }
+            if (!scope.Ended) scope.ModuleUndos++;
+            scope.OnEnd(safe);
+            return true;
         }
 
         internal bool Usable()

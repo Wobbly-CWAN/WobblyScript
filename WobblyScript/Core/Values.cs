@@ -8,6 +8,12 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class Values
     {
+        /// <summary>A module passed one pack's function to another.</summary>
+        internal sealed class ForeignFunction : InvalidOperationException
+        {
+            public ForeignFunction(string message) : base(message) { }
+        }
+
         /// <summary>What one direction of one call may hold. A script's fault is a script error, a module's an exception.</summary>
         private sealed class Budget
         {
@@ -15,15 +21,20 @@ namespace WobblyScript.Core
             private readonly bool fromScript;
             private int values, chars;
 
-            public Budget(string name, bool fromScript)
+            private readonly string gave;
+
+            public Budget(string name, bool fromScript, string gave = " returned")
             {
                 this.name = name;
                 this.fromScript = fromScript;
+                this.gave = gave;
             }
 
             public Exception Fail(string what) => fromScript
                 ? new ScriptRuntimeException(name + ": " + what)
-                : (Exception)new InvalidOperationException(name + " returned a bad value: " + what);
+                : (Exception)new InvalidOperationException(name + gave + " a bad value: " + what);
+
+            public Exception Foreign() => new ForeignFunction(name + gave + " a bad value: a function of another pack");
 
             public void Value()
             {
@@ -54,12 +65,12 @@ namespace WobblyScript.Core
             for (int i = 0; i < list.Length; i++)
             {
                 budget.Value();
-                list[i] = From(c.Args[i], budget, 1);
+                list[i] = From(c, c.Args[i], budget, 1);
             }
             return list;
         }
 
-        private static ScriptValue From(DynValue v, Budget budget, int depth)
+        private static ScriptValue From(CallCtx c, DynValue v, Budget budget, int depth)
         {
             switch (v.Type)
             {
@@ -74,17 +85,20 @@ namespace WobblyScript.Core
                     budget.Text(v.String);
                     return ScriptValue.Of(v.String);
                 case DataType.Table:
-                    return ScriptValue.Of(FromTable(v.Table, budget, depth));
+                    return ScriptValue.Of(FromTable(c, v.Table, budget, depth));
                 case DataType.UserData:
                     if (v.UserData.Object is PlayerRef player) return ScriptValue.PlayerWithId(player.Id);
+                    if (v.UserData.Object is HandleRef handle) return ScriptValue.OfHandle(handle.Value);
                     throw budget.Fail("a value of this kind can't be passed");
+                case DataType.Function:     // Lua functions only: a CLR one has a type of its own
+                    return ScriptValue.Of(new ScriptFunction(c, v));
                 default:
                     throw budget.Fail("a " + v.Type.ToLuaTypeString() + " can't be passed");
             }
         }
 
         // Pairs also returns keys that were set to nil: they count, so that the walk stays bounded.
-        private static ScriptTable FromTable(Table table, Budget budget, int depth)
+        private static ScriptTable FromTable(CallCtx c, Table table, Budget budget, int depth)
         {
             budget.Depth(depth);
             var copy = new ScriptTable();
@@ -97,7 +111,7 @@ namespace WobblyScript.Core
                 var type = pair.Key.Type;
                 if (type != DataType.String && type != DataType.Number && type != DataType.Boolean)
                     throw budget.Fail("a table key must be a string, number or boolean");
-                copy.Set(From(pair.Key, budget, depth + 1), From(pair.Value, budget, depth + 1));
+                copy.Set(From(c, pair.Key, budget, depth + 1), From(c, pair.Value, budget, depth + 1));
             }
             return copy;
         }
@@ -106,17 +120,26 @@ namespace WobblyScript.Core
         public static DynValue Returns(CallCtx c, ScriptValue[] values)
         {
             if (values == null) return DynValue.Nil;
-            var budget = new Budget(c.Name, false);
+            var list = List(c.Pack, c.Exec.GetScript(), values, new Budget(c.Name, false));
+            return list.Length == 1 ? list[0] : DynValue.NewTuple(list);
+        }
+
+        /// <summary>A module's arguments for a call that is queued into a pack.</summary>
+        public static DynValue[] Queued(PackRuntime pack, string what, ScriptValue[] values) =>
+            List(pack, pack.Script, values, new Budget(what, false, " was given"));
+
+        private static DynValue[] List(PackRuntime pack, Script script, ScriptValue[] values, Budget budget)
+        {
             var list = new DynValue[Math.Min(values.Length, Limits.MaxValues + 1)];
             for (int i = 0; i < list.Length; i++)
             {
                 budget.Value();
-                list[i] = To(c, values[i], budget, 1);
+                list[i] = To(pack, script, values[i], budget, 1);
             }
-            return list.Length == 1 ? list[0] : DynValue.NewTuple(list);
+            return list;
         }
 
-        private static DynValue To(CallCtx c, ScriptValue v, Budget budget, int depth)
+        private static DynValue To(PackRuntime pack, Script script, ScriptValue v, Budget budget, int depth)
         {
             switch (v.Type)
             {
@@ -128,16 +151,21 @@ namespace WobblyScript.Core
                     budget.Text(v.AsText);
                     return DynValue.NewString(v.AsText);
                 case ScriptValueType.Player:
-                    return c.Pack.Handles.Get(v.PlayerId, c.Pack.Host);
+                    return pack.Handles.Get(v.PlayerId, pack.Host);
+                case ScriptValueType.Handle:
+                    return pack.ObjectHandles.Get(v.AsHandle);
+                case ScriptValueType.Function:
+                    if (v.AsFunction.Pack != pack) throw budget.Foreign();
+                    return v.AsFunction.Fn;
                 case ScriptValueType.Table:
                     budget.Depth(depth);
-                    var table = new Table(c.Exec.GetScript());
+                    var table = new Table(script);
                     int keys = 0;
                     foreach (var pair in v.AsTable.Pairs)
                     {
                         budget.Keys(++keys);
                         budget.Value();
-                        table.Set(To(c, pair.Key, budget, depth + 1), To(c, pair.Value, budget, depth + 1));
+                        table.Set(To(pack, script, pair.Key, budget, depth + 1), To(pack, script, pair.Value, budget, depth + 1));
                     }
                     return DynValue.NewTable(table);
                 default:

@@ -64,6 +64,10 @@ namespace WobblyScript.GateTests
         public ScriptModule Module(string name, int major = 1) => ScriptModule.Create(S, "testmod", (what, e) => Reports.Add((what, e)),
             name, major, 0, ScriptSide.Server, ScriptSession.Any, null, null);
 
+        /// <summary>A handle kind of another mod, through the public facade.</summary>
+        public ScriptHandleKind<T> Kind<T>(string name, Func<T, bool> isValid) where T : class =>
+            ScriptHandleKind<T>.Create(S, (what, e) => Reports.Add((what, e)), name, isValid);
+
         // Another mod's module is only there for a pack that lists it: the test modules are listed for the packs that use them.
         private static string WithUses(string manifestExtra, string main, (string Path, string Text)[] files)
         {

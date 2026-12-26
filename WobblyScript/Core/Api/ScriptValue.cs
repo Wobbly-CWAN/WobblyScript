@@ -7,7 +7,7 @@ namespace WobblyScript
     {
         private readonly ScriptValueType type;
         private readonly double number;     // also a boolean, or a player's id
-        private readonly object reference;  // a string or a ScriptTable
+        private readonly object reference;  // a string, a ScriptTable, a ScriptFunction or a handle
 
         private ScriptValue(ScriptValueType type, double number, object reference)
         {
@@ -22,6 +22,14 @@ namespace WobblyScript
         public static ScriptValue Of(string value) => value == null ? Nil : new ScriptValue(ScriptValueType.Text, 0, value);
         public static ScriptValue Of(ScriptTable value) => value == null ? Nil : new ScriptValue(ScriptValueType.Table, 0, value);
 
+        public static ScriptValue Of(ScriptFunction value) => value == null ? Nil : new ScriptValue(ScriptValueType.Function, 0, value);
+
+        /// <summary>A handle to an object of a registered kind; nil for null or for a kind that didn't register.</summary>
+        public static ScriptValue Of<T>(ScriptHandleKind<T> kind, T item) where T : class =>
+            kind == null || !kind.Registered || item == null ? Nil : OfHandle(new Core.HandleValue(kind, item));
+
+        internal static ScriptValue OfHandle(Core.HandleValue handle) => new ScriptValue(ScriptValueType.Handle, 0, handle);
+
         internal static ScriptValue PlayerWithId(uint id) => id == 0 ? Nil : new ScriptValue(ScriptValueType.Player, id, null);
 
         public ScriptValueType Type => type;
@@ -33,6 +41,9 @@ namespace WobblyScript
         public string AsText => reference as string;
         /// <summary>null unless the value is a table.</summary>
         public ScriptTable AsTable => reference as ScriptTable;
+        /// <summary>null unless the value is a function.</summary>
+        public ScriptFunction AsFunction => reference as ScriptFunction;
+        internal Core.HandleValue AsHandle => reference as Core.HandleValue;
         internal uint PlayerId => type == ScriptValueType.Player ? (uint)number : 0;
 
         public bool Equals(ScriptValue other) => type == other.type && number.Equals(other.number) && Equals(reference, other.reference);

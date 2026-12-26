@@ -29,6 +29,8 @@ namespace WobblyScript.Core
         SessionKind Session { get; }
         IReadOnlyList<PlayerInfo> Players();
         PlayerInfo? PlayerById(uint id);
+        /// <summary>Whether this player definitely has the capability.</summary>
+        bool HasPermission(uint id, string capability);
         /// <summary>A banner to one player, or to everyone when the target is null.</summary>
         /// <returns>The ModSendResult name.</returns>
         string Banner(uint? target, string text);

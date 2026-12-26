@@ -12,6 +12,7 @@ namespace WobblyScript.Core
         public double Interval;
         public double Due;
         public bool Repeat;
+        public uint Actor;
         public bool Busy;       // its callback is queued or paused: it doesn't fire again until that ends
         public string What;
     }
@@ -22,6 +23,7 @@ namespace WobblyScript.Core
         public Scope Scope;
         public string Event;
         public DynValue Fn;
+        public uint Actor;
         public string What;
     }
 
@@ -37,6 +39,8 @@ namespace WobblyScript.Core
         public readonly List<ScriptHandler> Handlers = new List<ScriptHandler>();
         public readonly List<Coroutine> Coroutines = new List<Coroutine>();
         public int QueuedBanners;
+        /// <summary>How many of <see cref="Ends"/> modules added.</summary>
+        public int ModuleUndos;
         /// <summary>Undo actions, run newest first.</summary>
         public readonly List<Action> Ends = new List<Action>();
         public IHostScope HostScope;

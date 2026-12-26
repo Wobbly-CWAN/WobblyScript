@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using BepInEx;
+using BepInEx.Configuration;
 using ModdingToolkit;
 using UnityEngine;
 using WobblyScript.Core;
@@ -9,8 +11,8 @@ using WobblyScript.Core;
 namespace WobblyScript
 {
     /// <summary>
-    /// WobblyScript: Lua script packs for game modes and add-ons, run by the host. In this version packs run offline,
-    /// switched on per world.
+    /// WobblyScript: Lua script packs for game modes and add-ons, run by the host. Offline, packs are switched on per world; a game
+    /// hosted from the Custom Multiplayer Game window runs the packs picked there.
     /// </summary>
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
     [BepInDependency(ModdingToolkitPlugin.PluginGuid, MyPluginInfo.TOOLKIT_MIN)]
@@ -35,8 +37,13 @@ namespace WobblyScript
         internal WorldSetting<string> ModeSetting { get; private set; }
         /// <summary>When the packs start and stop.</summary>
         internal readonly SessionFlow Flow = new SessionFlow();
-        /// <summary>What the host picked for the game being hosted; nothing until the host window sets it.</summary>
+        /// <summary>What the host picked for the game being hosted; nothing until a custom game starts.</summary>
         internal HostPicks SessionPicks = new HostPicks();
+        /// <summary>What the Custom Multiplayer Game window shows; lives until the game closes.</summary>
+        internal readonly HostDraft Draft = new HostDraft();
+
+        private ConfigEntry<string> hostPacks;
+        private ConfigEntry<string> hostMode;
 
         private readonly PlayerDiff diff = new PlayerDiff();
         private readonly HashSet<Type> updateErrors = new HashSet<Type>();
@@ -71,6 +78,13 @@ namespace WobblyScript
             ModeSetting = World.Bind("Mode", "active", "none", "The game mode running in this world");
             ModeSetting.Changed += OnModeSettingChanged;
             Rescan();
+            hostPacks = Config.Bind("Host", "Packs", "", "The script packs the last hosted game used, by id, comma-separated");
+            hostMode = Config.Bind("Host", "Mode", "none", "The game mode the last hosted game started with: <pack>:<mode>, or none");
+            LoadDraft();
+            hostPacks.SettingChanged += OnHostSettingChanged;
+            hostMode.SettingChanged += OnHostSettingChanged;
+            HostWindow.Add(this);
+            ModHostSetup.BeforeHost += OnBeforeHost;
             WorldPage.Add(this);
             ConsoleCommands.Add(this);
 
@@ -78,6 +92,22 @@ namespace WobblyScript
             ModWorld.Unloading += OnUnloading;
             World.WorldChanged += OnWorldChanged;
             Net.SessionChanged += OnSessionChanged;
+        }
+
+        private void LoadDraft() => Draft.Load(hostPacks.Value, hostMode.Value);
+
+        private void OnHostSettingChanged(object sender, EventArgs e) => LoadDraft();
+
+        // A method, not a lambda: the toolkit's log then names the mod.
+        private void OnBeforeHost(ModHostContext context) => SessionPicks = Draft.Snapshot();
+
+        // Saved once the game is really hosted, so a cancelled window, slot picker or hosting saves nothing (D133).
+        private void SavePicks(HostPicks picks)
+        {
+            var installed = string.Join(",", picks.Packs.Where(id => Registry.Get(id) != null));
+            var saved = HostPicks.Parse(installed, picks.Mode);
+            hostPacks.Value = saved.Format();
+            hostMode.Value = saved.Mode;
         }
 
         private void Update()
@@ -155,6 +185,7 @@ namespace WobblyScript
             nextPoll = 0;
             bool hosted = Flow.RunningAs == SessionKind.CustomGame;
             var picks = SessionPicks;
+            if (hosted && Flow.FirstWorld) ModSafe.Run(this, "save the picks", () => SavePicks(picks));
             foreach (var info in Registry.Packs)
             {
                 if (info.State == PackState.Refused || info.State == PackState.Duplicate) continue;

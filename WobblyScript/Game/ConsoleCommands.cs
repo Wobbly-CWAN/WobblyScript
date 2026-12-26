@@ -55,9 +55,9 @@ namespace WobblyScript
                 call.Error("usage: mode [<key>|<id>|none]");
                 return;
             }
-            if (!plugin.Flow.Started || plugin.Host.Session != SessionKind.Offline)
+            if (!plugin.Flow.Started)
             {
-                call.Error("game modes run offline in this version");
+                call.Error("no script packs run in this world (the game's own Host button stays vanilla; use Custom Game)");
                 return;
             }
             var key = scheduler.ResolveModeKey(call.Args[0], out var error);

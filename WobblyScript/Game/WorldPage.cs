@@ -28,7 +28,13 @@ namespace WobblyScript
             page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Add-ons keep running whatever the mode.");
 
             page.Header("Script packs");
-            page.Note("Packs switched on here load when this world starts offline. A change takes effect the next time the world loads.");
+            // A client also reads as Vanilla; the note about the Host button is the host's.
+            if (plugin.Flow.Kind == SessionKind.CustomGame)
+                page.Note("These switches are for offline play. This game's packs were picked in the Custom Multiplayer Game window.");
+            else if (plugin.Flow.Kind == SessionKind.Vanilla && Net.IsAuthority)
+                page.Note("Packs don't run in this game: it was started with the game's own Host button.");
+            else
+                page.Note("Packs switched on here load when this world starts offline. A change takes effect the next time the world loads.");
             var packs = plugin.Registry.Packs.OrderBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase).ToList();
             foreach (var info in packs)
             {

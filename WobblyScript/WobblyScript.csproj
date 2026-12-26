@@ -22,6 +22,10 @@
     <InternalsVisibleTo Include="WobblyScriptSelfTest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Icons/*.png" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- CwanPack and Deploy carry only the mod's own DLL, PDB and XML; MoonSharp ships next to them. -->
   <Target Name="WsAddMoonSharp" AfterTargets="_WobblyOutputFiles">
     <ItemGroup>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="128" height="128">
+  <!-- WobblyScript: the starting game mode. Original artwork, Wobbly-CWAN. A gamepad. -->
+  <defs>
+    <path id="pad" d="M40 34 C50 30 56 38 64 38 C72 38 78 30 88 34 C108 38 118 70 116 92 C114 108 98 108 90 96 C85 88 80 84 72 84 L56 84 C48 84 43 88 38 96 C30 108 14 108 12 92 C10 70 20 38 40 34 Z"/>
+  </defs>
+  <use xlink:href="#pad" fill="#FFF7DC" stroke="#FFF7DC" stroke-width="16" stroke-linejoin="round"/>
+  <use xlink:href="#pad" fill="#17171C" stroke="#17171C" stroke-width="9" stroke-linejoin="round"/>
+  <use xlink:href="#pad" fill="#4FA8F0"/>
+  <path fill="#2F74C0" d="M116 92 C114 108 98 108 90 96 C85 88 80 84 72 84 L56 84 C48 84 43 88 38 96 C30 108 14 108 12 92 C24 100 30 90 38 80 C46 72 82 72 90 80 C98 90 104 100 116 92 Z"/>
+  <path fill="none" stroke="#17171C" stroke-width="13" stroke-linecap="round" d="M38 50 L38 70 M28 60 L48 60"/>
+  <path fill="none" stroke="#FFFDF2" stroke-width="6" stroke-linecap="round" d="M38 50 L38 70 M28 60 L48 60"/>
+  <g stroke="#17171C" stroke-width="5"><circle cx="90" cy="51" r="8" fill="#F03A2E"/><circle cx="100" cy="66" r="8" fill="#FFD23C"/></g>
+</svg>

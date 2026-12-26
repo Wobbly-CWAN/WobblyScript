@@ -16,6 +16,15 @@ namespace WobblyScript
         {
             plugin.Rescan();
 
+            // A client also reads as Vanilla; the note about the Host button is the host's.
+            if (plugin.Flow.Kind == SessionKind.Vanilla)
+            {
+                page.Header("Script packs");
+                page.Note(Net.IsAuthority ? "Packs don't run in this game: it was started with the game's own Host button."
+                    : "You joined someone else's game: script packs run on the host's PC.");
+                return;
+            }
+
             var modes = new Dictionary<string, string>(StringComparer.Ordinal) { ["none"] = "None (free roam)" };
             foreach (var pack in plugin.Scheduler.Packs.Where(p => p.Live && p.Info.State == PackState.Running))
                 foreach (var mode in pack.Modes)
@@ -23,32 +32,44 @@ namespace WobblyScript
             var keys = new List<string> { "none" };
             keys.AddRange(modes.Keys.Where(k => k != "none").OrderBy(k => modes[k], StringComparer.CurrentCultureIgnoreCase));
 
-            page.Header("Game mode");
             page.Choice("Game mode", plugin.ModeSetting, keys, key => modes.TryGetValue(key, out var text) ? text : key);
             page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Add-ons keep running whatever the mode.");
 
             page.Header("Script packs");
-            // A client also reads as Vanilla; the note about the Host button is the host's.
-            if (plugin.Flow.Kind == SessionKind.CustomGame)
-                page.Note("These switches are for offline play. This game's packs were picked in the Custom Multiplayer Game window.");
-            else if (plugin.Flow.Kind == SessionKind.Vanilla && Net.IsAuthority)
-                page.Note("Packs don't run in this game: it was started with the game's own Host button.");
-            else
-                page.Note("Packs switched on here load when this world starts offline. A change takes effect the next time the world loads.");
             var packs = plugin.Registry.Packs.OrderBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (plugin.Flow.Kind == SessionKind.CustomGame)
+            {
+                // The offline switches would contradict what runs: only this game's packs.
+                page.Note("This game's packs were picked in the Custom Multiplayer Game window. The switches for offline play are on this page in an offline world.");
+                foreach (var info in packs.Where(p => plugin.SessionPicks.Packs.Contains(p.Id)))
+                {
+                    page.Note(Name(info) + ": " + State(plugin, info));
+                    Permissions(plugin, page, info);
+                }
+                if (plugin.SessionPicks.Packs.Count == 0) page.Note("No packs were picked.");
+                return;
+            }
+            page.Note("Packs switched on here load when this world starts offline. A change takes effect the next time the world loads.");
             foreach (var info in packs)
             {
-                if (info.State != PackState.Duplicate)
-                    page.Toggle(((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd(), plugin.PackSettings[info.Id]);
-                page.Note(State(plugin, info));
-                if (info.State == PackState.Duplicate || info.Manifest == null) continue;
-                foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
-                {
-                    page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
-                    page.Note("Won't load without this permission");
-                }
+                if (info.State != PackState.Duplicate) page.Toggle(Name(info), plugin.PackSettings[info.Id]);
+                var state = State(plugin, info);
+                if (state != "Off") page.Note(state);       // the switch already says Off
+                Permissions(plugin, page, info);
             }
             if (packs.Count == 0) page.Note("No script packs installed. Packs go in CWAN/scripts/.");
+        }
+
+        private static string Name(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
+
+        private static void Permissions(WobblyScriptPlugin plugin, SettingsPage page, PackInfo info)
+        {
+            if (info.State == PackState.Duplicate || info.Manifest == null) return;
+            foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
+            {
+                page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
+                page.Note("Won't load without this permission");
+            }
         }
 
         private static string State(WobblyScriptPlugin plugin, PackInfo info)
@@ -62,7 +83,7 @@ namespace WobblyScript
                     if (pack != null && pack.AddOns.Count > 0) text += ", add-ons: " + string.Join(", ", pack.AddOns.Select(a => a.Name));
                     if (pack != null && pack.Modes.Count > 0) text += ", modes: " + string.Join(", ", pack.Modes.Select(m => m.Name));
                     return text;
-                case PackState.Faulted: return "Faulted: " + info.Reason;
+                case PackState.Faulted: return "Stopped by an error: " + info.Reason;
                 case PackState.Refused:
                 case PackState.NotLoaded: return "Not loaded: " + info.Reason;
                 case PackState.Duplicate: return info.Reason;

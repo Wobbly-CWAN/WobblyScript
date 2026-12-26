@@ -9,7 +9,7 @@ namespace WobblyScript
     /// <summary>WobblyScript's section of the toolkit's "Custom Multiplayer Game" window: the starting mode and the packs.</summary>
     internal static class HostWindow
     {
-        private static readonly ModIcon ModeIcon = ModIcon.Game("main_menu_Arcade Buttons");
+        private static readonly ModIcon ModeIcon = ModIcon.FromResource(typeof(HostWindow).Assembly, "mode.png");
         private static readonly ModIcon PackIcon = ModIcon.Game("main_menu_Arcade Screen");
 
         public static void Add(WobblyScriptPlugin plugin)
@@ -26,35 +26,59 @@ namespace WobblyScript
             var world = ModWorld.Kind;
             plugin.Rescan(newWorld: world == WorldKind.None || world == WorldKind.MainMenu);
             var draft = plugin.Draft;
+            // Packs with game modes first: picking a mode ticks its pack, which should be in sight.
             var packs = plugin.Registry.Packs
-                .OrderBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase)
+                .OrderByDescending(p => p.Manifest?.Modes.Count > 0)
+                .ThenBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase)
                 .Select(info => (Info: info, Blocked: Blocked(plugin, info)))
                 .ToList();
 
             var modes = new Dictionary<string, string>(StringComparer.Ordinal);
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var pack in packs.Where(p => p.Blocked == null))
                 foreach (var mode in pack.Info.Manifest.Modes)
-                    modes[pack.Info.Id + ":" + mode.Id] = mode.Name + " (" + pack.Info.Manifest.Name + ")";
+                {
+                    var key = pack.Info.Id + ":" + mode.Id;
+                    modes[key] = mode.Name + " (" + pack.Info.Manifest.Name + ")";
+                    names[key] = mode.Name;
+                }
             var keys = new List<string> { "none" };
             keys.AddRange(modes.Keys.OrderBy(k => modes[k], StringComparer.CurrentCultureIgnoreCase));
-            var labels = keys.Select(k => modes.TryGetValue(k, out var text) ? text : "None (free roam)").ToList();
-            page.AddChoice("Starting game mode", ModeIcon, labels,
+            // The arrow value is narrow: the mode's name alone, and the full text on the help line.
+            var labels = keys.Select(k => !names.TryGetValue(k, out var name) ? "None"
+                : names.Values.Count(n => n == name) > 1 ? modes[k] : name).ToList();
+            string Full(string k) => modes.TryGetValue(k, out var text) ? "Starts with " + text + "."
+                : "No game mode: free roam, with the ticked packs' add-ons.";
+            MenuRow row = null;
+            row = page.AddChoice("Starting game mode", ModeIcon, labels,
                 () => Math.Max(0, keys.IndexOf(draft.Picks.Mode)),
-                i => draft.SetMode(keys[i]));
+                i =>
+                {
+                    draft.SetMode(keys[i]);
+                    row.Help = Full(keys[i]);
+                });
+            row.Help = Full(draft.Picks.Mode);
 
             foreach (var pack in packs)
             {
                 var info = pack.Info;
                 bool loads = pack.Blocked == null;
-                page.AddCheckbox(((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd(), PackIcon,
+                var box = page.AddCheckbox(((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd(), PackIcon,
                     () => loads && draft.Picks.Packs.Contains(info.Id),
-                    on => draft.SetPack(info.Id, on),
+                    on =>
+                    {
+                        draft.SetPack(info.Id, on);
+                        row.Help = Full(draft.Picks.Mode);     // unticking the mode's pack drops the mode
+                    },
                     readOnly: !loads);
                 if (!loads)
                 {
                     page.AddNote(pack.Blocked);
                     continue;
                 }
+                box.Help = info.Manifest.Modes.Count > 0
+                    ? "Game modes: " + string.Join(", ", info.Manifest.Modes.Select(m => m.Name))
+                    : "Add-on: runs the whole game";
                 foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
                 {
                     var key = HostDraft.GrantKey(info.Id, grant);

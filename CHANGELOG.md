@@ -12,4 +12,7 @@
 - WobblyScript 0.3.0. Other mods can offer their own modules to script packs (`ScriptModules.Register`). A pack gets one only if its manifest lists the name and major version in `uses`.
 - A module can hand scripts opaque handles to its own objects (`ScriptHandles.Kind`), take Lua functions to call later, raise events a pack listens to with `events.on("mymod.admin.event", fn)`, run code when a pack starts and stops, and undo what a game mode or add-on made when it ends.
 - A mod's module can need the host's permission (`grant` in `ScriptModules.Register`). A pack asks for it in its manifest's `grants` and loads once the host approves it, in the Custom Multiplayer Game window or on the world's page, once per PC.
+- A pack can write a burst of 100 log lines, then 20 a second.
+- Host window: the starting mode's name is no longer cut off, packs with game modes come first, and each pack says what it is.
+- World page: a custom game shows only the packs picked for it, and a game from the game's own Host button says only that packs don't run.
 - `player:has_perm(name)` tells a script whether a player has a capability.

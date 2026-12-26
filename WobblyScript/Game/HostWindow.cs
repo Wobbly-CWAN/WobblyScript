@@ -50,7 +50,20 @@ namespace WobblyScript
                     () => loads && draft.Picks.Packs.Contains(info.Id),
                     on => draft.SetPack(info.Id, on),
                     readOnly: !loads);
-                if (!loads) page.AddNote(pack.Blocked);
+                if (!loads)
+                {
+                    page.AddNote(pack.Blocked);
+                    continue;
+                }
+                foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
+                {
+                    var key = HostDraft.GrantKey(info.Id, grant);
+                    var stored = plugin.Approval(info.Id, grant);
+                    page.AddCheckbox("Allow " + info.Manifest.Name + ": " + label, PackIcon,
+                        () => draft.Allowed(key, stored.Value),
+                        on => draft.Grants[key] = on);
+                    page.AddNote("Won't load without this permission");
+                }
             }
             foreach (var id in draft.Picks.Packs.Where(id => plugin.Registry.Get(id) == null))
                 page.AddNote(id + " was used last time but isn't installed any more.");

@@ -227,7 +227,11 @@ end, on_stop = function() log.info('mode stopped') end }
                 Refused(M(min: "9.0"), "needs WobblyScript 9.0");
                 Refused(M(extra: ",\"x\":" + new string('[', 8) + new string(']', 8)), "nested deeper than 8");
                 Refused(M(extra: ",\"entry\":{\"server\":\"server/other.lua\"}"), "isn't one of the pack's server files");
-                Refused(M(extra: ",\"grants\":[\"a\"]"), "asks for permissions");
+                Refused(M(extra: ",\"grants\":[\"A b\"]"), "grants: each one must match");
+                Refused(M(extra: ",\"grants\":[\"a\\n\"]"), "grants: each one must match");
+                Refused(M(extra: ",\"grants\":[1]"), "grants: each one must match");
+                Refused(M(extra: ",\"grants\":[\"" + new string('a', 65) + "\"]"), "grants: each one must match");
+                Refused(M(extra: ",\"grants\":[" + string.Join(",", Enumerable.Range(0, 17).Select(i => "\"g" + i + "\"")) + "]"), "too many grants");
                 Refused(M(), "differ only in case", ("server/Main.lua", ""));
 
                 var registry = new PackRegistry(rig.Host, new MemorySource("first", Rig.Dir("twice", "")),

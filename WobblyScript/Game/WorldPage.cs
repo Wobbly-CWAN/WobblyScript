@@ -41,6 +41,12 @@ namespace WobblyScript
                 if (info.State != PackState.Duplicate)
                     page.Toggle(((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd(), plugin.PackSettings[info.Id]);
                 page.Note(State(plugin, info));
+                if (info.State == PackState.Duplicate || info.Manifest == null) continue;
+                foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
+                {
+                    page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
+                    page.Note("Won't load without this permission");
+                }
             }
             if (packs.Count == 0) page.Note("No script packs installed. Packs go in CWAN/scripts/.");
         }

@@ -29,6 +29,7 @@ namespace WobblyScript.GateTests
             Api(list);
             Modules(list);
             Callbacks(list);
+            GrantCases(list);
             Lifecycle(list);
             Session(list);
             return list;

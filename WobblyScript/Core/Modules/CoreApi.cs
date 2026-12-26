@@ -273,7 +273,7 @@ namespace WobblyScript.Core
         private static DynValue PlayersAll(CallCtx c)
         {
             var list = new Table(c.Exec.GetScript());
-            foreach (var p in Sorted(c)) list.Append(c.Pack.Handles.Get(p.Id, c.Pack.Host, p));
+            foreach (var p in Sorted(c)) list.Append(c.Pack.Handles.Get(p.Id, p));
             return DynValue.NewTable(list);
         }
 
@@ -282,9 +282,9 @@ namespace WobblyScript.Core
             var key = c.ArgString(0);
             var all = Sorted(c);
             foreach (var p in all)
-                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, c.Pack.Host, p);
+                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, p);
             foreach (var p in all)
-                if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, c.Pack.Host, p);
+                if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, p);
             return DynValue.Nil;
         }
 

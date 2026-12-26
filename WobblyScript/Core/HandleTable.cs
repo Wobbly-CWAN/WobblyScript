@@ -9,10 +9,11 @@ namespace WobblyScript.Core
     internal sealed class PlayerRef
     {
         public readonly uint Id;
-        public readonly IHost Host;
+        public readonly PackRuntime Pack;
         /// <summary>The player as last seen, so their identity stays readable after they leave.</summary>
         public PlayerInfo? Last;
-        public PlayerRef(uint id, IHost host) { Id = id; Host = host; }
+        public PlayerRef(PackRuntime pack, uint id) { Pack = pack; Id = id; }
+        public IHost Host => Pack.Host;
     }
 
     /// <summary>One handle per player and Script, so == holds within a script.</summary>
@@ -20,12 +21,16 @@ namespace WobblyScript.Core
     {
         private readonly Dictionary<uint, DynValue> handles = new Dictionary<uint, DynValue>();
 
+        private readonly PackRuntime pack;
+
+        public HandleTable(PackRuntime pack) { this.pack = pack; }
+
         public int Count => handles.Count;
 
-        public DynValue Get(uint id, IHost host, PlayerInfo? seen = null)
+        public DynValue Get(uint id, PlayerInfo? seen = null)
         {
             if (!handles.TryGetValue(id, out var v))
-                handles[id] = v = UserData.Create(new PlayerRef(id, host), PlayerDescriptor.Instance);
+                handles[id] = v = UserData.Create(new PlayerRef(pack, id), PlayerDescriptor.Instance);
             if (seen.HasValue) ((PlayerRef)v.UserData.Object).Last = seen;
             return v;
         }
@@ -41,8 +46,10 @@ namespace WobblyScript.Core
     /// <item><c>is_local</c>: plays on this PC. On the host, that means the host's PC, split-screen guests included.</item>
     /// <item><c>is_host</c>: the host's player 1 only, the one who sets host rules (D106); split-screen guests are false.</item>
     /// <item><c>valid()</c>, <c>position()</c>.</item>
+    /// <item><c>has_perm(name)</c>: whether the player definitely has the capability.</item>
     /// </list>
-    /// After the player leaves, id, name, is_local and is_host stay readable as last seen; position() is nil and valid() false.
+    /// After the player leaves, id, name, is_local and is_host stay readable as last seen; position() is nil, and valid() and has_perm() false.
+    /// The methods charge the guard: each of them runs the game's or other mods' code.
     /// </summary>
     internal sealed class PlayerDescriptor : IUserDataDescriptor
     {
@@ -62,11 +69,29 @@ namespace WobblyScript.Core
                 case "is_local": return Fact(p, i => DynValue.NewBoolean(i.IsLocal));
                 case "is_host": return Fact(p, i => DynValue.NewBoolean(i.IsPrimary && p.Host.IsAuthority));
                 case "valid":
-                    return DynValue.NewCallback((c, a) => DynValue.NewBoolean(Read(p) != null), "player.valid");
+                    return DynValue.NewCallback((c, a) =>
+                    {
+                        p.Pack.Charge();
+                        return DynValue.NewBoolean(Read(p) != null);
+                    }, "player.valid");
                 case "position":
-                    return DynValue.NewCallback((c, a) => Of(p, i => i.HasPosition
-                        ? DynValue.NewTuple(DynValue.NewNumber(i.X), DynValue.NewNumber(i.Y), DynValue.NewNumber(i.Z))
-                        : DynValue.Nil), "player.position");
+                    return DynValue.NewCallback((c, a) =>
+                    {
+                        p.Pack.Charge();
+                        return Of(p, i => i.HasPosition
+                            ? DynValue.NewTuple(DynValue.NewNumber(i.X), DynValue.NewNumber(i.Y), DynValue.NewNumber(i.Z))
+                            : DynValue.Nil);
+                    }, "player.position");
+                case "has_perm":
+                    return DynValue.NewCallback((c, a) =>
+                    {
+                        p.Pack.Charge();
+                        // p:has_perm(x) passes the player first, p.has_perm(x) doesn't; either way it asks about p.
+                        var cap = a.Count > 0 && a[0].UserData?.Object is PlayerRef ? a[1] : a[0];
+                        if (cap.Type != DataType.String || !PackManifest.GrantRule.IsMatch(cap.String))
+                            throw new ScriptRuntimeException("bad argument #1 to 'has_perm' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
+                        return DynValue.NewBoolean(Has(p, cap.String));
+                    }, "player.has_perm");
                 default: return DynValue.Nil;
             }
         }
@@ -83,6 +108,30 @@ namespace WobblyScript.Core
             {
                 p.Host.Log(LogLevel.Warning, "reading player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
                 return null;
+            }
+        }
+
+        private static bool Has(PlayerRef p, string cap)
+        {
+            var pack = p.Pack;
+            if (!pack.PermNames.Contains(cap))
+            {
+                if (pack.PermNames.Count >= Limits.MaxPermNames)
+                {
+                    if (!pack.PermCapLogged)
+                        p.Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] has_perm: more than " + Limits.MaxPermNames +
+                            " different names; further new ones are false");
+                    pack.PermCapLogged = true;
+                    return false;
+                }
+                pack.PermNames.Add(cap);
+            }
+            if (Read(p) == null) return false;
+            try { return p.Host.HasPermission(p.Id, cap); }
+            catch (Exception e)
+            {
+                p.Host.Log(LogLevel.Warning, "checking " + cap + " for player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
+                return false;
             }
         }
 

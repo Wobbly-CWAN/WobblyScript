@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// The permissions the host has to approve. A module can name one; a pack that uses such a module asks for it in its
+    /// manifest ("grants") and doesn't load until the host said yes on this PC.
+    /// </summary>
+    internal static class Grants
+    {
+        /// <summary><c>approved</c> says whether the host approved a pack's permission, by pack id and permission.</summary>
+        /// <returns>null, or why the pack doesn't load: the first of its modules, by name, whose permission is missing.</returns>
+        public static string Check(PackManifest m, Side side, SessionKind session, ModuleRegistry reg, Func<string, string, bool> approved)
+        {
+            foreach (var pair in m.Uses.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                var def = reg.Find(pair.Key, pair.Value, side, session);
+                if (def?.Grant == null) continue;
+                if (!m.Grants.Contains(def.Grant)) return "uses " + def.Name + " but doesn't ask for " + def.Grant;
+                if (approved == null || !approved(m.Id, def.Grant)) return "needs your OK: " + def.Label;
+            }
+            return null;
+        }
+
+        /// <summary>The permissions a pack asks for that no installed module names; they are ignored.</summary>
+        public static List<string> Unnamed(PackManifest m, ModuleRegistry reg) =>
+            m.Grants.Where(g => !reg.All.Any(d => d.Grant == g)).ToList();
+
+        /// <summary>
+        /// What the host is asked for a pack: each permission it lists that an installed module names, with the label of the
+        /// modules the pack uses, or else of every module that names it.
+        /// </summary>
+        public static List<(string Grant, string Label)> Asked(PackManifest m, ModuleRegistry reg)
+        {
+            var asked = new List<(string, string)>();
+            foreach (var grant in m.Grants)
+            {
+                var named = reg.All.Where(d => d.Grant == grant).OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Major).ToList();
+                if (named.Count == 0) continue;
+                var used = named.Where(d => m.Uses.TryGetValue(d.Name, out int major) && major == d.Major).ToList();
+                asked.Add((grant, string.Join(", ", (used.Count > 0 ? used : named).Select(d => d.Label).Distinct())));
+            }
+            return asked;
+        }
+    }
+}

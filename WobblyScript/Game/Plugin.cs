@@ -68,7 +68,11 @@ namespace WobblyScript
                 : "main thread stack: unknown");
 
             Host = new GameHost(this);
-            Scheduler = new Scheduler(Host, Clock.Real(), new Options { HeapMeterAllowed = true });
+            Scheduler = new Scheduler(Host, Clock.Real(), new Options
+            {
+                HeapMeterAllowed = true,
+                GrantApproved = (pack, grant) => Approval(pack, grant).Value,
+            });
             Scheduler.Init();
             Scheduler.BeforeModeSwitch = () => diff.Poll(Scheduler, Host);
             Flow.SessionEnded = () => Scheduler.SessionFaults.Clear();
@@ -83,6 +87,7 @@ namespace WobblyScript
             LoadDraft();
             hostPacks.SettingChanged += OnHostSettingChanged;
             hostMode.SettingChanged += OnHostSettingChanged;
+            Config.SettingChanged += OnAnySettingChanged;
             HostWindow.Add(this);
             ModHostSetup.BeforeHost += OnBeforeHost;
             WorldPage.Add(this);
@@ -98,12 +103,28 @@ namespace WobblyScript
 
         private void OnHostSettingChanged(object sender, EventArgs e) => LoadDraft();
 
+        /// <summary>Whether the host approved a pack's permission; asked once per PC, so kept in the config file.</summary>
+        internal ConfigEntry<bool> Approval(string pack, string grant) => Config.Bind("Approved", HostDraft.GrantKey(pack, grant), false,
+            "Whether the script pack '" + pack + "' may use " + grant);
+
+        // The world page and the config command write the store; the window then shows that.
+        private void OnAnySettingChanged(object sender, SettingChangedEventArgs e)
+        {
+            if (e.ChangedSetting.Definition.Section == "Approved") Draft.Forget(e.ChangedSetting.Definition.Key);
+        }
+
         // A method, not a lambda: the toolkit's log then names the mod.
         private void OnBeforeHost(ModHostContext context) => SessionPicks = Draft.Snapshot();
 
         // Saved once the game is really hosted, so a cancelled window, slot picker or hosting saves nothing (D133).
         private void SavePicks(HostPicks picks)
         {
+            // The permissions ticked in the window: the packs about to start read them from the store.
+            foreach (var change in picks.Grants)
+            {
+                var key = change.Key.Split('/');
+                if (Registry.Get(key[0]) != null) Approval(key[0], key[1]).Value = change.Value;
+            }
             var installed = string.Join(",", picks.Packs.Where(id => Registry.Get(id) != null));
             var saved = HostPicks.Parse(installed, picks.Mode);
             hostPacks.Value = saved.Format();

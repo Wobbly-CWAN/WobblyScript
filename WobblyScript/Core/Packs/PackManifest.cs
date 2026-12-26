@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace WobblyScript.Core
@@ -16,6 +15,8 @@ namespace WobblyScript.Core
     {
         public const string FileName = "wobblyscript.json";
         internal static readonly Regex IdRule = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
+        /// <summary>A permission's name, in "grants", on a module and in <c>player:has_perm</c>.</summary>
+        internal static readonly Regex GrantRule = new Regex("^[a-z0-9_.-]{1,64}\\z");
 
         public string Id;
         public string Name;
@@ -66,8 +67,12 @@ namespace WobblyScript.Core
             if (o.TryGetValue("grants", out var grants))
             {
                 if (!(grants is List<object> g)) return "grants must be a list";
-                foreach (var x in g) Grants.Add(Convert.ToString(x, CultureInfo.InvariantCulture));
-                if (Grants.Count > 0) return "asks for permissions, which come in a later WobblyScript";
+                if (g.Count > Limits.MaxGrants) return "too many grants (max " + Limits.MaxGrants + ")";
+                foreach (var x in g)
+                {
+                    if (!(x is string grant) || !GrantRule.IsMatch(grant)) return "grants: each one must match [a-z0-9_.-]{1,64}";
+                    if (!Grants.Contains(grant)) Grants.Add(grant);
+                }
             }
             if (o.TryGetValue("modes", out var modes))
             {

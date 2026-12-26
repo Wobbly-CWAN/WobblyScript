@@ -46,7 +46,7 @@ namespace WobblyScript.Core
         public readonly List<WorkItem> Queue = new List<WorkItem>();
         public readonly Stack<DynValue> Pool = new Stack<DynValue>();
         public readonly FaultCounter Faults = new FaultCounter();
-        public readonly HandleTable Handles = new HandleTable();
+        public readonly HandleTable Handles;
         public readonly ObjectHandles ObjectHandles;
         /// <summary>What modules counted for this pack (ScriptCall.Quota).</summary>
         public readonly Dictionary<string, int> Quotas = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -54,6 +54,9 @@ namespace WobblyScript.Core
         public uint CurrentActor;
         /// <summary>A module event was dropped on a full queue: it is logged once.</summary>
         public bool QueueFullLogged;
+        /// <summary>The names <c>player:has_perm</c> asked the host about.</summary>
+        public readonly HashSet<string> PermNames = new HashSet<string>(StringComparer.Ordinal);
+        public bool PermCapLogged;
         public double FrameMs;
         public long FrameAlloc;
         public long TotalAlloc;
@@ -83,6 +86,7 @@ namespace WobblyScript.Core
             Info = info;
             Side = side;
             Session = session;
+            Handles = new HandleTable(this);
             ObjectHandles = new ObjectHandles(this);
         }
 
@@ -180,18 +184,24 @@ namespace WobblyScript.Core
 
         // ---- start
 
-        /// <summary>UsesCheck, read, build the Script, compile, then queue the main chunk. Sets Info's state.</summary>
+        /// <summary>UsesCheck and Grants, read and check again, build the Script, compile, then queue the main chunk. Sets Info's state.</summary>
         public bool Start()
         {
             Info.Reason = null;
             var watch = Stopwatch.StartNew();
             if (!Scheduler.Options.HeapMeterAllowed && Scheduler.MeterKind == MeterKind.Heap)
                 return NotStarted(PackState.NotLoaded, "this game version can't measure script memory, so packs are off here (WobblyScript needs game 1.1 or later)");
-            var reason = UsesCheck.Check(Info.Manifest, Side, Session, Scheduler.Modules);
+            var reason = Missing(Info.Manifest);
             if (reason != null) return NotStarted(PackState.NotLoaded, reason);
             Files = PackSource.ReadFiles(Info.Dir, Side);
             if (Files.Error != null) return NotStarted(PackState.Refused, Files.Error);
             Info.Manifest = Files.Manifest;
+            // The pack can have changed on disk since it was listed: what runs is what gets checked.
+            reason = Missing(Info.Manifest);
+            if (reason != null) return NotStarted(PackState.NotLoaded, reason);
+            var unnamed = Grants.Unnamed(Info.Manifest, Scheduler.Modules);
+            if (unnamed.Count > 0)
+                Host.Log(LogLevel.Warning, "[" + Info.Id + "] no installed module names the grant " + string.Join(", ", unnamed) + "; ignored");
 
             CompileResult compiled;
             try
@@ -228,6 +238,11 @@ namespace WobblyScript.Core
             StartMs = watch.Elapsed.TotalMilliseconds;
             return true;
         }
+
+        // A module that isn't here, or a permission the pack doesn't ask for or the host hasn't approved.
+        private string Missing(PackManifest m) =>
+            UsesCheck.Check(m, Side, Session, Scheduler.Modules)
+            ?? Grants.Check(m, Side, Session, Scheduler.Modules, Scheduler.Options.GrantApproved);
 
         private bool NotStarted(PackState state, string reason)
         {

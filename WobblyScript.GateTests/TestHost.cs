@@ -30,7 +30,14 @@ namespace WobblyScript.GateTests
 
         /// <summary>"id capability" of everyone who may.</summary>
         public readonly HashSet<string> Permissions = new HashSet<string>();
-        public bool HasPermission(uint id, string capability) => Permissions.Contains(id + " " + capability);
+        public int PermissionCalls;
+        public bool PermissionThrows;
+        public bool HasPermission(uint id, string capability)
+        {
+            PermissionCalls++;
+            if (PermissionThrows) throw new InvalidOperationException("no permissions here");
+            return Permissions.Contains(id + " " + capability);
+        }
 
         public void Log(LogLevel l, string msg) => Logs.Add(l + " " + msg);
         public double RealTime => Time;

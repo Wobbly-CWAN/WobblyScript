@@ -48,7 +48,9 @@ namespace WobblyScript.GateTests
         {
             Clock = realClock ? Clock.Real() : Clock.Fake();
             Host.Clock = Clock;
-            S = new Scheduler(Host, Clock, options ?? new Options());
+            options = options ?? new Options();
+            if (options.GrantApproved == null) options.GrantApproved = (pack, grant) => Approved.Contains(pack + "/" + grant);
+            S = new Scheduler(Host, Clock, options);
             Modules = TestModules.Register(S.Modules);
             S.Init();
             Diff.Poll(S, Host);
@@ -60,9 +62,12 @@ namespace WobblyScript.GateTests
         /// <summary>What modules made with <see cref="Module"/> reported.</summary>
         public readonly List<(string What, Exception Error)> Reports = new List<(string, Exception)>();
 
+        /// <summary>The permissions the host approved, by &lt;pack&gt;/&lt;grant&gt;.</summary>
+        public readonly HashSet<string> Approved = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>A module of another mod, through the public facade.</summary>
-        public ScriptModule Module(string name, int major = 1) => ScriptModule.Create(S, "testmod", (what, e) => Reports.Add((what, e)),
-            name, major, 0, ScriptSide.Server, ScriptSession.Any, null, null);
+        public ScriptModule Module(string name, int major = 1, string grant = null, string label = null) => ScriptModule.Create(S, "testmod",
+            (what, e) => Reports.Add((what, e)), name, major, 0, ScriptSide.Server, ScriptSession.Any, grant, label);
 
         /// <summary>A handle kind of another mod, through the public facade.</summary>
         public ScriptHandleKind<T> Kind<T>(string name, Func<T, bool> isValid) where T : class =>

@@ -237,7 +237,7 @@ namespace WobblyScript.Core
                     Enqueue(new WorkItem
                     {
                         Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor,
-                        Args = new[] { pack.Handles.Get(id, Host, info) },
+                        Args = new[] { pack.Handles.Get(id, info) },
                     });
             }
         }

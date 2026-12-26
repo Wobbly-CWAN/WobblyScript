@@ -50,6 +50,8 @@ namespace WobblyScript
             if (name == null || name.Length > Limits.MaxModuleName || !ModuleName.IsMatch(name))
                 return Refused(report, name, "a module name is lowercase words with a dot between them, like mymod.admin, at most " +
                     Limits.MaxModuleName + " characters");
+            if (grant != null && !PackManifest.GrantRule.IsMatch(grant))
+                return Refused(report, name, "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'");
             if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
                 return Refused(report, name, "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own");
             var def = new ModuleDef

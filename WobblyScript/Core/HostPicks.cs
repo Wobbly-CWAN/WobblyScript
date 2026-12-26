@@ -9,6 +9,8 @@ namespace WobblyScript.Core
         public List<string> Packs = new List<string>();
         /// <summary>"none", or &lt;pack&gt;:&lt;mode&gt; of a picked pack.</summary>
         public string Mode = "none";
+        /// <summary>The permissions changed in the window, by &lt;pack&gt;/&lt;grant&gt;; saved with the picks.</summary>
+        public Dictionary<string, bool> Grants = new Dictionary<string, bool>(StringComparer.Ordinal);
 
         public static HostPicks Parse(string packs, string mode)
         {

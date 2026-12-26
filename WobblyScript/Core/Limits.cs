@@ -49,6 +49,9 @@ namespace WobblyScript.Core
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
         public const int MaxModuleName = 64;
+        public const int MaxGrants = 16;
+        /// <summary>Different names one pack may ask <c>player:has_perm</c> about: the toolkit remembers every unknown one.</summary>
+        public const int MaxPermNames = 32;
         /// <summary>What one call of another mod's module may pass in, and get back.</summary>
         public const int MaxValueDepth = 8;
         public const int MaxTableKeys = 512;

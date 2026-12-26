@@ -1,0 +1,511 @@
+// Stage 3's hosting: the toolkit's Custom Multiplayer Game window as a player uses it, with SafeHost's checks around it.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BepInEx.Configuration;
+using HarmonyLib;
+using HawkNetworking;
+using ModdingToolkit;
+using ModdingToolkit.Testing;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using WobblyScript.Core;
+
+namespace WobblyScriptSelfTest
+{
+    public partial class SelfTest
+    {
+        protected override IEnumerator Run()
+        {
+            if (stage != 3) { yield return base.Run(); yield break; }
+#if NET6_0_OR_GREATER
+            Skip("stage 3", "Steam only");
+            Finish();
+#else
+            yield return HostedRun();
+#endif
+        }
+    }
+
+#if !NET6_0_OR_GREATER
+    public partial class SelfTest
+    {
+        private bool tripped;
+        private string installError = "not installed";
+        // [Host] as it was before the window was opened; put back by Restore.
+        private bool hostNoted;
+        private string notedPacks, notedMode;
+
+        private void InstallSafeHost()
+        {
+            try { SafeHost.Install(); installError = null; }
+            catch (Exception e)
+            {
+                installError = e.GetType().Name + ": " + e.Message;
+                Check("SAFE the lobby and socket patches install", false, installError);
+            }
+        }
+
+        private IEnumerator HostedRun()
+        {
+            yield return Wait(3f);
+            yield return CloseEarlyAccessNotice();
+            var signIn = new Outcome();
+            yield return WaitForSignIn(signIn);
+            if (!signIn.Ok) { Finish(); yield break; }
+            yield return WaitForSaveList(300f);
+            log = new LogCapture(true);
+            yield return Guard("M6 packs on disk", Sync(PackChecks));
+            var ready = new Outcome();
+            yield return Guard("H0 prepare", PrepareHosting(ready));
+            if (!ready.Ok) { Finish(); yield break; }
+            StartCoroutine(Tripwire());
+
+            var reopened = new Outcome();
+            yield return Guard("H2 window cancelled", CancelledWindow(reopened));
+            if (tripped) yield break;
+            if (!reopened.Ok) { Finish(); yield break; }
+            var hosted = new Outcome();
+            yield return Guard("H3 custom game", CustomGame(hosted), 600f);
+            if (tripped) yield break;
+            if (!hosted.Ok) { SafeHost.Leave(); Finish(); yield break; }
+            yield return Guard("H4 hosted world", HostedWorld());
+            if (tripped) yield break;
+            yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
+            if (tripped) yield break;
+            yield return Guard("H6 world page", WorldPageNote("These switches are for offline play", "world-page-hosted"));
+            if (tripped) yield break;
+            yield return Guard("H7 trip to Space", TravelToSpace(), 300f);
+            if (tripped) yield break;
+            yield return Guard("H8 leave", LeaveHosted());
+            if (tripped) yield break;
+            yield return Guard("H9 the game's own Host button", VanillaHost(), 600f);
+            if (tripped) yield break;
+            yield return Guard("H10 offline world", OfflineWorld(), 900f);
+            if (tripped) yield break;
+            Finish();
+        }
+
+        private IEnumerator PrepareHosting(Outcome ready)
+        {
+            yield return null;
+            ready.Ok = false;
+            var why = installError ?? SafeHost.Prepare();
+            Check("H0 hosting is closed to others: direct IP, the probe socket on this PC only, no lobby call", why == null, why ?? "");
+            if (why != null) yield break;
+            var lobby = AccessTools.DeclaredMethod(typeof(SteamP2PNetworkManager), "HostServer", new[] { typeof(int) });
+            var patches = Harmony.GetPatchInfo(lobby);
+            bool blocked = patches != null && patches.Prefixes.Any(p => p.owner == "cwan.wobblyscript.selftest.safehost");
+            Check("H0 the Steam lobby call carries the blocking prefix", blocked);
+            Check("H0 the probe went through the socket patch", SafeHost.SocketStarts == 1, SafeHost.SocketStarts.ToString());
+            ready.Ok = blocked && SafeHost.SocketStarts == 1;
+        }
+
+        /// <summary>From Prepare to the end of the run: the first problem leaves the game and ends the run.</summary>
+        private IEnumerator Tripwire()
+        {
+            int read = 0;
+            while (!tripped)
+            {
+                var why = SafeHost.Problem();
+                var lines = log.Since(read);
+                read += lines.Count;
+                if (lines.Any(l => l.Contains("SteamP2P: OnLobbyCreated"))) why = "a Steam lobby was created";
+                if (why != null)
+                {
+                    tripped = true;
+                    SafeHost.Leave();
+                    Check("SAFE nobody else can be in the game", false, why);
+                    Finish();       // restores, then quits
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+
+        /// <summary>On the main menu: opens the window. False in <paramref name="open"/> when it can't.</summary>
+        private IEnumerator OpenHostWindow(Outcome open)
+        {
+            open.Ok = false;
+            var page = UnityEngine.Object.FindObjectsOfType<UIMainMenuWorldCanvas>(true).FirstOrDefault(c => c);
+            Check("H1 the window is available", ModHostSetup.Available && page);
+            if (!ModHostSetup.Available || !page) yield break;
+            page.Show();
+            yield return Frames(3);
+            Check("H1 the World page shows Custom Game", KitProbe.HostSetupButtonShown);
+            Check("H1 the button opens the window", KitProbe.PressHostSetupButton());
+            yield return Until(() => KitProbe.Window(null) != null, 5f, open);
+            yield return Frames(3);
+        }
+
+        /// <summary>The window is open and picked: Start, the slot, the character, and the hosted world.</summary>
+        private IEnumerator HostFromWindow(int slot, Outcome hosted)
+        {
+            hosted.Ok = false;
+            var o = new Outcome();
+            var why = SafeHost.Problem();
+            Check("SAFE still closed to others before Start", why == null, why ?? "");
+            if (why != null || tripped) yield break;
+            Check("H3 no custom session before Start", !ModHostSetup.IsCustomSession);
+            KitProbe.Press(null, "Start");
+            var picker = UnitySingleton<UISaveSystemCanvas>.Instance;
+            var load = picker ? picker.saveSystemLoad : null;
+            yield return Until(() => load && load.IsShowing() && load.buttons.Count > 0 && load.loadingCount <= 0, 20f, o);
+            Check("H3 Start opens the save slot picker", o.Ok);
+            if (!o.Ok) yield break;
+            var button = load.buttons.FirstOrDefault(b => b && b.saveSlot == slot && b.slotInfo != null);
+            Check("H3 the picker lists slot " + slot, button != null);
+            if (button == null) yield break;
+            int character = Math.Max(0, button.slotInfo.lastSelectedPlayerSlot);
+            button.onPressed?.Invoke(slot, button.slotInfo);
+            var chooser = picker.playerSelector;
+            yield return Until(() => chooser && chooser.IsShowing(), 20f, o);
+            Check("H3 the slot opens the character picker", o.Ok);
+            if (!o.Ok) yield break;
+            yield return Frames(3);
+            chooser.OnPressed(character);
+            yield return UntilInWorld(240f, o);
+            var m = HawkNetworkManager.DefaultInstance;
+            hosted.Ok = o.Ok && !tripped && m.IsServer() && !m.IsOffline();
+            Check("H3 the game is hosted and the world is in", hosted.Ok, KitProbe.NetProxy("state"));
+            Check("H3 one socket for the probe, one for the game, no lobby call", SafeHost.SocketStarts == 2 && SafeHost.LobbyCalls == 0,
+                SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
+            Check("H3 it is a custom session on the picked slot", ModHostSetup.IsCustomSession && ModHostSetup.Current?.Slot == slot);
+        }
+
+        private static string RowLabel(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
+
+        private static ConfigEntry<string> HostEntry(string key) => (ConfigEntry<string>)Ws.Config["Host", key];
+
+        private void RestoreHostConfig()
+        {
+            if (!hostNoted) return;
+            HostEntry("Packs").Value = notedPacks;
+            HostEntry("Mode").Value = notedMode;
+            Ws.Draft.Load(notedPacks, notedMode);
+        }
+
+        private static KitProbeRow Box(IReadOnlyList<KitProbeRow> rows, string id)
+        {
+            var info = Ws.Registry.Get(id);
+            var label = info == null ? null : RowLabel(info);
+            return rows.FirstOrDefault(r => r.Kind == "checkbox" && r.Label == label);
+        }
+
+        private bool Ticked(string id) => Box(KitProbe.Rows(null), id)?.Checked == true;
+
+        private IEnumerator CancelledWindow(Outcome reopened)
+        {
+            reopened.Ok = false;
+            notedPacks = HostEntry("Packs").Value;
+            notedMode = HostEntry("Mode").Value;
+            hostNoted = true;
+            Info("[Host] before: Packs='" + notedPacks + "' Mode='" + notedMode + "'");
+            var open = new Outcome();
+            yield return OpenHostWindow(open);
+            Check("H2 the window opens", open.Ok);
+            if (!open.Ok) yield break;
+
+            var rows = KitProbe.Rows(null);
+            var all = string.Join(" | ", rows.Select(r => r.ToString()));
+            Info("window rows: " + all);
+            Check("H2 the window has the Script packs header", rows.Any(r => r.Kind == "header" && r.Label == "Script packs"), all);
+            var mode = rows.FirstOrDefault(r => r.Label == "Starting game mode");
+            Check("H2 the starting mode row, with its icon", mode != null && mode.Kind == "choice" && mode.HasIcon, mode?.ToString() ?? all);
+            foreach (var info in Ws.Registry.Packs)
+            {
+                var box = Box(rows, info.Id);
+                Check("H2 a checkbox for " + info.Id + " with its version and an icon", box != null && box.HasIcon, box?.ToString() ?? RowLabel(info));
+            }
+            var bad = Ws.Registry.Get(TestPacks.Bad);
+            var badBox = Box(rows, TestPacks.Bad);
+            Check("H2 ws-test-bad is read-only", badBox != null && !badBox.Enabled && badBox.Checked != true, badBox?.ToString() ?? "no row");
+            Check("H2 ws-test-bad shows its reason", bad?.Reason != null && rows.Any(r => r.Kind == "note" && r.Label.Contains(bad.Reason)), bad?.Reason);
+            yield return Shot("host-window");
+
+            for (int i = 0; i < 10 && Ws.Draft.Picks.Mode != RoundKey; i++)
+            {
+                KitProbe.Move(null, "Starting game mode", 1);
+                yield return Frames(3);
+            }
+            Check("H2 the mode row picks the round mode", Ws.Draft.Picks.Mode == RoundKey, Ws.Draft.Picks.Mode);
+            Check("H2 picking a mode ticks its pack on screen", Ticked(TestPacks.Modes));
+            KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Hello)));
+            KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Crash)));
+            yield return Frames(3);
+            Check("H2 hello and crash are ticked", Ticked(TestPacks.Hello) && Ticked(TestPacks.Crash), string.Join(",", Ws.Draft.Picks.Packs));
+            yield return Shot("host-window-picked");
+
+            KitProbe.ClickClose(null);
+            var o = new Outcome();
+            yield return Until(() => KitProbe.Window(null) == null, 5f, o);
+            Check("H2 the window closes", o.Ok);
+            Check("H2 cancel leaves [Host] unchanged", HostEntry("Packs").Value == notedPacks && HostEntry("Mode").Value == notedMode,
+                "Packs='" + HostEntry("Packs").Value + "' Mode='" + HostEntry("Mode").Value + "'");
+            Check("H2 no custom session after cancel", !ModHostSetup.IsCustomSession);
+
+            TestPacks.WriteGone(ScriptsRoot);
+            yield return OpenHostWindow(open);
+            Check("H2 the window reopens", open.Ok);
+            if (!open.Ok) yield break;
+            var again = KitProbe.Rows(null);
+            var picked = again.FirstOrDefault(r => r.Label == "Starting game mode");
+            Check("H2 the picks are still there", Ticked(TestPacks.Hello) && Ticked(TestPacks.Crash) && Ticked(TestPacks.Modes)
+                && picked != null && picked.Value.Contains("Round"), string.Join(" | ", again.Select(r => r.ToString())));
+            reopened.Ok = true;
+        }
+
+        private IEnumerator CustomGame(Outcome hosted)
+        {
+            var gone = Ws.Registry.Get(TestPacks.Gone);
+            Check("H3 ws-test-gone is listed", gone != null);
+            if (gone != null) KitProbe.Press(null, RowLabel(gone));
+            yield return Frames(3);
+            Check("H3 ws-test-gone is ticked", Ws.Draft.Picks.Packs.Contains(TestPacks.Gone), string.Join(",", Ws.Draft.Picks.Packs));
+            Directory.Delete(Path.Combine(ScriptsRoot, TestPacks.Gone), true);
+            reloadedAt = log.Count;
+            yield return HostFromWindow(SaveSlot.Value, hosted);
+            if (!hosted.Ok) yield break;
+            yield return Until(() => DocksLoaded, 30f);
+            yield return Wait(SettleSeconds);
+            yield return SkipDialogs();
+        }
+
+        // The texts of the toolkit's notify feed (no public reader): every line it holds, faded ones included.
+        private static List<string> FeedTexts()
+        {
+            var texts = new List<string>();
+            var feature = AccessTools.TypeByName("ModdingToolkit.NotifyFeature");
+            var states = (IDictionary)AccessTools.Field(feature, "States").GetValue(null);
+            foreach (var state in states.Values)
+                foreach (var m in (IEnumerable)AccessTools.Field(state.GetType(), "Feed").GetValue(state))
+                    texts.Add((string)AccessTools.Field(m.GetType(), "Text").GetValue(m));
+            return texts;
+        }
+
+        private IEnumerator HostedWorld()
+        {
+            Check("H4 the flow sees a custom game", Ws.Flow.Kind == SessionKind.CustomGame && Ws.Flow.RunningAs == SessionKind.CustomGame,
+                Ws.Flow.Kind + "/" + Ws.Flow.RunningAs);
+            var o = new Outcome();
+            yield return Until(() => Logged("packs started after IsLoaded"), 30f, o);
+            Check("H4 packs started", o.Ok);
+            yield return Until(() => Ws.Registry.Get(TestPacks.Hello).State == PackState.Running && Ws.Registry.Get(TestPacks.Modes).State == PackState.Running, 15f, o);
+            Check("H4 the picked packs are Running", o.Ok, State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
+            Check("H4 an unpicked pack is Off", Ws.Registry.Get(TestPacks.Big).State == PackState.Off && Ws.Registry.Get(TestPacks.Spin).State == PackState.Off,
+                State(TestPacks.Big) + "; " + State(TestPacks.Spin));
+            yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 30f, o);
+            Check("H4 the picked crash pack is Faulted once it has crashed", o.Ok, State(TestPacks.Crash));
+            yield return Until(() => Ws.Scheduler.ActiveMode?.Key == RoundKey, 10f, o);
+            Check("H4 the starting mode is on", o.Ok && Ws.ModeSetting.Value == RoundKey,
+                (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", setting " + Ws.ModeSetting.Value);
+
+            var saved = HostEntry("Packs").Value;
+            var ids = saved.Split(',').OrderBy(x => x, StringComparer.Ordinal).ToList();
+            var wanted = new[] { TestPacks.Crash, TestPacks.Hello, TestPacks.Modes }.OrderBy(x => x, StringComparer.Ordinal);
+            Check("H4 [Host] holds the picks without ws-test-gone", ids.SequenceEqual(wanted) && HostEntry("Mode").Value == RoundKey,
+                "Packs='" + saved + "' Mode='" + HostEntry("Mode").Value + "'");
+            const string missing = "ws-test-gone isn't installed; hosting without it";
+            Check("H4 the log says ws-test-gone isn't installed", Logged(missing));
+            var feed = FeedTexts();
+            Check("H4 the feed says ws-test-gone isn't installed", feed.Any(x => x.Contains(missing)), string.Join(" | ", feed));
+
+            yield return Switch("none", () => ModConsole.Execute(this, Net.LocalPlayers[0], "mode none", (t, e) => Info("console: " + t)));
+            Check("H4 mode none by console ends the starting mode", Ws.Scheduler.ActiveMode == null);
+            yield return Wait(1f);
+            yield return CycleChecks(10, i => i < 5);
+        }
+
+        private IEnumerator JoinThen(Outcome result, Action done)
+        {
+            yield return JoinLocalPlayer(result);
+            done();
+        }
+
+        private IEnumerator JoinDuringSwitch()
+        {
+            var joined = new Outcome();
+            bool done = false;
+            int from = log.Count;
+            StartCoroutine(JoinThen(joined, () => done = true));
+            for (int i = 0; !done; i++)
+            {
+                Ws.ModeSetting.Value = i % 2 == 0 ? "none" : RoundKey;
+                yield return Frames(3);
+            }
+            Ws.ModeSetting.Value = RoundKey;
+            Check("H5 a second local player joins while the mode switches", joined.Ok);
+            Func<List<string>> heard = () => log.Since(from)
+                .Where(l => l.Contains("[" + TestPacks.Hello + "] joined ") && l.Contains("host=false local=true")).ToList();
+            var o = new Outcome();
+            yield return Until(() => heard().Count > 0, 5f, o);
+            yield return Wait(2f);
+            var lines = heard();
+            Check("H5 the join is seen once", lines.Count == 1, lines.Count + ": " + string.Join(" | ", lines));
+            var saw = log.Since(from).Where(l => l.Contains("round saw ")).ToList();
+            Check("H5 the mode sees it at most once", saw.Count <= 1, string.Join(" | ", saw));
+            var dropped = new Outcome();
+            yield return DropLocalPlayer(dropped);
+            Check("H5 the second player leaves", dropped.Ok);
+            yield return Wait(1f);
+            Check("H5 the round mode is on", Ws.Scheduler.ActiveMode?.Key == RoundKey);
+        }
+
+        private static List<Button> Buttons(Component root) => root.GetComponentsInChildren<Button>(false).ToList();
+
+        // Pause menu > Mods > This world > WobblyScript, as a player opens it.
+        private IEnumerator WorldPageNote(string note, string shot)
+        {
+            var player = Net.LocalPlayers.FirstOrDefault();
+            var pc = player == null ? null : player.GameController as PlayerController;
+            var pause = UnitySingleton<UIPauseMenuCanvas>.Instance;
+            var window = UnityEngine.Object.FindObjectsOfType<UICanvas>(true).FirstOrDefault(c => c && c.name == "Mods window (ModdingToolkit)");
+            Check(shot + ": the pause menu and the Mods window exist", pc && pause && window);
+            if (!pc || !pause || !window) yield break;
+            pause.TogglePauseMenu(pc);
+            var o = new Outcome();
+            yield return Until(() => pause.IsShowing(), 3f, o);
+            yield return Frames(4);
+            var mods = Buttons(pause).FirstOrDefault(b => string.Equals(b.GetComponentInChildren<TMP_Text>(true)?.text.Trim(), "Mods", StringComparison.OrdinalIgnoreCase));
+            Check(shot + ": the pause menu has Mods", mods != null);
+            if (mods == null) { pause.TogglePauseMenu(pc); yield break; }
+            mods.onClick.Invoke();
+            yield return Until(() => window.gameObject.activeSelf, 3f, o);
+            yield return Frames(3);
+            var entry = Buttons(window).FirstOrDefault(b => b.name == "Mod: WobblyScript");
+            Check(shot + ": This world lists WobblyScript", o.Ok && entry != null, string.Join(" | ", Buttons(window).Select(b => b.name)));
+            if (entry != null) entry.onClick.Invoke();
+            yield return Frames(5);
+            var texts = window.GetComponentsInChildren<TMP_Text>(false).Select(t => t.text).ToList();
+            Check(shot + ": the note '" + note + "' shows", texts.Any(t => t.Contains(note)), string.Join(" | ", texts));
+            yield return Shot(shot);
+            var discard = Buttons(window).FirstOrDefault(b => b.name == "Discard Button");
+            if (discard != null) discard.onClick.Invoke();
+            yield return Until(() => !window.gameObject.activeSelf, 3f, o);
+            Check(shot + ": the window closes", o.Ok);
+        }
+
+        private IEnumerator TravelToSpace()
+        {
+            var player = Net.LocalPlayers.FirstOrDefault();
+            if (player == null || !ModWorld.CanTravel(player, WorldKind.Space))
+            {
+                Skip("H7 trip to Space", "ModWorld.CanTravel says no on this save; F3 and F9 cover the logic");
+                yield break;
+            }
+            int crashStarts = CountLines("crash pack fresh");
+            Info("travel: " + ModWorld.Travel(player, WorldKind.Space));
+            var o = new Outcome();
+            yield return Until(() => ModWorld.Kind == WorldKind.Space && LocalPc(0) != null && LocalPc(0).GetPlayerCharacter() != null, 180f, o);
+            Check("H7 Space loads", o.Ok, ModWorld.Kind.ToString());
+            if (!o.Ok) yield break;
+            yield return Wait(10f);
+            yield return SkipDialogs();
+            Check("H7 the picked packs run again", Ws.Registry.Get(TestPacks.Hello).State == PackState.Running && Ws.Registry.Get(TestPacks.Modes).State == PackState.Running,
+                State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
+            Check("H7 the trip starts at mode none", Ws.Scheduler.ActiveMode == null && Ws.ModeSetting.Value == "none",
+                (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", setting " + Ws.ModeSetting.Value);
+            Check("H7 the faulted pack stays dropped", Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted && CountLines("crash pack fresh") == crashStarts,
+                State(TestPacks.Crash));
+            yield return Switch(RoundKey, () => Ws.ModeSetting.Value = RoundKey);
+            Check("H7 the round mode starts in Space", Ws.Scheduler.ActiveMode?.Key == RoundKey);
+        }
+
+        private IEnumerator LeaveHosted()
+        {
+            var live = Ws.Scheduler.Packs.Where(p => p.Info.State == PackState.Running).Select(p => p.Info.Id).ToList();
+            Check("H8 hello and the modes pack run before leaving, with the round mode on",
+                live.Contains(TestPacks.Hello) && live.Contains(TestPacks.Modes) && Ws.Scheduler.ActiveMode?.Key == RoundKey, string.Join(",", live));
+            int from = log.Count;
+            LeaveToMainMenu();
+            var o = new Outcome();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("H8 the main menu loads", o.Ok);
+            yield return Wait(3f);
+            var after = log.Since(from);
+            foreach (var id in live)
+            {
+                var last = after.LastOrDefault(l => l.Contains("[" + id + "] "));
+                Check("H8 " + id + "'s last line is 'stopped: world unloading'", last != null && last.Contains("stopped: world unloading"), last ?? "no line");
+            }
+            int round = after.FindIndex(l => l.Contains("round stopped"));
+            int unload = after.FindIndex(l => l.Contains("[" + TestPacks.Hello + "] unloading"));
+            int stop = after.FindIndex(l => l.Contains("[" + TestPacks.Hello + "] stopped: "));
+            Check("H8 round stopped, then unloading, then the packs stop", round >= 0 && unload > round && stop > unload,
+                "round " + round + ", unloading " + unload + ", stopped " + stop);
+            var ended = log.Since(0).Where(l => l.Contains("the hosted game ended")).ToList();
+            Check("H8 no 'the hosted game ended' line", ended.Count == 0, string.Join(" | ", ended));
+            Check("H8 no pack is left", Ws.Scheduler.Packs.Count == 0 && Ws.Scheduler.ActiveMode == null, Ws.Scheduler.Packs.Count.ToString());
+        }
+
+        private IEnumerator VanillaHost()
+        {
+            var why = SafeHost.Problem();
+            Check("SAFE still closed to others before the plain Host", why == null, why ?? "");
+            if (why != null || tripped) yield break;
+            reloadedAt = log.Count;
+            SaveGameManager.Instance.SetActiveSlot(s => UnitySingleton<GameInstance>.Instance.Play(true, LoadScene.WobblyIsland, WobblyNetworkFilter.Game), SaveSlot.Value);
+            var o = new Outcome();
+            yield return UntilInWorld(240f, o);
+            var m = HawkNetworkManager.DefaultInstance;
+            Check("H9 a vanilla game is hosted", o.Ok && m.IsServer() && !m.IsOffline(), KitProbe.NetProxy("state"));
+            if (!o.Ok) yield break;
+            yield return Until(() => DocksLoaded, 30f);
+            yield return Wait(SettleSeconds);
+            yield return SkipDialogs();
+            Check("H9 no pack starts", Ws.Flow.Kind == SessionKind.Vanilla && !Logged("packs started after IsLoaded") && Ws.Scheduler.Packs.Count == 0,
+                Ws.Flow.Kind + ", packs " + Ws.Scheduler.Packs.Count);
+            var replies = new List<string>();
+            ModConsole.Execute(this, Net.LocalPlayers[0], "mode round", (t, e) => replies.Add(t));
+            yield return Wait(1f);
+            Check("H9 mode answers with the vanilla text", replies.Any(r => r.Contains("the game's own Host button stays vanilla")), string.Join(" | ", replies));
+            yield return WorldPageNote("own Host button", "world-page-vanilla");
+            LeaveToMainMenu();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("H9 back on the main menu", o.Ok);
+            yield return Wait(3f);
+            Check("H9 three sockets (probe and two games), no lobby call", SafeHost.SocketStarts == 3 && SafeHost.LobbyCalls == 0,
+                SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
+        }
+
+        private IEnumerator OfflineWorld()
+        {
+            reloadedAt = log.Count;
+            var world = new Outcome();
+            yield return EnterWorld(SaveSlot.Value, world);
+            Check("H10 the offline world loads", world.Ok);
+            if (!world.Ok) yield break;
+            var o = new Outcome();
+            yield return Until(() => Ws.World.CanEdit, 30f, o);
+            Check("H10 it uses its own switches: none of the hosted picks runs", o.Ok && Ws.Flow.Kind == SessionKind.Offline
+                && !Ws.Scheduler.Packs.Any(p => p.Info.State == PackState.Running) && !Logged("crash pack fresh"),
+                Ws.Flow.Kind + ", " + string.Join(",", Ws.Scheduler.Packs.Select(p => p.Info.Id)));
+            if (!o.Ok) yield break;
+            Ws.PackSettings[TestPacks.Hello].Value = true;
+            Ws.PackSettings[TestPacks.Crash].Value = true;
+            yield return Frames(3);
+            reloadedAt = log.Count;
+            var again = new Outcome();
+            yield return ReloadWorld(again);
+            Check("H10 the world reloads", again.Ok);
+            if (!again.Ok) yield break;
+            yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 30f, o);
+            Check("H10 crash loads again before it crashes", o.Ok && CountLines("crash pack fresh") == 1
+                && Ws.Registry.Get(TestPacks.Crash).Reason.StartsWith("internal error in the script engine"),
+                CountLines("crash pack fresh") + " starts, " + State(TestPacks.Crash));
+            Check("H10 hello runs, the round mode's pack is off", Ws.Registry.Get(TestPacks.Hello).State == PackState.Running
+                && Ws.Registry.Get(TestPacks.Modes).State == PackState.Off && Ws.Scheduler.ActiveMode == null,
+                State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
+            LeaveToMainMenu();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("H10 the main menu loads", o.Ok);
+            unloaded = o.Ok;
+            yield return Wait(2f);
+            Check("H10 no pack is left", Ws.Scheduler.Packs.Count == 0 && Ws.Scheduler.ActiveMode == null, Ws.Scheduler.Packs.Count.ToString());
+        }
+    }
+#endif
+}

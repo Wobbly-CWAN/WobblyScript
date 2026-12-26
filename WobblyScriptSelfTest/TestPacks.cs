@@ -15,6 +15,8 @@ namespace WobblyScriptSelfTest
         public const string Bad = "ws-test-bad";
         public const string Big = "ws-test-big";
         public const string LoadCall = "ws-test-loadcall";
+        /// <summary>Stage 3 picks it and then deletes its folder before the game is hosted.</summary>
+        public const string Gone = "ws-test-gone";
 
         /// <summary>The packs switched on in the world, in this order (ws-test-bad is refused at the scan).</summary>
         public static readonly string[] SwitchedOn = { Hello, Modes, Spin, Crash, Needs, Big, LoadCall };
@@ -77,7 +79,7 @@ modes.register{
         public static void Write(string root)
         {
             Pack(root, Hello, Manifest(Hello, "Hello"), ("server/main.lua", HelloMain));
-            Pack(root, Modes, Manifest(Modes, "Rounds"), ("server/main.lua", ModesMain));
+            Pack(root, Modes, Manifest(Modes, "Rounds", ", \"modes\": [{\"id\": \"round\", \"name\": \"Round\"}]"), ("server/main.lua", ModesMain));
             Pack(root, Spin, Manifest(Spin, "Spin"), ("server/main.lua", SpinMain));
             Pack(root, Crash, Manifest(Crash, "Crash"), ("server/main.lua", CrashMain));
             Pack(root, Needs, Manifest(Needs, "Needs", ", \"uses\": {\"test.cs\": 1}"), ("server/main.lua", "log.info(\"must not run\")\n"));
@@ -88,6 +90,9 @@ modes.register{
             foreach (var name in new[] { "a", "b", "c", "d" }) files.Add(("server/" + name + ".lua", BigFile()));
             Pack(root, Big, Manifest(Big, "Big"), files.ToArray());
         }
+
+        public static void WriteGone(string root) =>
+            Pack(root, Gone, Manifest(Gone, "Gone"), ("server/main.lua", "log.info(\"must not run\")\n"));
 
         // "local v<n> = <n>" lines in do blocks of 150 (under 200 locals per function), padded to the exact size.
         private static string BigFile()

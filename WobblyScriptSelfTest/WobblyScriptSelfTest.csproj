@@ -34,6 +34,7 @@
     <Reference Include="ModdingToolkit.Testing" HintPath="$(KitDll)" Private="false" />
     <Reference Include="WobblyScript" HintPath="$(WobblyScriptDll)" Private="false" />
     <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="false" />
-    <GameReference Include="Game" />
+    <GameReference Include="Game;Utils;HawkNetworking;UnityEngine.UI;Unity.TextMeshPro" />
+    <GameReference Include="HawkNetworkingPlugins" Condition="'$(TargetFramework)' == 'net472'" />
   </ItemGroup>
 </Project>

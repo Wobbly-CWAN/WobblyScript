@@ -25,7 +25,7 @@ namespace WobblyScriptSelfTest
     [BepInPlugin(Guid, "WobblyScript SelfTest", "0.0.1")]
     [BepInDependency("cwan.moddingtoolkit")]
     [BepInDependency("cwan.wobblyscript")]
-    public class SelfTest : SelfTestPlugin
+    public partial class SelfTest : SelfTestPlugin
     {
         public const string Guid = "cwan.wobblyscript.selftest";
 
@@ -40,6 +40,9 @@ namespace WobblyScriptSelfTest
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
 
+        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs); 0, the default, is the offline run.</summary>
+        private int stage;
+
         // What Update and LateUpdate watch.
         private readonly Dictionary<string, float> runningAt = new Dictionary<string, float>();
         private float islandAt;
@@ -47,6 +50,10 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window over direct IP on this PC (desktop, Steam exe); 0: the offline run.").Value;
+#if !NET6_0_OR_GREATER
+            if (stage == 3 && GameInfo.Flavour == BuildFlavour.Steam) InstallSafeHost();
+#endif
             if (Ws == null) return;
             var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
             var refused = Ws.Scheduler.Modules.Register(def);
@@ -259,7 +266,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("W3 split-screen", SplitScreenChecks());
             yield return Guard("W4 spin", SpinChecks());
             yield return Guard("W5 crash", CrashChecks());
-            yield return Guard("W6 mode cycles", CycleChecks());
+            yield return Guard("W6 mode cycles", CycleChecks(40, i => i >= 20));
             yield return Guard("W7 cost", CostChecks());
             yield return Guard("W8 unload", UnloadChecks());
             Info("W-later (hosting mid-session) is untested: the kit has no way to host an offline world in this run");
@@ -419,7 +426,8 @@ namespace WobblyScriptSelfTest
             }
         }
 
-        private IEnumerator CycleChecks()
+        // count switches to the round mode and back; command(i) says whether the i-th goes through the console.
+        private IEnumerator CycleChecks(int count, Func<int, bool> byCommand)
         {
             var addOn = AddOnScope();
             var counts = Counts(addOn);
@@ -431,9 +439,9 @@ namespace WobblyScriptSelfTest
             var replies = new List<string>();
             var problems = new List<string>();
             cycleMs.Clear();
-            for (int i = 0; i < 40 && problems.Count < 5; i++)
+            for (int i = 0; i < count && problems.Count < 5; i++)
             {
-                bool command = i >= 20;
+                bool command = byCommand(i);
                 Action on = command
                     ? () => ModConsole.Execute(this, Net.LocalPlayers[0], "mode round", (t, e) => replies.Add(t))
                     : (Action)(() => Ws.ModeSetting.Value = RoundKey);
@@ -460,7 +468,7 @@ namespace WobblyScriptSelfTest
                 if (AddOnScope() != addOn || addOn.Ended || Counts(addOn) != counts) problems.Add(at + "add-on scope changed: " + Counts(addOn));
             }
             float seconds = Time.realtimeSinceStartup - t0;
-            Check("W6 40 mode cycles, each clean", problems.Count == 0, string.Join(" | ", problems));
+            Check("W6 " + count + " mode cycles, each clean", problems.Count == 0, string.Join(" | ", problems));
             Check("W6 hello's add-on scope is unchanged", AddOnScope() == addOn && Counts(addOn) == counts, counts + " -> " + Counts(AddOnScope()));
             yield return Wait(2f);
             seconds = Time.realtimeSinceStartup - t0;
@@ -523,6 +531,9 @@ namespace WobblyScriptSelfTest
 
         protected override void Restore()
         {
+#if !NET6_0_OR_GREATER
+            RestoreHostConfig();
+#endif
             log?.Dispose();
             if (!unloaded && log != null) Info("NOTE world settings left on");
             if (!wrotePacks || !Directory.Exists(ScriptsRoot)) return;

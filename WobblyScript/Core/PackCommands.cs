@@ -57,6 +57,8 @@ namespace WobblyScript.Core
         /// <param name="words">What followed <c>cmd</c>.</param>
         /// <param name="player">Who typed it, or 0 when they have no player.</param>
         /// <param name="remote">A joined player: what goes wrong in the command isn't counted against the pack.</param>
+        /// <param name="isHost">The host's player 1: may run the host-only commands.</param>
+        /// <param name="error">Whether the answer is a refusal.</param>
         /// <returns>The answer for who typed it.</returns>
         public string Run(IReadOnlyList<string> words, uint player, bool remote, bool isHost, out bool error)
         {

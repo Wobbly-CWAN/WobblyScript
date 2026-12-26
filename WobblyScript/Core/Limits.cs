@@ -78,6 +78,6 @@ namespace WobblyScript.Core
         public const int BannerDuplicateSeconds = 10;
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
-        public static readonly System.Version RuntimeVersion = new System.Version(0, 2, 0);
+        public static readonly System.Version RuntimeVersion = new System.Version(0, 3, 0);
     }
 }

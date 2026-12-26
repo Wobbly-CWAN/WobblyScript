@@ -6,7 +6,7 @@
     <AssemblyName>WobblyScript</AssemblyName>
     <RootNamespace>WobblyScript</RootNamespace>
     <Product>WobblyScript</Product>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <BepInExPluginGuid>cwan.wobblyscript</BepInExPluginGuid>
     <BepInExPluginName>WobblyScript</BepInExPluginName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

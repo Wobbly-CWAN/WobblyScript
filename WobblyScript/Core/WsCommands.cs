@@ -13,10 +13,10 @@ namespace WobblyScript.Core
         private const string RunScope = "dev:run";
         private static int runs;
 
-        /// <param name="words">What followed <c>ws</c>.</param>
-        /// <param name="line">The whole line as typed: the words lose quotes.</param>
-        /// <param name="actor">The player who typed it, or 0.</param>
-        /// <param name="reload">Asks for a reload; false when no packs run in this world.</param>
+        /// <summary>
+        /// <c>words</c> is what followed <c>ws</c>; <c>line</c> the whole line as typed, since the words lose quotes;
+        /// <c>actor</c> the player who typed it, or 0; <c>reload</c> asks for a reload, false when no packs run in this world.
+        /// </summary>
         public static void Run(Scheduler scheduler, IReadOnlyList<string> words, string line, uint actor, bool devMode, Func<bool> reload,
             Action<string> reply, Action<string> error)
         {

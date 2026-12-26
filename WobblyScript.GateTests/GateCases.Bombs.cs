@@ -223,6 +223,11 @@ namespace WobblyScript.GateTests
                 var r = rig.Eval(pack, "return string.gmatch('ab', 'a')");
                 Check.That(r != null && r.Type == MoonSharp.Interpreter.DataType.ClrFunction, "no iterator: " + rig.LastErrors());
                 Check.That(pack.Charged.Contains(r.Callback), "the gmatch iterator doesn't charge");
+                // Listed isn't enough: called with the guard disarmed, its Charge() throws.
+                var kind = "none";
+                try { r.Callback.Invoke(null, new MoonSharp.Interpreter.DynValue[0]); }
+                catch (ScriptAbort e) { kind = e.Kind; }
+                Check.Equal("unarmed", kind, "the gmatch iterator with the guard disarmed");
                 return "";
             });
             Add(list, "C29", () =>

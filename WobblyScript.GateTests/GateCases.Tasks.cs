@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // Group T: tasks and commands.
+    internal static partial class GateCases
+    {
+        private static int Sleepers(PackRuntime pack) => pack.Scopes.Sum(s => s.Sleepers.Count);
+
+        /// <summary>Runs code as a work item whose scope stays, so what it spawns lives on.</summary>
+        private static void Keep(Rig rig, PackRuntime pack, string code)
+        {
+            rig.S.Enqueue(new WorkItem
+            {
+                Pack = pack, Scope = pack.NewScope("addon:keep" + rig.Frames), Fn = pack.Script.LoadString(code, null, "keep"), What = "keep",
+            });
+            rig.Idle();
+        }
+
+        /// <summary><c>cmd words...</c> as this player, then the queues run.</summary>
+        private static string Cmd(Rig rig, uint player, string line, bool remote = false, bool isHost = false)
+        {
+            var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var answer = rig.S.Commands.Run(words, player, remote, isHost, out bool error);
+            rig.Idle();
+            return (error ? "error: " : "") + answer;
+        }
+
+        private static void Tasks(List<GateCase> list)
+        {
+            Add(list, "T1", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case(
+                    "task.spawn(function() log.info('task') local t = time.real() local r = wait(1) " +
+                    "log.info('woke', r, time.real() - t >= 1) end) log.info('spawned')");
+                var logs = rig.Host.Logs;
+                Check.That(logs.FindIndex(l => l.EndsWith("spawned")) < logs.FindIndex(l => l.EndsWith("task")), "it ran inside spawn");
+                Check.Equal(1, Sleepers(pack), "asleep");
+                Check.That(pack.Queue.Count == 0, "a sleeper is queued");
+                rig.Run((int)(0.9 / Rig.FrameSeconds));
+                Check.That(!rig.Host.Logged("woke"), "woke early");
+                rig.Run((int)(0.2 / Rig.FrameSeconds));
+                Logged(rig, "woke nil true");
+                Check.Equal(0, Sleepers(pack), "left asleep");
+
+                // negative and NaN are 0; each wake has its own budget; pcall is no obstacle
+                Keep(rig, pack,
+                    "task.spawn(function() wait(-5) wait(0/0) log.info('zero') end) " +
+                    "task.spawn(function() for i = 1, 5 do for j = 1, 300000 do end wait(0) end log.info('long done') end) " +
+                    "task.spawn(function() log.info('pcall', (pcall(function() wait(0) end)), (pcall(wait, 0))) end)");
+                rig.Run(300);
+                Logged(rig, "zero");
+                Logged(rig, "long done");
+                Logged(rig, "pcall true true");
+                Check.That(!rig.Host.Logged("aborted"), "aborted: " + rig.LastErrors());
+
+                // wait is only for the task's own function
+                rig.Eval(pack, "local ok, e = pcall(wait, 1) log.info('item', ok, e)");
+                Keep(rig, pack, "timer.after(0, function() local ok, e = pcall(wait, 1) log.info('timer', ok, e) end)");
+                Keep(rig, pack, "task.spawn(function() local c = coroutine.create(function() wait(1) end) local ok, e = coroutine.resume(c) " +
+                    "log.info('made', ok, e) end)");
+                rig.Run(5);
+                foreach (var where in new[] { "item", "timer", "made" })
+                    Check.That(rig.Host.Logs.Any(l => l.Contains("[case] " + where + " false") && l.Contains("only works in a task")), where + ": " + Lines(rig));
+                Keep(rig, pack, "task.spawn(function() table.sort({2,1}, function() wait(1) end) end)");
+                rig.Run(3);
+                rig.Expect("yield");
+                Check.That(Sleepers(pack) == 0 && !rig.Host.Logged("raw exception"), "wait in a comparator: " + Lines(rig));
+                rig.Host.Time += 61;
+                Keep(rig, pack, "task.spawn(function() coroutine.yield() end)");
+                rig.Run(3);
+                rig.Expect("attempt to yield out of a handler");
+                Check.That(Sleepers(pack) == 0, "a raw yield sleeps");
+                Check.Equal(PackState.Running, pack.Info.State, "state");
+
+                // 16 with the coroutines, queued and sleeping alike
+                rig = new Rig();
+                pack = rig.Case(
+                    "local n = 0 for i = 1, 20 do if pcall(task.spawn, function() wait(5) end) then n = n + 1 end end " +
+                    "log.info('queued', n, (pcall(coroutine.create, function() end)))");
+                Logged(rig, "queued 16 false");
+                Check.Equal(16, Sleepers(pack), "asleep");
+                Check.Equal(16, pack.LiveCoroutines(), "sleepers count");
+                var r = rig.Eval(pack, "local ok, e = pcall(task.spawn, function() end) return tostring(e)");
+                Check.That(r != null && r.String.Contains("too many live coroutines"), "17th: " + Lines(rig));
+                rig.Run((int)(6 / Rig.FrameSeconds));
+                rig.Eval(pack, "local n = 0 for i = 1, 6 do coroutine.create(function() end) end " +
+                    "for i = 1, 20 do if pcall(task.spawn, function() end) then n = n + 1 end end log.info('mixed', n)");
+                Logged(rig, "mixed 10");
+
+                // the scope's end takes its tasks, asleep or queued; 100 switches leave nothing
+                rig = new Rig();
+                pack = rig.Load("case",
+                    "modes.register{ id='m', on_start=function() " +
+                    "task.spawn(function() wait(3) log.info('late') end) " +
+                    "task.spawn(function() while true do wait(0) end end) " +
+                    "task.spawn(function() wait(1000) end) end, " +
+                    "on_stop=function() local ok = pcall(wait, 1) log.info('stop wait', ok) task.spawn(function() log.info('after stop') end) end }");
+                int scopes = pack.Scopes.Count;
+                for (int i = 0; i < 100; i++)
+                {
+                    rig.S.RequestMode("case:m");
+                    rig.Run(3);
+                    var mode = rig.S.ActiveMode.Scope;
+                    Check.Equal(3, pack.LiveCoroutines(), "while on, cycle " + i);
+                    rig.S.RequestMode("none");
+                    rig.Run(2);
+                    CheckEmpty(mode, rig.S.Banners);
+                    Check.That(Sleepers(pack) == 0 && pack.LiveCoroutines() == 0 && pack.Queue.Count == 0 && pack.Scopes.Count == scopes,
+                        "left after cycle " + i);
+                    rig.Host.Time += 1;
+                }
+                rig.Run((int)(5 / Rig.FrameSeconds));
+                Check.That(!rig.Host.Logged("[case] late") && !rig.Host.Logged("after stop"), "an ended scope's task ran");
+                Logged(rig, "stop wait false");
+                Check.Equal(PackState.Running, pack.Info.State, "state after the cycles: " + rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "T2", () =>
+            {
+                var rig = new Rig();
+                rig.Host.AddPlayer(2, "Bob", false, primary: true);
+                rig.Host.AddPlayer(3, "Cat", false, primary: true);
+                rig.Host.Permissions.Add("2 t.act.go");
+                var asked = new List<bool>();
+                var m = rig.Module("t.act");
+                m.Function("check", c => asked.Add(c.Require("t.act.go")));
+                string main =
+                    "commands.register{ name='hostonly', help='for the\\nhost', run=function(p, a) log.info('hostonly', p.name) end }\n" +
+                    "commands.register{ name='echo', who='everyone', run=function(p, a) log.info('echo', p.name, #a, table.concat(a, '|')) " +
+                    "pcall(use('t.act', 1).check) end }\n" +
+                    "commands.register{ name='boom', who='everyone', run=function() error('boom') end }\n" +
+                    "commands.register{ name='spin', who='everyone', run=function() while true do end end }\n" +
+                    "commands.register{ name='later', who='everyone', run=function() timer.after(0, function() error('later') end) end }\n" +
+                    "commands.register{ name='go', who='everyone', mode='m', run=function() log.info('go') timer.after(1, function() log.info('mode timer') end) end }\n" +
+                    "modes.register{ id='m', on_start=function() end }\n" +
+                    "addons.register{ id='a', start=function() local ok, e = pcall(commands.register, { name='x', run=function() end }) " +
+                    "log.info('late', ok, e) end }";
+                var pack = rig.Load("case", main, Uses(("t.act", 1)));
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[case] late false") && l.Contains("only works while the pack loads")), Lines(rig));
+                Check.Equal(6, pack.Commands.Count, "commands");
+
+                // who, words, the player and the actor
+                Check.Equal("error: only the host can use hostonly", Cmd(rig, 2, "hostonly", remote: true), "a joined player");
+                Check.Equal("error: only the host can use hostonly", Cmd(rig, 4, "hostonly"), "a split-screen player");
+                Check.Equal("sent to case", Cmd(rig, 1, "hostonly", isHost: true), "the host");
+                Logged(rig, "hostonly Alice");
+                Check.Equal("sent to case", Cmd(rig, 2, "echo one two", remote: true), "echo");
+                Logged(rig, "echo Bob 2 one|two");
+                Cmd(rig, 1, "echo", isHost: true);
+                Logged(rig, "echo Alice 0 ");
+                Check.Equal("True False", string.Join(" ", asked), "it acts for who typed it, the host too");
+                Check.Equal("error: join a world first", Cmd(rig, 0, "echo"), "no player");
+                Check.Equal("error: unknown command nothing", Cmd(rig, 1, "nothing"), "unknown");
+                Check.Equal("error: too many words (max 16)", Cmd(rig, 1, "echo " + string.Join(" ", Enumerable.Repeat("w", 17))), "17 words");
+                Check.Equal("sent to case", Cmd(rig, 1, "echo " + string.Join(" ", Enumerable.Repeat("w", 16))), "16 words");
+                Check.Equal("error: a word is too long (max 200 characters)", Cmd(rig, 1, "echo " + new string('w', 201)), "201 characters");
+
+                // a mode's command only while it is on, and in its scope
+                Check.Equal("error: go only works in game mode case:m", Cmd(rig, 2, "go", remote: true), "mode off");
+                Check.That(!Cmd(rig, 1, "", isHost: true).Contains("go"), "listed while off");
+                rig.S.RequestMode("case:m");
+                rig.Run(3);
+                Check.Equal("sent to case", Cmd(rig, 2, "go", remote: true), "mode on");
+                Logged(rig, "go");
+                Check.Equal(1, rig.S.ActiveMode.Scope.Timers.Count, "the command's timer is the mode's");
+                Check.That(Cmd(rig, 1, "", isHost: true).Contains("go"), "not listed while on");
+                rig.S.RequestMode("none");
+                rig.Run(3);
+
+                // the list is what this player may run
+                Check.Equal("echo\nboom\nspin\nlater", Cmd(rig, 2, "", remote: true), "a joined player's list");
+                Check.Equal("hostonly: for the host\necho\nboom\nspin\nlater", Cmd(rig, 1, "", isHost: true), "the host's list");
+
+                // a joined player's errors and aborts don't count, and three shut that player out of this pack
+                for (int i = 0; i < 3; i++) Check.Equal("sent to case", Cmd(rig, 2, "boom", remote: true), "failure " + i);
+                double shut = rig.Host.Time;
+                Check.That(Cmd(rig, 2, "echo", remote: true).Contains("refuses your commands"), "4th");
+                foreach (var cmd in new[] { "boom", "boom", "spin" }) Check.Equal("sent to case", Cmd(rig, 3, cmd, remote: true), "another player: " + cmd);
+                Check.Equal(PackState.Running, pack.Info.State, "5 errors by joined players: " + rig.LastErrors());
+                Check.That(Cmd(rig, 3, "echo", remote: true).Contains("refuses your commands"), "errors and aborts add up");
+                rig.Host.AddPlayer(5, "Dan", false, primary: true);
+                for (int i = 0; i < 3; i++) Check.Equal("sent to case", Cmd(rig, 5, "spin", remote: true), "abort " + i);
+                Check.Equal(PackState.Running, pack.Info.State, "joined players can't fault it: " + rig.LastErrors());
+                Check.That(rig.Host.Logged("command spin aborted") && rig.Host.Logged("command boom: "), "not logged");
+                rig.Host.Time = shut + 59;
+                Check.That(Cmd(rig, 2, "echo", remote: true).Contains("refuses your commands"), "after 59 s");
+                rig.Host.Time = shut + 61;
+                Check.Equal("sent to case", Cmd(rig, 2, "echo", remote: true), "after 61 s");
+                // what a command left behind counts as usual
+                for (int i = 0; i < 5; i++) Check.Equal("sent to case", Cmd(rig, 1 + (uint)(i % 2), "later", remote: true), "later " + i);
+                rig.Run(3);
+                Check.Equal(PackState.Faulted, pack.Info.State, "its timers count");
+
+                // the host's own errors do
+                rig = new Rig();
+                pack = rig.Load("case", "commands.register{ name='boom', run=function() error('boom') end }");
+                for (int i = 0; i < 5; i++) Cmd(rig, 1, "boom", isHost: true);
+                Check.Equal(PackState.Faulted, pack.Info.State, "host errors");
+
+                // two packs with one name; a full queue
+                rig = new Rig();
+                var a = rig.Load("pa", "commands.register{ name='x', run=function() log.info('A') end }");
+                rig.Load("pb", "commands.register{ name='x', run=function() log.info('B') end }");
+                Check.Equal("error: more than one pack has x: pa:x, pb:x", Cmd(rig, 1, "x", isHost: true), "clash");
+                Check.Equal("sent to pb", Cmd(rig, 1, "pb:x", isHost: true), "by pack");
+                Check.That(rig.Host.Logged("[pb] B") && !rig.Host.Logged("[pa] A"), "the wrong one");
+                Check.Equal("pa:x\npb:x", Cmd(rig, 1, "", isHost: true), "list");
+                for (int i = 0; i < 256; i++) rig.S.Commands.Run(new[] { "pa:x" }, 1, false, true, out _);
+                Check.Equal("pa is busy", rig.S.Commands.Run(new[] { "pa:x" }, 1, false, true, out bool busy), "busy");
+                Check.That(busy, "not an error");
+
+                // what a load refuses
+                void Refused(string code, string reason)
+                {
+                    var bad = new Rig();
+                    bad.Start(Rig.Dir("case", code));
+                    var info = bad.Last;
+                    bad.Idle();
+                    Check.That(info.State == PackState.Faulted && info.Reason.Contains(reason), code + ": " + info.State + " " + info.Reason);
+                }
+                Refused("commands.register{ name='x', mode='gone', run=function() end }", "failed to load: command x: no mode gone");
+                Refused("commands.register{ name='X', run=function() end }", "must match");
+                Refused("commands.register{ name='x', who='all', run=function() end }", "who must be");
+                Refused("commands.register{ name='x' }", "run must be a function");
+                Refused("commands.register{ name='x', run=function() end } commands.register{ name='x', run=function() end }", "already registered");
+                Refused("for i = 1, 33 do commands.register{ name='c' .. i, run=function() end } end", "too many commands");
+                return "";
+            });
+        }
+    }
+}

@@ -64,6 +64,13 @@ All functions: constant.
 | `resume` | only a live scope's own coroutines (and dead ones, which it refuses itself); resumed Lua runs under the guard |
 | `status`, `running`, `yield` | constant |
 
+## Core calls that run or pause Lua
+| Call | |
+|---|---|
+| `require` | runs a file compiled at load, in a coroutine of its own under the caller's budget; 8 deep at most; never reads a file |
+| `task.spawn` | queued, not run at once; a task counts in the 16 live coroutines until it ends, asleep or not |
+| `wait` | only in a task's own body; anywhere else an error |
+
 ## Removed besides the above
-`load`, `loadsafe`, `loadfile`, `loadfilesafe`, `dofile`, `require`, `package`, `getfenv`, `setfenv`. The IO, OS,
+`load`, `loadsafe`, `loadfile`, `loadfilesafe`, `dofile`, MoonSharp's `require`, `package`, `getfenv`, `setfenv`. The IO, OS,
 Debug, Dynamic and Json modules are never registered.

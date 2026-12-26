@@ -241,6 +241,7 @@ namespace WobblyScript.GateTests
                     "events.on('player_joined', function() who('joined') end) " +
                     "events.on('t.act.ping', function() who('ping') end) " +
                     "events.on('world_unloading', function() who('unloading') end) " +
+                    "task.spawn(function() who('task') wait(0) who('woken') end) " +
                     "m.later(function() who('function') end) who('direct') end " +
                     "function plain() timer.after(0, function() who('plain') end) end " +
                     "function deny() local ok, e = pcall(m.who, 'denied') log.info('deny', ok, e) end " +
@@ -258,7 +259,7 @@ namespace WobblyScript.GateTests
                 rig.Run(2);
                 rig.S.StopAll("end", true);
                 var expected = new[] { "plain 0 True", "direct 7 False", "timer 7 False", "nested 7 False", "joined 7 False", "ping 7 False",
-                    "function 7 False", "on_stop 0 True", "unloading 7 False" };
+                    "function 7 False", "task 7 False", "woken 7 False", "on_stop 0 True", "unloading 7 False" };
                 Check.That(string.Join(", ", expected.OrderBy(x => x)) == string.Join(", ", seen.OrderBy(x => x)), "seen: " + string.Join(", ", seen) + "; " + Lines(rig));
 
                 // the capability; an actor who left

@@ -57,6 +57,19 @@ namespace WobblyScript.Core
         /// <summary>The names <c>player:has_perm</c> asked the host about.</summary>
         public readonly HashSet<string> PermNames = new HashSet<string>(StringComparer.Ordinal);
         public bool PermCapLogged;
+        /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>
+        public WorkItem CurrentItem;
+        /// <summary>The files compiled at load, by pack-relative path: all that require can reach.</summary>
+        public Dictionary<string, DynValue> Chunks;
+        /// <summary>What each required file returned, by the name given to require.</summary>
+        public readonly Dictionary<string, DynValue> Required = new Dictionary<string, DynValue>(StringComparer.Ordinal);
+        /// <summary>The files being required, outermost first.</summary>
+        public readonly List<string> Requiring = new List<string>();
+        public readonly List<CommandDef> Commands = new List<CommandDef>();
+        /// <summary>Where the commands without a mode run; null when there are none.</summary>
+        public Scope CommandScope;
+        private readonly Dictionary<uint, List<double>> remoteFailures = new Dictionary<uint, List<double>>();
+        private readonly Dictionary<uint, double> remoteShutOut = new Dictionary<uint, double>();
         public double FrameMs;
         public long FrameAlloc;
         public long TotalAlloc;
@@ -119,10 +132,24 @@ namespace WobblyScript.Core
             foreach (var scope in Scopes)
             {
                 scope.Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
-                n += scope.Coroutines.Count;
+                n += scope.Coroutines.Count + scope.Sleepers.Count;
             }
-            return n;
+            return n + Queue.Count(w => w.IsTask);
         }
+
+        /// <summary>A joined player's cmd ended in an error or an abort.</summary>
+        public void RemoteFailed(uint player, double now)
+        {
+            if (!remoteFailures.TryGetValue(player, out var at)) remoteFailures[player] = at = new List<double>();
+            at.RemoveAll(t => now - t > Limits.FaultWindowSeconds);
+            at.Add(now);
+            if (at.Count < Limits.RemoteFailures) return;
+            at.Clear();
+            remoteShutOut[player] = now + Limits.RemoteShutOutSeconds;
+        }
+
+        /// <summary>Whether this player's cmd to the pack is refused for now.</summary>
+        public bool ShutOut(uint player, double now) => remoteShutOut.TryGetValue(player, out var until) && now < until;
 
         /// <summary>Every CLR function a pack can reach calls this first: CLR calling CLR runs no instruction.</summary>
         public void Charge()
@@ -229,6 +256,7 @@ namespace WobblyScript.Core
             }
             Host.Log(LogLevel.Info, "[" + Info.Id + "] compiled " + Files.Files.Count + " files in " + compiled.Ms + " ms");
 
+            Chunks = compiled.Chunks;
             Guard = new Guard(Clock, Scheduler.Meter);
             Script.AttachDebugger(Guard);
             Info.State = PackState.Loading;
@@ -267,6 +295,12 @@ namespace WobblyScript.Core
                 Fault("failed to load: " + LoadRefused);
                 return;
             }
+            var lost = Commands.FirstOrDefault(c => c.Mode != null && Modes.All(m => m.Id != c.Mode));
+            if (lost != null)
+            {
+                Fault("failed to load: command " + lost.Name + ": no mode " + lost.Mode);
+                return;
+            }
             Phase = Phase.Loaded;
             Info.State = PackState.Running;
             CheckDeclaredModes();
@@ -276,6 +310,7 @@ namespace WobblyScript.Core
                 if (def.OnStart != null) RunHook(def.OnStart, def);
                 if (Script == null) return;
             }
+            if (Commands.Any(c => c.Mode == null)) CommandScope = NewScope("commands");
             foreach (var addOn in AddOns)
             {
                 var a = addOn;
@@ -325,6 +360,7 @@ namespace WobblyScript.Core
             scope.Ended = true;
             scope.Timers.Clear();
             scope.Handlers.Clear();
+            scope.Sleepers.Clear();
             Queue.RemoveAll(w => w.Scope == scope);
             Scheduler.Banners.DropScope(scope);
             for (int i = scope.Ends.Count - 1; i >= 0; i--) scope.Run(scope.Ends[i]);
@@ -365,6 +401,7 @@ namespace WobblyScript.Core
             ObjectHandles.Clear();
             Pool.Clear();
             moduleTables.Clear();
+            Required.Clear();
             Script.DetachDebugger();
             Script = null;
             Guard = null;

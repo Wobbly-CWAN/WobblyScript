@@ -23,6 +23,12 @@ namespace WobblyScript.Core
         /// <summary>Instructions over all resumes.</summary>
         public long Used;
         public bool Started;
+        /// <summary>A task (task.spawn): the only item that may wait.</summary>
+        public bool IsTask;
+        /// <summary>Set by wait in the running resume: when the task goes on.</summary>
+        public double? WakeAt;
+        /// <summary>The joined player whose <c>cmd</c> queued it, or 0: its errors don't count against the pack.</summary>
+        public uint RemoteFrom;
         public Action<DynValue> Done;
         public Action<string> Failed;
     }
@@ -45,6 +51,7 @@ namespace WobblyScript.Core
         public readonly ModuleRegistry Modules = new ModuleRegistry();
         public readonly BannerLimiter Banners;
         public readonly LogOnce Once;
+        public readonly PackCommands Commands;
         public readonly Func<long> Meter;
         public readonly MeterKind MeterKind;
         public readonly List<PackRuntime> Packs = new List<PackRuntime>();
@@ -79,6 +86,7 @@ namespace WobblyScript.Core
             Meter = options.Meter ?? (options.MeterKind.HasValue ? AllocMeter.For(MeterKind) : AllocMeter.Now);
             Banners = new BannerLimiter(host);
             Once = new LogOnce(host);
+            Commands = new PackCommands(this);
             CoreApi.Register(Modules);
         }
 
@@ -169,6 +177,7 @@ namespace WobblyScript.Core
                 pendingMode = null;
                 SwitchMode(key);
             }
+            WakeTasks();       // due sleepers go before timers
             FireTimers();
 
             foreach (var p in Packs)
@@ -199,6 +208,21 @@ namespace WobblyScript.Core
             Banners.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();
+        }
+
+        private void WakeTasks()
+        {
+            double now = Host.RealTime;
+            foreach (var pack in Packs)
+            {
+                if (!pack.Live) continue;
+                foreach (var w in pack.Scopes.SelectMany(s => s.Sleepers).Where(w => now >= w.WakeAt).OrderBy(w => w.Token).ToList())
+                {
+                    w.Scope.Sleepers.Remove(w);
+                    w.Used = 0;
+                    Enqueue(w);
+                }
+            }
         }
 
         private void FireTimers()
@@ -287,9 +311,12 @@ namespace WobblyScript.Core
             Exception raw = null;
             long alloc = 0, began = 0;
             uint previousActor = pack.CurrentActor;
+            var previousItem = pack.CurrentItem;
             try
             {
                 pack.CurrentActor = w.Actor;
+                pack.CurrentItem = w;
+                w.WakeAt = null;
                 if (w.Co == null) w.Co = Take(pack, w.Fn);
                 w.Co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
                 pack.CurrentScope = w.Scope;
@@ -308,6 +335,7 @@ namespace WobblyScript.Core
                 guard.Disarm();
                 pack.CurrentScope = null;
                 pack.CurrentActor = previousActor;
+                pack.CurrentItem = previousItem;
                 w.Used += used;
                 pack.FrameMs += (Clock.Ticks() - began) / (double)Clock.TicksPerMs;
                 long grown = Math.Max(0, Meter() - alloc);
@@ -333,6 +361,12 @@ namespace WobblyScript.Core
                         pack.Pauses++;
                         return false;
                     case CoroutineState.Suspended:
+                        if (w.WakeAt != null)
+                        {
+                            pack.Queue.Remove(w);
+                            if (!w.Scope.Ended) w.Scope.Sleepers.Add(w);
+                            return true;
+                        }
                         error = new ScriptRuntimeException("attempt to yield out of a handler");
                         break;
                     default:
@@ -343,7 +377,7 @@ namespace WobblyScript.Core
                 }
             }
             pack.Queue.Remove(w);
-            Failure(pack, w.What, w.Failed, abort, error, raw);
+            Failure(pack, w.What, w.Failed, abort, error, raw, w.RemoteFrom);
             return true;
         }
 
@@ -353,6 +387,7 @@ namespace WobblyScript.Core
             var guard = pack.Guard;
             var previous = pack.CurrentScope;
             uint previousActor = pack.CurrentActor;
+            var previousItem = pack.CurrentItem;
             DynValue co = null;
             ScriptAbort abort = null;
             InterpreterException error = null;
@@ -363,6 +398,7 @@ namespace WobblyScript.Core
                 co.Coroutine.AutoYieldCounter = 0;     // no pause: the guard's whole call budget, or 50 ms
                 pack.CurrentScope = scope;
                 pack.CurrentActor = actor;
+                pack.CurrentItem = null;
                 guard.Arm(Limits.CallInstructions, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 co.Coroutine.Resume(args);
             }
@@ -374,6 +410,7 @@ namespace WobblyScript.Core
                 guard.Disarm();
                 pack.CurrentScope = previous;
                 pack.CurrentActor = previousActor;
+                pack.CurrentItem = previousItem;
             }
 
             if (pack.Script == null) return;
@@ -392,15 +429,16 @@ namespace WobblyScript.Core
                     default: pack.Pool.Push(co); return;
                 }
             }
-            Failure(pack, what, null, abort, error, raw);
+            Failure(pack, what, null, abort, error, raw, 0);
         }
 
         // Only coroutines that ended cleanly are in the pool.
-        private static DynValue Take(PackRuntime pack, DynValue fn) =>
+        internal static DynValue Take(PackRuntime pack, DynValue fn) =>
             pack.Pool.Count > 0 ? pack.Script.RecycleCoroutine(pack.Pool.Pop().Coroutine, fn) : pack.Script.CreateCoroutine(fn);
 
         // An abort, a script error or a raw CLR exception: the coroutine is discarded.
-        private void Failure(PackRuntime pack, string what, Action<string> failed, ScriptAbort abort, InterpreterException error, Exception raw)
+        private void Failure(PackRuntime pack, string what, Action<string> failed, ScriptAbort abort, InterpreterException error, Exception raw,
+            uint remote)
         {
             string head = "[" + pack.Info.Id + "] ";
             if (raw != null)
@@ -416,14 +454,16 @@ namespace WobblyScript.Core
             {
                 message = "aborted: " + abort.Kind;
                 Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + " aborted: " + abort.Message);
-                limit = pack.Faults.Abort(now);
+                limit = remote == 0 && pack.Faults.Abort(now);
             }
             else
             {
                 message = Texts.Cut(error.DecoratedMessage ?? error.Message, Limits.LogLineChars);   // script text
                 Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + Traceback(error));
-                limit = pack.Faults.Error(now);
+                limit = remote == 0 && pack.Faults.Error(now);
             }
+            // A joined player can't kill a pack: what their cmd does wrong only shuts that player out for a while.
+            if (remote != 0) pack.RemoteFailed(remote, now);
             // A load failure has its own reason, so it goes to the callback first.
             if (limit && pack.Phase == Phase.Loaded)
                 pack.Fault((abort != null ? Limits.FaultAborts + " aborts" : Limits.FaultErrors + " errors") + " in " + Limits.FaultWindowSeconds + " s, last: " + message);

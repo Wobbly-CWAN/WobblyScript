@@ -4,7 +4,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript
 {
-    /// <summary>The host's console commands: ws list, and mode.</summary>
+    /// <summary>The console commands: ws list and mode for the host, and cmd for the packs' own commands.</summary>
     internal static class ConsoleCommands
     {
         public static void Add(WobblyScriptPlugin plugin)
@@ -13,6 +13,20 @@ namespace WobblyScript
                 { Audience = ModAudience.HostOnly });
             ModConsole.Add(plugin, new ModCommand("mode", "mode [<key>|<id>|none]: show or switch the game mode", c => Mode(plugin, c))
                 { Audience = ModAudience.HostOnly });
+            // One command for every pack's: the toolkit can't remove a console command again.
+            ModConsole.Add(plugin, new ModCommand("cmd", "cmd [<name> [words]]: run a script pack's command", c => Cmd(plugin, c))
+                { Runs = ModCommandRuns.OnHost, Audience = ModAudience.Everyone, Cooldown = 0.5f });
+        }
+
+        private static void Cmd(WobblyScriptPlugin plugin, ConsoleCall call)
+        {
+            bool remote = call.From != null;
+            uint player = call.Player == null ? 0 : call.Player.NetworkId;
+            bool isHost = !remote && call.Player != null && call.Player.CanChangeHostRules;
+            var answer = plugin.Scheduler.Commands.Run(call.Words, player, remote, isHost, out bool error);
+            foreach (var line in answer.Split('\n'))
+                if (error) call.Error(line);
+                else call.Reply(line);
         }
 
         private static void Ws(WobblyScriptPlugin plugin, ConsoleCall call)

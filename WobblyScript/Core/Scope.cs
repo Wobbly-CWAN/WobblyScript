@@ -38,6 +38,8 @@ namespace WobblyScript.Core
         public readonly List<ScriptTimer> Timers = new List<ScriptTimer>();
         public readonly List<ScriptHandler> Handlers = new List<ScriptHandler>();
         public readonly List<Coroutine> Coroutines = new List<Coroutine>();
+        /// <summary>Tasks in wait, not queued.</summary>
+        public readonly List<WorkItem> Sleepers = new List<WorkItem>();
         public int QueuedBanners;
         /// <summary>How many of <see cref="Ends"/> modules added.</summary>
         public int ModuleUndos;
@@ -93,6 +95,7 @@ namespace WobblyScript.Core
 
         public override string ToString() =>
             "scope=" + Id + " timers=" + Timers.Count + " handlers=" + Handlers.Count + " items=" + Items +
+            " sleepers=" + Sleepers.Count +
             " coroutines=" + Coroutines.Count + " banners=" + QueuedBanners + " ends=" + Ends.Count;
     }
 }

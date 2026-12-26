@@ -54,18 +54,30 @@ namespace WobblyScript.Core
             var use = Def("use");
             use.Functions["use"] = new ModuleFn(Use, true);
 
-            foreach (var d in new[] { log, time, addons, modes, events, timer, players, notify, use })
+            var require = Def("require");
+            require.Functions["require"] = new ModuleFn(Require.Run, true);
+
+            var task = Def("task");
+            task.Functions["spawn"] = new ModuleFn(Tasks.Spawn);
+
+            var wait = Def("wait");
+            wait.Functions["wait"] = new ModuleFn(Tasks.Wait);
+
+            var commands = Def("commands");
+            commands.Functions["register"] = new ModuleFn(PackCommands.Register, true);
+
+            foreach (var d in new[] { log, time, addons, modes, events, timer, players, notify, use, require, task, wait, commands })
                 reg.Register(d);
         }
 
         private static ModuleDef Def(string name) => new ModuleDef { Name = name, Major = 1, Owner = ModuleRegistry.CoreOwner };
 
-        /// <summary>Core's modules as globals; "use" is a global function.</summary>
+        /// <summary>Core's modules as globals; "use", "require" and "wait" are global functions.</summary>
         public static void Install(Script s, PackRuntime pack)
         {
             foreach (var def in pack.Scheduler.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner && m.Fits(pack.Side, pack.Session)))
             {
-                if (def.Name == "use") s.Globals.Set("use", Boundary(pack, def, "use", def.Functions["use"]));
+                if (def.Functions.TryGetValue(def.Name, out var global)) s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
                 else s.Globals.Set(def.Name, pack.ModuleTable(s, def));
             }
         }

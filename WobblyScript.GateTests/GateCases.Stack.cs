@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using WobblyScript.Core;
 
@@ -21,6 +22,11 @@ namespace WobblyScript.GateTests
         /// <summary>The most a resume may use, on a game thread with about 950 KB left.</summary>
         private const long MostStack = Limits.StackBytes + Limits.UnwindBytes + 96 * 1024;
 
+        // Eight required files inside one another, six sorts in each, and an error in the last.
+        private static (string, string)[] RequireChain() => Enumerable.Range(1, 8).Select(i => ("shared/r" + i + ".lua",
+            "local function f(k) if k == 0 then " + (i < 8 ? "require('shared/r" + (i + 1) + "')" : "error('deep')") +
+            " return end local t = {1,2} table.sort(t, function(a,b) f(k-1) return a<b end) end f(6)")).ToArray();
+
         private static void Stack(List<GateCase> list)
         {
             // code, and what the log must hold; null when either outcome is right on some runtime
@@ -39,6 +45,7 @@ namespace WobblyScript.GateTests
                 ("iterator", Iterators + "f(100000)", "aborted: stack"),
                 ("iterator-error", Iterators + "f(100)", null),
                 ("handler", Handlers, "aborted: stack"),
+                ("require-error", "require('shared/r1')", "deep"),
             };
             Add(list, "B25", () =>
             {
@@ -49,7 +56,7 @@ namespace WobblyScript.GateTests
                     long used = StackUsed(() =>
                     {
                         var rig = new Rig();
-                        var pack = rig.Case(s.Code);
+                        var pack = s.Name.StartsWith("require") ? StartFiles(rig, Rig.AddOn(s.Code), RequireChain()) : rig.Case(s.Code);
                         if (s.Expect != null) Check.That(rig.Host.Logged(s.Expect), s.Name + ": no \"" + s.Expect + "\" in: " + rig.LastErrors());
                         rig.NextCallWorks(pack);
                     });

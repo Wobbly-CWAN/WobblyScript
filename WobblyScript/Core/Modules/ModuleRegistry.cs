@@ -78,7 +78,7 @@ namespace WobblyScript.Core
         private static readonly string[] Reserved =
         {
             "log", "events", "timer", "players", "notify", "time", "use", "addons", "modes", "commands", "settings",
-            "require", "net", "teleport",
+            "require", "net", "teleport", "task", "wait",
         };
 
         private readonly List<ModuleDef> modules = new List<ModuleDef>();

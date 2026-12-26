@@ -48,6 +48,16 @@ namespace WobblyScript.Core
         public const int MaxHandlers = 64;
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
+        public const int MaxCommands = 32;
+        public const int MaxHelpChars = 200;
+        /// <summary>What one <c>cmd</c> may pass to a command, after its name.</summary>
+        public const int MaxCommandWords = 16;
+        public const int MaxWordChars = 200;
+        /// <summary>A joined player's failed commands in FaultWindowSeconds before their cmd to that pack is refused.</summary>
+        public const int RemoteFailures = 3;
+        public const int RemoteShutOutSeconds = 60;
+        /// <summary>Files being required inside one another.</summary>
+        public const int MaxRequireDepth = 8;
         public const int MaxModuleName = 64;
         public const int MaxGrants = 16;
         /// <summary>Different names one pack may ask <c>player:has_perm</c> about: the toolkit remembers every unknown one.</summary>

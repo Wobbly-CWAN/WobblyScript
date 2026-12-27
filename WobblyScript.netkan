@@ -1,6 +1,6 @@
 identifier: WobblyScript
 name: WobblyScript
-abstract: Lua script packs for game modes and add-ons, run by the host. Players without the mod can join.
+abstract: Lua script packs for game modes and add-ons, run by the host. Comes with Tag.
 author: Wobbly-CWAN
 license: LGPL-3.0
 game_version_min: '1.2'
@@ -18,7 +18,7 @@ x_netkan_version_edit:
   find: '^v'
   replace: ''
   strict: false
-# Only the host needs it; everyone else joins with the vanilla game.
+# It runs on the host only.
 x_cwan_network: host
 depends:
   - name: BepInEx

@@ -1,22 +1,22 @@
 # WobblyScript
 
-Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Friends who play without any mods can join, because the host simulates the game.
+Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without any mods should be able to join. That hasn't been tried with a second PC yet.
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
-**Not released yet.** Put packs in `CWAN/scripts/<id>/` in the game folder.
+**Not released yet.** Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.6.0 or newer, on game version 1.2 (Steam or PC Game Pass). Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 
 Packs are off until you choose them.
 
 - **Offline:** switch packs on per world under pause > Mods. A change takes effect the next time the world loads.
-- **Hosting:** the "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
+- **Hosting:** on the main menu, open **World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
-Hosting has been tested on one PC, with split-screen players, on Steam and on PC Game Pass. Nobody has joined from a second PC yet.
+Hosting has been tested on one PC with split-screen players: on the Steam exe over a local connection, without a Steam lobby, and on PC Game Pass with a friends-only lobby. The Crossplay exe hasn't been tried, and nobody has joined from a second PC yet.
 
 <!-- TODO before release: two-PC and Game Pass results -->
 
@@ -25,18 +25,18 @@ Hosting has been tested on one PC, with split-screen players, on Steam and on PC
 Tag comes inside WobblyScript, so there's nothing to copy. Like every pack, it's off until you choose it.
 
 - **Hosting:** pick "Tag" under "Starting game mode" in the Custom Multiplayer Game window. That ticks the pack too, and its settings sit under the pack's row.
-- **Offline:** switch the pack on under pause > Mods and load the world again. Then pick the mode there or type `mode tag`.
+- **Offline:** switch the pack on under pause > Mods and load the world again. Its settings are on the same page. Then pick the mode there or type `mode tag`. You need a second, split-screen player. `mode none` ends the game.
 - **In a game you already host:** if Tag was ticked when you started it, pick the mode under pause > Mods or type `mode tag`. Otherwise start the game again.
 
 One player turns green and is "it". Touch someone and they're "it" instead. When the round ends, whoever was free the longest wins.
 
-- A round starts with 2 players. From 7 players two are "it", from 13 three.
+- A round starts with 2 players. From 7 players two are "it", from 13 three. The game's own limit is 4 players; [Host Tools](https://github.com/Wobbly-CWAN/HostTools) raises it to 16.
 - Nobody can be tagged for the first 5 seconds. A new "it" waits 3 seconds, and the one who passed it on is safe for 5.
 - You're in reach at about 1.2 m from body to body, an arm's length, or 3 m when you sit in a vehicle. An "it" has to be on foot and awake.
 - You score a point for every second you aren't "it". Time spent dead, away or out of play doesn't count. 15 seconds pass between rounds.
-- An "it" who leaves, has no character (in an arcade machine, say) or stays dead for 15 seconds hands the role to someone else. Joining mid-round works.
+- An "it" who leaves, has no character (in an arcade machine, say) or stays dead for 15 seconds hands the role to someone else. Someone who joins mid-round starts with 0 points and is safe for 5 seconds.
 - With a play area on, anyone outside it for 8 seconds is brought back, up to 3 times a round. After that they're out until they walk back in; an "it" who stays out for 15 seconds hands the role to someone else.
-- "Gather everyone" brings the players to the host before the first round. The host needs open ground around them; without it nobody is moved and there is no play area. The play area is centred on that spot, so turning gathering off turns the area off too.
+- "Gather everyone" brings the players to the host before the first round, and again after a round stopped for lack of players. The host needs open ground around them; without it nobody is moved and there is no play area. The play area is centred on that spot, so turning gathering off turns the area off too.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -46,7 +46,7 @@ One player turns green and is "it". Touch someone and they're "it" instead. When
 
 A changed round length or play area counts from the next round; gathering from the next time the mode starts.
 
-Friends without mods see all of it: the green body and the messages at the top of the screen. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+Clothes don't turn green, so a full costume hides most of the colour. The messages at the top left of the screen name who's "it". The green and the messages both go through the game itself, so friends without mods should see them too, but Tag hasn't been checked on a second PC yet. A copy of the pack in `CWAN/scripts/tag/` takes its place.
 
 ## Writing a pack
 
@@ -103,7 +103,7 @@ modes.register{
 
 An add-on runs as long as its pack does. A mode runs while it's the active one, and the timers, event handlers and tasks it made end with it.
 
-What you can call while the pack loads: `log`, `time`, `addons.register`, `modes.register`, `commands.register`, `use` and `require`. Everything else waits for `start` or `on_start`.
+What you can call while the pack loads: `log`, `time`, `addons.register`, `modes.register`, `commands.register`, `settings.get`, `use` and `require`. Everything else waits for `start` or `on_start`.
 
 ### The core API
 
@@ -230,7 +230,7 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - `args` holds the words after the name, up to 16 of 200 characters. `"two words"` in quotes is one.
 - The console takes a trailing `p1` to `p4` (which split-screen player is typing) and `confirm` off the line. Quote them to pass them as words.
 - When two packs have the same name, it's `cmd <pack>:<name>`.
-- A player's next command to your pack is refused while the last one is still waiting to run. A joined player's whole line is at most 300 characters.
+- A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
 - Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
 - Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command.

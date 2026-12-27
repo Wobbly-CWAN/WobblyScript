@@ -28,6 +28,19 @@ namespace WobblyScript.GateTests
 
         public void RemovePlayer(uint id) => PlayerList.RemoveAll(p => p.Id == id);
 
+        /// <summary>Puts a player somewhere, or takes their position away.</summary>
+        public void Place(uint id, float x, float y, float z, bool hasPosition = true)
+        {
+            int i = PlayerList.FindIndex(p => p.Id == id);
+            if (i < 0) return;
+            var p = PlayerList[i];
+            p.X = x;
+            p.Y = y;
+            p.Z = z;
+            p.HasPosition = hasPosition;
+            PlayerList[i] = p;
+        }
+
         /// <summary>"id capability" of everyone who may.</summary>
         public readonly HashSet<string> Permissions = new HashSet<string>();
         public int PermissionCalls;
@@ -68,6 +81,8 @@ namespace WobblyScript.GateTests
         public bool TeleportsNow;
         public string TeleportStatus;
         public bool TeleportThrows;
+        /// <summary>An answered "arrived" also puts the player there.</summary>
+        public bool TeleportsMove;
         public readonly List<Action<string>> Moves = new List<Action<string>>();
 
         public void Teleport(uint id, float x, float y, float z, float? yaw, Action<string> done)
@@ -75,7 +90,11 @@ namespace WobblyScript.GateTests
             if (TeleportThrows) throw new InvalidOperationException("no teleport here");
             Teleports.Add((id, x, y, z, yaw));
             if (PlayerById(id) == null) done("TargetLeft");
-            else if (TeleportsNow) done(TeleportStatus);
+            else if (TeleportsNow)
+            {
+                if (TeleportsMove && TeleportStatus == null) Place(id, x, y, z);
+                done(TeleportStatus);
+            }
             else Moves.Add(done);
         }
 

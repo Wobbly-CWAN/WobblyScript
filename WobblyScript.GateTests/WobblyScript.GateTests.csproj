@@ -15,6 +15,10 @@
     <!-- DOC1 runs the README's Lua examples. -->
     <EmbeddedResource Include="../README.md" LogicalName="README.md" />
     <Compile Include="../WobblyScript/Core/**/*.cs" />
+    <!-- Tag, the pack inside the DLL: BundledSource reads these names. -->
+    <EmbeddedResource Include="../Packs/tag/wobblyscript.json" LogicalName="packs/tag/wobblyscript.json" />
+    <EmbeddedResource Include="../Packs/tag/server/main.lua" LogicalName="packs/tag/server/main.lua" />
+    <EmbeddedResource Include="../Packs/tag/shared/rules.lua" LogicalName="packs/tag/shared/rules.lua" />
     <!-- A small bundled pack for TA6, named as BundledSource reads them. -->
     <EmbeddedResource Include="packs/bundled-test/wobblyscript.json" LogicalName="packs/bundled-test/wobblyscript.json" />
     <EmbeddedResource Include="packs/bundled-test/server/main.lua" LogicalName="packs/bundled-test/server/main.lua" />

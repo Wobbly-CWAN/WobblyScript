@@ -38,6 +38,7 @@ namespace WobblyScript.GateTests
             Session(list);
             Docs(list);
             Actions(list);
+            Tag(list);
             return list;
         }
 

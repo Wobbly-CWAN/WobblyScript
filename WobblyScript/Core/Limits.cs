@@ -118,6 +118,6 @@ namespace WobblyScript.Core
         public const int TintTries = 5;
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
-        public static readonly System.Version RuntimeVersion = new System.Version(0, 3, 0);
+        public static readonly System.Version RuntimeVersion = new System.Version(1, 0, 0);
     }
 }

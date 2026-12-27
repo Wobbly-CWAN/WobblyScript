@@ -16,6 +16,33 @@ Other mods can add their own modules to the scripts; see [Modules from other mod
 
 Hosting has been tested on one PC, not yet with people joining over the internet.
 
+## Tag
+
+Tag comes inside WobblyScript, so there's nothing to copy. It's switched off until you choose it.
+
+- **Hosting:** pick "Tag" under "Starting game mode" in the Custom Multiplayer Game window. Its settings sit under the pack's row.
+- **Offline, or already in a game:** switch the pack on under pause > Mods (offline it starts the next time the world loads), then pick the mode there or type `mode tag`.
+
+One player glows green and is "it". Touch someone and they're "it" instead. When the round ends, whoever was free the longest wins.
+
+- A round starts with 2 players. From 7 players two are "it", from 13 three.
+- Nobody can be tagged for the first 5 seconds. A new "it" waits 3 seconds, and the one who passed it on is safe for 5.
+- You're in reach at about 1.6 m, or 3 m when you sit in a vehicle. An "it" has to be on foot and awake.
+- You score a point for every second you aren't "it". Time spent dead or away doesn't count.
+- An "it" who leaves, has no character (in an arcade machine, say) or stays dead for 15 seconds hands the role to someone else. Joining mid-round works.
+- With a play area on, anyone outside it for 8 seconds is brought back, up to 3 times a round. After that they're out until they walk back in.
+- "Gather everyone" brings the players to the host before the first round. The host needs open ground around them; without it nobody is moved and there is no play area.
+
+| Setting | Values | Default |
+|---|---|---|
+| Round length | 2, 3, 5 or 10 minutes | 3 |
+| Play area | off, or a circle of 40, 80 or 160 m around the start | 80 m |
+| Gather everyone at the start | on, off | on |
+
+A changed round length or play area counts from the next round; gathering from the next time the mode starts.
+
+Friends without mods see all of it: the green body and the messages at the top of the screen. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+
 ## Writing a pack
 
 A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, next to a `server/main.lua`. Code both of your files need goes in `shared/`.
@@ -82,9 +109,30 @@ What you can call while the pack loads: `log`, `time`, `addons.register`, `modes
 | `timer.after(s, fn)`, `timer.every(s, fn)`, `timer.cancel(token)` | run `fn` later; both return a token |
 | `events.on(name, fn)`, `events.off(token)` | `player_joined`, `player_left`, `world_unloading`, or a module's event |
 | `players.all()`, `players.find(id_or_name)` | player handles, the host's own players first |
-| `notify.banner(player_or_nil, text)` | a banner for one player or everyone; returns `true`, or `false` and why |
+| `notify.banner(player_or_nil, text, options)` | a banner for one player or everyone; returns `true`, or `false` and why |
+| `settings.get(id)` | the host's value of one of your settings; works while the pack loads |
 
-A player has `id`, `name`, `is_local`, `is_host` (the host's first player only), `valid()`, `position()` (x, y, z) and `has_perm(name)`.
+A player has `id`, `name`, `is_local`, `is_host` (the host's first player only), `valid()`, `position()` (x, y, z of the body) and `has_perm(name)`.
+
+| Player member | What it is or does |
+|---|---|
+| `is_dead`, `is_knocked_out`, `is_seated`, `is_in_water` | fields, not functions: `true`, `false`, or `nil` when the game can't say or the player left |
+| `teleport(x, y, z, options)` | moves the player's feet there. Options: `yaw` in degrees, `done = function(player, ok, why)`. Returns `true`, or `false` and why, and then `done` isn't called. One move at a time per player, 16 per pack |
+| `free_spots(count)` | up to `count` (1 to 16) free, level places `{x=, y=, z=}` near the player; an empty list means no room. `nil` and why when it can't look. Once a second per pack. It doesn't see water |
+| `tint(r, g, b)`, `tint(nil)` | colours the body (0 to 1 each) until you take it back or your mode or add-on ends. Returns `true`, or `false` and why |
+
+A banner shows for a few seconds, one at a time, at most one every 4 s to everyone and one every 4 s to each player. The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
+
+The host's settings for your pack are declared in the manifest, at most 12:
+
+```json
+"settings": [
+  { "id": "minutes", "name": "Round length", "type": "choice", "values": ["2", "5"], "labels": ["2 min", "5 min"], "default": "2" },
+  { "id": "gather", "name": "Gather everyone", "type": "toggle", "default": true }
+]
+```
+
+`settings.get` gives a boolean for a `toggle` and a string for a `choice`. Each PC stores what its host chose, so a `default` you change later doesn't reach PCs that already stored the old one; use a new `id` if it has to.
 
 Two things to watch for with players:
 
@@ -177,6 +225,7 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - `args` holds the words after the name, up to 16 of 200 characters. `"two words"` in quotes is one.
 - The console takes a trailing `p1` to `p4` (which split-screen player is typing) and `confirm` off the line. Quote them to pass them as words.
 - When two packs have the same name, it's `cmd <pack>:<name>`.
+- A player's next command to your pack is refused while the last one is still waiting to run.
 - Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command.
 
@@ -233,6 +282,7 @@ admin.Event("frozen");
 - Three aborts or five errors within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
+- Write `local x = nil`, not `local x`: the script engine can leave an old value in a local declared without one, for example inside a `for ... in` loop.
 - `load`, `dofile`, `io`, `os` and `package` aren't there. See `WobblyScript/Core/BUILTINS.md` for every builtin.
 
 ### Dev mode

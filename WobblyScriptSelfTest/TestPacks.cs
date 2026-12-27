@@ -20,6 +20,9 @@ namespace WobblyScriptSelfTest
         /// <summary>Stage 3 only: uses a module that needs the host's permission.</summary>
         public const string Grant = "ws-test-grant";
 
+        /// <summary>Stage 8 only: test.admin 1, require, a task and two commands; test.admin 2; the dev mode copy.</summary>
+        public const string AdminOne = "ws-test-admin1", AdminTwo = "ws-test-admin2", Dev = "ws-test-dev";
+
         /// <summary>The packs switched on in the world, in this order (ws-test-bad is refused at the scan).</summary>
         public static readonly string[] SwitchedOn = { Hello, Modes, Spin, Crash, Needs, Big, LoadCall, Grant };
 
@@ -102,6 +105,52 @@ modes.register{
             Pack(root, Big, Manifest(Big, "Big"), files.ToArray());
         }
 
+        private const string AdminOneMain = @"local util = require(""shared/util"")
+local admin = use(""test.admin"", 1)
+
+addons.register{ id = ""admin"", start = function()
+  log.info(""module v"" .. admin.version() .. "", "" .. util.tag)
+  local heard = false
+  events.on(""test.admin.ping"", function()
+    if not heard then heard = true log.info(""ping v1"") end
+  end)
+  task.spawn(function()
+    local began = time.real()
+    wait(1)
+    log.info(""task woke, a second on: "" .. tostring(time.real() - began >= 1))
+  end)
+end }
+
+commands.register{ name = ""echo"", who = ""everyone"", help = ""Says what you typed"", run = function(player, args)
+  log.info(""echo "" .. table.concat(args, ""|"") .. "" host="" .. tostring(player.is_host))
+end }
+commands.register{ name = ""hostonly"", run = function(player)
+  log.info(""hostonly ran"")
+end }
+";
+
+        private const string AdminTwoMain = @"local admin = use(""test.admin"", 2)
+addons.register{ id = ""admin"", start = function()
+  log.info(""module v"" .. admin.version())
+  local heard = false
+  events.on(""test.admin.ping"", function()
+    if not heard then heard = true log.info(""ping v2"") end
+  end)
+end }
+";
+
+        public static void WriteStage8(string root)
+        {
+            Pack(root, AdminOne, Manifest(AdminOne, "Admin one", ", \"uses\": {\"test.admin\": 1}"),
+                ("server/main.lua", AdminOneMain), ("shared/util.lua", "return { tag = \"shared ran\" }\n"));
+            Pack(root, AdminTwo, Manifest(AdminTwo, "Admin two", ", \"uses\": {\"test.admin\": 2}"), ("server/main.lua", AdminTwoMain));
+            WriteDev(root, "dev installed");
+        }
+
+        /// <summary>The dev mode test's pack, which logs <paramref name="says"/> when it loads.</summary>
+        public static void WriteDev(string root, string says) =>
+            Pack(root, Dev, Manifest(Dev, "Dev copy"), ("server/main.lua", "log.info(\"" + says + "\")\n"));
+
         public static void WriteGone(string root) =>
             Pack(root, Gone, Manifest(Gone, "Gone"), ("server/main.lua", "log.info(\"must not run\")\n"));
 
@@ -163,7 +212,12 @@ end }
             Directory.CreateDirectory(Path.Combine(dir, "server"));
             var utf8 = new UTF8Encoding(false);
             File.WriteAllText(Path.Combine(dir, "wobblyscript.json"), manifest, utf8);
-            foreach (var f in files) File.WriteAllText(Path.Combine(dir, f.Path), f.Text, utf8);
+            foreach (var f in files)
+            {
+                var path = Path.Combine(dir, f.Path);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, f.Text, utf8);
+            }
         }
     }
 }

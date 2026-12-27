@@ -2,7 +2,7 @@
 // On the title screen it runs the runtime's checks (MoonSharp set up once, the stack, the memory meter, the guard's
 // cost), writes its test packs into CWAN/scripts/ and runs the offline gate cases on the game's main thread. In an offline
 // world it switches the packs on, reloads, and checks load, timers, split-screen join and leave, aborts and faults, game
-// mode switches, the cost per frame and the unload. Numbers are logged as "[selftest] NUM <key>=<value>".
+// mode switches, the cost per frame and the unload. [Test] Stage 3 and 8 host for real instead (Stage3.cs, Stage8.cs). Numbers are logged as "[selftest] NUM <key>=<value>".
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -41,7 +41,7 @@ namespace WobblyScriptSelfTest
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
 
-        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs); 0, the default, is the offline run.</summary>
+        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs); 0, the default, is the offline run.</summary>
         private int stage;
 
         // What Update and LateUpdate watch.
@@ -51,12 +51,13 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window over direct IP on this PC (desktop, Steam exe); 0: the offline run.").Value;
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window over direct IP on this PC (desktop, Steam exe); 8: that and dev mode, commands and modules; 0: the offline run.").Value;
 #if !NET6_0_OR_GREATER
-            if (stage == 3 && GameInfo.Flavour == BuildFlavour.Steam) InstallSafeHost();
+            if ((stage == 3 || stage == 8) && GameInfo.Flavour == BuildFlavour.Steam) InstallSafeHost();
 #endif
             if (Ws == null) return;
             RegisterGrantModule();
+            if (Full) RegisterAdminModules();
             var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
             var refused = Ws.Scheduler.Modules.Register(def);
             if (refused != null) Check("test.cs registers", false, refused);
@@ -101,7 +102,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("M4b heap meter", Sync(HeapMeterChecks));
             yield return Guard("M5 guard overhead", Sync(OverheadChecks));
             yield return Guard("M6 packs on disk", Sync(PackChecks));
-            yield return Guard("M3 gate cases", Gates(), 1500f);
+            yield return Guard("M3 gate cases", Gates(name => true), 1500f);
         }
 
         private static IEnumerator Sync(Action a)
@@ -202,6 +203,11 @@ namespace WobblyScriptSelfTest
             createdScripts = !existed;
             wrotePacks = true;
             TestPacks.Write(ScriptsRoot);
+            if (Full)
+            {
+                NoteDev();
+                TestPacks.WriteStage8(ScriptsRoot);
+            }
             Ws.Rescan();
             foreach (var id in TestPacks.SwitchedOn)
             {
@@ -236,11 +242,12 @@ namespace WobblyScriptSelfTest
         }
 
         // The crash-prone cases go last: a real stack overflow ends the game, and the RESULT line is then missing.
-        private IEnumerator Gates()
+        private IEnumerator Gates(Func<string, bool> wanted)
         {
             string[] risky = { "B25", "B26", "C15", "B12", "B14", "B15", "B17", "D1" };
             var all = GateCases.All();
-            var ordered = all.Where(c => !risky.Contains(c.Name)).Concat(risky.Select(n => all.Single(c => c.Name == n))).ToList();
+            var ordered = all.Where(c => !risky.Contains(c.Name)).Concat(risky.Select(n => all.Single(c => c.Name == n)))
+                .Where(c => wanted(c.Name)).ToList();
             Info("gate cases: " + ordered.Count);
             GateCases.TimeSink = (key, ms) => Num(key, ms);
             try
@@ -583,6 +590,7 @@ namespace WobblyScriptSelfTest
 #if !NET6_0_OR_GREATER
             RestoreHostConfig();
 #endif
+            RestoreDev();
             if (grantNoted) Approved().Value = notedGrant;
             log?.Dispose();
             if (!unloaded && log != null) Info("NOTE world settings left on");

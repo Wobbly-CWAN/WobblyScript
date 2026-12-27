@@ -21,7 +21,7 @@ namespace WobblyScriptSelfTest
     {
         protected override IEnumerator Run()
         {
-            if (stage != 3) { yield return base.Run(); yield break; }
+            if (stage != 3 && stage != 8) { yield return base.Run(); yield break; }
 #if NET6_0_OR_GREATER
             Skip("stage 3", "Steam only");
             Finish();
@@ -64,6 +64,7 @@ namespace WobblyScriptSelfTest
             yield return WaitForSaveList(300f);
             log = new LogCapture(true);
             yield return Guard("M6 packs on disk", Sync(PackChecks));
+            if (Full) yield return Guard("M3 gate cases", Gates(Stage8Gates.IsMatch), 1500f);
             TestPacks.WriteGrant(ScriptsRoot);
             NoteApproval();
             Approved().Value = false;
@@ -81,6 +82,8 @@ namespace WobblyScriptSelfTest
             if (tripped) yield break;
             if (!hosted.Ok) { SafeHost.Leave(); Finish(); yield break; }
             yield return Guard("H4 hosted world", HostedWorld());
+            if (tripped) yield break;
+            if (Full) yield return Guard("H4b modules, commands and ws", ModulesAndCommands());
             if (tripped) yield break;
             yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
             if (tripped) yield break;
@@ -271,6 +274,15 @@ namespace WobblyScriptSelfTest
             yield return Frames(3);
             yield return Shot("host-window-allow");
 
+            if (Full)
+            {
+                KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.AdminOne)));
+                KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.AdminTwo)));
+                yield return Frames(3);
+                Check("H2 the two module packs are ticked", Ticked(TestPacks.AdminOne) && Ticked(TestPacks.AdminTwo),
+                    string.Join(",", Ws.Draft.Picks.Packs));
+            }
+
             KitProbe.ClickClose(null);
             var o = new Outcome();
             yield return Until(() => KitProbe.Window(null) == null, 5f, o);
@@ -343,7 +355,9 @@ namespace WobblyScriptSelfTest
 
             var saved = HostEntry("Packs").Value;
             var ids = saved.Split(',').OrderBy(x => x, StringComparer.Ordinal).ToList();
-            var wanted = new[] { TestPacks.Crash, TestPacks.Grant, TestPacks.Hello, TestPacks.Modes }.OrderBy(x => x, StringComparer.Ordinal);
+            var picked = new List<string> { TestPacks.Crash, TestPacks.Grant, TestPacks.Hello, TestPacks.Modes };
+            if (Full) picked.AddRange(new[] { TestPacks.AdminOne, TestPacks.AdminTwo });
+            var wanted = picked.OrderBy(x => x, StringComparer.Ordinal);
             Check("H4 [Host] holds the picks without ws-test-gone", ids.SequenceEqual(wanted) && HostEntry("Mode").Value == RoundKey,
                 "Packs='" + saved + "' Mode='" + HostEntry("Mode").Value + "'");
             const string missing = "ws-test-gone isn't installed; hosting without it";
@@ -513,6 +527,8 @@ namespace WobblyScriptSelfTest
             }
             Num("tick_ms_grant_avg", samples.Average());
             Num("tick_ms_grant_max", samples.Max());
+            if (Full) Check("H8b the scripts cost under 0.5 ms a frame on average", samples.Average() < 0.5,
+                samples.Average().ToString("0.###") + " ms");
 
             yield return WorldPageNote("This game's packs were picked", "world-page-allowed", (w, texts) =>
             {
@@ -552,6 +568,7 @@ namespace WobblyScriptSelfTest
                 if (row) row.OnSelectedIndexMoved(1);
             });
             Check("H8b the permission is taken back once more", !Approved().Value);
+            if (Full) yield return HostedReload();
             LeaveToMainMenu();
             yield return Until(() => OnMainMenu, 120f, o);
             Check("H8b back on the main menu", o.Ok);
@@ -688,6 +705,12 @@ namespace WobblyScriptSelfTest
             if (!o.Ok) yield break;
             Ws.PackSettings[TestPacks.Hello].Value = true;
             Ws.PackSettings[TestPacks.Crash].Value = true;
+            if (Full)
+            {
+                // On before the world reloads, so that the packs' files are looked at from their start.
+                DevEntry().Value = true;
+                Ws.PackSettings[TestPacks.Dev].Value = true;
+            }
             yield return Frames(3);
             reloadedAt = log.Count;
             var again = new Outcome();
@@ -701,6 +724,11 @@ namespace WobblyScriptSelfTest
             Check("H10 hello runs, the round mode's pack is off", Ws.Registry.Get(TestPacks.Hello).State == PackState.Running
                 && Ws.Registry.Get(TestPacks.Modes).State == PackState.Off && Ws.Scheduler.ActiveMode == null,
                 State(TestPacks.Hello) + "; " + State(TestPacks.Modes));
+            if (Full)
+            {
+                yield return DevReloads();
+                Ws.PackSettings[TestPacks.Dev].Value = false;
+            }
             LeaveToMainMenu();
             yield return Until(() => OnMainMenu, 120f, o);
             Check("H10 the main menu loads", o.Ok);

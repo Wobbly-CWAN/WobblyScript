@@ -72,6 +72,8 @@ namespace WobblyScriptSelfTest
             if (grantModule == null || !grantModule.Registered || Time.unscaledTime < nextPing) return;
             nextPing = Time.unscaledTime + 0.25f;
             grantModule.Raise("ping");
+            adminV1?.Raise("ping");
+            adminV2?.Raise("ping");
         }
 
         private static ConfigEntry<bool> Approved() => Ws.Approval(TestPacks.Grant, GrantName);

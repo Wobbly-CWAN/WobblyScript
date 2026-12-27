@@ -1,9 +1,10 @@
 // Stage 9's copy of the bundled Tag pack: the shipped Lua as it is in the DLL, under a test id, with a choice of round lengths,
-// the play area off, one log line for when a tag can land, and a second mode that only asks for a teleport.
+// the play area off, one log line for when a tag can land, and a second mode that only asks for a teleport. Gate TG11 runs the
+// copy and the typed lines offline, so nothing here may need the game.
 using System;
 using System.IO;
 using System.Text;
-using WobblyScript;
+using WobblyScript.Core;
 
 namespace WobblyScriptSelfTest
 {
@@ -50,10 +51,39 @@ modes.register{ id = ""move"", name = ""Move test"", on_start = function()
 end }
 ";
 
+        // ---- what "ws run ws-test-tag" is given; the logged words are what the checks look for
+
+        private static string For(uint id, string then) =>
+            "for _, p in ipairs(players.all()) do if p.id == \"" + id + "\" then " + then + " end end";
+
+        /// <summary>The host's free spots, and this player sent to the first.</summary>
+        public static string SpotsLine(uint id) => "local h, g for _, p in ipairs(players.all()) do if p.is_host then h = p elseif p.id == \"" + id
+            + "\" then g = p end end local s, why = h:free_spots(16) if not s then log.info(\"spots none \" .. tostring(why)) return end "
+            + "if not s[1] then log.info(\"spots 0\") return end "
+            + "log.info(string.format(\"spots %d %.3f %.3f %.3f\", #s, s[1].x, s[1].y, s[1].z)) "
+            + "g:teleport(s[1].x, s[1].y, s[1].z, { done = function(_, ok, why) log.info(\"moved \" .. tostring(ok) .. \" \" .. tostring(why)) end })";
+
+        /// <summary>What free_spots says about a player who just died.</summary>
+        public static string DeadLine(uint id) => For(id,
+            "local s, why = p:free_spots(4) log.info(\"dead-spots \" .. tostring(s) .. \" \" .. tostring(why) .. \" dead \" .. tostring(p.is_dead))");
+
+        /// <summary>A teleport to where the player is.</summary>
+        public static string AgainLine(uint id) => For(id,
+            "local x, y, z = p:position() local ok, why = p:teleport(x, y, z) log.info(\"again \" .. tostring(ok) .. \" \" .. tostring(why))");
+
+        /// <summary>The longest banners the rules make: a name for the pictures, the text, and a part to find it by.</summary>
+        public static readonly (string Name, string Text, string Part)[] LongBanners =
+        {
+            ("banner-long-win", "Bartholomew_2016 wins with 600! Maximiliana Rose 597, WWWWWWWWWW 594", "Bartholomew_2016 wins with 600!"),
+            ("banner-long-tie", "Tie with 600! Bartholomew_2016, Maximiliana Rose and WWWWWWWWWW", "Tie with 600! Bartholomew_2016"),
+            ("banner-long-it", "<b>Bartholomew_2016</b>, <b>Maximiliana Rose</b> and <b>WWWWWWWWWW</b> are it! 5 seconds to run", "</b> are it! 5 seconds"),
+            ("banner-long-minute", "1 minute left! Still it: Bartholomew_2016, Maximiliana Rose and WWWWWWWWWW", "Still it: Bartholomew_2016"),
+        };
+
         private static string Bundled(string path)
         {
             var name = "packs/" + TagPack + "/" + path;
-            using (var stream = typeof(WobblyScriptPlugin).Assembly.GetManifestResourceStream(name)
+            using (var stream = typeof(BundledSource).Assembly.GetManifestResourceStream(name)
                 ?? throw new FileNotFoundException("not in the DLL: " + name))
             using (var reader = new StreamReader(stream, Encoding.UTF8))
                 return reader.ReadToEnd().Replace("\r\n", "\n");

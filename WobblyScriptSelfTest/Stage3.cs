@@ -79,10 +79,20 @@ namespace WobblyScriptSelfTest
             if (tripped) yield break;
             if (Full) yield return Guard("H4b modules, commands and ws", ModulesAndCommands());
             if (tripped) yield break;
-            yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
+            if (!TagOnly) yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
             if (tripped) yield break;
             if (Tagged) yield return TagSection();
             if (tripped) yield break;
+            if (TagOnly)
+            {
+                yield return Guard("H8 leave", LeaveHosted());
+                if (tripped) yield break;
+                AllHostingsClosed(1);
+                yield return Guard("T14 offline world", OfflineAfterTag(), 400f);
+                if (tripped) yield break;
+                Finish();
+                yield break;
+            }
             yield return Guard("H6 world page", WorldPageNote("This game's packs were picked", "world-page-hosted", HostedPage));
             if (tripped) yield break;
             yield return Guard("H8 leave", LeaveHosted());
@@ -250,6 +260,8 @@ namespace WobblyScriptSelfTest
             Check("H2 the row shows the mode's name, the help line all of it", chosen != null && chosen.Value == "Round"
                 && chosen.Help == "Starts with Round (Rounds).", chosen?.Value + " / " + chosen?.Help);
             Check("H2 picking a mode ticks its pack on screen", Ticked(TestPacks.Modes));
+            var before = notedPacks.Split(',').Where(id => id != "" && id != TestPacks.Modes).Concat(new[] { TestPacks.Modes });
+            Check("H2 the modes passed on the way leave no pack ticked", Ws.Draft.Picks.Packs.SequenceEqual(before), string.Join(",", Ws.Draft.Picks.Packs));
             KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Hello)));
             KitProbe.Press(null, RowLabel(Ws.Registry.Get(TestPacks.Crash)));
             yield return Frames(3);
@@ -366,6 +378,7 @@ namespace WobblyScriptSelfTest
 
             yield return Switch("none", () => ModConsole.Execute(this, Net.LocalPlayers[0], "mode none", (t, e) => Info("console: " + t)));
             Check("H4 mode none by console ends the starting mode", Ws.Scheduler.ActiveMode == null);
+            if (TagOnly) yield break;
             yield return Wait(1f);
             yield return CycleChecks(10, i => i < 5);
         }
@@ -680,7 +693,22 @@ namespace WobblyScriptSelfTest
             yield return Until(() => OnMainMenu, 120f, o);
             Check("H9 back on the main menu", o.Ok);
             yield return Wait(3f);
-            AllHostingsClosed();
+            AllHostingsClosed(3);
+        }
+
+        private IEnumerator OfflineAfterTag()
+        {
+            var world = new Outcome();
+            yield return EnterWorld(SaveSlot.Value, world);
+            Check("T14 the offline world loads", world.Ok);
+            if (!world.Ok) yield break;
+            yield return UntintedOffline();
+            LeaveToMainMenu();
+            var o = new Outcome();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("T14 the main menu loads", o.Ok);
+            unloaded = o.Ok;
+            yield return Wait(2f);
         }
 
         private IEnumerator OfflineWorld()

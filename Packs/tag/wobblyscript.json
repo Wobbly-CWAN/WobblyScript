@@ -6,7 +6,7 @@
   "modes": [ { "id": "tag", "name": "Tag" } ],
   "settings": [
     { "id": "minutes", "name": "Round length", "type": "choice", "values": ["2", "3", "5", "10"], "labels": ["2 min", "3 min", "5 min", "10 min"], "default": "3" },
-    { "id": "area", "name": "Play area", "type": "choice", "values": ["off", "40", "80", "160"], "labels": ["Off", "Small (40 m)", "Medium (80 m)", "Large (160 m)"], "default": "80" },
+    { "id": "area", "name": "Play area", "type": "choice", "values": ["off", "40", "80", "160"], "labels": ["Off", "40 m", "80 m", "160 m"], "default": "80" },
     { "id": "gather", "name": "Gather everyone at the start", "type": "toggle", "default": true }
   ]
 }

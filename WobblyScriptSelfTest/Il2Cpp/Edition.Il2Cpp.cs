@@ -49,8 +49,8 @@ namespace WobblyScriptSelfTest
         // The socket count is Steam's.
         private static void SocketsSoFar(string at, int sockets) { }
 
-        private static void AllHostingsClosed() =>
-            Check("H9 three games, each made friends only", FriendsOnlyHost.Tripped == null && FriendsOnlyHost.Hosted >= 3 && FriendsOnlyHost.Created >= 3,
+        private static void AllHostingsClosed(int games) =>
+            Check("H9 every game hosted (" + games + ") was made friends only", FriendsOnlyHost.Tripped == null && FriendsOnlyHost.Hosted >= games && FriendsOnlyHost.Created >= games,
                 (FriendsOnlyHost.Tripped ?? "") + " hosted " + FriendsOnlyHost.Hosted + ", created " + FriendsOnlyHost.Created);
 
         private static void RestoreClosed() => FriendsOnlyHost.Restore();

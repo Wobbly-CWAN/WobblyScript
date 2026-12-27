@@ -22,12 +22,55 @@ function rules.names(list)
   return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
 end
 
--- Banners draw rich text, on one line.
+-- The game's banner has room for 4 lines and cuts off the first and last of more. NAME_ROOM is the widest name that still
+-- leaves room for " and" in bold, or for a score, on its line. Widths are the banner font's own, rounded up.
+local NAME_ROOM = 458
+local NUMBER_ROOM = 128           -- " (16)"
+local UNKNOWN = 36                -- other alphabets: the game takes them from another font
+local WIDTHS = {}
+for _, row in ipairs({
+  { 12, "',:ijl" },
+  { 15, "!.;" },
+  { 22, " \"()*I[]fst" },
+  { 25, "-/1?J\\cehkruv|" },
+  { 27, "48Ladnoxyz" },
+  { 31, "$69=AEFSTUY_bgpq" },
+  { 34, "&02357GHKPRV^`w{}" },
+  { 37, "#BCDOQXZ" },
+  { 41, "%+Nm~" },
+  { 43, "MW" },
+  { 48, "@" },
+}) do
+  for i = 1, #row[2] do WIDTHS[string.sub(row[2], i, i)] = row[1] end
+end
+
+-- At most 16 characters, and fewer when they're wide.
+local function cut(name, room)
+  for i = 1, #name do
+    room = room - (WIDTHS[string.sub(name, i, i)] or UNKNOWN)
+    if room < 0 or i > 16 then return (string.gsub(string.sub(name, 1, i - 1), "%s+$", "")) end
+  end
+  return name
+end
+
+-- Banners draw rich text.
 function rules.clean(name)
   local plain = string.gsub(name, "[<>%c]", "")
-  if not string.find(plain, "%S") then return "Player" end
-  return string.sub(plain, 1, 16)
+  plain = string.gsub(plain, "^%s+", "")
+  if plain == "" then return "Player" end
+  return cut(plain, NAME_ROOM)
 end
+
+-- "Name (2)" for the second player with one name.
+function rules.numbered(name, n)
+  if n < 2 then return name end
+  return cut(name, NAME_ROOM - NUMBER_ROOM) .. " (" .. n .. ")"
+end
+
+-- names: a list, each already bold or not.
+function rules.it_line(names) return rules.names(names) .. (#names == 1 and " is it!" or " are it!") end
+
+function rules.minute_line(names) return "1 minute left! Still it: " .. rules.names(names) end
 
 -- scores: a list of {id = number, name =, score =}. Returns a sorted copy, the best first.
 function rules.ranking(scores)
@@ -56,7 +99,7 @@ function rules.score_line(ranking)
   for _, s in ipairs(ranking) do
     if best.score - s.score <= 1 and #tied < 3 then tied[#tied + 1] = s.name end
   end
-  if #tied > 1 then return "It's a tie! " .. rules.names(tied) .. " with " .. points(best) end
+  if #tied > 1 then return "Tie with " .. points(best) .. "! " .. rules.names(tied) end
   local line = best.name .. " wins with " .. points(best) .. "!"
   if #ranking > 1 then line = line .. " " .. rows(ranking, 2, 3) end
   return line

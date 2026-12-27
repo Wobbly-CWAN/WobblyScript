@@ -21,9 +21,12 @@ namespace WobblyScriptSelfTest
         // Stage 9 is stage 8 plus Tag (Stage9.cs).
         private bool Full => stage == 8 || stage == 9;
 
-        private bool Tagged => stage == 9;
+        private bool Tagged => stage == 9 || TagOnly;
 
-        private bool Hosts => stage == 3 || Full;
+        // Stage 10: the window, one hosted game with Tag's section, and the offline look afterwards.
+        private bool TagOnly => stage == 10;
+
+        private bool Hosts => stage == 3 || Full || Tagged;
 
         private static readonly Regex Stage8Gates = new Regex("^(F|P|G|R|T)\\d|^(A1|C2[5-9]|C30|E16)$");
 

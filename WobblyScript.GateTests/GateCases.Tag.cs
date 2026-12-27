@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WobblyScript.Core;
+using WobblyScriptSelfTest;
 
 namespace WobblyScript.GateTests
 {
     // The bundled Tag pack: TG1 rules.lua, TG2 a whole round, TG3 "it" leaving, dying and being two, TG4 joining, TG5 waiting
-    // and gathering, TG6 the play area, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes.
+    // and gathering, TG6 the play area, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes,
+    // TG10 every banner fits the game's box, TG11 the self-test's copy of the pack and the lines it types.
     internal static partial class GateCases
     {
         /// <summary>The bundled Tag on a fake world. Ids from 0; player i stands at x = 10 i.</summary>
@@ -17,15 +19,18 @@ namespace WobblyScript.GateTests
             public TestHost Host => Rig.Host;
             public double Now => Host.Time;
 
-            public TagGame(int players, string minutes = "2", string area = "off", bool gather = false)
+            private readonly string id;
+
+            public TagGame(int players, string minutes = "2", string area = "off", bool gather = false, PackDir from = null)
             {
                 Host.PlayerList.Clear();
                 for (uint i = 0; i < players; i++) Add(i);
-                Host.Settings["tag/minutes"] = minutes;
-                Host.Settings["tag/area"] = area;
-                Host.Settings["tag/gather"] = gather ? "true" : "false";
+                var dir = from ?? new BundledSource().List().First(d => d.Id == "tag");
+                id = dir.Id;
+                Host.Settings[id + "/minutes"] = minutes;
+                Host.Settings[id + "/area"] = area;
+                Host.Settings[id + "/gather"] = gather ? "true" : "false";
                 Host.TeleportsNow = true;
-                var dir = new BundledSource().List().First(d => d.Id == "tag");
                 Pack = Rig.Start(dir);
                 Check.That(Pack != null, "Tag didn't start: " + Rig.Last.Reason);
                 Rig.Idle();
@@ -45,7 +50,7 @@ namespace WobblyScript.GateTests
 
             public void Start()
             {
-                Rig.S.RequestMode("tag:tag");
+                Rig.S.RequestMode(id + ":tag");
                 Run(0.2);
             }
 
@@ -98,6 +103,60 @@ namespace WobblyScript.GateTests
             }
         }
 
+        // The game's banner (Notification-Canvas): its font's advances for ' ' to '~' at 50 points, drawn at 29 in a box 354.71
+        // wide with room for 4 lines, the same at every screen shape. Bold adds 3.5 a character. The three long banners of
+        // the first in-game run come out with the game's own widths and line breaks.
+        private const float BannerWide = 354.71f, BannerScale = 29f / 50f;
+        private static readonly float[] BannerAdvance =
+        {
+            17.58f, 14.42f, 19.8f, 34.69f, 31f, 40.5f, 33.8f, 11.19f, 21.92f, 21.27f, 21.83f, 40.28f, 11.19f, 22.7f, 13.64f, 23.05f,
+            33.34f, 24.73f, 32.11f, 31.89f, 25.52f, 33.69f, 29.42f, 31.78f, 25.86f, 29.42f, 11.75f, 12.53f, 28.38f, 28.98f, 28.38f, 23.64f,
+            47.48f, 29.66f, 34.28f, 34.91f, 34.47f, 30.16f, 29.08f, 32.45f, 32.34f, 20.92f, 23.05f, 31.52f, 26.7f, 42.14f, 37.41f, 36.69f,
+            31.22f, 36.59f, 32.23f, 31f, 30.67f, 30.77f, 32.78f, 42.19f, 36.28f, 30.44f, 35.94f, 21.19f, 23.52f, 20.84f, 31.78f, 27.56f,
+            31.78f, 25.95f, 27.64f, 24.95f, 26.86f, 24.61f, 17.8f, 29.89f, 23.52f, 10.08f, 11.55f, 22.83f, 11.86f, 40.28f, 25.95f, 25.95f,
+            29.66f, 27.86f, 24.52f, 21.05f, 20.14f, 24.66f, 24.66f, 32.3f, 26.42f, 25.36f, 26.27f, 31.73f, 22.7f, 31.73f, 40.92f
+        };
+
+        private static List<string> BannerLines(string text)
+        {
+            var glyphs = new List<(char C, float Width)>();
+            bool bold = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (string.CompareOrdinal(text, i, "<b>", 0, 3) == 0) { bold = true; i += 2; continue; }
+                if (string.CompareOrdinal(text, i, "</b>", 0, 4) == 0) { bold = false; i += 3; continue; }
+                char c = text[i];
+                glyphs.Add((c, ((c >= ' ' && c <= '~' ? BannerAdvance[c - ' '] : 36f) + (bold ? 3.5f : 0f)) * BannerScale));
+            }
+            var lines = new List<string>();
+            int start = 0, space = -1;
+            float x = 0;
+            string Cut(int to) => new string(glyphs.Skip(start).Take(to - start).Select(g => g.C).ToArray());
+            for (int i = 0; i < glyphs.Count; i++)
+            {
+                if (glyphs[i].C == ' ') space = i;
+                else if (x + glyphs[i].Width > BannerWide)
+                {
+                    int end = space >= start ? space : i;
+                    lines.Add(Cut(end));
+                    start = space >= start ? space + 1 : i;
+                    i = start - 1;
+                    x = 0;
+                    space = -1;
+                    continue;
+                }
+                x += glyphs[i].Width;
+            }
+            lines.Add(Cut(glyphs.Count));
+            return lines;
+        }
+
+        private static void BannerFits(string text)
+        {
+            var lines = BannerLines(text);
+            Check.That(lines.Count <= 4, lines.Count + " lines: " + string.Join(" / ", lines));
+        }
+
         private static void Tag(List<GateCase> list)
         {
             Add(list, "TG1", () =>
@@ -128,8 +187,8 @@ namespace WobblyScript.GateTests
                         x.Score.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}")) + "}))";
                 Is(Line("score_line", ("Cy", 40.9), ("Ann", 142.2), ("Bob", 98), ("Di", 1)), "Ann wins with 142! Bob 98, Cy 40");
                 Is(Line("score_line", ("Ann", 50), ("Bob", 48.9)), "Ann wins with 50! Bob 48");
-                Is(Line("score_line", ("Ann", 49.5), ("Bob", 50)), "It's a tie! Bob and Ann with 50");
-                Is(Line("score_line", ("A", 9), ("B", 9), ("C", 9), ("D", 9)), "It's a tie! A, B and C with 9");
+                Is(Line("score_line", ("Ann", 49.5), ("Bob", 50)), "Tie with 50! Bob and Ann");
+                Is(Line("score_line", ("A", 9), ("B", 9), ("C", 9), ("D", 9)), "Tie with 9! A, B and C");
                 Is(Line("score_line", ("Ann", 3)), "Ann wins with 3!");
                 Is(Line("standings", ("Bob", 98), ("Ann", 142)), "Ann 142, Bob 98");
                 // Stage 9's copy of the pack (WobblyScriptSelfTest/TagPack.cs) hangs its log line on this one.
@@ -167,7 +226,7 @@ namespace WobblyScript.GateTests
                 // whoever is it now scores nothing from here on
                 uint free = runner;
                 g.Until(shown + 61);
-                Check.Equal(1, g.Count("1 minute left. P" + it + " is it"), "one minute: " + g.Said());
+                Check.Equal(1, g.Count("1 minute left! Still it: P" + it), "one minute: " + g.Said());
                 g.Until(shown + 112);
                 Check.Equal(1, g.Count("10 seconds!"), "ten seconds: " + g.Said());
                 g.Until(shown + 120);
@@ -785,6 +844,136 @@ namespace WobblyScript.GateTests
                 Check.That(crowd < 12000 && bus < 16000, "in a crowd " + crowd + ", all sent back " + bus);
                 g.Clean();
                 return "16 players, 10 minutes, peak " + peak + " instructions, average " + average + "; in a crowd " + crowd + ", all sent back " + bus;
+            });
+
+            Add(list, "TG10", () =>
+            {
+                const string wide = "WWWWWWWWWWWWWWWW";
+                var seen = BannerLines("Bartholomew_2016 wins with 600! Maximiliana Rose 598, " + wide + " 597");
+                Check.Equal("Bartholomew_2016 wins/with 600! Maximiliana Rose/598,/WWWWWWWWWWWWWW/WW 597", string.Join("/", seen), "as the game broke it");
+
+                var g = new TagGame(2);
+                string Lines(string names) => g.Rig.Eval(g.Pack, @"
+  local R = require('shared/rules')
+  local raw = { " + names + @" }
+  local n, bold, rows = {}, {}, {}
+  for i = 1, 3 do
+    n[i] = R.clean(raw[i])
+    local same = 1
+    for j = 1, i - 1 do if raw[j] == raw[i] then same = same + 1 end end
+    if same > 1 then n[i] = R.numbered(n[i], same + 13) end
+    bold[i] = '<b>' .. n[i] .. '</b>'
+    rows[i] = { id = i, name = n[i], score = 603 - 3 * i }
+  end
+  local tie = {}
+  for i = 1, 3 do tie[i] = { id = i, name = n[i], score = 600 } end
+  local out = { R.score_line(rows), R.score_line(tie), R.score_line({ tie[1], tie[2] }), 'Tag is over. ' .. R.standings(rows) }
+  for k = 1, 3 do
+    local some, plain = {}, {}
+    for i = 1, k do some[i], plain[i] = bold[i], n[i] end
+    out[#out + 1] = R.it_line(some) .. ' 5 seconds to run'
+    out[#out + 1] = R.minute_line(plain)
+  end
+  return table.concat(out, '\n')").String;
+                // Three names of any one character, different players and then one name three times.
+                for (int c = 33; c < 127; c++)
+                {
+                    if (c == '<' || c == '>') continue;
+                    string of = "string.rep(string.char(" + c + "), ";
+                    foreach (var names in new[] { of + "20), " + of + "20) .. ' ', " + of + "20) .. '  '", of + "20), " + of + "20), " + of + "20)" })
+                    {
+                        var texts = Lines(names).Split('\n');
+                        Check.Equal(10, texts.Length, "lines made");
+                        foreach (var text in texts) BannerFits(text);
+                    }
+                }
+                foreach (var text in Lines("'Bartholomew_2016', 'Maximiliana Rose', '" + wide + "'").Split('\n')) BannerFits(text);
+                foreach (var whole in new[] { "Bartholomew_2016", "Maximiliana Rose", "KERNEL PANIC", "xX_Shadow_Xx", "TheRealGamer_123", "Kernel Panic_1" })
+                    Says(g.Rig, g.Pack, "require('shared/rules').clean('" + whole + "')", whole);
+                Says(g.Rig, g.Pack, "require('shared/rules').clean('" + wide + "')", "WWWWWWWWWW");
+                Says(g.Rig, g.Pack, "require('shared/rules').numbered('Bartholomew_2016', 2)", "Bartholomew (2)");
+                // What the self-test sends as the longest banners is what the rules make.
+                var made = Lines("'Bartholomew_2016', 'Maximiliana Rose', '" + wide + "'").Split('\n');
+                foreach (var (_, text, _) in TestPacks.LongBanners) Check.That(made.Contains(text), "not a line of the rules: " + text);
+
+                // Whole games: every banner the mode itself says, with and without room to gather.
+                int said = 0;
+                foreach (bool room in new[] { true, false })
+                {
+                    g = new TagGame(0, gather: true);
+                    for (uint i = 0; i < 13; i++) g.Add(i, wide);
+                    if (room) for (int i = 0; i < 16; i++) g.Host.FreeSpots.Add(new Vec3 { X = 10 * i, Y = 1, Z = 5 });
+                    g.Start();
+                    g.Run(200);      // into the second round, far enough for "Tag is over" to have the scores
+                    g.Rig.S.RequestMode("none");
+                    g.Run(5);
+                    foreach (var part in new[] { "Green is it", "seconds to run", "Still it", " seconds!", "Next round in", "Tag is over. " })
+                        Check.That(g.Count(part) > 0, "never said: " + part);
+                    Check.Equal(room ? 0 : 1, g.Count("open ground"), "the warning");
+                    foreach (var text in g.Texts()) BannerFits(text);
+                    said += g.Texts().Count;
+                    g.Clean();
+                }
+                BannerFits("Tag is waiting for another player");
+                return said + " banners of whole games, and 92 characters, fit 4 lines";
+            });
+
+            Add(list, "TG11", () =>
+            {
+                var root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ws-gate-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var why = TestPacks.WriteTag(root);
+                    Check.That(why == null, why);
+                    var g = new TagGame(0, TestPacks.LongRound, gather: true, from: new FolderSource(root).List().Single());
+                    g.Add(0);
+                    g.Add(2089);
+                    for (int i = 1; i <= 16; i++) g.Host.FreeSpots.Add(new Vec3 { X = 3 * i, Y = 40.25f, Z = -86.5f });
+                    string Typed(string lua) => Ws(g.Rig, "ws run " + TestPacks.TagTest + " " + lua, actor: 0);
+                    string Line(string part) => g.Host.Logs.LastOrDefault(l => l.Contains(part)) ?? "no \"" + part + "\": " + g.Rig.LastErrors();
+
+                    Typed(TestPacks.SpotsLine(2089));
+                    Check.That(Line("spots ").EndsWith("spots 16 3.000 40.250 -86.500"), Line("spots "));
+                    Check.That(Line("moved ").EndsWith("moved true nil"), Line("moved "));
+                    Check.Equal(2089u, g.Host.Teleports.Last().Id, "who was moved");
+                    g.State(2089, PlayerState.Dead, true);
+                    Typed(TestPacks.DeadLine(2089));
+                    Check.That(Line("dead-spots ").EndsWith("dead-spots nil dead dead true"), Line("dead-spots "));
+                    g.State(2089, PlayerState.Dead, false);
+
+                    g.Start();
+                    g.Put(0, 0);
+                    g.Put(2089, 50);
+                    g.Run(20);
+                    Check.Equal(1, g.Host.LogCount("tag-ready"), "ready after the head start");
+                    uint it = g.It(), runner = g.Runner();
+                    g.Put(runner, g.X(it) + 1);
+                    g.Run(0.2);
+                    Check.Equal(runner, g.It(), "the copy tags");
+                    g.Put(runner, g.X(it) + 50);     // apart, as the self-test puts them
+                    g.Run(8);
+                    Check.Equal(2, g.Host.LogCount("tag-ready"), "ready again after the waits");
+
+                    // The move mode, switched off while its teleport is under way.
+                    g.Rig.S.RequestMode("none");
+                    g.Run(1);
+                    g.Host.TeleportsNow = false;
+                    g.Rig.S.RequestMode(TestPacks.MoveKey);
+                    g.Run(0.2);
+                    Check.That(Line("move asked ").EndsWith("move asked true nil to 48.000 40.250 -86.500"), Line("move asked "));
+                    Check.Equal(1, g.Pack.PendingMoves.Count, "under way");
+                    g.Rig.S.RequestMode("none");
+                    g.Run(0.2);
+                    Check.Equal(1, g.Pack.PendingMoves.Count, "still under way with the mode off");
+                    g.Host.Moves.Last()(null);
+                    g.Run(0.2);
+                    Check.That(g.Pack.PendingMoves.Count == 0 && !g.Host.Logged("move done ran"), "its done ran, or its slot is taken");
+                    Typed(TestPacks.AgainLine(2089));
+                    Check.That(Line("again ").EndsWith("again true nil"), Line("again "));
+                    g.Clean();
+                    return "the pack, its ready line, the move mode and the three typed lines";
+                }
+                finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
             });
         }
     }

@@ -360,6 +360,26 @@ namespace WobblyScript.GateTests
 
                 draft.SetMode("none");
                 Check.Equal("c", draft.Picks.Format(), "none leaves the ticks");
+                // Stepping through the modes on the way to another leaves nothing ticked.
+                draft.SetMode("d:one");
+                draft.SetMode("d:two");
+                draft.SetMode("e:round");
+                Check.Equal("c,e", draft.Picks.Format(), "a mode passed on the way");
+                draft.SetMode("c:mode");
+                Check.Equal("c", draft.Picks.Format(), "the player's own tick");
+                draft.SetMode("none");
+                Check.Equal("c", draft.Picks.Format(), "stays without its mode");
+                draft.SetMode("e:round");
+                draft.SetPack("e", false);
+                draft.SetPack("e", true);
+                draft.SetMode("none");
+                Check.Equal("c,e", draft.Picks.Format(), "a pack ticked by hand after its mode");
+                draft.SetMode("d:one");
+                draft.Load("d", "d:one");
+                draft.SetMode("none");
+                Check.Equal("d", draft.Picks.Format(), "loaded picks count as the player's");
+                draft.SetPack("d", false);
+                draft.SetPack("c", true);
                 // "b" isn't "bb": only the unticked pack's own mode is reset.
                 draft.SetMode("bb:round");
                 draft.SetPack("b", false);

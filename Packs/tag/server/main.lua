@@ -60,8 +60,7 @@ local function name_of(S, P)
     if other == P then break end
     if other.name == P.name and in_play(other) then before = before + 1 end
   end
-  if before == 0 then return P.name end
-  return P.name .. " (" .. (before + 1) .. ")"
+  return rules.numbered(P.name, before + 1)
 end
 
 -- Everyone's score under the name name_of gives them, in one pass: a full house would cost too much one by one.
@@ -69,7 +68,7 @@ local function scores_of(S)
   local scores, seen = {}, {}
   for _, P in ipairs(S.order) do
     local before = seen[P.name] or 0
-    local name = before == 0 and P.name or P.name .. " (" .. (before + 1) .. ")"
+    local name = rules.numbered(P.name, before + 1)
     if in_play(P) then seen[P.name] = before + 1 end
     scores[#scores + 1] = { id = P.n, name = name, score = P.score }
   end
@@ -122,13 +121,12 @@ local function it_names(S, bold)
       names[#names + 1] = name
     end
   end
-  return rules.names(names), #names
+  return names
 end
 
 local function say_it(S)
-  local names, n = it_names(S, true)
-  if n == 0 then return end
-  say(S, "it", names .. (n == 1 and " is it!" or " are it!"))
+  local names = it_names(S, true)
+  if #names > 0 then say(S, "it", rules.it_line(names)) end
 end
 
 -- ---- spots
@@ -286,8 +284,7 @@ local function start_round(S)
     first[P.id] = true
   end
   S.last_first = first
-  local names, n = it_names(S, true)
-  local shown = say(S, "it", names .. (n == 1 and " is it!" or " are it!") .. " 5 seconds to run")
+  local shown = say(S, "it", rules.it_line(it_names(S, true)) .. " 5 seconds to run")
   S.head_until = shown + HEAD_START
 end
 
@@ -466,8 +463,8 @@ local function play(S, now, dt)
   end
   if left <= 60 and not S.said_minute then
     S.said_minute = true
-    local names, n = it_names(S, false)
-    if n > 0 then say(S, "it", "1 minute left. " .. names .. (n == 1 and " is it" or " are it")) end
+    local names = it_names(S, false)
+    if #names > 0 then say(S, "it", rules.minute_line(names)) end
   end
   if left <= 10 and not S.said_ten then
     S.said_ten = true

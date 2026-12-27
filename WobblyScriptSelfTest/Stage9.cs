@@ -73,7 +73,9 @@ namespace WobblyScriptSelfTest
             if (!mesh) return Color.clear;
             var block = new MaterialPropertyBlock();
             mesh.GetPropertyBlock(block);
-            return block.GetColor(CharacterCustomize._TintID);
+            // The game puts a colour in the block with the first change; until then it's empty, and the material's own shows.
+            var painted = block.GetColor(CharacterCustomize._TintID);
+            return painted == Color.clear && mesh.sharedMaterial ? mesh.sharedMaterial.GetColor(CharacterCustomize._TintID) : painted;
         }
 
         private static bool Near(Color a, Color b) =>
@@ -142,8 +144,9 @@ namespace WobblyScriptSelfTest
             var test = Ws.Registry.Get(TestPacks.TagTest);
             Check("T1 Tag and its test copy are listed", tag != null && test != null, State(TestPacks.TagPack) + "; " + State(TestPacks.TagTest));
             if (tag == null || test == null) yield break;
-            KitProbe.Press(null, RowLabel(tag));
-            KitProbe.Press(null, RowLabel(test));
+            // A press toggles: only a row that is off gets one.
+            foreach (var info in new[] { tag, test })
+                if (!Ticked(info.Id)) KitProbe.Press(null, RowLabel(info));
             yield return Frames(3);
             Check("T1 both are ticked", Ticked(TestPacks.TagPack) && Ticked(TestPacks.TagTest), string.Join(",", Ws.Draft.Picks.Packs));
             var rows = KitProbe.Rows(null);
@@ -173,7 +176,10 @@ namespace WobblyScriptSelfTest
         {
             yield return Guard("T1 world page and settings.get", TagSettings(), 120f);
             if (!tripped) yield return Guard("T1b player 2 joins", TagSetUp(), 120f);
-            if (!tripped && P(1) != null && Look(P(0)) && Look(P(1)))
+            bool runs = Ws.Registry.Get(TestPacks.TagTest)?.State == PackState.Running;
+            // Without it each round below would only wait for its time limit.
+            Check("T1b Tag's test copy runs", runs, State(TestPacks.TagTest));
+            if (!tripped && runs && P(1) != null && Look(P(0)) && Look(P(1)))
             {
                 yield return Guard("T2 free spots", TagSpots(), 180f);
                 if (!tripped) yield return Guard("T3 reach, on foot", TagReach(), 180f);
@@ -198,7 +204,7 @@ namespace WobblyScriptSelfTest
             yield return Until(() => P(1) != null && Look(P(0)) && Look(P(1)), 30f, o);
             Check("T1b two local players with bodies", joined.Ok && o.Ok, Net.LocalPlayers.Count + " local players");
             if (!o.Ok) yield break;
-            home = Body(P(0)) - Vector3.up * bodyHeight;
+            home = far = Body(P(0)) - Vector3.up * bodyHeight;
             clothesTwo = Clothes(Look(P(1)));
             Info("T1b player 2's clothes " + clothesTwo);
         }
@@ -285,20 +291,16 @@ namespace WobblyScriptSelfTest
         {
             ModPlayer p1 = P(0), p2 = P(1);
             var height = HeightAboveGround(p1);
-            Check("T2 the body's height above the ground is between 0.3 and 2 m", height.HasValue && height > 0.3f && height < 2f,
+            // 0.332 m in the first run: the body is low, and lower still while it lies down.
+            Check("T2 the body's height above the ground is between 0.1 and 2 m", height.HasValue && height > 0.1f && height < 2f,
                 height.HasValue ? F(height.Value) + " m" : "no ground found");
             if (height.HasValue) bodyHeight = height.Value;
             home = Feet(p1);
             Num("tag_body_height_m", bodyHeight);
 
-            string lua = "local h, g for _, p in ipairs(players.all()) do if p.is_host then h = p elseif p.id == \"" + p2.NetworkId
-                + "\" then g = p end end local s, why = h:free_spots(16) if not s then log.info(\"spots none \" .. tostring(why)) return end "
-                + "if not s[1] then log.info(\"spots 0\") return end "
-                + "log.info(string.format(\"spots %d %.3f %.3f %.3f\", #s, s[1].x, s[1].y, s[1].z)) "
-                + "g:teleport(s[1].x, s[1].y, s[1].z, { done = function(_, ok, why) log.info(\"moved \" .. tostring(ok) .. \" \" .. tostring(why)) end })";
             var replies = new List<string>();
             int from = log.Count;
-            yield return Typed("ws run " + TestPacks.TagTest + " " + lua, replies);
+            yield return Typed("ws run " + TestPacks.TagTest + " " + TestPacks.SpotsLine(p2.NetworkId), replies);
             var o = new Outcome();
             yield return Until(() => LoggedSince(from, "spots "), 10f, o);
             var line = log.Since(from).LastOrDefault(l => l.Contains("spots "));
@@ -332,6 +334,9 @@ namespace WobblyScriptSelfTest
                 var last = spots.OrderByDescending(s => Flat(new Vector3(s.X, s.Y, s.Z), home)).First();
                 far = new Vector3(last.X, last.Y, last.Z);
             }
+            Info("T2 all the spots, sideways from player 1: " + string.Join(", ", spots.Select(s => F(Flat(new Vector3(s.X, s.Y, s.Z), home)))) + " m");
+            // Only the inner ring is free here: open ground farther off does for the rounds.
+            if (Flat(far, home) <= 3.5f && FarSpot(out var open, out _)) far = open;
             Check("T2 a spot more than 3.5 m from player 1 for the rounds", Flat(far, home) > 3.5f, F(Flat(far, home)) + " m");
         }
 
@@ -362,6 +367,13 @@ namespace WobblyScriptSelfTest
             if (measured.Count > 0) Num("tag_touch_m", measured.Max());
         }
 
+        // The vehicle this player sits in: while seated the game has the player follow it.
+        private static ActionEnterExitInteract SeatOf(PlayerController pc)
+        {
+            var follows = pc ? pc.GetPlayerTransform() : null;
+            return follows ? follows.GetComponentInParent<ActionEnterExitInteract>() : null;
+        }
+
         private IEnumerator TagSeatReach()
         {
             ModPlayer p1 = P(0), p2 = P(1);
@@ -377,7 +389,11 @@ namespace WobblyScriptSelfTest
                 Skip("T3b reach, passenger seat", "no empty road vehicle with two seats among " + all.Count + ": Tag's 3.0 m is unmeasured");
                 yield break;
             }
+            // The first person to get into a parked car makes the game swap it for a copy a moment later and destroy the first
+            // one 5 s after that, so the car is always the one its passenger is in.
             var act = car.Act;
+            var dynamic = act.GetComponentInParent<WorldDynamicObject>();
+            bool swaps = dynamic && dynamic.IsAllowedToBeReplaced();
             var at = car.Vehicle.transform.position;
             Info("T3b car " + car.Vehicle.name + " at " + F(at) + ", " + F(Vector3.Distance(at, home)) + " m from player 1, "
                 + act.GetSeatCount() + " seats");
@@ -386,25 +402,31 @@ namespace WobblyScriptSelfTest
             PlayerController driver = Pc(p1), passenger = Pc(p2);
             Undo("the car's seats", () =>
             {
-                if (!act || act.GetControllersInVehicleCount() == 0) return;
-                act.RequestExit(Pc(P(0)));
-                if (P(1) != null) act.RequestExit(Pc(P(1)));
+                foreach (var pc in new[] { Pc(P(0)), Pc(P(1)) })
+                {
+                    var seat = SeatOf(pc);
+                    if (seat) seat.RequestExit(pc);
+                }
             });
             var o = new Outcome();
             act.RequestEnter(driver);
-            yield return Until(() => act.GetControllersInVehicleCount() == 1, 15f, o);
-            Check("T3b player 1 gets in", o.Ok, act.GetControllersInVehicleCount() + " in the car");
+            if (swaps) yield return Until(() => SeatOf(driver) && SeatOf(driver) != act, 10f, o);
+            Info("T3b the game swaps the car: expected " + swaps + ", seen " + (swaps && o.Ok) + " after " + F(o.Seconds) + " s");
+            yield return Until(() => SeatOf(driver) && SeatOf(driver).GetControllersInVehicleCount() == 1, 15f, o);
+            Check("T3b player 1 gets in", o.Ok, "seated " + p1.IsSeated);
             if (!o.Ok) yield break;
+            act = SeatOf(driver);
             act.RequestEnter(passenger);
-            yield return Until(() => act.GetControllersInVehicleCount() == 2 && p2.IsSeated == true, 15f, o);
+            yield return Until(() => act && act.GetControllersInVehicleCount() == 2 && SeatOf(passenger) == act, 15f, o);
             Check("T3b player 2 gets in as passenger", o.Ok && act.GetDriverController() != passenger,
-                act.GetControllersInVehicleCount() + " in the car, seated " + p2.IsSeated);
+                (act ? act.GetControllersInVehicleCount() + " in the car" : "the car is gone") + ", seated " + p2.IsSeated);
+            if (!o.Ok) yield break;
             act.RequestExit(driver);
             yield return Until(() => act.GetControllersInVehicleCount() == 1 && p1.IsSeated == false, 15f, o);
             Check("T3b player 1 gets out, player 2 stays", o.Ok && p2.IsSeated == true,
                 act.GetControllersInVehicleCount() + " in the car, seated " + p2.IsSeated + ", now the driver " + (act.GetDriverController() == passenger));
             var measured = new List<float>();
-            var car3 = car.Vehicle.transform;
+            var car3 = act.transform;
             foreach (var side in new[] { car3.right, -car3.right, car3.forward, -car3.forward })
             {
                 var flatSide = new Vector3(side.x, 0f, side.z).normalized;
@@ -426,9 +448,10 @@ namespace WobblyScriptSelfTest
                 Num("tag_seat_m_max", measured.Max());
             }
             act.RequestExit(passenger);
-            yield return Until(() => act.GetControllersInVehicleCount() == 0 && p2.IsSeated == false, 15f, o);
-            Check("T3b the passenger gets out", o.Ok, act.GetControllersInVehicleCount() + " in the car");
-            Info("T3b the car moved " + F(Vector3.Distance(at, car.Vehicle.transform.position)) + " m");
+            yield return Until(() => act && act.GetControllersInVehicleCount() == 0 && p2.IsSeated == false, 15f, o);
+            Check("T3b the passenger gets out", o.Ok, (act ? act.GetControllersInVehicleCount() + " in the car" : "the car is gone")
+                + ", seated " + (p2.IsSeated?.ToString() ?? "unknown"));
+            if (act) Info("T3b the car moved " + F(Vector3.Distance(at, act.transform.position)) + " m");
             yield return Place(p1, home);
             yield return Place(p2, far);
         }
@@ -735,9 +758,7 @@ namespace WobblyScriptSelfTest
             var replies = new List<string>();
             int from = log.Count;
             body.Kill(0f);
-            KitProbe.RunLine("ws run " + TestPacks.TagTest + " for _, p in ipairs(players.all()) do if p.id == \"" + p.NetworkId
-                + "\" then local s, why = p:free_spots(4) log.info(\"dead-spots \" .. tostring(s) .. \" \" .. tostring(why) .. \" dead \" .. tostring(p.is_dead)) end end",
-                (t, e) => replies.Add(t));
+            KitProbe.RunLine("ws run " + TestPacks.TagTest + " " + TestPacks.DeadLine(p.NetworkId), (t, e) => replies.Add(t));
             float died = Time.realtimeSinceStartup;
             var o = new Outcome();
             yield return Until(() => LoggedSince(from, "dead-spots "), 10f, o);
@@ -807,8 +828,7 @@ namespace WobblyScriptSelfTest
             Check("T8 the dropped mode's done never runs", !LoggedSince(from, "move done ran"));
             var replies = new List<string>();
             from = log.Count;
-            yield return Typed("ws run " + TestPacks.TagTest + " for _, p in ipairs(players.all()) do if p.id == \"" + p2.NetworkId
-                + "\" then local x, y, z = p:position() local ok, why = p:teleport(x, y, z) log.info(\"again \" .. tostring(ok) .. \" \" .. tostring(why)) end end", replies);
+            yield return Typed("ws run " + TestPacks.TagTest + " " + TestPacks.AgainLine(p2.NetworkId), replies);
             yield return Until(() => LoggedSince(from, "again "), 10f, o);
             line = log.Since(from).LastOrDefault(l => l.Contains("again "));
             Check("T8 the next teleport isn't busy", o.Ok && line.Contains("again true"), line ?? Joined(replies));
@@ -888,7 +908,7 @@ namespace WobblyScriptSelfTest
             yield return Frames(20);
             var corners = new Vector3[4];
             text.rectTransform.GetWorldCorners(corners);
-            Check(name + ": the whole text is drawn", !text.isTextOverflowing && !text.isTextTruncated,
+            Check(name + ": the whole text is drawn", !text.isTextOverflowing && !text.isTextTruncated && text.textInfo.lineCount <= 4,
                 "'" + text.text + "', " + text.textInfo.lineCount + " line(s), needs " + F(text.preferredWidth) + " wide, has "
                 + F(text.rectTransform.rect.width) + ", corners " + F(corners[0]) + " to " + F(corners[2]) + ", screen " + Screen.width + "x" + Screen.height);
             yield return Shot(name);
@@ -903,27 +923,20 @@ namespace WobblyScriptSelfTest
             yield return Until(() => OnScreen(" seconds!"), 120f, o);
             Check("T10 the last seconds banner comes", o.Ok, F(o.Seconds) + " s");
             // The three-name score line, or a tie.
-            yield return Until(() => OnScreen(" wins with ") || OnScreen("It's a tie!"), 40f, o);
-            var part = OnScreen(" wins with ") ? " wins with " : "It's a tie!";
+            yield return Until(() => OnScreen(" wins with ") || OnScreen("Tie with "), 40f, o);
+            var part = OnScreen(" wins with ") ? " wins with " : "Tie with ";
             yield return BannerShot("score-line-real", part, 10f, o);
             yield return Until(() => Net.LocalPlayers.All(IsDefault), 10f, o);
             Check("T10 the round's end takes the green away", o.Ok, string.Join("; ", Net.LocalPlayers.Select(Colours)));
             yield return StopTag();
         }
 
-        // The longest lines the rules can make, with 16-character names; local players can't be renamed, so they are sent as
+        // The longest lines the rules can make (gate TG10 holds them to that); local players can't be renamed, so they are sent as
         // the pack's text would be.
         private IEnumerator TagBanners()
         {
-            const string a = "Bartholomew_2016", b = "Maximiliana Rose", c = "WWWWWWWWWWWWWWWW";
-            var lines = new[]
-            {
-                ("banner-long-win", a + " wins with 600! " + b + " 598, " + c + " 597", a + " wins with 600!"),
-                ("banner-long-tie", "It's a tie! " + c + ", " + a + " and " + b + " with 600", "It's a tie! " + c),
-                ("banner-long-it", "<b>" + c + "</b>, <b>" + a + "</b> and <b>" + b + "</b> are it! 5 seconds to run", "</b> and <b>" + b + "</b> are it!"),
-            };
             var o = new Outcome();
-            foreach (var (name, text, part) in lines)
+            foreach (var (name, text, part) in TestPacks.LongBanners)
             {
                 var result = ModNotify.BannerToAll(this, text);
                 Info(name + ": " + text.Length + " characters, " + result);

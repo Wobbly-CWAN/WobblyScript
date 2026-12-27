@@ -46,8 +46,8 @@ namespace WobblyScriptSelfTest
             Check(at + " " + sockets + " sockets so far (the probe's and one a game), no lobby call", SafeHost.SocketStarts == sockets && SafeHost.LobbyCalls == 0,
                 SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
 
-        private static void AllHostingsClosed() =>
-            Check("H9 four sockets (probe and three games), no lobby call", SafeHost.SocketStarts == 4 && SafeHost.LobbyCalls == 0,
+        private static void AllHostingsClosed(int games) =>
+            Check("H9 a socket for the probe and one for each game (" + games + "), no lobby call", SafeHost.SocketStarts == games + 1 && SafeHost.LobbyCalls == 0,
                 SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
 
         private static void RestoreClosed() { }

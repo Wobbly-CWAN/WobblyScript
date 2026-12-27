@@ -22,6 +22,9 @@ namespace WobblyScript.Core
             public Rgb Sent;
             /// <summary>What should show hasn't been sent yet.</summary>
             public bool Due;
+            /// <summary>Failed sends in a row, and when the last one was.</summary>
+            public int Failures;
+            public double FailedAt = double.NegativeInfinity;
         }
 
         private readonly Dictionary<uint, Body> players = new Dictionary<uint, Body>();
@@ -93,7 +96,7 @@ namespace WobblyScript.Core
                     }
                     if (b.Entries.Count > 0) Check(id, b);
                 }
-                bool gap = now - b.SentAt >= Limits.TintGapSeconds;
+                bool gap = now - Math.Max(b.SentAt, b.FailedAt) >= Limits.TintGapSeconds;
                 if (b.Due && gap) Send(id, b, now);
                 else if (!b.Due && gap && b.Entries.Count == 0) players.Remove(id);
             }
@@ -129,12 +132,16 @@ namespace WobblyScript.Core
                 var colour = undo ? body.Value.Default : b.Entries[b.Entries.Count - 1].Colour;
                 host.SetBody(id, colour, undo);
                 b.SentAt = now;
+                b.Failures = 0;
                 b.BodyId = body.Value.BodyId;
                 b.Sent = colour;
                 return true;
             }
             catch (Exception e)
             {
+                // It may have coloured the body before it failed: Tick sends again what should show, a few times.
+                b.FailedAt = now;
+                b.Due = ++b.Failures < Limits.TintTries;
                 Failed(e);
                 return false;
             }

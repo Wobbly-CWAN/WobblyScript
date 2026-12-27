@@ -48,8 +48,13 @@ namespace WobblyScript.Core
             if (!Fits(x) || !Fits(y) || !Fits(z) || yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)))
                 return No("bad position");
 
+            if (!p.Host.IsAuthority) return No("not the host");
+            if (p.Host.PlayerById(p.Id) == null) return No("player left");
+
             var pack = c.Pack;
             uint id = p.Id;
+            // The game may answer before Teleport returns, which frees the slot: the queue needs its own limit.
+            if (done != null && pack.Queue.Count >= Limits.MaxQueue) return No("busy");
             if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return No("busy");
             var scope = c.Scope;
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
@@ -96,6 +101,7 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var info = p.Host.PlayerById(p.Id);
             if (info == null) return None("player left");
+            if (p.Host.State(p.Id, PlayerState.Dead) == true) return None("dead");      // the body stays for a moment
             if (!info.Value.HasPosition) return None("no position");
             if (p.Host.State(p.Id, PlayerState.Seated) == true) return None("seated");
             if (p.Host.State(p.Id, PlayerState.InWater) == true) return None("in water");
@@ -114,14 +120,23 @@ namespace WobblyScript.Core
                     list.Append(DynValue.NewTable(t));
                 }
             }
-            catch (Exception e) { Failed(pack, c.Name, e); }
+            catch (Exception e)
+            {
+                Failed(pack, c.Name, e);
+                return None("unavailable");
+            }
             return DynValue.NewTable(list);
         }
 
         public static DynValue Tint(PlayerRef p, CallCtx c)
         {
             Rgb? colour = null;
-            if (!c.Args[0].IsNil()) colour = new Rgb(Part(c, 0), Part(c, 1), Part(c, 2));
+            if (c.Args[0].IsNil())
+            {
+                if (!c.Args[1].IsNil() || !c.Args[2].IsNil())       // a colour with a part missing, not "take it back"
+                    throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (number expected, got nil)");
+            }
+            else colour = new Rgb(Part(c, 0), Part(c, 1), Part(c, 2));
             if (!p.Host.IsAuthority) return No("not the host");
             if (c.Scope.Ended) return No("stopped");
             if (p.Host.PlayerById(p.Id) == null) return No("player left");

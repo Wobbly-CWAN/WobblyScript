@@ -115,6 +115,7 @@ namespace WobblyScript.Core
         public const int SpotsGapSeconds = 1;
         public const double TintCheckSeconds = 0.5;
         public const double TintGapSeconds = 0.25;
+        public const int TintTries = 5;
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
         public static readonly System.Version RuntimeVersion = new System.Version(0, 3, 0);

@@ -67,7 +67,7 @@ namespace WobblyScript.Core
             if (Id == null || !IdRule.IsMatch(Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
             if (Id != folder) return "id '" + Id + "' isn't the folder's name '" + folder + "'";
             Name = Str(o, "name");
-            if (Name == null || Name.Length < 1 || Name.Length > 64) return "name must be 1 to 64 characters";
+            if (!Plain(Name, 64)) return "name must be 1 to 64 characters" + NoControl;
             if (!System.Version.TryParse(Str(o, "version") ?? "", out Version)) return "version must have 2 to 4 numbers";
             if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "wobblyscript must be a version";
             if (MinRuntime > Limits.RuntimeVersion) return "needs WobblyScript " + MinRuntime + " or newer";
@@ -102,7 +102,7 @@ namespace WobblyScript.Core
                     var id = Str(mode, "id");
                     if (id == null || !IdRule.IsMatch(id)) return "modes: id must match [a-z0-9][a-z0-9_.-]{0,63}";
                     var name = Str(mode, "name");
-                    if (name == null || name.Length < 1 || name.Length > 64) return "modes: name must be 1 to 64 characters";
+                    if (!Plain(name, 64)) return "modes: name must be 1 to 64 characters" + NoControl;
                     if (Modes.Exists(m => m.Id == id)) return "modes: '" + id + "' is declared twice";
                     Modes.Add(new ModeDecl { Id = id, Name = name });
                 }
@@ -132,8 +132,7 @@ namespace WobblyScript.Core
             var s = new SettingDecl { Id = Str(o, "id"), Name = Str(o, "name") };
             if (s.Id == null || !IdRule.IsMatch(s.Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
             if (Settings.Exists(other => other.Id == s.Id)) return "'" + s.Id + "' is declared twice";
-            if (s.Name == null || s.Name.Length < 1 || s.Name.Length > Limits.MaxSettingName)
-                return s.Id + ": name must be 1 to " + Limits.MaxSettingName + " characters";
+            if (!Plain(s.Name, Limits.MaxSettingName)) return s.Id + ": name must be 1 to " + Limits.MaxSettingName + " characters" + NoControl;
             var type = Str(o, "type");
             if (type != "toggle" && type != "choice") return s.Id + ": type must be toggle or choice";
             o.TryGetValue("default", out var fallback);
@@ -152,16 +151,17 @@ namespace WobblyScript.Core
                 s.Values = new List<string>();
                 foreach (var item in v)
                 {
-                    if (!(item is string value) || value.Length < 1 || value.Length > Limits.MaxSettingValue)
-                        return s.Id + ": each value must be a string of 1 to " + Limits.MaxSettingValue + " characters";
+                    // The config file drops spaces at the ends, so such a value would be lost at the next start.
+                    if (!(item is string value) || !Plain(value, Limits.MaxSettingValue) || value.Trim() != value)
+                        return s.Id + ": each value must be a string of 1 to " + Limits.MaxSettingValue + " characters" + NoControl + " or spaces at the ends";
                     if (s.Values.Contains(value)) return s.Id + ": the value '" + value + "' is there twice";
                     s.Values.Add(value);
                 }
                 s.Labels = s.Values;
                 if (o.TryGetValue("labels", out var labels))
                 {
-                    if (!(labels is List<object> l) || l.Count != s.Values.Count || !l.TrueForAll(item => item is string))
-                        return s.Id + ": labels must be a list of strings, one for each value";
+                    if (!(labels is List<object> l) || l.Count != s.Values.Count || !l.TrueForAll(item => Plain(item as string, Limits.MaxSettingValue)))
+                        return s.Id + ": labels must be a list of strings of 1 to " + Limits.MaxSettingValue + " characters" + NoControl + ", one for each value";
                     s.Labels = l.ConvertAll(item => (string)item);
                 }
                 s.Default = fallback as string;
@@ -169,6 +169,20 @@ namespace WobblyScript.Core
             }
             Settings.Add(s);
             return null;
+        }
+
+        private const string NoControl = ", without line breaks or other control characters";
+
+        /// <summary>
+        /// Text a player sees. No control characters: a setting's name goes into a comment in the config file, where a
+        /// carriage return would start a new line, and with it the pack could approve its own permissions.
+        /// </summary>
+        private static bool Plain(string s, int max)
+        {
+            if (s == null || s.Length < 1 || s.Length > max) return false;
+            foreach (char c in s)
+                if (char.IsControl(c)) return false;
+            return true;
         }
 
         private static string Str(Dictionary<string, object> o, string key) => o.TryGetValue(key, out var v) ? v as string : null;

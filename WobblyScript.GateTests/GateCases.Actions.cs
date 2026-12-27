@@ -177,16 +177,42 @@ namespace WobblyScript.GateTests
                 Check.That(!rig.Host.Logged("mode done"), "called after its scope ended");
                 Says(rig, pack, "z:teleport(1, 2, 3)", "true");
 
-                // a player who left answers at once; a game call that throws
-                In(rig, pack, scope, "gone = players.find('17')");
+                // what is known at once is the answer, and done isn't called; a player who leaves on the way
+                In(rig, pack, scope, "gone = players.find('17') away = players.find('16')");
                 rig.Host.RemovePlayer(17);
-                In(rig, pack, scope, "log.info('left', gone:teleport(1, 2, 3, { done = told }))");
-                Logged(rig, "left true");
-                Logged(rig, "done P17 false false player left");
+                int before = rig.Host.Teleports.Count, told = rig.Host.LogCount("] done ");
+                Says(rig, pack, "gone:teleport(1, 2, 3, { done = told })", "false player left");
+                rig.Host.IsAuthority = false;
+                Says(rig, pack, "all[4]:teleport(1, 2, 3, { done = told })", "false not the host");
+                rig.Host.IsAuthority = true;
+                Check.Equal(before + " " + told, rig.Host.Teleports.Count + " " + rig.Host.LogCount("] done "), "asked, or told twice");
+                In(rig, pack, scope, "log.info('leaving', away:teleport(1, 2, 3, { done = told }))");
+                Logged(rig, "leaving true");
+                rig.Host.RemovePlayer(16);
+                rig.Host.Moves.Last()("TargetLeft");
+                rig.Idle();
+                Logged(rig, "done P16 false false player left");
                 rig.Host.TeleportThrows = true;
                 Says(rig, pack, "all[3]:teleport(1, 2, 3)", "false unavailable");
                 rig.Host.TeleportThrows = false;
                 Says(rig, pack, "all[3]:teleport(1, 2, 3)", "true");
+
+                // refused at once over and over: the queue has a limit, whatever done asks for
+                foreach (var m in rig.Host.Moves.ToList()) m(null);
+                rig.Host.Moves.Clear();
+                rig.Idle();
+                rig.Host.TeleportsNow = true;
+                rig.Host.TeleportStatus = "Dead";
+                rig.S.Enqueue(new WorkItem { Pack = pack, Scope = scope, What = "eval", Fn = pack.Script.LoadString("local n, no = 0 " +
+                    "for i = 1, 1000 do local ok, why = z:teleport(1, 2, 3, { done = function() end }) if ok then n = n + 1 else no = why end end " +
+                    "log.info('flood', n < 300, no, z:teleport(1, 2, 3))", null, "eval") });
+                int most = 0;
+                for (int i = 0; i < 200 && !rig.Host.Logged("] flood "); i++) { rig.Frame(); most = Math.Max(most, pack.Queue.Count); }
+                Logged(rig, "flood true busy true");
+                Check.That(most <= Limits.MaxQueue, "queued: " + most);
+                rig.Idle();
+                rig.Host.TeleportStatus = null;
+                rig.Host.TeleportsNow = false;
 
                 // done keeps who it acts for, and a joined player's command: its errors don't count against the pack
                 foreach (var m in rig.Host.Moves.ToList()) m(null);
@@ -256,6 +282,8 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "z:tint(0/0, 0, 0)", "not a number");
                 Errors(rig, pack, "z:tint(1, 0, 0/0)", "not a number");
                 Errors(rig, pack, "z:tint(1, 0)", "number expected");
+                Errors(rig, pack, "z:tint(nil, 1, 0)", "number expected");
+                Errors(rig, pack, "z:tint(nil, nil, 0)", "number expected");
 
                 // a new body and the game's own colour are painted over
                 rig.Run(20);
@@ -329,6 +357,42 @@ namespace WobblyScript.GateTests
                 a = Open(pack, "a");
                 In(rig, pack, a, "for i = 1, 1000 do z:tint(1, 0, 0) q:tint(0, 0, 1) end");
                 Check.Equal(1, a.Ends.Count, "undo actions");
+                rig.Run(20);
+
+                // a send that failed half-way is set right, for colours and for the default, but not tried for ever
+                var h = Open(pack, "half");
+                Rgb Now(uint id) => rig.Host.Bodies[id].Now;
+                rig.Run(20);
+                rig.Host.SetBodyFails = 1;
+                In(rig, pack, h, "log.info('half', q:tint(1, 1, 0))");
+                Logged(rig, "half false unavailable");
+                Check.Equal("1,1,0", Colour(Now(1)), "the fake's half paint");
+                rig.Run(20);
+                Check.Equal("0,0,1", Colour(Now(1)), "the older colour after a failed one");
+                pack.EndScope(a, "test", false);
+                rig.Run(20);
+                In(rig, pack, h, "z:tint(1, 0, 0) q:tint(1, 0, 0)");
+                rig.Run(20);
+                rig.Host.SetBodyFails = 4;
+                rig.Host.Bodies[1] = new BodyColour { BodyId = 900, Now = Now(1), Default = new Rgb(1, 1, 1) };
+                pack.EndScope(h, "test", false);
+                rig.Run(80);
+                Check.Equal("1,1,1 1,1,1", Colour(Now(0)) + " " + Colour(Now(1)), "left coloured after a failed undo");
+                h = Open(pack, "half2");
+                In(rig, pack, h, "q:tint(1, 0, 0)");
+                rig.Run(20);
+                rig.Host.NewBody(1);
+                rig.Host.SetBodyFails = Limits.TintTries - 1;       // a success in between starts the count again
+                rig.Run(120);
+                Check.Equal("0 1,0,0", rig.Host.SetBodyFails + " " + Colour(Now(1)), "a repaint after failures");
+                rig.Host.SetBodyFails = 1000;
+                pack.EndScope(h, "test", false);
+                rig.Run(400);
+                Check.Equal(1000 - Limits.TintTries, rig.Host.SetBodyFails, "tries");
+                rig.Host.SetBodyFails = 0;
+                rig.Host.NewBody(1);
+                a = Open(pack, "a");
+                In(rig, pack, a, "z:tint(1, 0, 0) q:tint(0, 0, 1)");
                 rig.Run(20);
 
                 // a mode switch
@@ -484,16 +548,24 @@ namespace WobblyScript.GateTests
                 rig.Host.States[(0, PlayerState.InWater)] = true;
                 Says(rig, pack, "spots(z, 1)", "nil in water");
                 rig.Host.States.Clear();
+                rig.Host.States[(0, PlayerState.Dead)] = true;
+                Says(rig, pack, "spots(z, 1)", "nil dead");
                 var zed = rig.Host.PlayerList[0];
                 var lost = zed;
                 lost.HasPosition = false;
                 rig.Host.PlayerList[0] = lost;
+                Says(rig, pack, "spots(z, 1)", "nil dead");
+                rig.Host.States.Clear();
                 Says(rig, pack, "spots(z, 1)", "nil no position");
                 rig.Host.PlayerList[0] = zed;
                 rig.Host.RemovePlayer(1);
                 Says(rig, pack, "spots(q, 1)", "nil player left");
                 rig.Host.FreeSpots.Clear();
                 Says(rig, pack, "spots(z, 1)", "0 ");
+                rig.Run(70);
+                rig.Host.SpotsThrow = true;
+                Says(rig, pack, "spots(z, 1)", "nil unavailable");
+                Says(rig, pack, "spots(z, 1)", "nil too soon");
                 return "";
             });
 
@@ -521,6 +593,10 @@ namespace WobblyScript.GateTests
                 rig.Idle();
                 Check.Equal(5, rig.Host.LogCount("worked"), "ran");
                 Check.Equal("sent to case", Ask(1, "case:work", true), "after it ended");
+                rig.Idle();
+                // only a command counts, not what an earlier one left behind
+                rig.S.Enqueue(new WorkItem { Pack = pack, Scope = pack.CommandScope, What = "eval", RemoteFrom = 1, Fn = pack.Script.LoadString("", null, "eval") });
+                Check.Equal("sent to case", Ask(1, "case:work", true), "with a timer of theirs waiting");
                 return "";
             });
 
@@ -550,11 +626,12 @@ namespace WobblyScript.GateTests
                 string Choice(string rest) => "[{ \"id\": \"c\", \"name\": \"C\", \"type\": \"choice\", " + rest + " }]";
                 string Values(int n) => Many(n, i => "\"v" + i + "\"");
                 const string idRule = "settings: id must match [a-z0-9][a-z0-9_.-]{0,63}";
-                const string name = "settings: a: name must be 1 to 40 characters";
+                const string control = ", without line breaks or other control characters";
+                const string name = "settings: a: name must be 1 to 40 characters" + control;
                 const string onOff = "settings: a: default must be true or false";
                 const string count = "settings: c: values must be a list of 2 to 12";
-                const string value = "settings: c: each value must be a string of 1 to 32 characters";
-                const string labels = "settings: c: labels must be a list of strings, one for each value";
+                const string value = "settings: c: each value must be a string of 1 to 32 characters" + control + " or spaces at the ends";
+                const string labels = "settings: c: labels must be a list of strings of 1 to 32 characters" + control + ", one for each value";
                 const string oneOf = "settings: c: default must be one of the values";
                 var cases = new (string Settings, string Error)[]
                 {
@@ -570,6 +647,10 @@ namespace WobblyScript.GateTests
                     ("[" + Toggle("a", "") + "]", name),
                     ("[" + Toggle("a", new string('n', 41)) + "]", name),
                     ("[" + Toggle("a", new string('n', 40)) + "]", null),
+                    // a carriage return would write lines of its own into the config file: [Approved], <pack>/<grant> = true
+                    ("[" + Toggle("a", "x\\r[Approved]\\rcase/x.y = true") + "]", name),
+                    ("[" + Toggle("a", "x\\ny") + "]", name),
+                    ("[" + Toggle("a", "x\\u0085y") + "]", name),
                     ("[{ \"id\": \"a\", \"name\": \"N\", \"default\": true }]", "settings: a: type must be toggle or choice"),
                     ("[{ \"id\": \"a\", \"name\": \"N\", \"type\": \"slider\", \"default\": true }]", "settings: a: type must be toggle or choice"),
                     ("[" + Toggle("a", rest: "\"default\": \"true\"") + "]", onOff),
@@ -584,16 +665,32 @@ namespace WobblyScript.GateTests
                     (Choice("\"values\": [\"v0\", \"\"], \"default\": \"v0\""), value),
                     (Choice("\"values\": [\"v0\", \"" + new string('v', 33) + "\"], \"default\": \"v0\""), value),
                     (Choice("\"values\": [\"v0\", \"" + new string('v', 32) + "\"], \"default\": \"v0\""), null),
+                    (Choice("\"values\": [\"v0\", \"v1 \"], \"default\": \"v0\""), value),
+                    (Choice("\"values\": [\"v0\", \" v1\"], \"default\": \"v0\""), value),
+                    (Choice("\"values\": [\"v0\", \"v\\r1\"], \"default\": \"v0\""), value),
+                    (Choice("\"values\": [\"v 0\", \"v1\"], \"default\": \"v 0\""), null),
                     (Choice("\"values\": [\"v0\", \"v0\"], \"default\": \"v0\""), "settings: c: the value 'v0' is there twice"),
                     (Choice("\"values\": [\"a\", \"b\"], \"labels\": \"ab\", \"default\": \"a\""), labels),
                     (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\"], \"default\": \"a\""), labels),
                     (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", \"B\", \"C\"], \"default\": \"a\""), labels),
                     (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", 2], \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", \"\"], \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", \"" + new string('l', 33) + "\"], \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", \"" + new string('l', 32) + "\"], \"default\": \"a\""), null),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", \"B\\n\"], \"default\": \"a\""), labels),
                     (Choice("\"values\": [\"a\", \"b\"]"), oneOf),
                     (Choice("\"values\": [\"a\", \"b\"], \"default\": \"c\""), oneOf),
                     (Choice("\"values\": [\"2\", \"3\"], \"default\": 3"), oneOf),
                 };
                 foreach (var c in cases) Check.Equal(c.Error, Refusal(c.Settings), c.Settings);
+
+                foreach (var (text, error) in new[] {
+                    ("\"name\": \"a\\rb\"", "name must be 1 to 64 characters" + control),
+                    ("\"name\": \"a\", \"modes\": [{ \"id\": \"m\", \"name\": \"a\\nb\" }]", "modes: name must be 1 to 64 characters" + control) })
+                {
+                    PackManifest.Parse("{ \"id\": \"case\", \"version\": \"1.0\", \"wobblyscript\": \"0.1\", " + text + " }", "case", out var refused);
+                    Check.Equal(error, refused, text);
+                }
 
                 var rig = new Rig();
                 Check.That(rig.Start(Rig.Dir("bad", "", ", \"settings\": {}")) == null && rig.Last.Reason == "settings must be a list",

@@ -81,8 +81,10 @@ namespace WobblyScript.GateTests
 
         public readonly List<Vec3> FreeSpots = new List<Vec3>();
         public int SpotCalls, SpotsAsked;
+        public bool SpotsThrow;
         public List<Vec3> Spots(uint id, int count)
         {
+            if (SpotsThrow) throw new InvalidOperationException("no physics here");
             SpotCalls++;
             SpotsAsked = count;
             return FreeSpots.Take(count).ToList();
@@ -92,6 +94,8 @@ namespace WobblyScript.GateTests
         public readonly Dictionary<uint, BodyColour> Bodies = new Dictionary<uint, BodyColour>();
         public readonly List<(double At, uint Id, Rgb Colour, bool Smooth)> Paints = new List<(double, uint, Rgb, bool)>();
         public bool BodyThrows;
+        /// <summary>How many more SetBody calls throw.</summary>
+        public int SetBodyFails;
         private int bodies;
 
         public void NewBody(uint id) =>
@@ -109,6 +113,12 @@ namespace WobblyScript.GateTests
 
         public void SetBody(uint id, Rgb colour, bool smooth)
         {
+            if (SetBodyFails > 0)       // after the host's own body changed, as when a listener of the game's throws
+            {
+                SetBodyFails--;
+                if (Bodies.TryGetValue(id, out var half)) { half.Now = colour; Bodies[id] = half; }
+                throw new InvalidOperationException("half painted");
+            }
             Paints.Add((Time, id, colour, smooth));
             if (!Bodies.TryGetValue(id, out var b)) return;
             b.Now = colour;

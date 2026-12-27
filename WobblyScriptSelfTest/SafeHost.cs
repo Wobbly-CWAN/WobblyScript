@@ -1,5 +1,5 @@
 // Stage 3 hosts for real, but nobody else can join: direct IP (no lobby is made), its socket bound to this PC only, and the
-// Steam lobby call blocked for the whole run. Desktop, Steam exe only.
+// Steam lobby call blocked for the whole run. Desktop, Steam exe only; Game Pass: Il2Cpp/FriendsOnlyHost.cs.
 using System;
 using System.Collections;
 using System.Linq;

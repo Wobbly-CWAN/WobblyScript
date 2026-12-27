@@ -51,10 +51,8 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window over direct IP on this PC (desktop, Steam exe); 8: that and dev mode, commands and modules; 0: the offline run.").Value;
-#if !NET6_0_OR_GREATER
-            if ((stage == 3 || stage == 8) && GameInfo.Flavour == BuildFlavour.Steam) InstallSafeHost();
-#endif
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 0: the offline run.").Value;
+            if ((stage == 3 || stage == 8) && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
             RegisterGrantModule();
             if (Full) RegisterAdminModules();
@@ -587,9 +585,8 @@ namespace WobblyScriptSelfTest
 
         protected override void Restore()
         {
-#if !NET6_0_OR_GREATER
+            RestoreClosed();
             RestoreHostConfig();
-#endif
             RestoreDev();
             if (grantNoted) Approved().Value = notedGrant;
             log?.Dispose();

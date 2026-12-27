@@ -64,7 +64,6 @@ namespace WobblyScriptSelfTest
             if (createdDevRoot && !Directory.EnumerateFileSystemEntries(DevRoot).Any()) Directory.Delete(DevRoot);
         }
 
-#if !NET6_0_OR_GREATER
         // ---------------------------------------------------------------- the console, as typed
 
         // cmd has a 0.5 s cooldown per player, and what a command queued has run by then.
@@ -254,6 +253,5 @@ namespace WobblyScriptSelfTest
             yield return Typed("ws reload", replies);
             Check("H10 ws reload needs dev mode", replies.Any(r => r.StartsWith("ws reload needs dev mode")), Joined(replies));
         }
-#endif
     }
 }

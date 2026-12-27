@@ -22,16 +22,10 @@ namespace WobblyScriptSelfTest
         protected override IEnumerator Run()
         {
             if (stage != 3 && stage != 8) { yield return base.Run(); yield break; }
-#if NET6_0_OR_GREATER
-            Skip("stage 3", "Steam only");
-            Finish();
-#else
             yield return HostedRun();
-#endif
         }
     }
 
-#if !NET6_0_OR_GREATER
     public partial class SelfTest
     {
         private bool tripped;
@@ -50,7 +44,7 @@ namespace WobblyScriptSelfTest
             catch (Exception e)
             {
                 installError = e.GetType().Name + ": " + e.Message;
-                Check("SAFE the lobby and socket patches install", false, installError);
+                Check(Edition.InstallCheck, false, installError);
             }
         }
 
@@ -106,14 +100,7 @@ namespace WobblyScriptSelfTest
             ready.Ok = false;
             CheckRegistered("H0");
             var why = installError ?? SafeHost.Prepare();
-            Check("H0 hosting is closed to others: direct IP, the probe socket on this PC only, no lobby call", why == null, why ?? "");
-            if (why != null) yield break;
-            var lobby = AccessTools.DeclaredMethod(typeof(SteamP2PNetworkManager), "HostServer", new[] { typeof(int) });
-            var patches = Harmony.GetPatchInfo(lobby);
-            bool blocked = patches != null && patches.Prefixes.Any(p => p.owner == "cwan.wobblyscript.selftest.safehost");
-            Check("H0 the Steam lobby call carries the blocking prefix", blocked);
-            Check("H0 the probe went through the socket patch", SafeHost.SocketStarts == 1, SafeHost.SocketStarts.ToString());
-            ready.Ok = blocked && SafeHost.SocketStarts == 1;
+            ready.Ok = PrepareChecks(why);
         }
 
         /// <summary>From Prepare to the end of the run: the first problem leaves the game and ends the run.</summary>
@@ -158,6 +145,7 @@ namespace WobblyScriptSelfTest
         {
             hosted.Ok = false;
             var o = new Outcome();
+            if (!CloseBeforeHosting()) yield break;
             var why = SafeHost.Problem();
             Check("SAFE still closed to others before Start", why == null, why ?? "");
             if (why != null || tripped) yield break;
@@ -168,7 +156,7 @@ namespace WobblyScriptSelfTest
             yield return Until(() => load && load.IsShowing() && load.buttons.Count > 0 && load.loadingCount <= 0, 20f, o);
             Check(at + " Start opens the save slot picker", o.Ok);
             if (!o.Ok) yield break;
-            var button = load.buttons.FirstOrDefault(b => b && b.saveSlot == slot && b.slotInfo != null);
+            var button = Edition.Seq(load.buttons).FirstOrDefault(b => b && b.saveSlot == slot && b.slotInfo != null);
             Check(at + " the picker lists slot " + slot, button != null);
             if (button == null) yield break;
             int character = Math.Max(0, button.slotInfo.lastSelectedPlayerSlot);
@@ -182,9 +170,8 @@ namespace WobblyScriptSelfTest
             yield return UntilInWorld(240f, o);
             var m = HawkNetworkManager.DefaultInstance;
             hosted.Ok = o.Ok && !tripped && m.IsServer() && !m.IsOffline();
-            Check(at + " the game is hosted and the world is in", hosted.Ok, KitProbe.NetProxy("state"));
-            Check(at + " " + sockets + " sockets so far (the probe's and one a game), no lobby call", SafeHost.SocketStarts == sockets && SafeHost.LobbyCalls == 0,
-                SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
+            Check(at + " the game is hosted and the world is in", hosted.Ok, Edition.HostState());
+            SocketsSoFar(at, sockets);
             Check(at + " it is a custom session on the picked slot", ModHostSetup.IsCustomSession && ModHostSetup.Current?.Slot == slot);
         }
 
@@ -426,7 +413,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator WorldPageNote(string note, string shot, Action<UICanvas, List<string>> look = null, Action<UICanvas> change = null)
         {
             var player = Net.LocalPlayers.FirstOrDefault();
-            var pc = player == null ? null : player.GameController as PlayerController;
+            var pc = player == null ? null : ModInterop.As<PlayerController>(player.GameController);
             var pause = UnitySingleton<UIPauseMenuCanvas>.Instance;
             var window = UnityEngine.Object.FindObjectsOfType<UICanvas>(true).FirstOrDefault(c => c && c.name == "Mods window (ModdingToolkit)");
             Check(shot + ": the pause menu and the Mods window exist", pc && pause && window);
@@ -469,7 +456,7 @@ namespace WobblyScriptSelfTest
             var scroll = row.GetComponentInParent<ScrollRect>();
             if (!scroll) return;
             Canvas.ForceUpdateCanvases();
-            var view = scroll.viewport ? scroll.viewport : (RectTransform)scroll.transform;
+            var view = scroll.viewport ? scroll.viewport : ModInterop.As<RectTransform>(scroll.transform);
             float hidden = scroll.content.rect.height - view.rect.height;
             if (hidden <= 0) return;
             var at = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.content, row.transform);
@@ -658,15 +645,16 @@ namespace WobblyScriptSelfTest
 
         private IEnumerator VanillaHost()
         {
+            if (!CloseBeforeHosting()) yield break;
             var why = SafeHost.Problem();
             Check("SAFE still closed to others before the plain Host", why == null, why ?? "");
             if (why != null || tripped) yield break;
             reloadedAt = log.Count;
-            SaveGameManager.Instance.SetActiveSlot(s => UnitySingleton<GameInstance>.Instance.Play(true, LoadScene.WobblyIsland, WobblyNetworkFilter.Game), SaveSlot.Value);
+            Edition.SetActiveSlot(() => UnitySingleton<GameInstance>.Instance.Play(true, LoadScene.WobblyIsland, WobblyNetworkFilter.Game), SaveSlot.Value);
             var o = new Outcome();
             yield return UntilInWorld(240f, o);
             var m = HawkNetworkManager.DefaultInstance;
-            Check("H9 a vanilla game is hosted", o.Ok && m.IsServer() && !m.IsOffline(), KitProbe.NetProxy("state"));
+            Check("H9 a vanilla game is hosted", o.Ok && m.IsServer() && !m.IsOffline(), Edition.HostState());
             if (!o.Ok) yield break;
             yield return Until(() => DocksLoaded, 30f);
             yield return Wait(SettleSeconds);
@@ -686,8 +674,7 @@ namespace WobblyScriptSelfTest
             yield return Until(() => OnMainMenu, 120f, o);
             Check("H9 back on the main menu", o.Ok);
             yield return Wait(3f);
-            Check("H9 four sockets (probe and three games), no lobby call", SafeHost.SocketStarts == 4 && SafeHost.LobbyCalls == 0,
-                SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
+            AllHostingsClosed();
         }
 
         private IEnumerator OfflineWorld()
@@ -737,5 +724,4 @@ namespace WobblyScriptSelfTest
             Check("H10 no pack is left", Ws.Scheduler.Packs.Count == 0 && Ws.Scheduler.ActiveMode == null, Ws.Scheduler.Packs.Count.ToString());
         }
     }
-#endif
 }

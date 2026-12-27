@@ -36,5 +36,6 @@
     <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="false" />
     <GameReference Include="Game;Utils;HawkNetworking;UnityEngine.UI;Unity.TextMeshPro" />
     <GameReference Include="HawkNetworkingPlugins" Condition="'$(TargetFramework)' == 'net472'" />
+    <GameReference Include="EOS" Condition="'$(TargetFramework)' == 'net6.0'" />
   </ItemGroup>
 </Project>

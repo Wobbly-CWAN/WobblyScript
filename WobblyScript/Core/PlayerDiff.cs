@@ -14,7 +14,7 @@ namespace WobblyScript.Core
         {
             var now = new Dictionary<uint, PlayerInfo>();
             foreach (var p in host.Players())
-                if (p.Id != 0) now[p.Id] = p;
+                now[p.Id] = p;
             var before = known;
             known = now;
             if (before == null) return;

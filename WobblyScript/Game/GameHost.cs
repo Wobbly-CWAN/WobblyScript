@@ -31,7 +31,7 @@ namespace WobblyScript
         {
             var list = new List<PlayerInfo>();
             foreach (var p in Net.Players)
-                if (p.NetworkId != 0 && p.IsValid) list.Add(Info(p));
+                if (p.IsValid) list.Add(Info(p));
             return list;
         }
 

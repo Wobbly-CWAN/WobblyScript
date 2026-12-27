@@ -21,7 +21,7 @@ namespace WobblyScript
         private static void Cmd(WobblyScriptPlugin plugin, ConsoleCall call)
         {
             bool remote = call.From != null;
-            uint player = call.Player == null ? 0 : call.Player.NetworkId;
+            uint? player = call.Player?.NetworkId;
             bool isHost = !remote && call.Player != null && call.Player.CanChangeHostRules;
             var answer = plugin.Scheduler.Commands.Run(call.Words, player, remote, isHost, out bool error);
             foreach (var line in answer.Split('\n'))
@@ -33,7 +33,7 @@ namespace WobblyScript
         {
             if (call.Words.Count != 1 || call.Words[0] != "list")
             {
-                uint actor = call.Player == null ? 0 : call.Player.NetworkId;
+                uint? actor = call.Player?.NetworkId;
                 WsCommands.Run(plugin.Scheduler, call.Words, call.Line, actor, plugin.DevMode, plugin.RequestReload, call.Reply, call.Error);
                 return;
             }

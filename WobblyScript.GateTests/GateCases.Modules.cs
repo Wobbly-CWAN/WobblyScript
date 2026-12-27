@@ -116,7 +116,7 @@ namespace WobblyScript.GateTests
                 m.Function("many", c =>
                 {
                     var t = new ScriptTable();
-                    t["who"] = ScriptValue.PlayerWithId(c.Args.PlayerId(0));
+                    t["who"] = ScriptValue.PlayerWithId(c.Args.PlayerId(0).Value);
                     t[1] = ScriptValue.Of("one");
                     c.Return(ScriptValue.Of(t), ScriptValue.Nil, ScriptValue.Of(c.Script.PackId + " " + c.Args.Count), ScriptValue.Of(c.Args.OptBool(1, true)));
                 });

@@ -20,7 +20,7 @@ namespace WobblyScript.GateTests
         private sealed class Box { public int N; }
 
         /// <summary>Runs a global function of the pack as a work item that acts for the player.</summary>
-        private static void Act(Rig rig, PackRuntime pack, string global, uint actor)
+        private static void Act(Rig rig, PackRuntime pack, string global, uint? actor)
         {
             rig.S.Enqueue(new WorkItem
             {
@@ -223,6 +223,75 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            // The game counts network ids from 0, and the host's player 1 has 0 in the first world after the game starts: 0 is a player.
+            Add(list, "P18", () =>
+            {
+                var rig = new Rig();
+                rig.Host.RemovePlayer(1);
+                rig.Diff.Poll(rig.S, rig.Host);
+                var m = rig.Module("t.act");
+                var seen = new List<string>();
+                ScriptFunction stored = null;
+                m.Function("who", c =>
+                {
+                    seen.Add(c.Args.Text(0) + " " + (c.ActorId?.ToString() ?? "none") + " " + c.ForPlayer + " " + c.Require("kick"));
+                });
+                m.Function("same", c => c.Return(ScriptValue.PlayerWithId(c.Args.PlayerId(0).Value)));
+                m.Function("opt", c => c.Return(ScriptValue.Of(c.Args.OptPlayerId(0, out var id) ? "id " + id : "none")));
+                m.Function("later", c => stored = c.Args.Function(0));
+                var pack = rig.Load("case", "local m = use('t.act', 1) local function who(x) pcall(m.who, x) end " +
+                    "addons.register{ id='a', start=function() " +
+                    "events.on('player_joined', function(p) log.info('joined', p.id, p.name, p.is_host) end) " +
+                    "events.on('player_left', function(p) log.info('left', p.id, p.name) end) end } " +
+                    "commands.register{ name='act', run=function(p) who('command') " +
+                    "timer.after(0, function() who('timer') end) task.spawn(function() who('task') end) " +
+                    "m.later(function() who('function') end) " +
+                    "log.info('caller', p.id, p == players.all()[1], p == players.find('0'), m.same(p) == p, m.opt(p), m.opt(nil)) " +
+                    "log.info('banner', notify.banner(p, 'hi')) end }", Uses(("t.act", 1)));
+                rig.Host.AddPlayer(0, "Alice", true, primary: true);
+                rig.Diff.Poll(rig.S, rig.Host);
+                rig.Idle();
+                Logged(rig, "joined 0 Alice true");
+                Check.Equal("act", Cmd(rig, 0, "", isHost: true), "the list");
+                Check.Equal("sent to case", Cmd(rig, 0, "act", isHost: true), "the command");
+                Logged(rig, "caller 0 true true true id 0 none");
+                Logged(rig, "banner true");
+                Check.That(rig.Host.Banners.Count == 1 && rig.Host.Banners[0].Target == 0u, "the banner's target");
+                stored.Call();
+                rig.Run(3);
+                Check.Equal("running in case", Ws(rig, "ws run case pcall(use('t.act', 1).who, 'ws')", actor: 0), "ws run");
+                // It acts for a player who may not, never for the pack itself; with the permission it may.
+                Check.Equal("command 0 True False, function 0 True False, task 0 True False, timer 0 True False, ws 0 True False",
+                    string.Join(", ", seen.OrderBy(x => x)), "who it acts for");
+                seen.Clear();
+                rig.Host.Permissions.Add("0 kick");
+                Ws(rig, "ws run case pcall(use('t.act', 1).who, 'ws')", actor: 0);
+                Ws(rig, "ws run case pcall(use('t.act', 1).who, 'nobody')", actor: null);
+                Check.Equal("ws 0 True True, nobody none False True", string.Join(", ", seen), "with the permission, and for nobody");
+                // A joined player's errors don't count against the pack, whatever the id.
+                var own = rig.Load("own", "commands.register{ name='boom', who='everyone', run=function() " +
+                    "for i = 1, 6 do task.spawn(function() error('boom') end) end end }");
+                Cmd(rig, 0, "boom", remote: true);
+                rig.Run(3);
+                Check.Equal(PackState.Running, own.Info.State, "a joined player's errors");
+                Check.That(Cmd(rig, 0, "boom", remote: true).Contains("refuses your commands"), "shut out");
+                rig.Host.RemovePlayer(0);
+                rig.Diff.Poll(rig.S, rig.Host);
+                rig.Idle();
+                Logged(rig, "left 0 Alice");
+                // What nobody typed is no joined player's: errors in on_stop count.
+                var stops = rig.Load("stops", "modes.register{ id='m', on_start=function() end, on_stop=function() error('stop') end }");
+                for (int i = 0; i < 5; i++)
+                {
+                    rig.S.RequestMode("stops:m");
+                    rig.Run(3);
+                    rig.S.RequestMode("none");
+                    rig.Run(3);
+                }
+                Check.Equal(PackState.Faulted, stops.Info.State, "5 errors in on_stop");
+                return "";
+            });
+
             // The player a script acts for stays on whatever it creates.
             Add(list, "P11", () =>
             {
@@ -231,7 +300,7 @@ namespace WobblyScript.GateTests
                 var m = rig.Module("t.act");
                 var seen = new List<string>();
                 ScriptFunction stored = null;
-                m.Function("who", c => seen.Add(c.Args.Text(0) + " " + c.ActorId + " " + c.Require("kick")));
+                m.Function("who", c => seen.Add(c.Args.Text(0) + " " + (c.ActorId?.ToString() ?? "none") + " " + c.Require("kick")));
                 m.Function("later", c => stored = c.Args.Function(0));
                 m.Event("ping");
                 var pack = rig.Load("case", "local m = use('t.act', 1) " +
@@ -246,9 +315,9 @@ namespace WobblyScript.GateTests
                     "function plain() timer.after(0, function() who('plain') end) end " +
                     "function deny() local ok, e = pcall(m.who, 'denied') log.info('deny', ok, e) end " +
                     "modes.register{ id='m', on_start=function() end, on_stop=function() who('on_stop') end }", Uses(("t.act", 1)));
-                Act(rig, pack, "plain", 0);
+                Act(rig, pack, "plain", null);
                 Act(rig, pack, "act", 7);
-                Check.Equal(0u, pack.CurrentActor, "the actor after the resume");
+                Check.Equal(null, pack.CurrentActor, "the actor after the resume");
                 rig.Host.AddPlayer(8, "Cid", false);
                 m.Raise("ping");
                 stored.Call();
@@ -258,8 +327,8 @@ namespace WobblyScript.GateTests
                 rig.S.RequestMode("none");
                 rig.Run(2);
                 rig.S.StopAll("end", true);
-                var expected = new[] { "plain 0 True", "direct 7 False", "timer 7 False", "nested 7 False", "joined 7 False", "ping 7 False",
-                    "function 7 False", "task 7 False", "woken 7 False", "on_stop 0 True", "unloading 7 False" };
+                var expected = new[] { "plain none True", "direct 7 False", "timer 7 False", "nested 7 False", "joined 7 False", "ping 7 False",
+                    "function 7 False", "task 7 False", "woken 7 False", "on_stop none True", "unloading 7 False" };
                 Check.That(string.Join(", ", expected.OrderBy(x => x)) == string.Join(", ", seen.OrderBy(x => x)), "seen: " + string.Join(", ", seen) + "; " + Lines(rig));
 
                 // the capability; an actor who left

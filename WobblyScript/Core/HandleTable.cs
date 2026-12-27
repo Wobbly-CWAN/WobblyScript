@@ -41,7 +41,7 @@ namespace WobblyScript.Core
     /// <summary>
     /// What Lua sees of a player, all read-only:
     /// <list type="bullet">
-    /// <item><c>id</c>: the NetworkId as a string.</item>
+    /// <item><c>id</c>: the NetworkId as a string; "0" is a player too.</item>
     /// <item><c>name</c>.</item>
     /// <item><c>is_local</c>: plays on this PC. On the host, that means the host's PC, split-screen guests included.</item>
     /// <item><c>is_host</c>: the host's player 1 only, the one who sets host rules (D106); split-screen guests are false.</item>

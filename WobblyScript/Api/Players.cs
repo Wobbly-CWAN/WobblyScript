@@ -4,15 +4,15 @@ namespace WobblyScript
 {
     public partial struct ScriptValue
     {
-        /// <summary>Nil for null or for a player without a network id.</summary>
+        /// <summary>Nil for null.</summary>
         public static ScriptValue Of(ModPlayer player) => player == null ? Nil : PlayerWithId(player.NetworkId);
 
         /// <summary>null unless the value is a player who is still here.</summary>
         public ModPlayer AsPlayer => ById(PlayerId);
 
-        internal static ModPlayer ById(uint id)
+        internal static ModPlayer ById(uint? id)
         {
-            var p = id == 0 ? null : Net.PlayerById(id);
+            var p = id.HasValue ? Net.PlayerById(id.Value) : null;
             return p != null && p.IsValid ? p : null;
         }
     }
@@ -22,8 +22,8 @@ namespace WobblyScript
         /// <summary>A player who left is a script error.</summary>
         public ModPlayer Player(int i)
         {
-            uint id = PlayerId(i);
-            return id == 0 ? null : ScriptValue.ById(id) ?? throw Gone(i);
+            uint? id = PlayerId(i);
+            return id.HasValue ? ScriptValue.ById(id) ?? throw Gone(i) : null;
         }
 
         public ModPlayer OptPlayer(int i, ModPlayer fallback) => OptPlayerId(i, out _) ? Player(i) : fallback;

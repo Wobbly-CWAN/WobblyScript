@@ -12,9 +12,9 @@ namespace WobblyScript.Core
             var fn = c.ArgFunction(0);
             if (pack.LiveCoroutines() >= Limits.MaxCoroutines)
                 throw new ScriptRuntimeException("too many live coroutines (max " + Limits.MaxCoroutines + ")");
-            uint remote = pack.CurrentRemote;
-            if (remote != 0 && pack.Queue.Count(w => w.IsTask && w.RemoteFrom != 0)
-                + pack.Scopes.Sum(s => s.Sleepers.Count(w => w.RemoteFrom != 0)) >= Limits.RemoteTasks)
+            uint? remote = pack.CurrentRemote;
+            if (remote.HasValue && pack.Queue.Count(w => w.IsTask && w.RemoteFrom.HasValue)
+                + pack.Scopes.Sum(s => s.Sleepers.Count(w => w.RemoteFrom.HasValue)) >= Limits.RemoteTasks)
                 throw new ScriptRuntimeException(c.Name + ": joined players' commands have too many tasks (max " + Limits.RemoteTasks + ")");
             if (pack.Queue.Count >= Limits.MaxQueue) throw new ScriptRuntimeException(c.Name + ": too much waiting");
             if (!c.Scope.Ended)

@@ -51,7 +51,7 @@ namespace WobblyScript.Core
         /// <summary>What modules counted for this pack (ScriptCall.Quota).</summary>
         public readonly Dictionary<string, int> Quotas = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>The player the running resume acts for, or 0.</summary>
-        public uint CurrentActor;
+        public uint? CurrentActor;
         /// <summary>A module event was dropped on a full queue: it is logged once.</summary>
         public bool QueueFullLogged;
         /// <summary>The names <c>player:has_perm</c> asked the host about.</summary>
@@ -60,7 +60,7 @@ namespace WobblyScript.Core
         /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>
         public WorkItem CurrentItem;
         /// <summary>The joined player whose cmd the running item comes from, or 0.</summary>
-        public uint CurrentRemote => CurrentItem?.RemoteFrom ?? 0;
+        public uint? CurrentRemote => CurrentItem?.RemoteFrom;
         /// <summary>The files compiled at load, by pack-relative path: all that require can reach.</summary>
         public Dictionary<string, DynValue> Chunks;
         /// <summary>What each required file returned, by the name given to require.</summary>
@@ -371,7 +371,7 @@ namespace WobblyScript.Core
             if (scope.Ended || scope.Ending) return;
             scope.Ending = true;
             if (runOnStop && scope.Mode?.OnStop != null && scope.StartItem != null && scope.StartItem.Started && Script != null)
-                Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop", 0);
+                Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop", null);
             scope.Ended = true;
             scope.Timers.Clear();
             scope.Handlers.Clear();

@@ -75,12 +75,12 @@ namespace WobblyScript
             return new ScriptRuntimeException(text);
         }
 
-        // The id behind a player argument; 0 after the function returned.
-        internal uint PlayerId(int i) => call.Usable() ? Need(i, ScriptValueType.Player, "player").PlayerId : 0;
+        // The id behind a player argument; null after the function returned.
+        internal uint? PlayerId(int i) => call.Usable() ? Need(i, ScriptValueType.Player, "player").PlayerId : null;
 
-        internal bool OptPlayerId(int i, out uint id)
+        internal bool OptPlayerId(int i, out uint? id)
         {
-            id = 0;
+            id = null;
             if (!call.Usable() || Missing(i)) return false;
             id = PlayerId(i);
             return true;

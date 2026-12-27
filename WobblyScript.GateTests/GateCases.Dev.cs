@@ -24,11 +24,11 @@ namespace WobblyScript.GateTests
         }
 
         /// <summary><c>ws words...</c> as the host typed it, then the queues run. Errors are marked.</summary>
-        private static string Ws(Rig rig, string line, bool dev = true, Func<bool> reload = null)
+        private static string Ws(Rig rig, string line, bool dev = true, Func<bool> reload = null, uint? actor = 1)
         {
             var said = new List<string>();
             var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
-            WsCommands.Run(rig.S, words, line, 1, dev, reload ?? (() => true), said.Add, e => said.Add("error: " + e));
+            WsCommands.Run(rig.S, words, line, actor, dev, reload ?? (() => true), said.Add, e => said.Add("error: " + e));
             rig.Idle();
             return string.Join("\n", said);
         }

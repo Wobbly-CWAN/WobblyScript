@@ -12,7 +12,7 @@ namespace WobblyScript
         private readonly ScriptArgs args;
         private readonly PackRuntime pack;
         private readonly Scope scope;       // the calling add-on's or mode's
-        internal readonly uint ActorId;     // the player the script is acting for, or 0
+        internal readonly uint? ActorId;    // the player the script is acting for, or null; 0 is a player
         internal readonly string Function;
         internal ScriptValue[] Returns;
         internal string Problem;
@@ -46,7 +46,7 @@ namespace WobblyScript
         }
 
         /// <summary>Whether the script acts for a player, one who has left included. False: it acts for itself.</summary>
-        public bool ForPlayer => ActorId != 0;
+        public bool ForPlayer => ActorId.HasValue;
 
         // The first problem wins.
         internal void Fail(string text)
@@ -63,7 +63,7 @@ namespace WobblyScript
         public bool Require(string capability)
         {
             if (!module.OnMainThread()) return false;
-            bool allowed = ActorId == 0 || pack.Host.PlayerById(ActorId).HasValue && pack.Host.HasPermission(ActorId, capability);
+            bool allowed = !ActorId.HasValue || pack.Host.PlayerById(ActorId.Value).HasValue && pack.Host.HasPermission(ActorId.Value, capability);
             if (!allowed && !Ended) Error(name + ": not allowed");
             return allowed;
         }

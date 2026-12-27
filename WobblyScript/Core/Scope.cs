@@ -12,9 +12,10 @@ namespace WobblyScript.Core
         public double Interval;
         public double Due;
         public bool Repeat;
-        public uint Actor;
-        /// <summary>The joined player whose cmd made it, or 0.</summary>
-        public uint RemoteFrom;
+        /// <summary>The player the script acts for, or null.</summary>
+        public uint? Actor;
+        /// <summary>The joined player whose cmd made it, or null.</summary>
+        public uint? RemoteFrom;
         public bool Busy;       // its callback is queued or paused: it doesn't fire again until that ends
         public string What;
     }
@@ -25,7 +26,8 @@ namespace WobblyScript.Core
         public Scope Scope;
         public string Event;
         public DynValue Fn;
-        public uint Actor;
+        /// <summary>The player the script acts for, or null.</summary>
+        public uint? Actor;
         public string What;
     }
 

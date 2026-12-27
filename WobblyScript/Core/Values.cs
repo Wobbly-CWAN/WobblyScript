@@ -151,7 +151,7 @@ namespace WobblyScript.Core
                     budget.Text(v.AsText);
                     return DynValue.NewString(v.AsText);
                 case ScriptValueType.Player:
-                    return pack.Handles.Get(v.PlayerId);
+                    return pack.Handles.Get(v.PlayerId.Value);
                 case ScriptValueType.Handle:
                     return pack.ObjectHandles.Get(v.AsHandle);
                 case ScriptValueType.Function:

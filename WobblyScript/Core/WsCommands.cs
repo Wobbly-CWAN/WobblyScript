@@ -15,9 +15,9 @@ namespace WobblyScript.Core
 
         /// <summary>
         /// <c>words</c> is what followed <c>ws</c>; <c>line</c> the whole line as typed, since the words lose quotes;
-        /// <c>actor</c> the player who typed it, or 0; <c>reload</c> asks for a reload, false when no packs run in this world.
+        /// <c>actor</c> the player who typed it, or null; <c>reload</c> asks for a reload, false when no packs run in this world.
         /// </summary>
-        public static void Run(Scheduler scheduler, IReadOnlyList<string> words, string line, uint actor, bool devMode, Func<bool> reload,
+        public static void Run(Scheduler scheduler, IReadOnlyList<string> words, string line, uint? actor, bool devMode, Func<bool> reload,
             Action<string> reply, Action<string> error)
         {
             var what = words.Count > 0 ? words[0] : "";
@@ -88,7 +88,7 @@ namespace WobblyScript.Core
         }
 
         // Queued like any other work, so the same limits hold. What it makes lasts until the next run.
-        private static void RunLua(Scheduler scheduler, string id, string lua, uint actor, Action<string> reply, Action<string> error)
+        private static void RunLua(Scheduler scheduler, string id, string lua, uint? actor, Action<string> reply, Action<string> error)
         {
             var pack = scheduler.Get(id);
             if (pack == null || !pack.Live || pack.Info.State != PackState.Running)

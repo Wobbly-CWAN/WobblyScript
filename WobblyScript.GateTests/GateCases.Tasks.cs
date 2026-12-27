@@ -21,7 +21,7 @@ namespace WobblyScript.GateTests
         }
 
         /// <summary><c>cmd words...</c> as this player, then the queues run.</summary>
-        private static string Cmd(Rig rig, uint player, string line, bool remote = false, bool isHost = false)
+        private static string Cmd(Rig rig, uint? player, string line, bool remote = false, bool isHost = false)
         {
             var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var answer = rig.S.Commands.Run(words, player, remote, isHost, out bool error);
@@ -155,7 +155,7 @@ namespace WobblyScript.GateTests
                 Cmd(rig, 1, "echo", isHost: true);
                 Logged(rig, "echo Alice 0 ");
                 Check.Equal("True False", string.Join(" ", asked), "it acts for who typed it, the host too");
-                Check.Equal("error: join a world first", Cmd(rig, 0, "echo"), "no player");
+                Check.Equal("error: join a world first", Cmd(rig, null, "echo"), "no player");
                 Check.Equal("error: unknown command nothing", Cmd(rig, 1, "nothing"), "unknown");
                 Check.Equal("error: too many words (max 16)", Cmd(rig, 1, "echo " + string.Join(" ", Enumerable.Repeat("w", 17))), "17 words");
                 Check.Equal("sent to case", Cmd(rig, 1, "echo " + string.Join(" ", Enumerable.Repeat("w", 16))), "16 words");

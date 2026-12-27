@@ -51,7 +51,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             var frozen = new List<uint>();
             var admin = rig.Module("mymod.admin", 1, "mymod.admin.manage", "Freeze players");
-            admin.Function("freeze", c => frozen.Add(c.Args.PlayerId(0)));
+            admin.Function("freeze", c => frozen.Add(c.Args.PlayerId(0).Value));
             admin.Event("frozen");
             rig.Approved.Add(id + "/mymod.admin.manage");
             rig.Host.AddPlayer(2, "Bob", true);

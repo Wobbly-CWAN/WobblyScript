@@ -55,15 +55,16 @@ namespace WobblyScript.Core
         }
 
         /// <param name="words">What followed <c>cmd</c>.</param>
-        /// <param name="player">Who typed it, or 0 when they have no player.</param>
+        /// <param name="typedBy">Who typed it, or null when they have no player (0 is a player: the host's first).</param>
         /// <param name="remote">A joined player: what goes wrong in the command isn't counted against the pack.</param>
         /// <param name="isHost">The host's player 1: may run the host-only commands.</param>
         /// <param name="error">Whether the answer is a refusal.</param>
         /// <returns>The answer for who typed it.</returns>
-        public string Run(IReadOnlyList<string> words, uint player, bool remote, bool isHost, out bool error)
+        public string Run(IReadOnlyList<string> words, uint? typedBy, bool remote, bool isHost, out bool error)
         {
             error = true;
-            if (player == 0) return "join a world first";
+            if (!typedBy.HasValue) return "join a world first";
+            uint player = typedBy.Value;
             var all = scheduler.Packs.Where(p => p.Live && p.Info.State == PackState.Running)
                 .SelectMany(p => p.Commands.Select(c => (Pack: p, Command: c))).ToList();
             if (words.Count == 0)
@@ -96,7 +97,7 @@ namespace WobblyScript.Core
             scheduler.Enqueue(new WorkItem
             {
                 Pack = pack, Scope = scope, Fn = command.Fn, What = "command " + command.Name, Actor = player,
-                RemoteFrom = remote ? player : 0,
+                RemoteFrom = remote ? player : (uint?)null,
                 Args = new[] { pack.Handles.Get(player, info), DynValue.NewTable(args) },
             });
             error = false;

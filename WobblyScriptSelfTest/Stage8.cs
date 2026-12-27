@@ -106,6 +106,9 @@ namespace WobblyScriptSelfTest
 
             var replies = new List<string>();
             var p1 = Net.LocalPlayers[0];
+            // In the first world after the game starts this is 0, which once hid player 1 from every script.
+            Info("H4b player 1's NetworkId is " + p1.NetworkId);
+            Check("H4b the scripts see player 1", Ws.Scheduler.Host.Players().Any(p => p.Id == p1.NetworkId && p.IsPrimary), "network id " + p1.NetworkId);
             yield return Cmd(p1, "cmd", replies);
             Check("H4b cmd lists both commands for player 1", replies.Any(r => r.StartsWith("echo")) && replies.Any(r => r.StartsWith("hostonly")),
                 Joined(replies));

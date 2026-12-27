@@ -139,8 +139,8 @@ namespace WobblyScript.Core
             pack.Guard?.Excuse(ms);
             if (ms <= Limits.SlowCallMs) return;
             Complain(def, pack, c.Name, "slow " + c.Name, new TimeoutException("took " + (long)ms + " ms; the game froze for that long"));
-            uint remote = pack.CurrentRemote;
-            if (remote != 0) pack.RemoteSlow(remote, pack.Host.RealTime);
+            uint? remote = pack.CurrentRemote;
+            if (remote.HasValue) pack.RemoteSlow(remote.Value, pack.Host.RealTime);
             else if (pack.Faults.Slow(pack.Host.RealTime)) pack.PendingFault = "too many slow calls to " + c.Name;
         }
 
@@ -261,8 +261,8 @@ namespace WobblyScript.Core
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
             if (c.Pack.TimerCount >= Limits.MaxTimers)
                 throw new ScriptRuntimeException(c.Name + ": too many timers (max " + Limits.MaxTimers + ")");
-            uint remote = c.Pack.CurrentRemote;
-            if (remote != 0 && c.Pack.Scopes.Sum(s => s.Timers.Count(x => x.RemoteFrom != 0)) >= Limits.RemoteTimers)
+            uint? remote = c.Pack.CurrentRemote;
+            if (remote.HasValue && c.Pack.Scopes.Sum(s => s.Timers.Count(x => x.RemoteFrom.HasValue)) >= Limits.RemoteTimers)
                 throw new ScriptRuntimeException(c.Name + ": joined players' commands have too many timers (max " + Limits.RemoteTimers + ")");
             var t = new ScriptTimer
             {
@@ -283,11 +283,11 @@ namespace WobblyScript.Core
             return DynValue.Nil;
         }
 
-        // The host's players first, then by id. Players without an id get no handle.
+        // The host's players first, then by id. 0 is an id like any other: the host's player 1 has it in the first world after the game starts.
         private static List<PlayerInfo> Sorted(CallCtx c)
         {
             bool authority = c.Pack.Host.IsAuthority;
-            return c.Pack.Host.Players().Where(p => p.Id != 0)
+            return c.Pack.Host.Players()
                 .OrderByDescending(p => authority && p.IsLocal).ThenBy(p => p.Id).ToList();
         }
 

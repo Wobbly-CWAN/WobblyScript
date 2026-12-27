@@ -10,6 +10,7 @@ namespace WobblyScript.Core
 
     internal struct PlayerInfo
     {
+        /// <summary>The NetworkId. The game counts from 0, so 0 is a player: never use it for "nobody".</summary>
         public uint Id;
         public string Name;
         public bool IsLocal;

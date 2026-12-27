@@ -12,7 +12,7 @@ namespace WobblyScript
         internal readonly PackRuntime Pack;
         internal readonly DynValue Fn;
         private readonly Scope scope;
-        private readonly uint actor;
+        private readonly uint? actor;
         private readonly string what;
         private readonly ModuleDef def;
 

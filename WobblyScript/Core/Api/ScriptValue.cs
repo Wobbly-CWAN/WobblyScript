@@ -30,7 +30,7 @@ namespace WobblyScript
 
         internal static ScriptValue OfHandle(Core.HandleValue handle) => new ScriptValue(ScriptValueType.Handle, 0, handle);
 
-        internal static ScriptValue PlayerWithId(uint id) => id == 0 ? Nil : new ScriptValue(ScriptValueType.Player, id, null);
+        internal static ScriptValue PlayerWithId(uint id) => new ScriptValue(ScriptValueType.Player, id, null);
 
         public ScriptValueType Type => type;
         /// <summary>False unless the value is a boolean.</summary>
@@ -51,7 +51,8 @@ namespace WobblyScript
             return handle != null && wanted != null && handle.Kind == wanted && wanted.IsValid(handle.Item) ? (T)handle.Item : null;
         }
         internal Core.HandleValue AsHandle => reference as Core.HandleValue;
-        internal uint PlayerId => type == ScriptValueType.Player ? (uint)number : 0;
+        /// <summary>null unless the value is a player. 0 is a player: the host's first in the first world after the game starts.</summary>
+        internal uint? PlayerId => type == ScriptValueType.Player ? (uint)number : (uint?)null;
 
         public bool Equals(ScriptValue other) => type == other.type && number.Equals(other.number) && Equals(reference, other.reference);
         public override bool Equals(object obj) => obj is ScriptValue v && Equals(v);

@@ -30,6 +30,10 @@ namespace WobblyScriptSelfTest
         public static int LobbyCalls { get; private set; }
         public static int SocketStarts { get; private set; }
 
+        // The two-PC run only: the one address of this PC the socket may be on besides loopback, and how many other PCs may join.
+        public static IPAddress Lan;
+        public static int Guests;
+
         /// <summary>Call in Awake: from then on this process can't make a Steam lobby or open a direct-IP socket to the network.</summary>
         public static void Install()
         {
@@ -49,7 +53,7 @@ namespace WobblyScriptSelfTest
         private static void ThisPcOnly(ref IPAddress __0, ref IPAddress __1)
         {
             SocketStarts++;
-            __0 = IPAddress.Loopback;
+            __0 = Lan ?? IPAddress.Loopback;
             __1 = IPAddress.IPv6Loopback;
         }
 
@@ -100,7 +104,7 @@ namespace WobblyScriptSelfTest
             var v6 = (Socket)socket.GetType().GetField("_udpSocketv6", Any).GetValue(socket);
             if (v4 == null) return "no IPv4 socket";
             foreach (var s in new[] { v4, v6 })
-                if (s?.LocalEndPoint is IPEndPoint at && !IPAddress.IsLoopback(at.Address)) return "the socket is open to the network: " + at;
+                if (s?.LocalEndPoint is IPEndPoint at && !IPAddress.IsLoopback(at.Address) && !at.Address.Equals(Lan)) return "the socket is open to the network: " + at;
             return null;
         }
 
@@ -119,8 +123,8 @@ namespace WobblyScriptSelfTest
                 if (open != null) return open;
             }
             else if (m.IsConnected() && !m.IsOffline()) return "the game's socket can't be read";
-            int others = m.IsConnected() ? m.GetPlayers().Count(c => c != null && !c.Me) : 0;   // a count, never a name
-            return others > 0 ? others + " other connection(s)" : null;
+            int others = m.IsConnected() ? m.GetPlayers().Where(c => c != null && !c.Me).Select(c => c.Id).Distinct().Count() : 0;   // a count, never a name
+            return others > Guests ? others + " other connection(s), " + Guests + " allowed" : null;
         }
 
         // Runs right before the game's Play: the last moment hosting can be stopped.

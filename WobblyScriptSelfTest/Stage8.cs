@@ -21,7 +21,10 @@ namespace WobblyScriptSelfTest
         // Stage 9 is stage 8 plus Tag (Stage9.cs).
         private bool Full => stage == 8 || stage == 9 || Short;
 
-        private bool Tagged => stage == 9 || TagOnly || Short;
+        private bool Tagged => stage == 9 || TagOnly || Short || TwoPc;
+
+        // Stages 12 and 13: the two-PC run, parts A and B (TwoPc.cs). Steam only.
+        private bool TwoPc => stage == 12 || stage == 13;
 
         // Stage 10: the window, one hosted game with Tag's section, and the offline look afterwards.
         private bool TagOnly => stage == 10;
@@ -30,7 +33,7 @@ namespace WobblyScriptSelfTest
         // checks, the join during a switch, the reach, paint, death and mode-off checks.
         private bool Short => stage == 11;
 
-        private bool Hosts => stage == 3 || Full || Tagged;
+        private bool Hosts => stage == 3 || Full || Tagged;      // two-PC: the host machine only, see Awake
 
         private static readonly Regex Stage8Gates = new Regex("^(F|P|G|R|T)\\d|^(A1|C2[5-9]|C30|E16)$");
 

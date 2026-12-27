@@ -21,6 +21,10 @@ namespace WobblyScriptSelfTest
     {
         protected override IEnumerator Run()
         {
+#if !NET6_0_OR_GREATER
+            // Both machines of a two-PC run have NetRole set; neither takes the kit's network flow, which can't host a custom game.
+            if (TwoPc) { yield return IsNetClient ? TwoPcClient() : TwoPcHost(); yield break; }
+#endif
             if (!Hosts) { yield return base.Run(); yield break; }
             yield return HostedRun();
         }

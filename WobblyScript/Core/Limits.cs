@@ -20,6 +20,9 @@ namespace WobblyScript.Core
         public const int SliceInstructions = 50_000;
         public const long CallInstructions = 2_000_000;
         public const int ResumeMs = 50;
+        /// <summary>For a pack's main chunk and a mode's on_start: the first ones of a session are mostly .NET compiling MoonSharp
+        /// and this mod, which took Tag's on_start past 40 ms on a fast PC.</summary>
+        public const int StartResumeMs = 250;
         public const int StackBytes = 262_144;
         /// <summary>What a script error may use on top of StackBytes while it crosses nested calls.</summary>
         public const int UnwindBytes = 131_072;

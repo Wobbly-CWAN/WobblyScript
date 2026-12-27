@@ -81,12 +81,15 @@ namespace WobblyScript.GateTests
         public bool TeleportsNow;
         public string TeleportStatus;
         public bool TeleportThrows;
+        /// <summary>What each Teleport and Spots call takes on a fake clock.</summary>
+        public double SlowMs;
         /// <summary>An answered "arrived" also puts the player there.</summary>
         public bool TeleportsMove;
         public readonly List<Action<string>> Moves = new List<Action<string>>();
 
         public void Teleport(uint id, float x, float y, float z, float? yaw, Action<string> done)
         {
+            if (SlowMs > 0) Clock.Advance(SlowMs);
             if (TeleportThrows) throw new InvalidOperationException("no teleport here");
             Teleports.Add((id, x, y, z, yaw));
             if (PlayerById(id) == null) done("TargetLeft");
@@ -103,6 +106,7 @@ namespace WobblyScript.GateTests
         public bool SpotsThrow;
         public List<Vec3> Spots(uint id, int count)
         {
+            if (SlowMs > 0) Clock.Advance(SlowMs);
             if (SpotsThrow) throw new InvalidOperationException("no physics here");
             SpotCalls++;
             SpotsAsked = count;

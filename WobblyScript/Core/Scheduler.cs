@@ -27,6 +27,8 @@ namespace WobblyScript.Core
         public bool IsTask;
         /// <summary>A pack command (cmd): a joined player has at most one in a pack's queue.</summary>
         public bool IsCommand;
+        /// <summary>A pack's main chunk or a mode's on_start: it gets <see cref="Limits.StartResumeMs"/>.</summary>
+        public bool IsStart;
         /// <summary>Set by wait in the running resume: when the task goes on.</summary>
         public double? WakeAt;
         /// <summary>
@@ -355,7 +357,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = w.Scope;
                 alloc = Meter();
                 began = Clock.Ticks();
-                guard.Arm(Limits.CallInstructions - w.Used, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
+                guard.Arm(Limits.CallInstructions - w.Used, w.IsStart ? Limits.StartResumeMs : Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 result = w.Started ? w.Co.Coroutine.Resume() : w.Co.Coroutine.Resume(w.Args);
             }
             catch (ScriptAbort e) { abort = e; }
@@ -612,7 +614,7 @@ namespace WobblyScript.Core
             ActiveMode = active;
             scope.StartItem = new WorkItem
             {
-                Pack = pack, Scope = scope, Fn = mode.OnStart, What = "mode:" + mode.Id + " on_start",
+                Pack = pack, Scope = scope, Fn = mode.OnStart, What = "mode:" + mode.Id + " on_start", IsStart = true,
                 Failed = _ =>
                 {
                     if (scope.Ended) return;

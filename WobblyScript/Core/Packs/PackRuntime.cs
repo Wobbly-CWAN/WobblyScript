@@ -283,7 +283,7 @@ namespace WobblyScript.Core
             var entry = Side == Side.Client ? Info.Manifest.EntryClient : Info.Manifest.EntryServer;
             Scheduler.Enqueue(new WorkItem
             {
-                Pack = this, Scope = LoadScope, Fn = compiled.Chunks[entry], What = "main chunk " + Info.Id + "/" + entry,
+                Pack = this, Scope = LoadScope, Fn = compiled.Chunks[entry], What = "main chunk " + Info.Id + "/" + entry, IsStart = true,
                 Done = _ => Loaded(),
                 Failed = why => Fault("failed to load: " + why),
             });

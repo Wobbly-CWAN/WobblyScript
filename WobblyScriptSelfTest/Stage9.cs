@@ -362,7 +362,7 @@ namespace WobblyScriptSelfTest
                     + (o.Ok ? "settled after " : "still moving after ") + F(o.Seconds) + " s");
                 if (o.Ok && height < 0.5f) measured.Add(flat);
             }
-            Check("T3 pushed together, two players rest within Tag's 1.6 m reach", measured.Count > 0 && measured.Max() < 1.6f,
+            Check("T3 pushed together, two players rest within Tag's 1.2 m reach", measured.Count > 0 && measured.Max() < 1.2f,
                 measured.Count + " of 4 sides usable: " + string.Join(", ", measured.Select(m => F(m))) + " m");
             if (measured.Count > 0) Num("tag_touch_m", measured.Max());
         }
@@ -498,7 +498,7 @@ namespace WobblyScriptSelfTest
                 float flat = Flat(a, b);
                 slowFrame = Mathf.Max(slowFrame, Time.unscaledDeltaTime);
                 closest = Mathf.Min(closest, flat);
-                if (inReach < 0f && flat <= 1.6f && Mathf.Abs(a.y - b.y) <= 1.8f)
+                if (inReach < 0f && flat <= 1.2f && Mathf.Abs(a.y - b.y) <= 1.8f)
                 {
                     inReach = Time.realtimeSinceStartup;
                     reachFrame = Time.unscaledDeltaTime;
@@ -542,6 +542,7 @@ namespace WobblyScriptSelfTest
             Check("T4 the mesh itself is green", o.Ok, Colours(p2) + " after " + F(o.Seconds) + " s");
             yield return Shot("green-default-clothes-game-view");
             yield return CloseShot("green-default-clothes-close", p2);
+            yield return FarShot("green-default-clothes-15m", p2, true);
             yield return FarShot("green-default-clothes-40m", p2);
             yield return CostumeShots(p2);
             Check("T4 player 2 is still it and the round runs", IsGreen(p2) && Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey,
@@ -573,6 +574,7 @@ namespace WobblyScriptSelfTest
             finally { UnityEngine.Object.Destroy(go); }
         }
 
+        // Two pictures, from opposite sides: clothes that cover the back can leave the face free.
         private IEnumerator CloseShot(string name, ModPlayer p)
         {
             var target = Body(p);
@@ -580,13 +582,15 @@ namespace WobblyScriptSelfTest
             to.y = 0f;
             to = to.sqrMagnitude < 0.01f ? Vector3.forward : to.normalized;
             yield return CameraShot(name, target - to * 2.8f + Vector3.up * 0.8f, target);
+            target = Body(p);
+            yield return CameraShot(name + "-other-side", target + to * 2.8f + Vector3.up * 0.8f, target);
         }
 
         // Open ground this far from player 1 with nothing in the way of the camera.
-        private bool FarSpot(out Vector3 feet, out Vector3 eye)
+        private bool FarSpot(out Vector3 feet, out Vector3 eye, bool chase = false)
         {
             var from = Body(P(0));
-            foreach (var distance in new[] { 40f, 35f, 30f, 25f })
+            foreach (var distance in chase ? new[] { 15f, 13f, 11f } : new[] { 40f, 35f, 30f, 25f })
                 for (int angle = 0; angle < 360; angle += 15)
                 {
                     var out_ = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
@@ -602,10 +606,10 @@ namespace WobblyScriptSelfTest
             return false;
         }
 
-        private IEnumerator FarShot(string name, ModPlayer p)
+        private IEnumerator FarShot(string name, ModPlayer p, bool chase = false)
         {
-            bool found = FarSpot(out var feet, out var eye);
-            Check(name + ": open ground with a clear view 25 to 40 m away", found);
+            bool found = FarSpot(out var feet, out var eye, chase);
+            Check(name + ": open ground with a clear view " + (chase ? "11 to 15" : "25 to 40") + " m away", found);
             if (!found) yield break;
             yield return Place(p, feet);
             var o = new Outcome();
@@ -649,65 +653,68 @@ namespace WobblyScriptSelfTest
             }
         }
 
-        // Puts on up to 40 outfits, one at a time, and takes the two tallest for the pictures: nothing says which cover it all.
+        // What a piece covers. A skinned one's own mesh, as its renderer's box follows the bones and is the body's size for all.
+        private static float Size(ClothingPiece piece)
+        {
+            var skinned = piece.GetSkinnedMeshRenderer();
+            Vector3 size = Vector3.zero;
+            if (skinned && skinned.sharedMesh) size = skinned.sharedMesh.bounds.size;
+            else
+                foreach (var r in piece.GetComponentsInChildren<Renderer>())
+                    size = Vector3.Max(size, r.bounds.size);
+            return size.x * size.y * size.z;
+        }
+
+        // The game has no whole-body costumes (its outfit list holds "none" and a test piece): players wear a hat, a top and a
+        // bottom. Up to 14 of each are tried on, spread over the list; the biggest of each together, then the second biggest, are
+        // the most covering clothes for the pictures.
         private IEnumerator CostumeShots(ModPlayer p)
         {
             var customize = Look(p);
             var before = customize.GetClothesData();
             var signature = Clothes(customize);
             var clothing = UnitySingleton<ClothingManager>.Instance;
-            var outfits = Edition.Seq(clothing.GetAllClothingReferences(ClothingSelectionType.Outfit)).Where(r => r != null).ToList();
-            Check("T4 the game lists outfits", outfits.Count > 0, outfits.Count.ToString());
-            if (outfits.Count == 0) yield break;
             Undo("player 2's clothes", () => { var c = Look(P(1)); if (c) Wear(c, before); });
-            var tried = new List<(float Height, string Name, PlayerClothesData Data, string Guid)>();
-            float started = Time.realtimeSinceStartup;
-            int step = Math.Max(1, outfits.Count / 40);
-            for (int i = 0; i < outfits.Count && Time.realtimeSinceStartup - started < 60f; i += step)
+            var worn = new[] { ClothingSelectionType.Hat, ClothingSelectionType.Top, ClothingSelectionType.Bottom };
+            var best = new Dictionary<ClothingSelectionType, List<(float Size, string Name, ClothingPieceData Data, string Guid)>>();
+            foreach (var slot in worn)
             {
-                var data = new ClothingPieceData();
-                data.clothingPrefabGUID = outfits[i].clothingGuid;
-                var white = new SerializableColor();
-                white.r = white.g = white.b = white.a = 1f;
-                data.clothingPrimaryColor = white;
-                var guid = outfits[i].clothingGuid.ToString();
-                customize.SetClothesData(data, ClothingSelectionType.Outfit);
-                var o = new Outcome();
-                yield return Until(() => Worn(customize, guid), 10f, o);
-                if (!o.Ok) { Info("T4 outfit " + guid + " didn't load"); continue; }
-                yield return Frames(2);
-                var piece = customize.GetClothingOutfit();
-                var renderers = piece.GetComponentsInChildren<Renderer>();
-                float low = float.MaxValue, high = float.MinValue;
-                foreach (var r in renderers)
+                var pieces = Edition.Seq(clothing.GetAllClothingReferences(slot)).Where(r => r != null).ToList();
+                var tried = new List<(float Size, string Name, ClothingPieceData Data, string Guid)>();
+                float started = Time.realtimeSinceStartup;
+                int step = Math.Max(1, (pieces.Count + 13) / 14);
+                for (int i = 0; i < pieces.Count && Time.realtimeSinceStartup - started < 40f; i += step)
                 {
-                    low = Mathf.Min(low, r.bounds.min.y);
-                    high = Mathf.Max(high, r.bounds.max.y);
+                    var data = new ClothingPieceData();
+                    data.clothingPrefabGUID = pieces[i].clothingGuid;
+                    var white = new SerializableColor();
+                    white.r = white.g = white.b = white.a = 1f;
+                    data.clothingPrimaryColor = white;
+                    var guid = pieces[i].clothingGuid.ToString();
+                    customize.SetClothesData(data, slot);
+                    var o = new Outcome();
+                    yield return Until(() => Worn(customize, slot, guid), 5f, o);
+                    if (!o.Ok) { Info("T4 " + slot + " " + guid + " didn't load"); continue; }
+                    yield return Frames(2);
+                    var piece = customize.GetClothingPiece(slot);
+                    if (piece) tried.Add((Size(piece), piece.name, data, guid));
                 }
-                // A skinned outfit may keep its renderer on the character, not under itself.
-                var skinned = piece.GetSkinnedMeshRenderer();
-                if (skinned)
-                {
-                    low = Mathf.Min(low, skinned.bounds.min.y);
-                    high = Mathf.Max(high, skinned.bounds.max.y);
-                }
-                float height = high > low ? high - low : 0f;
-                Info("T4 outfit " + piece.name + " " + guid + " is " + F(height) + " m tall");
-                tried.Add((height, piece.name, customize.GetClothesData(), guid));
+                best[slot] = tried.OrderByDescending(t => t.Size).ToList();
+                Info("T4 " + slot + ": " + tried.Count + " of " + pieces.Count + " tried in " + F(Time.realtimeSinceStartup - started) + " s; biggest "
+                    + string.Join(", ", best[slot].Take(3).Select(t => t.Name + " " + F(t.Size))));
+                Check("T4 the game has " + slot + " clothes to put on", tried.Count > 1, tried.Count + " of " + pieces.Count);
             }
-            Check("T4 outfits can be put on", tried.Count > 0, tried.Count + " of " + outfits.Count + " tried");
-            int n = 0;
-            foreach (var outfit in tried.OrderByDescending(t => t.Height).Take(2))
+            for (int n = 1; n <= 2; n++)
             {
-                n++;
-                customize.SetClothesData(Slot(outfit.Data, ClothingSelectionType.Outfit), ClothingSelectionType.Outfit);
+                var set = worn.Where(slot => best[slot].Count >= n).Select(slot => (Slot: slot, Piece: best[slot][n - 1])).ToList();
+                foreach (var x in set) customize.SetClothesData(x.Piece.Data, x.Slot);
                 var o = new Outcome();
-                yield return Until(() => Worn(customize, outfit.Guid), 10f, o);
+                yield return Until(() => set.All(x => Worn(customize, x.Slot, x.Piece.Guid)), 10f, o);
                 yield return Until(() => Near(Shown(p), Green), 10f, o);
                 yield return Frames(10);
-                Check("T4 green is still set with " + outfit.Name + " on", IsGreen(p), Colours(p));
+                Check("T4 green is still set in costume " + n + ": " + string.Join(", ", set.Select(x => x.Piece.Name)), IsGreen(p), Colours(p));
                 yield return CloseShot("green-costume" + n + "-close", p);
-                yield return FarShot("green-costume" + n + "-40m", p);
+                yield return FarShot("green-costume" + n + "-15m", p, true);
             }
             Wear(customize, before);
             var back = new Outcome();
@@ -715,9 +722,9 @@ namespace WobblyScriptSelfTest
             Check("T4 player 2's own clothes are back", back.Ok, signature + " -> " + Clothes(customize));
         }
 
-        private static bool Worn(CharacterCustomize c, string guid)
+        private static bool Worn(CharacterCustomize c, ClothingSelectionType slot, string guid)
         {
-            var piece = c.GetClothingOutfit();
+            var piece = c.GetClothingPiece(slot);
             return piece && piece.GetGuid().ToString() == guid;
         }
 
@@ -748,6 +755,8 @@ namespace WobblyScriptSelfTest
             Check("T5 still green 5 s after the paint", wrong == 0 && o.Ok, wrong + " of " + frames + " frames not green; " + Colours(p));
         }
 
+        // The game's own deaths come two ways: with a time (lasers, water, death areas: 1 s and more), when the dead body lies there
+        // until the new one comes, and without (falling out of the map), when the new body is there within a frame.
         private IEnumerator TagDeath()
         {
             ModPlayer p1 = P(0), p = P(1);
@@ -757,13 +766,13 @@ namespace WobblyScriptSelfTest
             if (!IsGreen(p) || !body) yield break;
             var replies = new List<string>();
             int from = log.Count;
-            body.Kill(0f);
+            body.Kill(2f);
             KitProbe.RunLine("ws run " + TestPacks.TagTest + " " + TestPacks.DeadLine(p.NetworkId), (t, e) => replies.Add(t));
             float died = Time.realtimeSinceStartup;
             var o = new Outcome();
             yield return Until(() => LoggedSince(from, "dead-spots "), 10f, o);
             var line = log.Since(from).LastOrDefault(l => l.Contains("dead-spots "));
-            Check("T6 free_spots on a player who just died says dead", o.Ok && line.Contains("dead-spots nil dead "), line ?? Joined(replies));
+            Check("T6 free_spots on a player who just died says dead", o.Ok && line.Contains("dead-spots nil dead ") && line.TrimEnd().EndsWith("dead true"), line ?? Joined(replies));
             yield return Until(() =>
             {
                 var now = Pc(p) ? Pc(p).GetPlayerCharacter() : null;
@@ -777,6 +786,17 @@ namespace WobblyScriptSelfTest
             Check("T6 green again within 1 s of respawning", o.Ok && o.Seconds <= 1f + 2f * slowFrame, Within(o.Seconds, 1f) + "; " + Colours(p));
             Check("T6 the round is still on, player 1 not it", Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey && IsDefault(p1),
                 (Ws.Scheduler.ActiveMode?.Key ?? "none") + "; player 1 " + Colours(p1));
+            var second = Pc(p).GetPlayerCharacter();
+            second.Kill(0f);
+            died = Time.realtimeSinceStartup;
+            yield return Until(() =>
+            {
+                var now = Pc(p) ? Pc(p).GetPlayerCharacter() : null;
+                return now && now != second && Look(p);
+            }, 30f, o);
+            Num("tag_instant_respawn_s", Time.realtimeSinceStartup - died);
+            if (o.Ok) yield return Timed(() => IsGreen(p), 15f, o);
+            Check("T6 green again within 1 s of a death without a wait", o.Ok && o.Seconds <= 1f + 2f * slowFrame, Within(o.Seconds, 1f) + "; " + Colours(p));
             tagMark = log.Count;
             yield return Place(p1, home);
             yield return Place(p, far);
@@ -856,6 +876,14 @@ namespace WobblyScriptSelfTest
             if (!o.Ok) yield break;
             yield return Until(() => LoggedSince(tagMark, "tag-ready"), 40f, o);
             Check("T9 the round is past its head start", o.Ok, F(o.Seconds) + " s");
+            var running = Pack(TestPacks.TagTest);
+            if (running != null)
+            {
+                // Loading and the first start, mostly .NET compiling; from here on it's the game being played.
+                Info("T9 peak up to here: " + F(running.PeakMs) + " ms, " + running.PeakInstructions + " instructions");
+                running.PeakMs = 0;
+                running.PeakInstructions = 0;
+            }
             var frame = new List<double>(900);
             var tag = new List<double>(300);
             var instructions = new List<double>(300);

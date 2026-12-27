@@ -27,7 +27,7 @@ One player glows green and is "it". Touch someone and they're "it" instead. When
 
 - A round starts with 2 players. From 7 players two are "it", from 13 three.
 - Nobody can be tagged for the first 5 seconds. A new "it" waits 3 seconds, and the one who passed it on is safe for 5.
-- You're in reach at about 1.6 m, or 3 m when you sit in a vehicle. An "it" has to be on foot and awake.
+- You're in reach at about 1.2 m from body to body, an arm's length, or 3 m when you sit in a vehicle. An "it" has to be on foot and awake.
 - You score a point for every second you aren't "it". Time spent dead or away doesn't count.
 - An "it" who leaves, has no character (in an arcade machine, say) or stays dead for 15 seconds hands the role to someone else. Joining mid-round works.
 - With a play area on, anyone outside it for 8 seconds is brought back, up to 3 times a round. After that they're out until they walk back in; an "it" who stays out for 15 seconds hands the role to someone else.
@@ -278,7 +278,7 @@ admin.Event("frozen");
 
 ### Limits and faults
 
-- One call gets 50 ms, 2,000,000 instructions and 64 MB of allocations, and recursion has a stack limit. Going over aborts it.
+- One call gets 50 ms (a pack's main chunk and a mode's `on_start` 250 ms), 2,000,000 instructions and 64 MB of allocations, and recursion has a stack limit. Going over aborts it.
 - Three aborts or five errors within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
@@ -302,7 +302,7 @@ These work without dev mode, for the host:
 |---|---|
 | `ws list` | the packs, their state and what they have running |
 | `ws errors [pack]` | the last 20 errors of each pack, with the time |
-| `ws budget <pack>` | what the pack cost in the last frame, and its peak |
+| `ws budget <pack>` | what the pack cost in the last frame, and its peak since it loaded; the peak in ms is usually its first start, when .NET compiles |
 | `ws modules` | the installed modules and the permission each needs |
 
 ## Building

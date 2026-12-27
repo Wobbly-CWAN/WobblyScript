@@ -57,6 +57,7 @@ namespace WobblyScriptSelfTest
             if (!signIn.Ok) { Finish(); yield break; }
             yield return WaitForSaveList(300f);
             log = new LogCapture(true);
+            yield return Guard("M1b a cold start of Tag", Sync(ColdStart));
             yield return Guard("M6 packs on disk", Sync(PackChecks));
             if (Full) yield return Guard("M3 gate cases", Gates(Stage8Gates.IsMatch), 1500f);
             TestPacks.WriteGrant(ScriptsRoot);

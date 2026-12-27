@@ -8,7 +8,7 @@ namespace WobblyScript.GateTests
 {
     // What scripts do to players: TA1 state fields, TA2 teleport, TA3 tint, TA4 banner replace, TA7 free_spots,
     // TN1 one waiting command per joined player, TB3 banner targets forgotten,
-    // TA5 settings, TA6 bundled packs.
+    // TA5 settings, TA6 bundled packs, TA8 what does and doesn't count as a script's time.
     internal static partial class GateCases
     {
         // Ids from 0, as in the first world after the game starts.
@@ -567,6 +567,53 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "spots(z, 1)", "nil unavailable");
                 Says(rig, pack, "spots(z, 1)", "nil too soon");
                 return "";
+            });
+
+            Add(list, "TA8", () =>
+            {
+                Rig rig = null;
+                // Every look at the clock takes 1 ms, and each math.abs looks at it at least once.
+                PackRuntime Ticking(string main)
+                {
+                    rig = new Rig();
+                    rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
+                    return rig.Load("case", main);
+                }
+                string Work(int calls) => "for i = 1, " + calls + " do math.abs(i) end ";
+                string Mode(int calls) => "modes.register{ id = 'm', name = 'M', on_start = function() " + Work(calls) + "log.info('mode on') end }";
+                bool Aborted() => rig.Host.Logged("aborted: deadline");
+
+                Ticking(Work(70) + "log.info('loaded')");
+                Check.That(rig.Host.Logged("loaded") && !Aborted(), "a slow main chunk: " + rig.LastErrors());
+                var pack = Ticking(Work(400));
+                Check.That(Aborted() && !pack.Live, "a main chunk without an end");
+                Ticking(Rig.AddOn(Work(70)));
+                Check.That(Aborted(), "an add-on's start gets 50 ms");
+
+                Ticking(Mode(70));
+                rig.S.RequestMode("case:m");
+                rig.Idle();
+                Check.That(rig.Host.Logged("mode on") && !Aborted() && rig.S.ActiveMode != null, "a slow on_start: " + rig.LastErrors());
+                Ticking(Mode(400));
+                rig.S.RequestMode("case:m");
+                rig.Idle();
+                Check.That(Aborted() && rig.S.ActiveMode == null, "an on_start without an end");
+
+                // the game's own time: the longest call of a resume is left out, as for a module's
+                void Slow(string code, bool passes, string what)
+                {
+                    rig = new Rig();
+                    Ids(rig, 3);
+                    rig.Host.TeleportsNow = true;
+                    rig.Host.SlowMs = 60;
+                    rig.Load("case", Rig.AddOn("local a, b = players.find('0'), players.find('1') " + code + " math.abs(1) log.info('through')"));
+                    Check.Equal(passes, rig.Host.Logged("through"), what + ": " + rig.LastErrors());
+                    Check.Equal(!passes, Aborted(), what + ", aborted");
+                }
+                Slow("a:teleport(1, 2, 3)", true, "one slow teleport");
+                Slow("a:free_spots(4)", true, "one slow free_spots");
+                Slow("a:teleport(1, 2, 3) b:teleport(1, 2, 3)", false, "two slow teleports");
+                return "250 ms to start, 50 ms otherwise, the longest game call left out";
             });
 
             Add(list, "TN1", () =>

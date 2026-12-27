@@ -8,21 +8,23 @@ namespace WobblyScript.GateTests
 {
     // The bundled Tag pack: TG1 rules.lua, TG2 a whole round, TG3 "it" leaving, dying and being two, TG4 joining, TG5 waiting
     // and gathering, TG6 the play area, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes,
-    // TG10 every banner fits the game's box, TG11 the self-test's copy of the pack and the lines it types.
+    // TG10 every banner fits the game's box, TG11 the self-test's copy of the pack and the lines it types,
+    // TG12 the first start of a session, with .NET still compiling.
     internal static partial class GateCases
     {
         /// <summary>The bundled Tag on a fake world. Ids from 0; player i stands at x = 10 i.</summary>
         private sealed class TagGame
         {
-            public readonly Rig Rig = new Rig();
+            public readonly Rig Rig;
             public PackRuntime Pack;
             public TestHost Host => Rig.Host;
             public double Now => Host.Time;
 
             private readonly string id;
 
-            public TagGame(int players, string minutes = "2", string area = "off", bool gather = false, PackDir from = null)
+            public TagGame(int players, string minutes = "2", string area = "off", bool gather = false, PackDir from = null, bool realClock = false)
             {
+                Rig = new Rig(realClock);
                 Host.PlayerList.Clear();
                 for (uint i = 0; i < players; i++) Add(i);
                 var dir = from ?? new BundledSource().List().First(d => d.Id == "tag");
@@ -167,9 +169,9 @@ namespace WobblyScript.GateTests
                 Is("table.concat({" + string.Join(",", new[] { 2, 6, 7, 12, 13, 16 }.Select(n => r + ".it_count(" + n + ")")) + "}, ' ')", "1 1 2 2 3 3");
                 string Touch(string x, string y, string z, string seated) =>
                     r + ".touches({x=0,y=0,z=0}, {x=" + x + ",y=" + y + ",z=" + z + "}, " + seated + ")";
-                Is(Touch("1.6", "0", "0", "false"), "true");
-                Is(Touch("0", "0", "1.61", "false"), "false");
-                Is(Touch("1.2", "0", "1.2", "false"), "false");
+                Is(Touch("1.2", "0", "0", "false"), "true");
+                Is(Touch("0", "0", "1.21", "false"), "false");
+                Is(Touch("0.9", "0", "0.9", "false"), "false");
                 Is(Touch("3", "0", "0", "true"), "true");
                 Is(Touch("3.01", "0", "0", "true"), "false");
                 Is(Touch("0", "-1.8", "0", "false"), "true");
@@ -272,7 +274,7 @@ namespace WobblyScript.GateTests
                 it = g.It();
                 var others = g.Host.PlayerList.Select(p => p.Id).Where(i => i != it).OrderBy(i => i).ToList();
                 g.Put(it, 100);
-                g.Put(others[0], 101.5f);
+                g.Put(others[0], 101.1f);
                 g.Put(others[1], 99);
                 g.Put(others[2], 101);
                 g.Run(0.1);
@@ -689,8 +691,8 @@ namespace WobblyScript.GateTests
                     g.Clean();
                     return g.It() == runner;
                 }
-                Check.That(Tags(1.5f, 0, null), "1.5 m");
-                Check.That(!Tags(2.0f, 0, null), "2 m on foot");
+                Check.That(Tags(1.1f, 0, null), "1.1 m");
+                Check.That(!Tags(1.3f, 0, null), "1.3 m on foot");
                 Check.That(Tags(2.9f, 0, x => x.State(runner, PlayerState.Seated, true)), "2.9 m, seated");
                 Check.That(!Tags(3.1f, 0, x => x.State(runner, PlayerState.Seated, true)), "3.1 m, seated");
                 Check.That(Tags(0.5f, 1.7f, null), "1.7 m up");
@@ -713,6 +715,17 @@ namespace WobblyScript.GateTests
                 g.Run(0.5);
                 g.Heard("<b>bAnn</b> is it!" + (first == 1 ? " 5 seconds to run" : ""), "the first Ann");
                 g.Heard("<b>bAnn (2)</b> is it!" + (first == 2 ? " 5 seconds to run" : ""), "the second Ann");
+                // and both names in the scores, at the round's end and when the mode goes off
+                g.Run(130);
+                bool Both(string text) => text.Contains("bAnn (2)") && text.Replace("bAnn (2)", "").Contains("bAnn");
+                var line = g.Texts().FirstOrDefault(t => t.Contains(" wins with ") || t.StartsWith("Tie with "));
+                Check.That(line != null && Both(line), "the score line: " + line);
+                g.Put(second, 500);
+                g.Run(60);
+                g.Rig.S.RequestMode("none");
+                g.Run(1);
+                var over = g.Texts().Last();
+                Check.That(over.StartsWith("Tag is over. ") && Both(over), "the last line: " + over);
                 g.Clean();
                 return "seats, knock-outs, height, names";
             });
@@ -844,6 +857,22 @@ namespace WobblyScript.GateTests
                 Check.That(crowd < 12000 && bus < 16000, "in a crowd " + crowd + ", all sent back " + bus);
                 g.Clean();
                 return "16 players, 10 minutes, peak " + peak + " instructions, average " + average + "; in a crowd " + crowd + ", all sent back " + bus;
+            });
+
+            // Alone in its process this is a cold start. The self-test runs it before anything else has warmed up MoonSharp.
+            Add(list, "TG12", () =>
+            {
+                var g = new TagGame(4, area: "80", gather: true, realClock: true);
+                for (int i = 0; i < 16; i++) g.Host.FreeSpots.Add(new Vec3 { X = i % 4 * 2, Z = i / 4 * 2, Y = 1 });
+                double load = g.Pack.PeakMs;
+                g.Pack.PeakMs = 0;
+                g.Start();
+                double start = g.Pack.PeakMs;
+                g.Pack.PeakMs = 0;
+                g.Run(20);
+                g.It();
+                g.Clean();
+                return "load " + load.ToString("F1") + " ms, start " + start.ToString("F1") + " ms, then at most " + g.Pack.PeakMs.ToString("F1") + " ms";
             });
 
             Add(list, "TG10", () =>

@@ -20,6 +20,10 @@ namespace WobblyScript.Core
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
 
+        // The game's own work isn't the script's: like a module call, the longest one of a resume doesn't count against its time.
+        private static void Excuse(PackRuntime pack, long began) =>
+            pack.Guard?.Excuse((pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs);
+
         private static void Failed(PackRuntime pack, string name, Exception e) =>
             pack.Scheduler.Once.Log(LogLevel.Warning, "player " + name, e.GetType().Name,
                 "[" + pack.Info.Id + "] " + name + " failed: " + e);
@@ -60,6 +64,7 @@ namespace WobblyScript.Core
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
             var what = c.Name + " done" + CoreApi.Where(c);
             bool answered = false;
+            long began = pack.Clock.Ticks();
             try
             {
                 p.Host.Teleport(id, (float)x, (float)y, (float)z, yaw, status =>
@@ -87,6 +92,7 @@ namespace WobblyScript.Core
                 Failed(pack, c.Name, e);
                 return No("unavailable");
             }
+            finally { Excuse(pack, began); }
             return DynValue.True;
         }
 
@@ -109,6 +115,7 @@ namespace WobblyScript.Core
             if (now - pack.SpotsAt < Limits.SpotsGapSeconds) return None("too soon");
             pack.SpotsAt = now;
             var list = new Table(c.Exec.GetScript());
+            long began = pack.Clock.Ticks();
             try
             {
                 foreach (var spot in p.Host.Spots(p.Id, (int)count))
@@ -125,6 +132,7 @@ namespace WobblyScript.Core
                 Failed(pack, c.Name, e);
                 return None("unavailable");
             }
+            finally { Excuse(pack, began); }
             return DynValue.NewTable(list);
         }
 

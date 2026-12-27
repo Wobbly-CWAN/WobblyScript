@@ -95,6 +95,7 @@ namespace WobblyScriptSelfTest
         protected override IEnumerator MenuChecks()
         {
             yield return Guard("M1 init", Sync(InitChecks));
+            yield return Guard("M1b a cold start of Tag", Sync(ColdStart));
             yield return Guard("M2 stack", Sync(StackChecks));
             yield return Guard("M4 memory meter", Sync(MeterChecks));
             yield return Guard("M4b heap meter", Sync(HeapMeterChecks));
@@ -119,6 +120,14 @@ namespace WobblyScriptSelfTest
             Check("M1 MoonSharp's settings are as set, with all plugins loaded", snapshot == MoonSharpSetup.ExpectedSnapshot, snapshot);
             Num("meter_kind", AllocMeter.Kind == MeterKind.Thread ? "thread" : "heap");
             Num("meter_reason", AllocMeter.Reason ?? "-");
+        }
+
+        // Before anything else has run Lua: what a player's first Tag costs, .NET compiling included (not the game's own calls).
+        private static void ColdStart()
+        {
+            var c = RunCase(Case("TG12"));
+            Check("M1b Tag's first start isn't cut off", c.Ok, c.Detail);
+            Info("M1b " + c.Detail);
         }
 
         private void StackChecks()

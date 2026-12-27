@@ -21,7 +21,7 @@ namespace WobblyScriptSelfTest
     {
         protected override IEnumerator Run()
         {
-            if (stage != 3 && stage != 8) { yield return base.Run(); yield break; }
+            if (!Hosts) { yield return base.Run(); yield break; }
             yield return HostedRun();
         }
     }
@@ -80,6 +80,8 @@ namespace WobblyScriptSelfTest
             if (Full) yield return Guard("H4b modules, commands and ws", ModulesAndCommands());
             if (tripped) yield break;
             yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
+            if (tripped) yield break;
+            if (Tagged) yield return TagSection();
             if (tripped) yield break;
             yield return Guard("H6 world page", WorldPageNote("This game's packs were picked", "world-page-hosted", HostedPage));
             if (tripped) yield break;
@@ -270,6 +272,8 @@ namespace WobblyScriptSelfTest
                     string.Join(",", Ws.Draft.Picks.Packs));
             }
 
+            if (Tagged) yield return TagInWindow();
+
             KitProbe.ClickClose(null);
             var o = new Outcome();
             yield return Until(() => KitProbe.Window(null) == null, 5f, o);
@@ -344,6 +348,7 @@ namespace WobblyScriptSelfTest
             var ids = saved.Split(',').OrderBy(x => x, StringComparer.Ordinal).ToList();
             var picked = new List<string> { TestPacks.Crash, TestPacks.Grant, TestPacks.Hello, TestPacks.Modes };
             if (Full) picked.AddRange(new[] { TestPacks.AdminOne, TestPacks.AdminTwo });
+            if (Tagged) picked.AddRange(new[] { TestPacks.TagPack, TestPacks.TagTest });
             var wanted = picked.OrderBy(x => x, StringComparer.Ordinal);
             Check("H4 [Host] holds the picks without ws-test-gone", ids.SequenceEqual(wanted) && HostEntry("Mode").Value == RoundKey,
                 "Packs='" + saved + "' Mode='" + HostEntry("Mode").Value + "'");
@@ -621,6 +626,7 @@ namespace WobblyScriptSelfTest
             var live = Ws.Scheduler.Packs.Where(p => p.Info.State == PackState.Running).Select(p => p.Info.Id).ToList();
             Check("H8 hello and the modes pack run before leaving, with the round mode on",
                 live.Contains(TestPacks.Hello) && live.Contains(TestPacks.Modes) && Ws.Scheduler.ActiveMode?.Key == RoundKey, string.Join(",", live));
+            if (Tagged) yield return GreenBeforeLeaving();
             int from = log.Count;
             LeaveToMainMenu();
             var o = new Outcome();
@@ -684,6 +690,7 @@ namespace WobblyScriptSelfTest
             yield return EnterWorld(SaveSlot.Value, world);
             Check("H10 the offline world loads", world.Ok);
             if (!world.Ok) yield break;
+            if (Tagged) yield return UntintedOffline();
             var o = new Outcome();
             yield return Until(() => Ws.World.CanEdit, 30f, o);
             Check("H10 it uses its own switches: none of the hosted picks runs", o.Ok && Ws.Flow.Kind == SessionKind.Offline

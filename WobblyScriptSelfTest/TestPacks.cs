@@ -5,7 +5,7 @@ using System.Text;
 namespace WobblyScriptSelfTest
 {
     /// <summary>The script packs the self-test writes into CWAN/scripts/.</summary>
-    internal static class TestPacks
+    internal static partial class TestPacks
     {
         public const string Hello = "ws-test-hello";
         public const string Modes = "ws-test-modes";

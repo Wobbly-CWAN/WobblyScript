@@ -1,0 +1,960 @@
+// Stage 9 is stage 8 plus Tag (plan "Tag and the core API it needs", sections 8 and 9): its rows in the host window and on the
+// world page, the free spots, the reach distances, rounds with two and more local players, what a tag, a death, paint and the
+// mode switch do to the colours, and the settings. Every check says what it measured. Timed steps wait for a state.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using BepInEx.Configuration;
+using ModdingToolkit;
+using ModdingToolkit.Testing;
+using TMPro;
+using UnityEngine;
+using WobblyScript;
+using WobblyScript.Core;
+
+namespace WobblyScriptSelfTest
+{
+    public partial class SelfTest
+    {
+        private static readonly Color Green = new Color(0.1f, 1f, 0.1f, 1f);
+
+        // What has to go back, newest first. Run at the section's end, and by Restore when the run ends early.
+        private readonly List<(string What, Action Undo)> tagUndo = new List<(string, Action)>();
+
+        // From here the roles changed last: a "tag-ready" line after it says the waits are over.
+        private int tagMark;
+        // The body's height above the feet, measured in T2.
+        private float bodyHeight = 1f;
+        // Where player 1 stood when the section began (feet), and the free spot farthest from it.
+        private Vector3 home, far;
+        private string clothesBefore, clothesTwo;
+
+        private static ModPlayer P(int i) => Net.LocalPlayers.Count > i ? Net.LocalPlayers[i] : null;
+
+        private static string F(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+        private static string F(Vector3 v) => "(" + F(v.x) + ", " + F(v.y) + ", " + F(v.z) + ")";
+
+        private static string F(Color c) => "(" + F(c.r) + ", " + F(c.g) + ", " + F(c.b) + ")";
+
+        private static Vector3 Body(ModPlayer p) => p?.Position ?? new Vector3(float.NaN, float.NaN, float.NaN);
+
+        private Vector3 Feet(ModPlayer p) => Body(p) - Vector3.up * bodyHeight;
+
+        private static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        private static PlayerController Pc(ModPlayer p) => p == null ? null : ModInterop.As<PlayerController>(p.GameController);
+
+        private static CharacterCustomize Look(ModPlayer p)
+        {
+            var pc = Pc(p);
+            var character = pc ? pc.GetPlayerCharacter() : null;
+            var customize = character ? character.GetPlayerCharacterCustomize() : null;
+            return customize && customize.GetDefaultMaterial() ? customize : null;
+        }
+
+        private static Color DefaultColour(CharacterCustomize c) => c.GetDefaultMaterial().GetColor(CharacterCustomize._TintID);
+
+        // The colour the game was last told: the target at once, while the fade takes a second.
+        private static Color Told(ModPlayer p)
+        {
+            var c = Look(p);
+            return c ? c.GetCharacterColor() : Color.clear;
+        }
+
+        // The colour on the mesh itself.
+        private static Color Shown(ModPlayer p)
+        {
+            var c = Look(p);
+            var mesh = c ? c.GetSkinnedMeshRenderer() : null;
+            if (!mesh) return Color.clear;
+            var block = new MaterialPropertyBlock();
+            mesh.GetPropertyBlock(block);
+            return block.GetColor(CharacterCustomize._TintID);
+        }
+
+        private static bool Near(Color a, Color b) =>
+            Mathf.Abs(a.r - b.r) <= 0.02f && Mathf.Abs(a.g - b.g) <= 0.02f && Mathf.Abs(a.b - b.b) <= 0.02f;
+
+        private static bool IsGreen(ModPlayer p) => Near(Told(p), Green);
+
+        private static bool IsDefault(ModPlayer p)
+        {
+            var c = Look(p);
+            return c && Near(c.GetCharacterColor(), DefaultColour(c));
+        }
+
+        private static string Colours(ModPlayer p)
+        {
+            var c = Look(p);
+            return c ? "told " + F(c.GetCharacterColor()) + ", mesh " + F(Shown(p)) + ", default " + F(DefaultColour(c)) : "no body";
+        }
+
+        private void Undo(string what, Action a) => tagUndo.Add((what, a));
+
+        private void RestoreTag()
+        {
+            for (int i = tagUndo.Count - 1; i >= 0; i--)
+            {
+                try { tagUndo[i].Undo(); }
+                catch (Exception e) { Info("NOTE undoing " + tagUndo[i].What + " failed: " + e.GetType().Name + ": " + e.Message); }
+            }
+            tagUndo.Clear();
+        }
+
+        // ---------------------------------------------------------------- settings
+
+        private static ConfigDefinition SettingKey(string key) => new ConfigDefinition("PackSettings", key);
+
+        private static string Stored(string key) =>
+            Ws.Config.ContainsKey(SettingKey(key)) ? (string)Ws.Config[SettingKey(key)].BoxedValue : null;
+
+        private static void Store(string key, string value)
+        {
+            if (Ws.Config.ContainsKey(SettingKey(key))) Ws.Config[SettingKey(key)].BoxedValue = value;
+        }
+
+        // In the host window, before it closes: Tag's rows, and one setting changed there.
+        private IEnumerator TagInWindow()
+        {
+            var tag = Ws.Registry.Get(TestPacks.TagPack);
+            var test = Ws.Registry.Get(TestPacks.TagTest);
+            Check("T1 Tag and its test copy are listed", tag != null && test != null, State(TestPacks.TagPack) + "; " + State(TestPacks.TagTest));
+            if (tag == null || test == null) yield break;
+            KitProbe.Press(null, RowLabel(tag));
+            KitProbe.Press(null, RowLabel(test));
+            yield return Frames(3);
+            Check("T1 both are ticked", Ticked(TestPacks.TagPack) && Ticked(TestPacks.TagTest), string.Join(",", Ws.Draft.Picks.Packs));
+            var rows = KitProbe.Rows(null);
+            foreach (var setting in tag.Manifest.Settings)
+            {
+                var row = rows.FirstOrDefault(r => r.Label == setting.Name);
+                Check("T1 the host window has '" + setting.Name + "' with its icon", row != null && row.HasIcon, row?.ToString() ?? "no row");
+            }
+            // The test copy's settings are bound by now; their entries go when the section ends.
+            var testKeys = new[] { TestPacks.TagTest + "/minutes", TestPacks.TagTest + "/area", TestPacks.TagTest + "/gather" };
+            Undo("the test copy's settings", () => { foreach (var k in testKeys) Ws.Config.Remove(SettingKey(k)); Ws.Config.Save(); });
+            const string key = TestPacks.TagPack + "/minutes";
+            var before = Stored(key);
+            Undo("Tag's round length", () => Store(key, before ?? "3"));
+            KitProbe.Focus(null, "Round length");
+            yield return Frames(3);
+            yield return Shot("host-window-tag");
+            KitProbe.Move(null, "Round length", 1);
+            yield return Frames(3);
+            var after = Stored(key);
+            Check("T1 the host window changes Tag's round length", after != null && after != before, "stored " + before + " -> " + after);
+        }
+
+        // ---------------------------------------------------------------- the section
+
+        internal IEnumerator TagSection()
+        {
+            yield return Guard("T1 world page and settings.get", TagSettings(), 120f);
+            if (!tripped) yield return Guard("T1b player 2 joins", TagSetUp(), 120f);
+            if (!tripped && P(1) != null && Look(P(0)) && Look(P(1)))
+            {
+                yield return Guard("T2 free spots", TagSpots(), 180f);
+                if (!tripped) yield return Guard("T3 reach, on foot", TagReach(), 180f);
+                if (!tripped) yield return Guard("T3b reach, passenger seat", TagSeatReach(), 240f);
+                if (!tripped) yield return Guard("T4 tags and colours", TagRound(), 600f);
+                if (!tripped) yield return Guard("T5 paint", TagPaint(), 120f);
+                if (!tripped) yield return Guard("T6 death while it", TagDeath(), 180f);
+                if (!tripped) yield return Guard("T7 mode off", TagOff(), 120f);
+                if (!tripped) yield return Guard("T8 mode off with a teleport under way", TagMove(), 180f);
+                if (!tripped) yield return Guard("T9 a full house", TagFullHouse(), 400f);
+                if (!tripped) yield return Guard("T10 a round to its end", TagRoundEnd(), 300f);
+                if (!tripped) yield return Guard("T11 long banners", TagBanners(), 180f);
+            }
+            if (!tripped) yield return Guard("T12 put back", TagPutBack(), 240f);
+        }
+
+        private IEnumerator TagSetUp()
+        {
+            var joined = new Outcome();
+            yield return JoinLocalPlayer(joined);
+            var o = new Outcome();
+            yield return Until(() => P(1) != null && Look(P(0)) && Look(P(1)), 30f, o);
+            Check("T1b two local players with bodies", joined.Ok && o.Ok, Net.LocalPlayers.Count + " local players");
+            if (!o.Ok) yield break;
+            home = Body(P(0)) - Vector3.up * bodyHeight;
+            clothesTwo = Clothes(Look(P(1)));
+            Info("T1b player 2's clothes " + clothesTwo);
+        }
+
+        private IEnumerator TagSettings()
+        {
+            DevEntry().Value = true;
+            var body = new Outcome();
+            yield return Until(() => P(0) != null && Look(P(0)), 30f, body);
+            clothesBefore = body.Ok ? Clothes(Look(P(0))) : null;
+            Info("T1 player 1's clothes " + clothesBefore + ", colour " + Colours(P(0)));
+            yield return WorldPageNote("This game's packs were picked", "world-page-tag", (w, texts) =>
+            {
+                var rows = PageRows(w).Select(r => r.name).ToList();
+                foreach (var setting in Ws.Registry.Get(TestPacks.TagPack).Manifest.Settings)
+                    Check("T1 pause > Mods has '" + setting.Name + "'", rows.Contains("Row: " + setting.Name), string.Join(" | ", rows));
+                var row = PageRow(w, "Round length");
+                if (row) ScrollTo(row);
+            });
+            var stored = Stored(TestPacks.TagPack + "/minutes");
+            var replies = new List<string>();
+            int from = log.Count;
+            yield return Typed("ws run " + TestPacks.TagPack + " log.info(\"minutes=\" .. settings.get(\"minutes\"))", replies);
+            var o = new Outcome();
+            yield return Until(() => LoggedSince(from, "minutes="), 10f, o);
+            var line = log.Since(from).LastOrDefault(l => l.Contains("minutes=")) ?? Joined(replies);
+            Check("T1 settings.get gives the host window's value in the game", o.Ok && line.TrimEnd().EndsWith("minutes=" + stored), "stored " + stored + "; " + line);
+            var file = File.ReadAllLines(Ws.Config.ConfigFilePath).FirstOrDefault(l => l.StartsWith(TestPacks.TagPack + "/minutes"));
+            Check("T1 the config file holds it", file == TestPacks.TagPack + "/minutes = " + stored, file ?? "no line");
+        }
+
+        // ---------------------------------------------------------------- moving players
+
+        // The toolkit's own teleport, to set a scene; feet position. Arrival is judged by where the player then is.
+        private IEnumerator Place(ModPlayer p, Vector3 feet, Outcome o = null)
+        {
+            string status = null;
+            p.Teleport(this, feet, null, r => status = r.Status.ToString());
+            var wait = new Outcome();
+            yield return Until(() => status != null, 40f, wait);
+            float off = Flat(Body(p), feet);
+            bool ok = wait.Ok && off < 2.5f;
+            Info("teleport of local " + p.LocalIndex + " to " + F(feet) + ": " + (status ?? "no answer") + " after " + F(wait.Seconds)
+                + " s, " + F(off) + " m off sideways");
+            if (o != null) { o.Ok = ok; o.Detail = status; }
+        }
+
+        // Until neither body moves more than 3 cm between looks a quarter of a second apart, three times running.
+        private static IEnumerator Settle(ModPlayer a, ModPlayer b, Outcome o)
+        {
+            Vector3 lastA = Body(a), lastB = Body(b);
+            float start = Time.realtimeSinceStartup, look = start;
+            int still = 0;
+            while (still < 3 && Time.realtimeSinceStartup - start < 15f)
+            {
+                yield return null;
+                if (Time.realtimeSinceStartup - look < 0.25f) continue;
+                look = Time.realtimeSinceStartup;
+                Vector3 nowA = Body(a), nowB = Body(b);
+                still = (nowA - lastA).magnitude < 0.03f && (nowB - lastB).magnitude < 0.03f ? still + 1 : 0;
+                lastA = nowA;
+                lastB = nowB;
+            }
+            o.Ok = still >= 3;
+            o.Seconds = Time.realtimeSinceStartup - start;
+        }
+
+        // The body's height above the first thing below it that isn't a player.
+        private static float? HeightAboveGround(ModPlayer p)
+        {
+            var from = Body(p);
+            float passed = 0f;
+            for (int i = 0; i < 20; i++)
+            {
+                if (!Physics.Raycast(from + Vector3.down * passed, Vector3.down, out RaycastHit hit, 10f, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore)) return null;
+                if (!hit.collider.GetComponentInParent<PlayerCharacter>()) return passed + hit.distance;
+                passed += hit.distance + 0.02f;
+            }
+            return null;
+        }
+
+        private IEnumerator TagSpots()
+        {
+            ModPlayer p1 = P(0), p2 = P(1);
+            var height = HeightAboveGround(p1);
+            Check("T2 the body's height above the ground is between 0.3 and 2 m", height.HasValue && height > 0.3f && height < 2f,
+                height.HasValue ? F(height.Value) + " m" : "no ground found");
+            if (height.HasValue) bodyHeight = height.Value;
+            home = Feet(p1);
+            Num("tag_body_height_m", bodyHeight);
+
+            string lua = "local h, g for _, p in ipairs(players.all()) do if p.is_host then h = p elseif p.id == \"" + p2.NetworkId
+                + "\" then g = p end end local s, why = h:free_spots(16) if not s then log.info(\"spots none \" .. tostring(why)) return end "
+                + "if not s[1] then log.info(\"spots 0\") return end "
+                + "log.info(string.format(\"spots %d %.3f %.3f %.3f\", #s, s[1].x, s[1].y, s[1].z)) "
+                + "g:teleport(s[1].x, s[1].y, s[1].z, { done = function(_, ok, why) log.info(\"moved \" .. tostring(ok) .. \" \" .. tostring(why)) end })";
+            var replies = new List<string>();
+            int from = log.Count;
+            yield return Typed("ws run " + TestPacks.TagTest + " " + lua, replies);
+            var o = new Outcome();
+            yield return Until(() => LoggedSince(from, "spots "), 10f, o);
+            var line = log.Since(from).LastOrDefault(l => l.Contains("spots "));
+            var words = line?.Substring(line.LastIndexOf("spots ", StringComparison.Ordinal)).Trim().Replace(',', '.').Split(' ');
+            int count = 0;
+            bool parsed = words != null && words.Length == 5 && int.TryParse(words[1], out count);
+            Check("T2 free_spots(16) finds room", parsed && count > 0, line ?? Joined(replies));
+            if (!parsed) yield break;
+            Num("tag_free_spots", count);
+            var spot = new Vector3(Parse(words[2]), Parse(words[3]), Parse(words[4]));
+            yield return Until(() => LoggedSince(from, "moved "), 40f, o);
+            var moved = log.Since(from).LastOrDefault(l => l.Contains("moved "));
+            float off = Flat(Body(p2), spot);
+            Check("T2 p:teleport arrives at the spot (within 1 m sideways)", o.Ok && moved.Contains("moved true") && off <= 1f,
+                (moved ?? "no done") + "; " + F(off) + " m off, " + F(o.Seconds) + " s after asking");
+            var before = Body(p2);
+            float start = Time.realtimeSinceStartup;
+            bool down = false;
+            while (Time.realtimeSinceStartup - start < 1f)
+            {
+                down |= p2.IsDead == true || p2.IsKnockedOut == true;
+                yield return null;
+            }
+            var after = Body(p2);
+            Check("T2 the player stands there 1 s later", !down && Flat(after, spot) <= 1.5f && Mathf.Abs(after.y - before.y) < 0.6f,
+                "body " + F(before) + " -> " + F(after) + ", spot " + F(spot) + (down ? ", dead or knocked out" : ""));
+            far = spot;
+            var spots = Ws.Scheduler.Host.Spots(p1.NetworkId, 16);
+            if (spots.Count > 0)
+            {
+                var last = spots.OrderByDescending(s => Flat(new Vector3(s.X, s.Y, s.Z), home)).First();
+                far = new Vector3(last.X, last.Y, last.Z);
+            }
+            Check("T2 a spot more than 3.5 m from player 1 for the rounds", Flat(far, home) > 3.5f, F(Flat(far, home)) + " m");
+        }
+
+        private static float Parse(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+        // ---------------------------------------------------------------- the reach
+
+        // Player 2 is put into player 1 from four sides, and physics pushes them apart: where they rest is as close as two get.
+        private IEnumerator TagReach()
+        {
+            ModPlayer p1 = P(0), p2 = P(1);
+            var measured = new List<float>();
+            var sides = new[] { Vector3.right, Vector3.forward, Vector3.left, Vector3.back };
+            foreach (var side in sides)
+            {
+                yield return Place(p1, home);
+                yield return Place(p2, Feet(p1) + side * 0.2f);
+                var o = new Outcome();
+                yield return Settle(p1, p2, o);
+                Vector3 a = Body(p1), b = Body(p2);
+                float flat = Flat(a, b), height = Mathf.Abs(a.y - b.y);
+                Info("T3 from " + F(side) + ": centres " + F(flat) + " m sideways, " + F(height) + " m up or down, "
+                    + (o.Ok ? "settled after " : "still moving after ") + F(o.Seconds) + " s");
+                if (o.Ok && height < 0.5f) measured.Add(flat);
+            }
+            Check("T3 pushed together, two players rest within Tag's 1.6 m reach", measured.Count > 0 && measured.Max() < 1.6f,
+                measured.Count + " of 4 sides usable: " + string.Join(", ", measured.Select(m => F(m))) + " m");
+            if (measured.Count > 0) Num("tag_touch_m", measured.Max());
+        }
+
+        private IEnumerator TagSeatReach()
+        {
+            ModPlayer p1 = P(0), p2 = P(1);
+            var manager = UnitySingleton<VehicleManager>.Instance;
+            var all = manager ? Edition.Seq(manager.GetVehicles()).Where(v => v).ToList() : new List<PlayerVehicle>();
+            var car = all.Where(v => v.GetComponent<PlayerVehicleRoadMovement>())
+                .Select(v => (Vehicle: v, Act: v.GetActionEnterExitInteract()))
+                .Where(x => x.Act && x.Act.GetSeatCount() >= 2 && x.Act.GetControllersInVehicleCount() == 0)
+                .OrderBy(x => Vector3.Distance(x.Vehicle.transform.position, home)).FirstOrDefault();
+            Check("T3b an empty car with two seats is in the world", car.Act, all.Count + " vehicles");
+            if (!car.Act) yield break;
+            var act = car.Act;
+            var at = car.Vehicle.transform.position;
+            Info("T3b car " + car.Vehicle.name + " at " + F(at) + ", " + F(Vector3.Distance(at, home)) + " m from player 1, "
+                + act.GetSeatCount() + " seats");
+            yield return Place(p1, at + car.Vehicle.transform.right * 3f);
+            yield return Place(p2, at - car.Vehicle.transform.right * 3f);
+            PlayerController driver = Pc(p1), passenger = Pc(p2);
+            Undo("the car's seats", () =>
+            {
+                if (!act || act.GetControllersInVehicleCount() == 0) return;
+                act.RequestExit(Pc(P(0)));
+                if (P(1) != null) act.RequestExit(Pc(P(1)));
+            });
+            var o = new Outcome();
+            act.RequestEnter(driver);
+            yield return Until(() => act.GetControllersInVehicleCount() == 1, 15f, o);
+            Check("T3b player 1 gets in", o.Ok, act.GetControllersInVehicleCount() + " in the car");
+            if (!o.Ok) yield break;
+            act.RequestEnter(passenger);
+            yield return Until(() => act.GetControllersInVehicleCount() == 2 && p2.IsSeated == true, 15f, o);
+            Check("T3b player 2 gets in as passenger", o.Ok && act.GetDriverController() != passenger,
+                act.GetControllersInVehicleCount() + " in the car, seated " + p2.IsSeated);
+            act.RequestExit(driver);
+            yield return Until(() => act.GetControllersInVehicleCount() == 1 && p1.IsSeated == false, 15f, o);
+            Check("T3b player 1 gets out, player 2 stays", o.Ok && p2.IsSeated == true,
+                act.GetControllersInVehicleCount() + " in the car, seated " + p2.IsSeated + ", now the driver " + (act.GetDriverController() == passenger));
+            var measured = new List<float>();
+            var car3 = car.Vehicle.transform;
+            foreach (var side in new[] { car3.right, -car3.right, car3.forward, -car3.forward })
+            {
+                var flatSide = new Vector3(side.x, 0f, side.z).normalized;
+                yield return Place(p1, Feet(p2) + flatSide * 1.2f);
+                yield return Until(() => p1.IsKnockedOut != true, 15f);
+                yield return Settle(p1, p2, o);
+                Vector3 a = Body(p1), b = Body(p2);
+                float flat = Flat(a, b), height = Mathf.Abs(a.y - b.y);
+                bool usable = o.Ok && p2.IsSeated == true && p1.IsSeated == false && height <= 1.8f;
+                Info("T3b from " + F(flatSide) + ": centres " + F(flat) + " m sideways, " + F(height) + " m up or down"
+                    + (usable ? "" : " (not counted: settled " + o.Ok + ", passenger seated " + p2.IsSeated + ")"));
+                if (usable) measured.Add(flat);
+            }
+            Check("T3b beside the car a player gets within 3.0 m of the passenger", measured.Count > 0 && measured.Min() < 3f,
+                string.Join(", ", measured.Select(m => F(m))) + " m");
+            if (measured.Count > 0)
+            {
+                Num("tag_seat_m_min", measured.Min());
+                Num("tag_seat_m_max", measured.Max());
+            }
+            act.RequestExit(passenger);
+            yield return Until(() => act.GetControllersInVehicleCount() == 0 && p2.IsSeated == false, 15f, o);
+            Check("T3b the passenger gets out", o.Ok, act.GetControllersInVehicleCount() + " in the car");
+            Info("T3b the car moved " + F(Vector3.Distance(at, car.Vehicle.transform.position)) + " m");
+            yield return Place(p1, home);
+            yield return Place(p2, far);
+        }
+
+        // ---------------------------------------------------------------- rounds
+
+        private IEnumerator StartTag(string minutes, Outcome o)
+        {
+            var key = TestPacks.TagTest + "/minutes";
+            Store(key, minutes);
+            tagMark = log.Count;
+            yield return Switch(TestPacks.TagTestKey, () => Ws.ModeSetting.Value = TestPacks.TagTestKey);
+            yield return Until(() => Net.LocalPlayers.Any(IsGreen), 60f, o);
+            Check("Tag: the test round starts and someone is it", o.Ok && Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey,
+                (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", green: " + string.Join(",", Net.LocalPlayers.Where(IsGreen).Select(p => p.LocalIndex))
+                + " after " + F(o.Seconds) + " s; " + State(TestPacks.TagTest));
+        }
+
+        private IEnumerator StopTag()
+        {
+            yield return Switch("none", () => Ws.ModeSetting.Value = "none");
+        }
+
+        // The runner is put beside "it"; the roles swap. Timed from the first frame the two are within reach.
+        private IEnumerator TagOnto(ModPlayer runner, ModPlayer it, Outcome o)
+        {
+            o.Ok = false;
+            if (Flat(Body(runner), Body(it)) < 4f)
+            {
+                yield return Place(it, home);
+                yield return Place(runner, far);
+            }
+            var ready = new Outcome();
+            yield return Until(() => LoggedSince(tagMark, "tag-ready"), 40f, ready);
+            Check("Tag: the waits after the last change end", ready.Ok, F(ready.Seconds) + " s");
+            string status = null;
+            runner.Teleport(this, Feet(it) + Vector3.right * 0.8f, null, r => status = r.Status.ToString());
+            float start = Time.realtimeSinceStartup, inReach = -1f, swapped = -1f, reachFrame = 0f;
+            float closest = float.MaxValue;
+            while (Time.realtimeSinceStartup - start < 30f)
+            {
+                Vector3 a = Body(runner), b = Body(it);
+                float flat = Flat(a, b);
+                closest = Mathf.Min(closest, flat);
+                if (inReach < 0f && flat <= 1.6f && Mathf.Abs(a.y - b.y) <= 1.8f)
+                {
+                    inReach = Time.realtimeSinceStartup;
+                    reachFrame = Time.unscaledDeltaTime;
+                }
+                if (IsGreen(runner) && IsDefault(it))
+                {
+                    swapped = Time.realtimeSinceStartup;
+                    break;
+                }
+                yield return null;
+            }
+            tagMark = log.Count;
+            o.Ok = swapped >= 0f;
+            o.Seconds = swapped >= 0f && inReach >= 0f ? swapped - inReach : -1f;
+            o.Detail = "teleport " + status + ", closest " + F(closest) + " m, " + (swapped < 0f ? "no swap in 30 s" : "swap " + F(o.Seconds)
+                + " s after coming into reach (frame " + F(reachFrame) + " s)") + "; runner " + Colours(runner) + "; old it " + Colours(it);
+            // Apart again before the old "it" loses its protection.
+            yield return Place(it, home);
+            yield return Place(runner, far);
+        }
+
+        private IEnumerator TagRound()
+        {
+            ModPlayer p1 = P(0), p2 = P(1);
+            yield return Place(p1, home);
+            var o = new Outcome();
+            yield return StartTag(TestPacks.LongRound, o);
+            if (!o.Ok) yield break;
+            Check("T4 exactly one of the two is green, the other default", IsGreen(p1) ? IsDefault(p2) : IsDefault(p1),
+                "player 1 " + Colours(p1) + "; player 2 " + Colours(p2));
+            if (IsGreen(p2))
+            {
+                yield return TagOnto(p1, p2, o);
+                Check("T4 player 1 can be tagged first", o.Ok, o.Detail);
+            }
+            yield return TagOnto(p2, p1, o);
+            Check("T4 player 2 put onto player 1: the roles swap", o.Ok, o.Detail);
+            Check("T4 the swap takes at most 0.3 s", o.Ok && o.Seconds >= 0f && o.Seconds <= 0.3f + Time.unscaledDeltaTime, F(o.Seconds) + " s");
+            if (!IsGreen(p2)) yield break;
+            yield return Until(() => Near(Shown(p2), Green), 10f, o);
+            Check("T4 the mesh itself is green", o.Ok, Colours(p2) + " after " + F(o.Seconds) + " s");
+            yield return Shot("green-default-clothes-game-view");
+            yield return CloseShot("green-default-clothes-close", p2);
+            yield return FarShot("green-default-clothes-40m", p2);
+            yield return CostumeShots(p2);
+            Check("T4 player 2 is still it and the round runs", IsGreen(p2) && Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey,
+                Ws.Scheduler.ActiveMode?.Key + "; " + Colours(p2));
+        }
+
+        // ---------------------------------------------------------------- pictures
+
+        // A camera of our own, so the picture doesn't depend on where the players' cameras look. It has the game camera's lens.
+        private IEnumerator CameraShot(string name, Vector3 from, Vector3 at)
+        {
+            var mine = LocalCameras().FirstOrDefault();
+            var game = mine ? mine.GetComponentInChildren<Camera>() : null;
+            Check(name + ": a game camera to copy", game);
+            if (!game) yield break;
+            var go = new GameObject("WobblyScript self-test camera");
+            try
+            {
+                var camera = go.AddComponent<Camera>();
+                camera.CopyFrom(game);
+                camera.rect = new Rect(0f, 0f, 1f, 1f);
+                camera.depth = 90f;
+                go.transform.position = from;
+                go.transform.LookAt(at);
+                yield return Frames(10);
+                Info(name + ": camera " + F(from) + " looking at " + F(at) + ", " + F(Vector3.Distance(from, at)) + " m, fov " + F(camera.fieldOfView));
+                yield return Shot(name);
+            }
+            finally { UnityEngine.Object.Destroy(go); }
+        }
+
+        private IEnumerator CloseShot(string name, ModPlayer p)
+        {
+            var target = Body(p);
+            var to = target - Body(P(0));
+            to.y = 0f;
+            to = to.sqrMagnitude < 0.01f ? Vector3.forward : to.normalized;
+            yield return CameraShot(name, target - to * 2.8f + Vector3.up * 0.8f, target);
+        }
+
+        // Open ground this far from player 1 with nothing in the way of the camera.
+        private bool FarSpot(out Vector3 feet, out Vector3 eye)
+        {
+            var from = Body(P(0));
+            foreach (var distance in new[] { 40f, 35f, 30f, 25f })
+                for (int angle = 0; angle < 360; angle += 15)
+                {
+                    var out_ = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
+                    eye = from + out_ + Vector3.up * 1.5f;
+                    if (!Physics.Raycast(from + out_ * distance + Vector3.up * 15f, Vector3.down, out RaycastHit hit, 40f,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.8f) continue;
+                    var chest = hit.point + Vector3.up * 1.2f;
+                    if (Physics.Linecast(eye, chest, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    feet = hit.point + Vector3.up * 0.1f;
+                    return true;
+                }
+            feet = eye = from;
+            return false;
+        }
+
+        private IEnumerator FarShot(string name, ModPlayer p)
+        {
+            bool found = FarSpot(out var feet, out var eye);
+            Check(name + ": open ground with a clear view 25 to 40 m away", found);
+            if (!found) yield break;
+            yield return Place(p, feet);
+            var o = new Outcome();
+            yield return Settle(P(0), p, o);
+            yield return Until(() => Near(Shown(p), Green), 10f, o);
+            Info(name + ": " + F(Vector3.Distance(eye, Body(p))) + " m away, in water " + p.InWater + ", " + Colours(p));
+            yield return CameraShot(name, eye, Body(p));
+            yield return Place(p, far);
+        }
+
+        // ---------------------------------------------------------------- the costume
+
+        private static readonly ClothingSelectionType[] Slots =
+            { ClothingSelectionType.Hat, ClothingSelectionType.Top, ClothingSelectionType.Bottom, ClothingSelectionType.Outfit };
+
+        private static ClothingPieceData Slot(PlayerClothesData d, ClothingSelectionType slot) =>
+            slot == ClothingSelectionType.Hat ? d.ClothingHat : slot == ClothingSelectionType.Top ? d.ClothingTop
+            : slot == ClothingSelectionType.Bottom ? d.ClothingBottom : d.ClothingOutfit;
+
+        private static string Piece(ClothingPieceData d) => d.clothingPrefabGUID.ToString() + " "
+            + F(d.clothingPrimaryColor.r) + "/" + F(d.clothingPrimaryColor.g) + "/" + F(d.clothingPrimaryColor.b);
+
+        private const string NoPiece = "00000000-0000-0000-0000-000000000000";
+
+        private static string Clothes(CharacterCustomize c)
+        {
+            if (!c) return "no body";
+            var d = c.GetClothesData();
+            return string.Join("; ", Slots.Select(s => s + " " + (Piece(Slot(d, s)).StartsWith(NoPiece) ? "none" : Piece(Slot(d, s)))));
+        }
+
+        private static void Wear(CharacterCustomize c, PlayerClothesData wanted)
+        {
+            var now = c.GetClothesData();
+            foreach (var slot in Slots)
+            {
+                var want = Slot(wanted, slot);
+                if (Piece(want) == Piece(Slot(now, slot))) continue;
+                if (want.clothingPrefabGUID.ToString() == NoPiece) c.RemoveClothing(slot);
+                else c.SetClothesData(want, slot);
+            }
+        }
+
+        // Puts on up to 40 outfits, one at a time, and takes the two tallest for the pictures: nothing says which cover it all.
+        private IEnumerator CostumeShots(ModPlayer p)
+        {
+            var customize = Look(p);
+            var before = customize.GetClothesData();
+            var signature = Clothes(customize);
+            var clothing = UnitySingleton<ClothingManager>.Instance;
+            var outfits = Edition.Seq(clothing.GetAllClothingReferences(ClothingSelectionType.Outfit)).Where(r => r != null).ToList();
+            Check("T4 the game lists outfits", outfits.Count > 0, outfits.Count.ToString());
+            if (outfits.Count == 0) yield break;
+            Undo("player 2's clothes", () => { var c = Look(P(1)); if (c) Wear(c, before); });
+            var tried = new List<(float Height, string Name, PlayerClothesData Data, string Guid)>();
+            float started = Time.realtimeSinceStartup;
+            int step = Math.Max(1, outfits.Count / 40);
+            for (int i = 0; i < outfits.Count && Time.realtimeSinceStartup - started < 150f; i += step)
+            {
+                var data = new ClothingPieceData();
+                data.clothingPrefabGUID = outfits[i].clothingGuid;
+                var white = new SerializableColor();
+                white.r = white.g = white.b = white.a = 1f;
+                data.clothingPrimaryColor = white;
+                var guid = outfits[i].clothingGuid.ToString();
+                customize.SetClothesData(data, ClothingSelectionType.Outfit);
+                var o = new Outcome();
+                yield return Until(() => Worn(customize, guid), 10f, o);
+                if (!o.Ok) { Info("T4 outfit " + guid + " didn't load"); continue; }
+                yield return Frames(2);
+                var piece = customize.GetClothingOutfit();
+                var renderers = piece.GetComponentsInChildren<Renderer>();
+                float low = float.MaxValue, high = float.MinValue;
+                foreach (var r in renderers)
+                {
+                    low = Mathf.Min(low, r.bounds.min.y);
+                    high = Mathf.Max(high, r.bounds.max.y);
+                }
+                // A skinned outfit may keep its renderer on the character, not under itself.
+                var skinned = piece.GetSkinnedMeshRenderer();
+                if (skinned)
+                {
+                    low = Mathf.Min(low, skinned.bounds.min.y);
+                    high = Mathf.Max(high, skinned.bounds.max.y);
+                }
+                float height = high > low ? high - low : 0f;
+                Info("T4 outfit " + piece.name + " " + guid + " is " + F(height) + " m tall");
+                tried.Add((height, piece.name, customize.GetClothesData(), guid));
+            }
+            Check("T4 outfits can be put on", tried.Count > 0, tried.Count + " of " + outfits.Count + " tried");
+            int n = 0;
+            foreach (var outfit in tried.OrderByDescending(t => t.Height).Take(2))
+            {
+                n++;
+                customize.SetClothesData(Slot(outfit.Data, ClothingSelectionType.Outfit), ClothingSelectionType.Outfit);
+                var o = new Outcome();
+                yield return Until(() => Worn(customize, outfit.Guid), 10f, o);
+                yield return Until(() => Near(Shown(p), Green), 10f, o);
+                yield return Frames(10);
+                Check("T4 green is still set with " + outfit.Name + " on", IsGreen(p), Colours(p));
+                yield return CloseShot("green-costume" + n + "-close", p);
+                yield return FarShot("green-costume" + n + "-40m", p);
+            }
+            Wear(customize, before);
+            var back = new Outcome();
+            yield return Until(() => Clothes(customize) == signature, 15f, back);
+            Check("T4 player 2's own clothes are back", back.Ok, signature + " -> " + Clothes(customize));
+        }
+
+        private static bool Worn(CharacterCustomize c, string guid)
+        {
+            var piece = c.GetClothingOutfit();
+            return piece && piece.GetGuid().ToString() == guid;
+        }
+
+        // ---------------------------------------------------------------- paint and death
+
+        private IEnumerator TagPaint()
+        {
+            var p = P(1);
+            var customize = Look(p);
+            Check("T5 player 2 is it before the paint", customize && IsGreen(p), Colours(p));
+            if (!customize || !IsGreen(p)) yield break;
+            // The art studio brush's own call: a colour that goes back to normal after 3 s.
+            customize.SetCharacterColor(new Color(1f, 0.05f, 0.05f, DefaultColour(customize).a), false, 3f);
+            var painted = Told(p);
+            float start = Time.realtimeSinceStartup;
+            var o = new Outcome();
+            yield return Until(() => IsGreen(p), 10f, o);
+            Check("T5 the paint takes", !Near(painted, Green), F(painted));
+            Check("T5 the tint is back within 0.5 s of the paint", o.Ok && o.Seconds <= 0.5f + 2f * Time.unscaledDeltaTime, F(o.Seconds) + " s");
+            int frames = 0, wrong = 0;
+            while (Time.realtimeSinceStartup - start < 5f)
+            {
+                frames++;
+                if (!IsGreen(p)) wrong++;
+                yield return null;
+            }
+            yield return Until(() => Near(Shown(p), Green), 10f, o);
+            Check("T5 still green 5 s after the paint", wrong == 0 && o.Ok, wrong + " of " + frames + " frames not green; " + Colours(p));
+        }
+
+        private IEnumerator TagDeath()
+        {
+            ModPlayer p1 = P(0), p = P(1);
+            var pc = Pc(p);
+            var body = pc.GetPlayerCharacter();
+            Check("T6 player 2 is it before dying", IsGreen(p), Colours(p));
+            if (!IsGreen(p) || !body) yield break;
+            var replies = new List<string>();
+            int from = log.Count;
+            body.Kill(0f);
+            KitProbe.RunLine("ws run " + TestPacks.TagTest + " for _, p in ipairs(players.all()) do if p.id == \"" + p.NetworkId
+                + "\" then local s, why = p:free_spots(4) log.info(\"dead-spots \" .. tostring(s) .. \" \" .. tostring(why) .. \" dead \" .. tostring(p.is_dead)) end end",
+                (t, e) => replies.Add(t));
+            float died = Time.realtimeSinceStartup;
+            var o = new Outcome();
+            yield return Until(() => LoggedSince(from, "dead-spots "), 10f, o);
+            var line = log.Since(from).LastOrDefault(l => l.Contains("dead-spots "));
+            Check("T6 free_spots on a player who just died says dead", o.Ok && line.Contains("dead-spots nil dead "), line ?? Joined(replies));
+            yield return Until(() =>
+            {
+                var now = Pc(p) ? Pc(p).GetPlayerCharacter() : null;
+                return now && now != body && p.IsDead == false && Look(p);
+            }, 60f, o);
+            float respawn = Time.realtimeSinceStartup - died;
+            Num("tag_respawn_s", respawn);
+            Check("T6 player 2 respawns, inside the 15 s after which it would lose the role", o.Ok && respawn < 15f, F(respawn) + " s");
+            if (!o.Ok) yield break;
+            yield return Until(() => IsGreen(p), 15f, o);
+            Check("T6 green again within 1 s of respawning", o.Ok && o.Seconds <= 1f, F(o.Seconds) + " s; " + Colours(p));
+            Check("T6 the round is still on, player 1 not it", Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey && IsDefault(p1),
+                (Ws.Scheduler.ActiveMode?.Key ?? "none") + "; player 1 " + Colours(p1));
+            tagMark = log.Count;
+            yield return Place(p1, home);
+            yield return Place(p, far);
+        }
+
+        // ---------------------------------------------------------------- the mode off
+
+        private IEnumerator TagOff()
+        {
+            ModPlayer p1 = P(0), p2 = P(1);
+            var scope = Ws.Scheduler.ActiveMode?.Scope;
+            Check("T7 a round is on with someone green", scope != null && (IsGreen(p1) || IsGreen(p2)),
+                Colours(p1) + "; " + Colours(p2));
+            yield return StopTag();
+            float off = Time.realtimeSinceStartup;
+            Check("T7 both are told their default colour at once", IsDefault(p1) && IsDefault(p2), Colours(p1) + "; " + Colours(p2));
+            var o = new Outcome();
+            yield return Until(() => Near(Shown(p1), DefaultColour(Look(p1))) && Near(Shown(p2), DefaultColour(Look(p2))), 10f, o);
+            float took = Time.realtimeSinceStartup - off;
+            Check("T7 both meshes show the default colour within 1.5 s", o.Ok && took <= 1.5f, F(took) + " s; " + Colours(p1) + "; " + Colours(p2));
+            Check("T7 the mode's scope is ended and empty", scope != null && scope.Ended && scope.Items == 0 && scope.Timers.Count == 0
+                && scope.Handlers.Count == 0 && scope.Coroutines.Count == 0 && scope.QueuedBanners == 0, scope?.ToString() ?? "no scope");
+        }
+
+        private int Moving() => Pack(TestPacks.TagTest)?.PendingMoves.Count ?? -1;
+
+        private IEnumerator TagMove()
+        {
+            ModPlayer p1 = P(0), p2 = P(1);
+            var o = new Outcome();
+            bool found = FarSpot(out var feet, out _);
+            yield return Place(p1, home);
+            yield return Place(p2, found ? feet : home + Vector3.right * 10f);
+            int from = log.Count;
+            Ws.ModeSetting.Value = TestPacks.MoveKey;
+            yield return Until(() => LoggedSince(from, "move asked ") || LoggedSince(from, "move no spot"), 15f, o);
+            int pending = Moving();
+            Ws.ModeSetting.Value = "none";
+            yield return Until(() => Ws.Scheduler.ActiveMode == null, 10f, o);
+            int afterOff = Moving();
+            var line = log.Since(from).LastOrDefault(l => l.Contains("move asked ") || l.Contains("move no spot"));
+            Check("T8 the mode is switched off with its teleport under way", o.Ok && line != null && line.Contains("move asked true") && pending > 0,
+                (line ?? "no line") + "; " + pending + " under way when switched off, " + afterOff + " once it was off");
+            if (line == null || !line.Contains(" to ")) yield break;
+            var words = line.Substring(line.LastIndexOf(" to ", StringComparison.Ordinal) + 4).Trim().Replace(',', '.').Split(' ');
+            var spot = new Vector3(Parse(words[0]), Parse(words[1]), Parse(words[2]));
+            yield return Until(() => Moving() == 0 && Flat(Body(p2), spot) < 2f, 40f, o);
+            Check("T8 the player still arrives, and the move's slot is free", o.Ok, F(Flat(Body(p2), spot)) + " m off, " + Moving() + " under way");
+            Check("T8 the dropped mode's done never runs", !LoggedSince(from, "move done ran"));
+            var replies = new List<string>();
+            from = log.Count;
+            yield return Typed("ws run " + TestPacks.TagTest + " for _, p in ipairs(players.all()) do if p.id == \"" + p2.NetworkId
+                + "\" then local x, y, z = p:position() local ok, why = p:teleport(x, y, z) log.info(\"again \" .. tostring(ok) .. \" \" .. tostring(why)) end end", replies);
+            yield return Until(() => LoggedSince(from, "again "), 10f, o);
+            line = log.Since(from).LastOrDefault(l => l.Contains("again "));
+            Check("T8 the next teleport isn't busy", o.Ok && line.Contains("again true"), line ?? Joined(replies));
+            yield return Until(() => Moving() == 0, 40f, o);
+            yield return Place(p2, far);
+        }
+
+        // ---------------------------------------------------------------- everyone in
+
+        private IEnumerator TagFullHouse()
+        {
+            var o = new Outcome();
+            while (Net.LocalPlayers.Count < MaxLocalPlayers)
+            {
+                int before = Net.LocalPlayers.Count;
+                var joined = new Outcome();
+                yield return JoinLocalPlayer(joined);
+                yield return Until(() => Net.LocalPlayers.Count > before && Net.LocalPlayers.All(p => Look(p)), 20f, o);
+                if (!joined.Ok || !o.Ok) break;
+            }
+            int players = Net.LocalPlayers.Count;
+            Check("T9 as many local players as the edition allows", players == MaxLocalPlayers, players + " of " + MaxLocalPlayers);
+            yield return Place(P(0), home);
+            yield return StartTag(TestPacks.LongRound, o);
+            if (!o.Ok) yield break;
+            yield return Until(() => LoggedSince(tagMark, "tag-ready"), 40f, o);
+            Check("T9 the round is past its head start", o.Ok, F(o.Seconds) + " s");
+            var frame = new List<double>(900);
+            var tag = new List<double>(300);
+            float start = Time.realtimeSinceStartup;
+            // At least 100 frames in which the pack ran (it ticks ten times a second).
+            while (tag.Count < 100 && Time.realtimeSinceStartup - start < 60f)
+            {
+                yield return null;
+                frame.Add(Ws.LastTickMs);
+                var pack = Pack(TestPacks.TagTest);
+                if (pack != null && pack.FrameMs > 0) tag.Add(pack.FrameMs);
+            }
+            double average = tag.Count > 0 ? tag.Average() : -1;
+            Num("tag_players", players);
+            Num("tag_pack_ms_avg", average);
+            Num("tag_pack_ms_max", tag.Count > 0 ? tag.Max() : -1);
+            Num("tag_scheduler_ms_avg", frame.Count > 0 ? frame.Average() : -1);
+            Num("tag_scheduler_ms_max", frame.Count > 0 ? frame.Max() : -1);
+            var measured = "pack " + F(average) + " ms a tick on average, " + F(tag.Count > 0 ? tag.Max() : -1) + " at most, over " + tag.Count
+                + " ticks with " + players + " players; scheduler " + F(frame.Average()) + " ms a frame";
+            // The plan's target is the desktop's.
+            if (GameInfo.Flavour == BuildFlavour.Steam) Check("T9 Tag costs under 0.3 ms a tick on average", tag.Count > 0 && average < 0.3, measured);
+            else Info("T9 " + measured);
+            var replies = new List<string>();
+            yield return Typed("ws budget " + TestPacks.TagTest, replies);
+            Check("T9 ws budget says what Tag cost", replies.Count == 1 && replies[0].Contains("instructions"), Joined(replies));
+            Info("T9 " + Joined(replies));
+            Check("T9 the pack is still running with one it", Pack(TestPacks.TagTest)?.Info.State == PackState.Running
+                && Net.LocalPlayers.Count(IsGreen) == 1, State(TestPacks.TagTest) + ", green " + Net.LocalPlayers.Count(IsGreen));
+            yield return Shot("round-being-played");
+            yield return StopTag();
+        }
+
+        // ---------------------------------------------------------------- banners
+
+        private static TMP_Text OnScreen(string part) =>
+            UnityEngine.Object.FindObjectsOfType<TMP_Text>().FirstOrDefault(t => t && t.isActiveAndEnabled && t.text != null && t.text.Contains(part));
+
+        // Waits for the game's banner with this in it, says how it was laid out, and takes its picture.
+        private IEnumerator BannerShot(string name, string part, float limit, Outcome o)
+        {
+            yield return Until(() => OnScreen(part), limit, o);
+            var text = o.Ok ? OnScreen(part) : null;
+            Check(name + ": the banner shows", text, "'" + part + "' after " + F(o.Seconds) + " s");
+            if (!text) yield break;
+            yield return Frames(20);
+            var corners = new Vector3[4];
+            text.rectTransform.GetWorldCorners(corners);
+            Check(name + ": the whole text is drawn", !text.isTextOverflowing && !text.isTextTruncated,
+                "'" + text.text + "', " + text.textInfo.lineCount + " line(s), needs " + F(text.preferredWidth) + " wide, has "
+                + F(text.rectTransform.rect.width) + ", corners " + F(corners[0]) + " to " + F(corners[2]) + ", screen " + Screen.width + "x" + Screen.height);
+            yield return Shot(name);
+        }
+
+        private IEnumerator TagRoundEnd()
+        {
+            var o = new Outcome();
+            yield return Place(P(0), home);
+            yield return StartTag(TestPacks.ShortRound, o);
+            if (!o.Ok) yield break;
+            yield return Until(() => OnScreen("10 seconds!"), 120f, o);
+            Check("T10 the 10 seconds banner comes", o.Ok, F(o.Seconds) + " s");
+            // The three-name score line, or a tie.
+            yield return Until(() => OnScreen(" wins with ") || OnScreen("It's a tie!"), 40f, o);
+            var part = OnScreen(" wins with ") ? " wins with " : "It's a tie!";
+            yield return BannerShot("score-line-real", part, 10f, o);
+            yield return Until(() => Net.LocalPlayers.All(IsDefault), 10f, o);
+            Check("T10 the round's end takes the green away", o.Ok, string.Join("; ", Net.LocalPlayers.Select(Colours)));
+            yield return StopTag();
+        }
+
+        // The longest lines the rules can make, with 16-character names; local players can't be renamed, so they are sent as
+        // the pack's text would be.
+        private IEnumerator TagBanners()
+        {
+            const string a = "Bartholomew_2016", b = "Maximiliana Rose", c = "WWWWWWWWWWWWWWWW";
+            var lines = new[]
+            {
+                ("banner-long-win", a + " wins with 600! " + b + " 598, " + c + " 597", a + " wins with 600!"),
+                ("banner-long-tie", "It's a tie! " + c + ", " + a + " and " + b + " with 600", "It's a tie! " + c),
+                ("banner-long-it", "<b>" + c + "</b>, <b>" + a + "</b> and <b>" + b + "</b> are it! 5 seconds to run", "</b> and <b>" + b + "</b> are it!"),
+            };
+            var o = new Outcome();
+            foreach (var (name, text, part) in lines)
+            {
+                var result = ModNotify.BannerToAll(this, text);
+                Info(name + ": " + text.Length + " characters, " + result);
+                yield return BannerShot(name, part, 40f, o);
+                yield return Until(() => !OnScreen(part), 20f, o);
+            }
+        }
+
+        // ---------------------------------------------------------------- put back
+
+        private IEnumerator TagPutBack()
+        {
+            if (Ws.Scheduler.ActiveMode?.Key != null && Ws.Scheduler.ActiveMode.Key.StartsWith(TestPacks.TagTest)) yield return StopTag();
+            var p1 = P(0);
+            RestoreTag();
+            var back = new Outcome();
+            if (P(1) != null && clothesTwo != null)
+            {
+                yield return Until(() => Clothes(Look(P(1))) == clothesTwo && P(1).IsSeated != true && P(0).IsSeated != true, 20f, back);
+                Check("T12 player 2 has its own clothes and nobody is seated", back.Ok, clothesTwo + " -> " + Clothes(Look(P(1))));
+            }
+            if (p1 != null) yield return Place(p1, home);
+            var o = new Outcome();
+            while (Net.LocalPlayers.Count > 1)
+            {
+                var dropped = new Outcome();
+                yield return DropLocalPlayer(dropped);
+                Check("T12 an added player leaves", dropped.Ok, Net.LocalPlayers.Count + " local players");
+                if (!dropped.Ok) break;
+            }
+            DevEntry().Value = false;
+            yield return Switch(RoundKey, () => Ws.ModeSetting.Value = RoundKey);
+            yield return Until(() => Ws.Scheduler.ActiveMode?.Key == RoundKey, 10f, o);
+            Check("T12 one local player, the round mode on again, no colour left", o.Ok && Net.LocalPlayers.Count == 1 && IsDefault(p1),
+                Net.LocalPlayers.Count + " players, " + (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", " + Colours(p1));
+        }
+
+        // Green as the game is left: ws run's scope lasts until the pack stops with the world.
+        private IEnumerator GreenBeforeLeaving()
+        {
+            DevEntry().Value = true;
+            yield return Frames(3);
+            var replies = new List<string>();
+            yield return Typed("ws run " + TestPacks.Hello + " for _, p in ipairs(players.all()) do p:tint(0.1, 1, 0.1) end", replies);
+            var o = new Outcome();
+            yield return Until(() => IsGreen(P(0)), 10f, o);
+            Check("T13 player 1 is green as the game is left", o.Ok, Colours(P(0)) + " " + Joined(replies));
+            DevEntry().Value = false;
+        }
+
+        private IEnumerator UntintedOffline()
+        {
+            var o = new Outcome();
+            yield return Until(() => P(0) != null && Look(P(0)), 30f, o);
+            if (!o.Ok) { Check("T14 player 1 has a body offline", false); yield break; }
+            yield return Until(() => IsDefault(P(0)) && Near(Shown(P(0)), DefaultColour(Look(P(0)))), 10f, o);
+            Check("T14 offline, the same character has its default colour", o.Ok, Colours(P(0)));
+            yield return Until(() => Clothes(Look(P(0))) == clothesBefore, 15f, o);
+            Check("T14 offline, its saved clothes equal those from before", clothesBefore != null && o.Ok,
+                "before " + clothesBefore + "; now " + Clothes(Look(P(0))));
+        }
+    }
+}

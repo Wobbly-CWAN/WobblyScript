@@ -2,7 +2,7 @@
 // On the title screen it runs the runtime's checks (MoonSharp set up once, the stack, the memory meter, the guard's
 // cost), writes its test packs into CWAN/scripts/ and runs the offline gate cases on the game's main thread. In an offline
 // world it switches the packs on, reloads, and checks load, timers, split-screen join and leave, aborts and faults, game
-// mode switches, the cost per frame and the unload. [Test] Stage 3 and 8 host for real instead (Stage3.cs, Stage8.cs). Numbers are logged as "[selftest] NUM <key>=<value>".
+// mode switches, the cost per frame and the unload. [Test] Stage 3, 8 and 9 host for real instead (Stage3.cs, Stage8.cs, Stage9.cs). Numbers are logged as "[selftest] NUM <key>=<value>".
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -41,7 +41,7 @@ namespace WobblyScriptSelfTest
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
 
-        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs); 0, the default, is the offline run.</summary>
+        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs); 0, the default, is the offline run.</summary>
         private int stage;
 
         // What Update and LateUpdate watch.
@@ -51,8 +51,8 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 0: the offline run.").Value;
-            if ((stage == 3 || stage == 8) && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 0: the offline run.").Value;
+            if (Hosts && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
             RegisterGrantModule();
             if (Full) RegisterAdminModules();
@@ -205,6 +205,11 @@ namespace WobblyScriptSelfTest
             {
                 NoteDev();
                 TestPacks.WriteStage8(ScriptsRoot);
+            }
+            if (Tagged)
+            {
+                var why = TestPacks.WriteTag(ScriptsRoot);
+                Check("M6 the test copy of Tag is written", why == null, why ?? "");
             }
             Ws.Rescan();
             foreach (var id in TestPacks.SwitchedOn)
@@ -585,6 +590,7 @@ namespace WobblyScriptSelfTest
 
         protected override void Restore()
         {
+            RestoreTag();
             RestoreClosed();
             RestoreHostConfig();
             RestoreDev();

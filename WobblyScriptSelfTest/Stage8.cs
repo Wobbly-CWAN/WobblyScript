@@ -18,7 +18,12 @@ namespace WobblyScriptSelfTest
 {
     public partial class SelfTest
     {
-        private bool Full => stage == 8;
+        // Stage 9 is stage 8 plus Tag (Stage9.cs).
+        private bool Full => stage == 8 || stage == 9;
+
+        private bool Tagged => stage == 9;
+
+        private bool Hosts => stage == 3 || Full;
 
         private static readonly Regex Stage8Gates = new Regex("^(F|P|G|R|T)\\d|^(A1|C2[5-9]|C30|E16)$");
 

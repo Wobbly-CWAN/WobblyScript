@@ -118,9 +118,9 @@ namespace WobblyScriptSelfTest
 
             var joined = new Outcome();
             yield return JoinLocalPlayer(joined);
-            bool two2 = joined.Ok && Net.LocalPlayers.Count > 1;
-            Check("H4b a second local player joins", two2);
-            if (!two2) yield break;
+            bool second = joined.Ok && Net.LocalPlayers.Count > 1;
+            Check("H4b a second local player joins", second);
+            if (!second) yield break;
             var p2 = Net.LocalPlayers[1];
             yield return Cmd(p2, "cmd", replies);
             Check("H4b cmd lists only the command for everyone for player 2",

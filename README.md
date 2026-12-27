@@ -4,7 +4,7 @@ Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wo
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
-Other mods will be able to add their own modules to the scripts. That API isn't public yet.
+Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
 **Not released yet.** Put packs in `CWAN/scripts/<id>/` in the game folder.
 
@@ -14,11 +14,11 @@ Other mods will be able to add their own modules to the scripts. That API isn't 
 - **Hosting:** the "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
-The hosting side hasn't been tested in the game yet.
+Hosting has been tested on one PC, not yet with people joining over the internet.
 
 ## Writing a pack
 
-`wobblyscript.json` sits next to a `server/main.lua`:
+A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, next to a `server/main.lua`. Code both of your files need goes in `shared/`.
 
 ```json
 {
@@ -30,18 +30,231 @@ The hosting side hasn't been tested in the game yet.
 }
 ```
 
-`modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mismatch is logged as a warning.
+The `id` has to be the folder's name. `modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mismatch is logged as a warning.
 
-A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many.
+### Add-ons and game modes
 
-A module of another mod can need the host's permission. A pack that lists it in `uses` also lists the permission in `"grants": ["mymod.admin.manage"]` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page.
+`main.lua` runs once when the pack loads. At that point you only register things; the work happens in an add-on's `start` or a mode's `on_start`.
 
-`player:has_perm("some.capability")` is true only when the player definitely has it. A pack can ask about 32 different names.
+```lua
+-- server/main.lua
+addons.register{
+  id = "greeter",
+  name = "Greeter",
+  start = function()
+    for _, p in ipairs(players.all()) do log.info("here: " .. p.name) end
+    events.on("player_joined", function(p)
+      notify.banner(nil, "Hi " .. p.name .. "!")
+    end)
+    events.on("player_left", function(p) log.info(p.name .. " left") end)
+    events.on("world_unloading", function() log.info("bye") end)
+  end,
+}
+
+modes.register{
+  id = "round",
+  name = "Round",
+  on_start = function()
+    local seconds = 0
+    local ticker
+    ticker = timer.every(1, function()
+      seconds = seconds + 1
+      if seconds == 3 then
+        notify.banner(nil, "Three seconds in")
+        timer.cancel(ticker)
+      end
+    end)
+  end,
+  on_stop = function() log.info("round over") end,
+}
+```
+
+An add-on runs as long as its pack does. A mode runs while it's the active one, and the timers, event handlers and tasks it made end with it.
+
+What you can call while the pack loads: `log`, `time`, `addons.register`, `modes.register`, `commands.register`, `use` and `require`. Everything else waits for `start` or `on_start`.
+
+### The core API
+
+| Call | What it does |
+|---|---|
+| `log.info(...)`, `log.warn(...)`, `log.error(...)` | a line in the game's log |
+| `time.real()`, `time.game()` | seconds, of the clock and of the game |
+| `timer.after(s, fn)`, `timer.every(s, fn)`, `timer.cancel(token)` | run `fn` later; both return a token |
+| `events.on(name, fn)`, `events.off(token)` | `player_joined`, `player_left`, `world_unloading`, or a module's event |
+| `players.all()`, `players.find(id_or_name)` | player handles, the host's own players first |
+| `notify.banner(player_or_nil, text)` | a banner for one player or everyone; returns `true`, or `false` and why |
+
+A player has `id`, `name`, `is_local`, `is_host` (the host's first player only), `valid()`, `position()` (x, y, z) and `has_perm(name)`.
 
 Two things to watch for with players:
 
 - Key your own tables by `player.id`. Names can repeat and change hands.
 - `player_joined` can name someone you already have, for example from `players.all()` in `on_start`: a full queue can delay `on_start`. Adding a player twice should do no harm.
+
+### require
+
+`require("shared/util")` runs a file of your pack once and gives you what it returned (`true` if it returned nothing). Write the path without `.lua`. Only your own `server/` files and `shared/` are there, and the entry file can't be required.
+
+```lua
+-- shared/scores.lua
+local scores = {}
+return {
+  add = function(player) scores[player.id] = (scores[player.id] or 0) + 1 end,
+  of = function(player) return scores[player.id] or 0 end,
+}
+```
+
+```lua
+-- server/main.lua
+local scores = require("shared/scores")
+
+addons.register{ id = "scores", start = function()
+  for _, p in ipairs(players.all()) do
+    scores.add(p)
+    log.info(p.name .. " has " .. scores.of(p))
+  end
+end }
+```
+
+A required file can't pause, so no `wait` at its top level, and it runs on the time and budget of whoever called it: keep it under the 50 ms a call gets. Files can require each other 8 deep, and a cycle is an error.
+
+### Tasks
+
+`task.spawn(fn)` queues a function that may pause itself with `wait(seconds)`.
+
+```lua
+-- server/main.lua
+addons.register{ id = "countdown", start = function()
+  task.spawn(function()
+    for i = 3, 1, -1 do
+      notify.banner(nil, tostring(i))
+      wait(1)
+    end
+    log.info("go")
+  end)
+end }
+```
+
+`wait` only works in the task's own function, not in a timer, a required file or a coroutine the task made. Tasks count in the 16 coroutines a pack may have alive, sleeping ones too.
+
+### Commands
+
+`commands.register` adds a command players type in the console (F6) as `cmd <name> [words]`. `cmd` alone lists what you can run.
+
+```json
+{
+  "id": "games",
+  "name": "Games",
+  "version": "0.1.0",
+  "wobblyscript": "0.1",
+  "modes": [ { "id": "race", "name": "Race" } ]
+}
+```
+
+```lua
+-- server/main.lua
+commands.register{
+  name = "say",
+  help = "Shows your words to everyone",
+  who = "everyone",
+  run = function(player, args)
+    notify.banner(nil, player.name .. ": " .. table.concat(args, " "))
+  end,
+}
+
+commands.register{
+  name = "flag",
+  help = "Drops the flag (host, during a race)",
+  mode = "race",
+  run = function(player) log.info(player.name .. " dropped the flag") end,
+}
+
+modes.register{ id = "race", name = "Race", on_start = function() log.info("race on") end }
+```
+
+- `who` is `"host"` (the default) or `"everyone"`. `"host"` means the host's first player.
+- With `mode`, the command only works while that mode of your pack is on.
+- `args` holds the words after the name, up to 16 of 200 characters. `"two words"` in quotes is one.
+- The console takes a trailing `p1` to `p4` (which split-screen player is typing) and `confirm` off the line. Quote them to pass them as words.
+- When two packs have the same name, it's `cmd <pack>:<name>`.
+- Each player has half a second between commands. Errors in a joined player's command don't count against your pack; after three in a minute that player is refused for a minute.
+- Friends who play without mods have no console, so don't make the game depend on a command.
+
+### Modules from other mods
+
+A mod can offer a module. List it in the manifest's `uses` with the major version you were written for, and get it with `use(name, major)`. You get `nil` and a reason if the manifest doesn't list that name and version.
+
+Some modules need the host's permission. Then your pack also lists the permission in `grants` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
+
+```json
+{
+  "id": "moderator",
+  "name": "Moderator",
+  "version": "0.1.0",
+  "wobblyscript": "0.1",
+  "uses": { "mymod.admin": 1 },
+  "grants": [ "mymod.admin.manage" ]
+}
+```
+
+```lua
+-- server/main.lua
+local admin = use("mymod.admin", 1)
+
+addons.register{ id = "moderator", start = function()
+  events.on("mymod.admin.frozen", function(who) log.info(who.name .. " is frozen") end)
+  for _, p in ipairs(players.all()) do
+    if not p.is_host then admin.freeze(p) end
+  end
+end }
+```
+
+`mymod.admin` is made up: the names, functions and events are whatever the other mod registers. `ws modules` lists the ones installed. A module can hand you handles to its own objects (they print as `vehicle#12`); all you can do is keep one, compare it and give it back.
+
+`player:has_perm("some.capability")` is true only when the player definitely has it. A pack can ask about 32 different names.
+
+#### Offering a module (for mod authors)
+
+Register from your plugin's `Awake`, with `[BepInDependency("cwan.wobblyscript")]`:
+
+```csharp
+var admin = ScriptModules.Register(this, "mymod.admin", 1,
+    grant: "mymod.admin.manage", grantLabel: "Freeze players");
+admin.Function("freeze", call => Freeze(call.Args.Player(0)));
+admin.Event("frozen");
+// later: admin.Raise("frozen", ScriptValue.Of(player));
+```
+
+`Register` never throws; check `Registered` and `Problem`. A function's arguments and results are copies, and it runs on the game's main thread: a call over 50 ms is reported, and ten in a minute fault the pack. `call.Require(capability)` is false, and the script gets "not allowed", when it acts for a player who doesn't have the capability: return then. Never offer file, network or process access, reflection, running code or granting permissions. The XML docs cover handles (`ScriptHandles.Kind`), script functions, undo (`OnEnd`, `Quota`) and per-pack state.
+
+### Limits and faults
+
+- One call gets 50 ms, 2,000,000 instructions and 64 MB of allocations, and recursion has a stack limit. Going over aborts it.
+- Three aborts or five errors within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
+- A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
+- A pack is at most 64 files and 1 MB, a file at most 256 KB.
+- `load`, `dofile`, `io`, `os` and `package` aren't there. See `WobblyScript/Core/BUILTINS.md` for every builtin.
+
+### Dev mode
+
+Set `DevMode = true` under `[Dev]` in WobblyScript's config file. Then:
+
+- Packs in `CWAN/scripts-dev/` are loaded too, and a pack there wins over one with the same id in `CWAN/scripts/`.
+- The picked packs' files are checked once a second. When a change has stayed the same for a second, all packs reload: `on_stop` runs, faults are forgotten and the mode is `none`. A permission you took back stays taken back.
+- `ws reload` does that at once. `ws run <pack> <lua>` runs a line of Lua in a running pack, with that pack's limits; its errors count like any other. What it made lasts until the next `ws run`.
+
+Every `"` on a `ws run` line needs its partner, also inside a `'...'` string.
+
+`ws run` acts for the player who typed it. To act for player 2 of a split-screen game, end the line with `-- p2`: without the `--`, the `p2` stays in your Lua and it won't compile. The same goes for `confirm`.
+
+These work without dev mode, for the host:
+
+| Command | Shows |
+|---|---|
+| `ws list` | the packs, their state and what they have running |
+| `ws errors [pack]` | the last 20 errors of each pack, with the time |
+| `ws budget <pack>` | what the pack cost in the last frame, and its peak |
+| `ws modules` | the installed modules and the permission each needs |
 
 ## Building
 

@@ -15,5 +15,11 @@
 - A pack can write a burst of 100 log lines, then 20 a second.
 - Host window: the starting mode's name is no longer cut off, packs with game modes come first, and each pack says what it is.
 - World page: a custom game shows only the packs picked for it, and a game from the game's own Host button says only that packs don't run.
+- `require("shared/util")` shares code between a pack's files.
+- `task.spawn(fn)` starts a function that can pause itself with `wait(seconds)`.
+- Packs can add commands with `commands.register`; players run them with `cmd <name>` in the console.
+- Dev mode (`DevMode` under `[Dev]` in the config): packs in `CWAN/scripts-dev/` load too, saved files reload the packs, and `ws reload` and `ws run <pack> <lua>` work.
+- `ws errors [pack]`, `ws budget <pack>` and `ws modules`.
+- The Allow switches have a padlock icon, and say what switching them does.
 - `player:has_perm(name)` tells a script whether a player has a capability.
 - Taking a permission back stops the running pack's calls and events at once. For mod authors: `ScriptCall.OnEnd` and `Quota` can be given back early, and a permission's name starts with the module's first word.

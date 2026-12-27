@@ -70,6 +70,7 @@ All functions: constant.
 | `require` | runs a file compiled at load, in a coroutine of its own under the caller's budget; 8 deep at most; never reads a file |
 | `task.spawn` | queued, not run at once; a task counts in the 16 live coroutines until it ends, asleep or not |
 | `wait` | only in a task's own body; anywhere else an error |
+| `commands.register` | load only; its `run` is queued by `cmd`, never run at once |
 
 ## Removed besides the above
 `load`, `loadsafe`, `loadfile`, `loadfilesafe`, `dofile`, MoonSharp's `require`, `package`, `getfenv`, `setfenv`. The IO, OS,

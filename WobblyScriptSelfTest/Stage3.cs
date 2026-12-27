@@ -59,7 +59,7 @@ namespace WobblyScriptSelfTest
             log = new LogCapture(true);
             yield return Guard("M1b a cold start of Tag", Sync(ColdStart));
             yield return Guard("M6 packs on disk", Sync(PackChecks));
-            if (Full) yield return Guard("M3 gate cases", Gates(Stage8Gates.IsMatch), 1500f);
+            if (Full && !Short) yield return Guard("M3 gate cases", Gates(Stage8Gates.IsMatch), 1500f);
             TestPacks.WriteGrant(ScriptsRoot);
             NoteApproval();
             Approved().Value = false;
@@ -78,9 +78,9 @@ namespace WobblyScriptSelfTest
             if (!hosted.Ok) { SafeHost.Leave(); Finish(); yield break; }
             yield return Guard("H4 hosted world", HostedWorld());
             if (tripped) yield break;
-            if (Full) yield return Guard("H4b modules, commands and ws", ModulesAndCommands());
+            if (Full && !Short) yield return Guard("H4b modules, commands and ws", ModulesAndCommands());
             if (tripped) yield break;
-            if (!TagOnly) yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
+            if (!TagOnly && !Short) yield return Guard("H5 split-screen during a switch", JoinDuringSwitch());
             if (tripped) yield break;
             if (Tagged) yield return TagSection();
             if (tripped) yield break;
@@ -100,11 +100,30 @@ namespace WobblyScriptSelfTest
             if (tripped) yield break;
             yield return Guard("H8b hosting with the permission, H7 trip to Space", AllowedGame(), 1200f);
             if (tripped) yield break;
+            // A section that stopped half-way leaves its game running; the next one starts from the main menu.
+            yield return Guard("back to the main menu after H8b", BackToMenu("H8b"), 180f);
+            if (tripped) yield break;
             yield return Guard("H9 the game's own Host button", VanillaHost(), 600f);
+            if (tripped) yield break;
+            yield return Guard("back to the main menu after H9", BackToMenu("H9"), 180f);
             if (tripped) yield break;
             yield return Guard("H10 offline world", OfflineWorld(), 900f);
             if (tripped) yield break;
             Finish();
+        }
+
+        // Nothing to do after a section that ended as it should. Starting a game while one is still up is what makes the game
+        // say "Something went wrong Error: 0".
+        private IEnumerator BackToMenu(string after)
+        {
+            var m = HawkNetworkManager.InstanceExists ? HawkNetworkManager.DefaultInstance : null;
+            if (OnMainMenu && (m == null || !m.IsConnected())) yield break;
+            Info("NOTE " + after + " left a game running: leaving it");
+            LeaveToMainMenu();
+            var o = new Outcome();
+            yield return Until(() => OnMainMenu && (m == null || !m.IsConnected()), 120f, o);
+            Check(after + ": the game it left running is left", o.Ok, "on the main menu " + OnMainMenu);
+            yield return Wait(3f);
         }
 
         private IEnumerator PrepareHosting(Outcome ready)
@@ -437,9 +456,23 @@ namespace WobblyScriptSelfTest
             var window = UnityEngine.Object.FindObjectsOfType<UICanvas>(true).FirstOrDefault(c => c && c.name == "Mods window (ModdingToolkit)");
             Check(shot + ": the pause menu and the Mods window exist", pc && pause && window);
             if (!pc || !pause || !window) yield break;
+            // Over an open window the pause button only closes it, and Mods then opens without "This world".
+            Check(shot + ": no Mods window is open yet", !window.gameObject.activeSelf);
+            try { yield return WorldPage(pc, pause, window, note, shot, look, change); }
+            finally
+            {
+                // After an exception too: left open, it's in every later picture.
+                if (window && window.gameObject.activeSelf) Buttons(window).FirstOrDefault(b => b.name == "Discard Button")?.onClick.Invoke();
+            }
+        }
+
+        private IEnumerator WorldPage(PlayerController pc, UIPauseMenuCanvas pause, UICanvas window, string note, string shot,
+            Action<UICanvas, List<string>> look, Action<UICanvas> change)
+        {
             pause.TogglePauseMenu(pc);
             var o = new Outcome();
             yield return Until(() => pause.IsShowing(), 3f, o);
+            Check(shot + ": the pause menu opens", o.Ok);
             yield return Frames(4);
             var mods = Buttons(pause).FirstOrDefault(b => string.Equals(b.GetComponentInChildren<TMP_Text>(true)?.text.Trim(), "Mods", StringComparison.OrdinalIgnoreCase));
             Check(shot + ": the pause menu has Mods", mods != null);
@@ -478,8 +511,10 @@ namespace WobblyScriptSelfTest
             var view = scroll.viewport ? scroll.viewport : ModInterop.As<RectTransform>(scroll.transform);
             float hidden = scroll.content.rect.height - view.rect.height;
             if (hidden <= 0) return;
-            var at = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.content, row.transform);
-            float above = scroll.content.rect.yMax - at.center.y - view.rect.height / 2;
+            // Not RectTransformUtility.CalculateRelativeRectTransformBounds: Game Pass's build doesn't have it.
+            var mine = ModInterop.As<RectTransform>(row.transform);
+            float middle = scroll.content.InverseTransformPoint(mine.TransformPoint(mine.rect.center)).y;
+            float above = scroll.content.rect.yMax - middle - view.rect.height / 2;
             scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(above / hidden);
         }
 
@@ -665,6 +700,9 @@ namespace WobblyScriptSelfTest
 
         private IEnumerator VanillaHost()
         {
+            var before = HawkNetworkManager.DefaultInstance;
+            Check("H9 starts from the main menu, no game running", OnMainMenu && !before.IsConnected());
+            if (!OnMainMenu || before.IsConnected()) yield break;
             if (!CloseBeforeHosting()) yield break;
             var why = SafeHost.Problem();
             Check("SAFE still closed to others before the plain Host", why == null, why ?? "");
@@ -726,6 +764,19 @@ namespace WobblyScriptSelfTest
                 && !Ws.Scheduler.Packs.Any(p => p.Info.State == PackState.Running) && !Logged("crash pack fresh"),
                 Ws.Flow.Kind + ", " + string.Join(",", Ws.Scheduler.Packs.Select(p => p.Info.Id)));
             if (!o.Ok) yield break;
+            // As an offline player does it: pause > Mods > This world, the pack's switch, Apply.
+            var helloRow = RowLabel(Ws.Registry.Get(TestPacks.Hello));
+            yield return WorldPageNote("Packs switched on here load when this world starts offline", "world-page-offline", (w, texts) =>
+            {
+                var row = PageRow(w, helloRow);
+                Check("H10 the page has the pack's switch, off", row && row.GetCurrentOption() == 0, string.Join(" | ", PageRows(w).Select(r => r.name)));
+                if (row) ScrollTo(row);
+            }, w =>
+            {
+                var row = PageRow(w, helloRow);
+                if (row) row.OnSelectedIndexMoved(1);
+            });
+            Check("H10 the switch on the page switches the pack on", Ws.PackSettings[TestPacks.Hello].Value);
             Ws.PackSettings[TestPacks.Hello].Value = true;
             Ws.PackSettings[TestPacks.Crash].Value = true;
             if (Full)

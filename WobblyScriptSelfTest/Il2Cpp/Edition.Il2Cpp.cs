@@ -26,6 +26,8 @@ namespace WobblyScriptSelfTest
             for (int i = 0; i < l.Count; i++) yield return l[i];
         }
 
+        internal static int GameCollections() => Il2CppSystem.GC.CollectionCount(0);
+
         internal static string HostState() => "friends-only session, " + FriendsOnlyHost.Hosted + " hosted, " + FriendsOnlyHost.Created + " created";
     }
 

@@ -19,12 +19,16 @@ namespace WobblyScriptSelfTest
     public partial class SelfTest
     {
         // Stage 9 is stage 8 plus Tag (Stage9.cs).
-        private bool Full => stage == 8 || stage == 9;
+        private bool Full => stage == 8 || stage == 9 || Short;
 
-        private bool Tagged => stage == 9 || TagOnly;
+        private bool Tagged => stage == 9 || TagOnly || Short;
 
         // Stage 10: the window, one hosted game with Tag's section, and the offline look afterwards.
         private bool TagOnly => stage == 10;
+
+        // Stage 11: stage 9 without what Game Pass passed on 2026-12-27 and nothing later needs: the gates, the module and command
+        // checks, the join during a switch, the reach, paint, death and mode-off checks.
+        private bool Short => stage == 11;
 
         private bool Hosts => stage == 3 || Full || Tagged;
 

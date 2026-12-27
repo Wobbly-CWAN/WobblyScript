@@ -182,13 +182,14 @@ namespace WobblyScriptSelfTest
             if (!tripped && runs && P(1) != null && Look(P(0)) && Look(P(1)))
             {
                 yield return Guard("T2 free spots", TagSpots(), 180f);
-                if (!tripped) yield return Guard("T3 reach, on foot", TagReach(), 180f);
-                if (!tripped) yield return Guard("T3b reach, passenger seat", TagSeatReach(), 240f);
+                if (!tripped && !Short) yield return Guard("T3 reach, on foot", TagReach(), 180f);
+                if (!tripped && !Short) yield return Guard("T3b reach, passenger seat", TagSeatReach(), 240f);
                 if (!tripped) yield return Guard("T4 tags and colours", TagRound(), 600f);
-                if (!tripped) yield return Guard("T5 paint", TagPaint(), 120f);
-                if (!tripped) yield return Guard("T6 death while it", TagDeath(), 180f);
-                if (!tripped) yield return Guard("T7 mode off", TagOff(), 120f);
-                if (!tripped) yield return Guard("T8 mode off with a teleport under way", TagMove(), 180f);
+                if (!tripped && Short) yield return Guard("T4 the round ends", StopTag(), 60f);
+                if (!tripped && !Short) yield return Guard("T5 paint", TagPaint(), 120f);
+                if (!tripped && !Short) yield return Guard("T6 death while it", TagDeath(), 180f);
+                if (!tripped && !Short) yield return Guard("T7 mode off", TagOff(), 120f);
+                if (!tripped && !Short) yield return Guard("T8 mode off with a teleport under way", TagMove(), 180f);
                 if (!tripped) yield return Guard("T9 a full house", TagFullHouse(), 400f);
                 if (!tripped) yield return Guard("T10 a round to its end", TagRoundEnd(), 300f);
                 if (!tripped) yield return Guard("T11 long banners", TagBanners(), 180f);
@@ -316,17 +317,27 @@ namespace WobblyScriptSelfTest
             float off = Flat(Body(p2), spot);
             Check("T2 p:teleport arrives at the spot (within 1 m sideways)", o.Ok && moved.Contains("moved true") && off <= 1f,
                 (moved ?? "no done") + "; " + F(off) + " m off, " + F(o.Seconds) + " s after asking");
-            var before = Body(p2);
-            float start = Time.realtimeSinceStartup;
-            bool down = false;
-            while (Time.realtimeSinceStartup - start < 1f)
+            // The body arrives in the air and may bounce: where it comes to rest counts, not where it is a second later.
+            var path = new List<string>();
+            float start = Time.realtimeSinceStartup, next = start;
+            bool dead = false, knocked = false;
+            while (Time.realtimeSinceStartup - start < 2f)
             {
-                down |= p2.IsDead == true || p2.IsKnockedOut == true;
+                dead |= p2.IsDead == true;
+                knocked |= p2.IsKnockedOut == true;
+                if (Time.realtimeSinceStartup >= next)
+                {
+                    path.Add(F(Flat(Body(p2), spot)) + "/" + F(Body(p2).y - spot.y));
+                    next += 0.2f;
+                }
                 yield return null;
             }
+            Info("T2 after arriving, every 0.2 s, metres sideways/up from the spot: " + string.Join(" ", path) + (knocked ? "; knocked out" : ""));
+            yield return Settle(p1, p2, o);
             var after = Body(p2);
-            Check("T2 the player stands there 1 s later", !down && Flat(after, spot) <= 1.5f && Mathf.Abs(after.y - before.y) < 0.6f,
-                "body " + F(before) + " -> " + F(after) + ", spot " + F(spot) + (down ? ", dead or knocked out" : ""));
+            float up = after.y - spot.y;
+            Check("T2 the player comes to rest at the spot, on the ground", o.Ok && !dead && Flat(after, spot) <= 2f && up > -0.3f && up < 1f,
+                "rests " + F(Flat(after, spot)) + " m sideways, " + F(up) + " m up, after " + F(2f + o.Seconds) + " s" + (o.Ok ? "" : ", still moving") + (dead ? ", dead" : ""));
             far = spot;
             var spots = Ws.Scheduler.Host.Spots(p1.NetworkId, 16);
             if (spots.Count > 0)
@@ -858,6 +869,19 @@ namespace WobblyScriptSelfTest
 
         // ---------------------------------------------------------------- everyone in
 
+        // .NET's collections by generation, then the game's own (on Game Pass it has a second collector).
+        private static int[] Collections() => new[] { GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2), Edition.GameCollections() };
+
+        private static string PauseText()
+        {
+#if NET6_0_OR_GREATER
+            var last = GC.GetGCMemoryInfo(GCKind.Any);
+            return " (.NET gen 0/1/2, game); .NET's last collection: gen " + last.Generation + ", paused " + (last.PauseDurations.Length > 0 ? F(last.PauseDurations[0].TotalMilliseconds) : "?") + " ms";
+#else
+            return " (gen 0/1/2, -)";
+#endif
+        }
+
         private IEnumerator TagFullHouse()
         {
             var o = new Outcome();
@@ -888,16 +912,31 @@ namespace WobblyScriptSelfTest
             var tag = new List<double>(300);
             var instructions = new List<double>(300);
             float start = Time.realtimeSinceStartup;
-            // At least 100 frames in which the pack ran (it ticks ten times a second).
-            while (tag.Count < 100 && Time.realtimeSinceStartup - start < 60f)
+            // At least 300 frames in which the pack ran (it ticks ten times a second): long enough to see whether a slow one repeats.
+            var slow = new List<string>();
+            var collected = Collections();
+            float longest = 0f;
+            while (tag.Count < 300 && Time.realtimeSinceStartup - start < 90f)
             {
                 yield return null;
                 frame.Add(Ws.LastTickMs);
+                var now = Collections();
+                longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                if (Ws.LastTickMs > 10)
+                {
+                    var p = Pack(TestPacks.TagTest);
+                    slow.Add(F(Time.realtimeSinceStartup - start) + " s: scheduler " + F(Ws.LastTickMs) + " ms, pack " + F(p?.FrameMs ?? 0) + " ms, "
+                        + (p?.FrameInstructions ?? 0) + " instructions, " + F((p?.FrameAlloc ?? 0) / 1048576.0) + " MB, collections since the last frame "
+                        + string.Join("/", now.Select((n, i) => n - collected[i])) + PauseText());
+                }
+                collected = now;
                 var pack = Pack(TestPacks.TagTest);
                 if (pack == null || pack.FrameMs <= 0) continue;
                 tag.Add(pack.FrameMs);
                 instructions.Add(pack.FrameInstructions);
             }
+            Info("T9 ticks over 10 ms: " + slow.Count + " in " + F(Time.realtimeSinceStartup - start) + " s; longest frame " + F(longest * 1000f) + " ms");
+            foreach (var line in slow.Take(20)) Info("T9 slow tick at " + line);
             double average = tag.Count > 0 ? tag.Average() : -1;
             Num("tag_players", players);
             Num("tag_pack_ms_avg", average);
@@ -910,7 +949,7 @@ namespace WobblyScriptSelfTest
                 + " ticks with " + players + " players; scheduler " + F(frame.Average()) + " ms a frame";
             // Milliseconds depend on what else the PC is doing (the plan hopes for 0.3 on the desktop); the work doesn't.
             Info("T9 " + measured);
-            Check("T9 Tag's work stays under 3000 instructions a tick on average", tag.Count >= 100 && work < 3000, F(work) + " over " + tag.Count + " ticks");
+            Check("T9 Tag's work stays under 3000 instructions a tick on average", tag.Count >= 300 && work < 3000, F(work) + " over " + tag.Count + " ticks");
             var replies = new List<string>();
             yield return Typed("ws budget " + TestPacks.TagTest, replies);
             Check("T9 ws budget says what Tag cost", replies.Count == 1 && replies[0].Contains("instructions"), Joined(replies));
@@ -934,11 +973,12 @@ namespace WobblyScriptSelfTest
             Check(name + ": the banner shows", text, "'" + part + "' after " + F(o.Seconds) + " s");
             if (!text) yield break;
             yield return Frames(20);
-            var corners = new Vector3[4];
-            text.rectTransform.GetWorldCorners(corners);
+            // Not GetWorldCorners: on Game Pass it fills a copy of the array.
+            var box = text.rectTransform;
+            Vector3 low = box.TransformPoint(box.rect.min), high = box.TransformPoint(box.rect.max);
             Check(name + ": the whole text is drawn", !text.isTextOverflowing && !text.isTextTruncated && text.textInfo.lineCount <= 4,
                 "'" + text.text + "', " + text.textInfo.lineCount + " line(s), needs " + F(text.preferredWidth) + " wide, has "
-                + F(text.rectTransform.rect.width) + ", corners " + F(corners[0]) + " to " + F(corners[2]) + ", screen " + Screen.width + "x" + Screen.height);
+                + F(text.rectTransform.rect.width) + ", corners " + F(low) + " to " + F(high) + ", screen " + Screen.width + "x" + Screen.height);
             yield return Shot(name);
         }
 

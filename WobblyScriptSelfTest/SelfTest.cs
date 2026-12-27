@@ -41,7 +41,7 @@ namespace WobblyScriptSelfTest
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
 
-        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8; 0, the default, is the offline run.</summary>
+        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8, 11 is 9 without what passed on Game Pass; 0, the default, is the offline run.</summary>
         private int stage;
 
         // What Update and LateUpdate watch.
@@ -51,7 +51,7 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 0: the offline run.").Value;
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 0: the offline run.").Value;
             if (Hosts && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
             RegisterGrantModule();

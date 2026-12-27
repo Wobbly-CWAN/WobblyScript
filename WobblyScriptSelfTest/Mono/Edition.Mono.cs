@@ -21,6 +21,8 @@ namespace WobblyScriptSelfTest
         /// <summary>A game list as a sequence for LINQ (a plain List here, an Il2CppSystem one on Game Pass).</summary>
         internal static IEnumerable<T> Seq<T>(List<T> l) => l ?? Enumerable.Empty<T>();
 
+        internal static int GameCollections() => 0;     // the same collector
+
         internal static string HostState() => KitProbe.NetProxy("state");
     }
 

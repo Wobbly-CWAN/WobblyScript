@@ -136,7 +136,7 @@ namespace WobblyScript.GateTests
                     "pcall(use('t.act', 1).check) end }\n" +
                     "commands.register{ name='boom', who='everyone', run=function() error('boom') end }\n" +
                     "commands.register{ name='spin', who='everyone', run=function() while true do end end }\n" +
-                    "commands.register{ name='later', who='everyone', run=function() timer.after(0, function() error('later') end) end }\n" +
+                    "commands.register{ name='later', who='everyone', run=function() timer.every(0, function() error('later') end) end }\n" +
                     "commands.register{ name='go', who='everyone', mode='m', run=function() log.info('go') timer.after(1, function() log.info('mode timer') end) end }\n" +
                     "modes.register{ id='m', on_start=function() end }\n" +
                     "addons.register{ id='a', start=function() local ok, e = pcall(commands.register, { name='x', run=function() end }) " +
@@ -193,9 +193,57 @@ namespace WobblyScript.GateTests
                 rig.Host.Time = shut + 61;
                 Check.Equal("sent to case", Cmd(rig, 2, "echo", remote: true), "after 61 s");
                 // what a command left behind counts as usual
-                for (int i = 0; i < 5; i++) Check.Equal("sent to case", Cmd(rig, 1 + (uint)(i % 2), "later", remote: true), "later " + i);
-                rig.Run(3);
-                Check.Equal(PackState.Faulted, pack.Info.State, "its timers count");
+                Check.Equal("sent to case", rig.S.Commands.Run(new[] { "later" }, 2, true, false, out _), "later");
+                rig.Run(10);
+                Check.Equal(PackState.Faulted, pack.Info.State, "its repeating timers count");
+
+                // nor do a joined player's slow module calls, an engine overflow, or the tasks and one-shot timers they start
+                PackRuntime Remote(string body, string addOn = "")
+                {
+                    rig = new Rig();
+                    rig.Host.AddPlayer(2, "Bob", false, primary: true);
+                    rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
+                    return rig.Load("case", "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end\n" +
+                        "commands.register{ name='x', who='everyone', run=function() " + body + " end }\n" +
+                        "commands.register{ name='ok', who='everyone', run=function() log.info('ok ran') end }\n" +
+                        "addons.register{ id='a', start=function() " + addOn + " end }", Uses(("t.slow", 1)));
+                }
+                var bodies = new[]
+                {
+                    ("use('t.slow', 1).go()", 10), ("f(200000)", 3), ("task.spawn(function() error('in a task') end)", 3),
+                    ("timer.after(0, function() error('in a timer') end)", 3), ("timer.after(0, function() f(200000) end)", 3),
+                };
+                foreach (var (body, limit) in bodies)
+                {
+                    pack = Remote(body);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        Check.Equal("sent to case", Cmd(rig, 2, "x", remote: true), body + " " + i);
+                        rig.Run(20);      // an overflow takes several frames
+                    }
+                    Check.That(Cmd(rig, 2, "x", remote: true).Contains("refuses your commands"), body + ": not shut out");
+                    Check.Equal(PackState.Running, pack.Info.State, body + ": " + rig.LastErrors());
+                    Cmd(rig, 1, "ok", isHost: true);
+                    Logged(rig, "ok ran");
+                }
+
+                // what joined players' commands leave waiting never takes the pack's own tasks and timers
+                foreach (var (left, own) in new[]
+                {
+                    ("task.spawn(function() wait(1000) end)", "task.spawn(function() wait(1) end)"),
+                    ("timer.after(1000, function() end)", "timer.after(1, function() end)"),
+                    ("timer.every(1000, function() end)", "timer.after(1, function() end)"),
+                })
+                {
+                    pack = Remote(left, "timer.every(5, function() " + own + " end)");
+                    for (int i = 0; i < 240; i++)
+                    {
+                        Cmd(rig, 2, "x", remote: true);
+                        rig.Host.Time += 0.5;
+                    }
+                    Check.Equal(PackState.Running, pack.Info.State, left + ": " + pack.Info.Reason);
+                    Check.That(rig.Host.Logs.Any(l => l.Contains("joined players' commands have too many")), left + ": no cap");
+                }
 
                 // the host's own errors do
                 rig = new Rig();

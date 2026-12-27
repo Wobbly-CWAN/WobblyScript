@@ -1,3 +1,4 @@
+using System.Linq;
 using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
@@ -11,11 +12,15 @@ namespace WobblyScript.Core
             var fn = c.ArgFunction(0);
             if (pack.LiveCoroutines() >= Limits.MaxCoroutines)
                 throw new ScriptRuntimeException("too many live coroutines (max " + Limits.MaxCoroutines + ")");
+            uint remote = pack.CurrentRemote;
+            if (remote != 0 && pack.Queue.Count(w => w.IsTask && w.RemoteFrom != 0)
+                + pack.Scopes.Sum(s => s.Sleepers.Count(w => w.RemoteFrom != 0)) >= Limits.RemoteTasks)
+                throw new ScriptRuntimeException(c.Name + ": joined players' commands have too many tasks (max " + Limits.RemoteTasks + ")");
             if (pack.Queue.Count >= Limits.MaxQueue) throw new ScriptRuntimeException(c.Name + ": too much waiting");
             if (!c.Scope.Ended)
                 pack.Scheduler.Enqueue(new WorkItem
                 {
-                    Pack = pack, Scope = c.Scope, Fn = fn, IsTask = true, Actor = pack.CurrentActor,
+                    Pack = pack, Scope = c.Scope, Fn = fn, IsTask = true, Actor = pack.CurrentActor, RemoteFrom = remote,
                     Token = pack.Scheduler.NextToken(), What = c.Name + CoreApi.Where(c),
                 });
             return DynValue.Nil;

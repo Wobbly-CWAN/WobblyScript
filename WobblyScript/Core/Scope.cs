@@ -13,6 +13,8 @@ namespace WobblyScript.Core
         public double Due;
         public bool Repeat;
         public uint Actor;
+        /// <summary>The joined player whose cmd made it, or 0.</summary>
+        public uint RemoteFrom;
         public bool Busy;       // its callback is queued or paused: it doesn't fire again until that ends
         public string What;
     }

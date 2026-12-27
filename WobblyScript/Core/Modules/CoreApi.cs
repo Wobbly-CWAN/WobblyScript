@@ -139,7 +139,9 @@ namespace WobblyScript.Core
             pack.Guard?.Excuse(ms);
             if (ms <= Limits.SlowCallMs) return;
             Complain(def, pack, c.Name, "slow " + c.Name, new TimeoutException("took " + (long)ms + " ms; the game froze for that long"));
-            if (pack.Faults.Slow(pack.Host.RealTime)) pack.PendingFault = "too many slow calls to " + c.Name;
+            uint remote = pack.CurrentRemote;
+            if (remote != 0) pack.RemoteSlow(remote, pack.Host.RealTime);
+            else if (pack.Faults.Slow(pack.Host.RealTime)) pack.PendingFault = "too many slow calls to " + c.Name;
         }
 
         private static void Complain(ModuleDef def, PackRuntime pack, string name, string what, Exception e)
@@ -259,10 +261,13 @@ namespace WobblyScript.Core
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
             if (c.Pack.TimerCount >= Limits.MaxTimers)
                 throw new ScriptRuntimeException(c.Name + ": too many timers (max " + Limits.MaxTimers + ")");
+            uint remote = c.Pack.CurrentRemote;
+            if (remote != 0 && c.Pack.Scopes.Sum(s => s.Timers.Count(x => x.RemoteFrom != 0)) >= Limits.RemoteTimers)
+                throw new ScriptRuntimeException(c.Name + ": joined players' commands have too many timers (max " + Limits.RemoteTimers + ")");
             var t = new ScriptTimer
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Fn = fn, Interval = seconds, Repeat = repeat,
-                Actor = c.Pack.CurrentActor,
+                Actor = c.Pack.CurrentActor, RemoteFrom = remote,
                 Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c),
             };
             if (!c.Scope.Ended) c.Scope.Timers.Add(t);

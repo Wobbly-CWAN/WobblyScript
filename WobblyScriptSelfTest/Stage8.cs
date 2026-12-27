@@ -133,7 +133,7 @@ namespace WobblyScriptSelfTest
             Check("H4b player 2 runs the other", LoggedSince(from, one + "echo two host=false"), Joined(replies));
             Info("H4b a remote caller (call.From) needs a second PC and isn't run here; gate T2 covers its rules");
 
-            yield return WsTyped(p1, p2);
+            yield return WsTyped(p1);
 
             var dropped = new Outcome();
             yield return DropLocalPlayer(dropped);
@@ -144,7 +144,7 @@ namespace WobblyScriptSelfTest
             Check("H4b ends with the round mode on", Ws.Scheduler.ActiveMode?.Key == RoundKey);
         }
 
-        private IEnumerator WsTyped(ModPlayer p1, ModPlayer p2)
+        private IEnumerator WsTyped(ModPlayer p1)
         {
             const string one = "[" + TestPacks.AdminOne + "] ", run = "ws run " + TestPacks.AdminOne + " ";
             var replies = new List<string>();
@@ -168,8 +168,8 @@ namespace WobblyScriptSelfTest
                 Joined(replies));
             from = log.Count;
             yield return Typed(run + actor + " -- p2", replies);
-            Check("H4c ending in -- p2, it acts for player 2", log.Since(from).Any(l => l.TrimEnd().EndsWith(one + "run actor " + p2.NetworkId)),
-                Joined(replies));
+            Check("H4c a line that ends in p2 is player 2's, who may not use ws",
+                replies.Contains("Only the host's player 1 can do that.") && !LoggedSince(from, one + "run actor"), Joined(replies));
 
             yield return Typed(run + "error(\"boom8\")", replies);
             yield return Typed("ws errors " + TestPacks.AdminOne, replies);

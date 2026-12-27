@@ -27,7 +27,10 @@ namespace WobblyScript.Core
         public bool IsTask;
         /// <summary>Set by wait in the running resume: when the task goes on.</summary>
         public double? WakeAt;
-        /// <summary>The joined player whose <c>cmd</c> queued it, or 0: its errors don't count against the pack.</summary>
+        /// <summary>
+        /// The joined player whose <c>cmd</c> it comes from, or 0: what goes wrong in it doesn't count against the pack. Kept by the
+        /// tasks and <c>timer.after</c> calls it makes, which end with their first error; not by <c>timer.every</c> or a handler.
+        /// </summary>
         public uint RemoteFrom;
         public Action<DynValue> Done;
         public Action<string> Failed;
@@ -267,6 +270,7 @@ namespace WobblyScript.Core
                     Enqueue(new WorkItem
                     {
                         Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor,
+                        RemoteFrom = t.Repeat ? 0 : t.RemoteFrom,
                         Done = _ => t.Busy = false,
                         Failed = _ => t.Busy = false,
                     });
@@ -471,6 +475,12 @@ namespace WobblyScript.Core
             {
                 Once.Log(LogLevel.Error, what, raw.GetType().Name, head + "raw exception in " + what + ": " + raw);
                 KeepError(pack.Info.Id, "raw exception in " + what + ": " + Texts.Cut(raw.ToString(), Limits.LogLineChars));
+                if (remote != 0)
+                {
+                    pack.RemoteFailed(remote, Host.RealTime);       // recursion on a number they typed is enough to get here
+                    failed?.Invoke("internal error: " + raw.GetType().Name);
+                    return;
+                }
                 pack.Fault("internal error in the script engine: " + raw.GetType().Name);
                 return;
             }

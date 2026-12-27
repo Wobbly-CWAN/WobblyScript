@@ -56,6 +56,8 @@ namespace WobblyScript.Core
         /// <summary>A joined player's failed commands in FaultWindowSeconds before their cmd to that pack is refused.</summary>
         public const int RemoteFailures = 3;
         public const int RemoteShutOutSeconds = 60;
+        /// <summary>What joined players' commands may have waiting per pack, together: the rest stays the pack's own.</summary>
+        public const int RemoteTasks = MaxCoroutines / 2, RemoteTimers = MaxTimers / 2;
         /// <summary>Files being required inside one another.</summary>
         public const int MaxRequireDepth = 8;
         public const int MaxModuleName = 64;

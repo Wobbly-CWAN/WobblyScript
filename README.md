@@ -177,7 +177,7 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - `args` holds the words after the name, up to 16 of 200 characters. `"two words"` in quotes is one.
 - The console takes a trailing `p1` to `p4` (which split-screen player is typing) and `confirm` off the line. Quote them to pass them as words.
 - When two packs have the same name, it's `cmd <pack>:<name>`.
-- Each player has half a second between commands. Errors in a joined player's command don't count against your pack; after three in a minute that player is refused for a minute.
+- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command.
 
 ### Modules from other mods
@@ -245,7 +245,7 @@ Set `DevMode = true` under `[Dev]` in WobblyScript's config file. Then:
 
 Every `"` on a `ws run` line needs its partner, also inside a `'...'` string.
 
-`ws run` acts for the player who typed it. To act for player 2 of a split-screen game, end the line with `-- p2`: without the `--`, the `p2` stays in your Lua and it won't compile. The same goes for `confirm`.
+`ws` is for the host's first player only, and `ws run` acts for that player. The console reads a last word `p2`, `p3` or `p4` as "typed by that player" and refuses the line. If your Lua really ends in such a name, put a `;` after it.
 
 These work without dev mode, for the host:
 

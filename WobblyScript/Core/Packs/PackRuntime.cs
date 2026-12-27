@@ -59,6 +59,8 @@ namespace WobblyScript.Core
         public bool PermCapLogged;
         /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>
         public WorkItem CurrentItem;
+        /// <summary>The joined player whose cmd the running item comes from, or 0.</summary>
+        public uint CurrentRemote => CurrentItem?.RemoteFrom ?? 0;
         /// <summary>The files compiled at load, by pack-relative path: all that require can reach.</summary>
         public Dictionary<string, DynValue> Chunks;
         /// <summary>What each required file returned, by the name given to require.</summary>
@@ -69,6 +71,7 @@ namespace WobblyScript.Core
         /// <summary>Where the commands without a mode run; null when there are none.</summary>
         public Scope CommandScope;
         private readonly Dictionary<uint, List<double>> remoteFailures = new Dictionary<uint, List<double>>();
+        private readonly Dictionary<uint, List<double>> remoteSlow = new Dictionary<uint, List<double>>();
         private readonly Dictionary<uint, double> remoteShutOut = new Dictionary<uint, double>();
         public double FrameMs;
         public long FrameAlloc;
@@ -143,12 +146,17 @@ namespace WobblyScript.Core
         }
 
         /// <summary>A joined player's cmd ended in an error or an abort.</summary>
-        public void RemoteFailed(uint player, double now)
+        public void RemoteFailed(uint player, double now) => RemoteCount(remoteFailures, player, now, Limits.RemoteFailures);
+
+        /// <summary>A joined player's cmd made a slow module call.</summary>
+        public void RemoteSlow(uint player, double now) => RemoteCount(remoteSlow, player, now, Limits.FaultSlowCalls);
+
+        private void RemoteCount(Dictionary<uint, List<double>> counts, uint player, double now, int limit)
         {
-            if (!remoteFailures.TryGetValue(player, out var at)) remoteFailures[player] = at = new List<double>();
+            if (!counts.TryGetValue(player, out var at)) counts[player] = at = new List<double>();
             at.RemoveAll(t => now - t > Limits.FaultWindowSeconds);
             at.Add(now);
-            if (at.Count < Limits.RemoteFailures) return;
+            if (at.Count < limit) return;
             at.Clear();
             remoteShutOut[player] = now + Limits.RemoteShutOutSeconds;
         }

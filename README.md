@@ -10,28 +10,33 @@ Other mods can add their own modules to the scripts; see [Modules from other mod
 
 ## Running packs
 
+Packs are off until you choose them.
+
 - **Offline:** switch packs on per world under pause > Mods. A change takes effect the next time the world loads.
 - **Hosting:** the "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
-Hosting has been tested on one PC, not yet with people joining over the internet.
+Hosting has been tested on one PC, with split-screen players, on Steam and on PC Game Pass. Nobody has joined from a second PC yet.
+
+<!-- TODO before release: two-PC and Game Pass results -->
 
 ## Tag
 
-Tag comes inside WobblyScript, so there's nothing to copy. It's switched off until you choose it.
+Tag comes inside WobblyScript, so there's nothing to copy. Like every pack, it's off until you choose it.
 
-- **Hosting:** pick "Tag" under "Starting game mode" in the Custom Multiplayer Game window. Its settings sit under the pack's row.
-- **Offline, or already in a game:** switch the pack on under pause > Mods (offline it starts the next time the world loads), then pick the mode there or type `mode tag`.
+- **Hosting:** pick "Tag" under "Starting game mode" in the Custom Multiplayer Game window. That ticks the pack too, and its settings sit under the pack's row.
+- **Offline:** switch the pack on under pause > Mods and load the world again. Then pick the mode there or type `mode tag`.
+- **In a game you already host:** if Tag was ticked when you started it, pick the mode under pause > Mods or type `mode tag`. Otherwise start the game again.
 
-One player glows green and is "it". Touch someone and they're "it" instead. When the round ends, whoever was free the longest wins.
+One player turns green and is "it". Touch someone and they're "it" instead. When the round ends, whoever was free the longest wins.
 
 - A round starts with 2 players. From 7 players two are "it", from 13 three.
 - Nobody can be tagged for the first 5 seconds. A new "it" waits 3 seconds, and the one who passed it on is safe for 5.
 - You're in reach at about 1.2 m from body to body, an arm's length, or 3 m when you sit in a vehicle. An "it" has to be on foot and awake.
-- You score a point for every second you aren't "it". Time spent dead or away doesn't count.
+- You score a point for every second you aren't "it". Time spent dead, away or out of play doesn't count. 15 seconds pass between rounds.
 - An "it" who leaves, has no character (in an arcade machine, say) or stays dead for 15 seconds hands the role to someone else. Joining mid-round works.
 - With a play area on, anyone outside it for 8 seconds is brought back, up to 3 times a round. After that they're out until they walk back in; an "it" who stays out for 15 seconds hands the role to someone else.
-- "Gather everyone" brings the players to the host before the first round. The host needs open ground around them; without it nobody is moved and there is no play area.
+- "Gather everyone" brings the players to the host before the first round. The host needs open ground around them; without it nobody is moved and there is no play area. The play area is centred on that spot, so turning gathering off turns the area off too.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -52,7 +57,7 @@ A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, ne
   "id": "party",
   "name": "Party Pack",
   "version": "0.1.0",
-  "wobblyscript": "0.1",
+  "wobblyscript": "1.0",
   "modes": [ { "id": "round", "name": "Round" } ]
 }
 ```
@@ -194,7 +199,7 @@ end }
   "id": "games",
   "name": "Games",
   "version": "0.1.0",
-  "wobblyscript": "0.1",
+  "wobblyscript": "1.0",
   "modes": [ { "id": "race", "name": "Race" } ]
 }
 ```
@@ -225,7 +230,8 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - `args` holds the words after the name, up to 16 of 200 characters. `"two words"` in quotes is one.
 - The console takes a trailing `p1` to `p4` (which split-screen player is typing) and `confirm` off the line. Quote them to pass them as words.
 - When two packs have the same name, it's `cmd <pack>:<name>`.
-- A player's next command to your pack is refused while the last one is still waiting to run.
+- A player's next command to your pack is refused while the last one is still waiting to run. A joined player's whole line is at most 300 characters.
+- Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
 - Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command.
 
@@ -240,7 +246,7 @@ Some modules need the host's permission. Then your pack also lists the permissio
   "id": "moderator",
   "name": "Moderator",
   "version": "0.1.0",
-  "wobblyscript": "0.1",
+  "wobblyscript": "1.0",
   "uses": { "mymod.admin": 1 },
   "grants": [ "mymod.admin.manage" ]
 }
@@ -278,7 +284,7 @@ admin.Event("frozen");
 
 ### Limits and faults
 
-- One call gets 50 ms (a pack's main chunk and a mode's `on_start` 250 ms), 2,000,000 instructions and 64 MB of allocations, and recursion has a stack limit. Going over aborts it.
+- One call gets 2,000,000 instructions, 64 MB of allocations and 50 ms per frame (250 ms for a pack's main chunk and a mode's `on_start`), and recursion has a stack limit. Going over aborts it. A long handler pauses every 50,000 instructions and goes on in the next frame.
 - Three aborts or five errors within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
@@ -291,6 +297,7 @@ Set `DevMode = true` under `[Dev]` in WobblyScript's config file. Then:
 - Packs in `CWAN/scripts-dev/` are loaded too, and a pack there wins over one with the same id in `CWAN/scripts/`.
 - The picked packs' files are checked once a second. When a change has stayed the same for a second, all packs reload: `on_stop` runs, faults are forgotten and the mode is `none`. A permission you took back stays taken back.
 - `ws reload` does that at once. `ws run <pack> <lua>` runs a line of Lua in a running pack, with that pack's limits; its errors count like any other. What it made lasts until the next `ws run`.
+- A reload restarts the packs the world started with, so a new pack needs the world loaded again. If you switch `DevMode` on in a running world, the `scripts-dev` copies load at the next edit or `ws reload`.
 
 Every `"` on a `ws run` line needs its partner, also inside a `'...'` string.
 

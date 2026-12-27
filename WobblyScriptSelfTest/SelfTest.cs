@@ -413,13 +413,23 @@ namespace WobblyScriptSelfTest
         {
             var o = new Outcome();
             yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 30f, o);
-            var info = Ws.Registry.Get(TestPacks.Crash);
-            Check("W5 the crashing pack is Faulted by the raw exception",
-                o.Ok && info.Reason.StartsWith("internal error in the script engine"), State(TestPacks.Crash));
+            Check("W5 the crashing pack is Faulted", o.Ok, State(TestPacks.Crash));
+            CrashReason("W5");
             Check("W5 its Script is dropped", Pack(TestPacks.Crash) != null && Pack(TestPacks.Crash).Script == null);
             yield return Wait(5f);
             Check("W5 it stays Faulted", Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, State(TestPacks.Crash));
             Check("W5 it was started once", CountLines("crash pack fresh") == 1, CountLines("crash pack fresh").ToString());
+        }
+
+        // The crash pack overflows MoonSharp's value stack, unless a busy PC runs into the 50 ms limit first, three times.
+        private void CrashReason(string at)
+        {
+            var info = Ws.Registry.Get(TestPacks.Crash);
+            var reason = info.Reason ?? "";
+            if (info.State == PackState.Faulted && reason.Contains("aborts in") && reason.EndsWith("aborted: deadline"))
+                Skip(at + " Faulted by the raw exception", "this PC was too slow to overflow: " + reason + "; B14 covers it");
+            else Check(at + " Faulted by the raw exception",
+                info.State == PackState.Faulted && reason.Contains("internal error in the script engine"), State(TestPacks.Crash));
         }
 
         private static Scope AddOnScope() => Pack(TestPacks.Hello)?.Scopes.FirstOrDefault(s => s.Id == "addon:greeter");

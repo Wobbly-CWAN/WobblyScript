@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="128" height="128">
+  <!-- WobblyScript: a permission a script pack asks for. Original artwork, Wobbly-CWAN. A padlock. -->
+  <defs>
+    <path id="shackle" d="M38 62 L38 44 C38 28 49 18 64 18 C79 18 90 28 90 44 L90 62 L76 62 L76 44 C76 36 71 31 64 31 C57 31 52 36 52 44 L52 62 Z"/>
+    <path id="body" d="M34 56 L94 56 C102 56 108 62 108 70 L108 100 C108 108 102 114 94 114 L34 114 C26 114 20 108 20 100 L20 70 C20 62 26 56 34 56 Z"/>
+  </defs>
+  <g fill="#FFF7DC" stroke="#FFF7DC" stroke-width="16" stroke-linejoin="round">
+    <use xlink:href="#shackle"/><use xlink:href="#body"/>
+  </g>
+  <g fill="#17171C" stroke="#17171C" stroke-width="9" stroke-linejoin="round">
+    <use xlink:href="#shackle"/><use xlink:href="#body"/>
+  </g>
+  <use xlink:href="#shackle" fill="#C9D2DC"/>
+  <use xlink:href="#body" fill="#FFD23C"/>
+  <path fill="#E0A21C" d="M108 92 L108 100 C108 108 102 114 94 114 L34 114 C26 114 20 108 20 100 L20 92 C28 102 40 100 64 100 C88 100 100 102 108 92 Z"/>
+  <path fill="#17171C" d="M64 70 C70 70 75 75 75 81 C75 85 73 88 70 90 L72 100 L56 100 L58 90 C55 88 53 85 53 81 C53 75 58 70 64 70 Z"/>
+</svg>

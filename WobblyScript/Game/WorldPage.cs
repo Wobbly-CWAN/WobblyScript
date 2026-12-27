@@ -68,7 +68,7 @@ namespace WobblyScript
             foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
             {
                 page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
-                page.Note("Won't load without this permission");
+                page.Note("Needed to load. Switched off, its calls stop at once. Switched on, a pack that isn't running loads with the next game.");
             }
         }
 
@@ -83,7 +83,11 @@ namespace WobblyScript
                     if (pack != null && pack.AddOns.Count > 0) text += ", add-ons: " + string.Join(", ", pack.AddOns.Select(a => a.Name));
                     if (pack != null && pack.Modes.Count > 0) text += ", modes: " + string.Join(", ", pack.Modes.Select(m => m.Name));
                     return text;
-                case PackState.Faulted: return "Stopped by an error: " + info.Reason;
+                case PackState.Faulted:
+                    const string earlier = "stopped earlier in this session: ";
+                    return info.Reason != null && info.Reason.StartsWith(earlier, StringComparison.Ordinal)
+                        ? "Stopped by an error earlier in this session: " + info.Reason.Substring(earlier.Length)
+                        : "Stopped by an error: " + info.Reason;
                 case PackState.Refused:
                 case PackState.NotLoaded: return "Not loaded: " + info.Reason;
                 case PackState.Duplicate: return info.Reason;

@@ -83,7 +83,7 @@ modes.register{
 
         private const string CrashMain =
             "addons.register{ id=\"crash\", start=function() log.info(\"crash pack fresh\") " +
-            "timer.after(3, function() local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000) end) end }\n";
+            "timer.every(3, function() local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000) end) end }\n";
 
         /// <summary>Writes every pack under <paramref name="root"/> (CWAN/scripts).</summary>
         public static void Write(string root)

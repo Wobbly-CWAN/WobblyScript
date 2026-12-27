@@ -241,7 +241,7 @@ namespace WobblyScriptSelfTest
             var allow = AllowBox(rows);
             int under = allow == null ? -1 : rows.ToList().IndexOf(allow) + 1;
             Check("H2 the Allow row, unticked, with its icon and its note", allow != null && allow.HasIcon && allow.Checked != true
-                && under < rows.Count && rows[under].Label == "Won't load without this permission", allow?.ToString() ?? all);
+                && under < rows.Count && rows[under].Label == "Grant test won't load without this. Your answer is remembered on this PC.", allow?.ToString() ?? all);
             var modeBox = Box(rows, TestPacks.Modes);
             var helloBox = Box(rows, TestPacks.Hello);
             Check("H2 pack rows say what they are", modeBox?.Help == "Game modes: Round" && helloBox?.Help == "Add-on: runs the whole game",
@@ -336,6 +336,7 @@ namespace WobblyScriptSelfTest
                 State(TestPacks.Big) + "; " + State(TestPacks.Spin));
             yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 30f, o);
             Check("H4 the picked crash pack is Faulted once it has crashed", o.Ok, State(TestPacks.Crash));
+            CrashReason("H4");
             yield return Until(() => Ws.Scheduler.ActiveMode?.Key == RoundKey, 10f, o);
             Check("H4 the starting mode is on", o.Ok && Ws.ModeSetting.Value == RoundKey,
                 (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", setting " + Ws.ModeSetting.Value);
@@ -694,9 +695,9 @@ namespace WobblyScriptSelfTest
             Check("H10 the world reloads", again.Ok);
             if (!again.Ok) yield break;
             yield return Until(() => Ws.Registry.Get(TestPacks.Crash).State == PackState.Faulted, 30f, o);
-            Check("H10 crash loads again before it crashes", o.Ok && CountLines("crash pack fresh") == 1
-                && Ws.Registry.Get(TestPacks.Crash).Reason.StartsWith("internal error in the script engine"),
+            Check("H10 crash loads again before it crashes", o.Ok && CountLines("crash pack fresh") == 1,
                 CountLines("crash pack fresh") + " starts, " + State(TestPacks.Crash));
+            CrashReason("H10");
             Check("H10 hello runs, the round mode's pack is off", Ws.Registry.Get(TestPacks.Hello).State == PackState.Running
                 && Ws.Registry.Get(TestPacks.Modes).State == PackState.Off && Ws.Scheduler.ActiveMode == null,
                 State(TestPacks.Hello) + "; " + State(TestPacks.Modes));

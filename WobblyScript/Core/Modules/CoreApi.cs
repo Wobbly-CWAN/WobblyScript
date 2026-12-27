@@ -48,6 +48,9 @@ namespace WobblyScript.Core
             players.Functions["all"] = new ModuleFn(PlayersAll);
             players.Functions["find"] = new ModuleFn(PlayersFind);
 
+            var settings = Def("settings");
+            settings.Functions["get"] = new ModuleFn(SettingGet, true);
+
             var notify = Def("notify");
             notify.Functions["banner"] = new ModuleFn(Banner);
 
@@ -66,7 +69,7 @@ namespace WobblyScript.Core
             var commands = Def("commands");
             commands.Functions["register"] = new ModuleFn(PackCommands.Register, true);
 
-            foreach (var d in new[] { log, time, addons, modes, events, timer, players, notify, use, require, task, wait, commands })
+            foreach (var d in new[] { log, time, addons, modes, events, timer, players, settings, notify, use, require, task, wait, commands })
                 reg.Register(d);
         }
 
@@ -307,6 +310,17 @@ namespace WobblyScript.Core
             foreach (var p in all)
                 if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, p);
             return DynValue.Nil;
+        }
+
+        // The host's value of one of the manifest's settings.
+        private static DynValue SettingGet(CallCtx c)
+        {
+            var pack = c.Pack;
+            var id = c.ArgString(0);
+            var setting = pack.Info.Manifest.Settings.Find(s => s.Id == id)
+                ?? throw new ScriptRuntimeException(c.Name + ": the manifest has no setting '" + Texts.Cut(id, Limits.TraceNameChars) + "'");
+            var value = setting.Effective(pack.Host.Setting(pack.Info.Id, id));
+            return setting.Toggle ? DynValue.NewBoolean(value == "true") : DynValue.NewString(value);
         }
 
         private static DynValue Banner(CallCtx c)

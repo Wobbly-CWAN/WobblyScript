@@ -62,6 +62,10 @@ namespace WobblyScript.Core
         public const int MaxRequireDepth = 8;
         public const int MaxModuleName = 64;
         public const int MaxGrants = 16;
+        public const int MaxPackSettings = 12;
+        public const int MaxSettingName = 40;
+        public const int MaxSettingValues = 12;
+        public const int MaxSettingValue = 32;
         /// <summary>Different names one pack may ask <c>player:has_perm</c> about: the toolkit remembers every unknown one.</summary>
         public const int MaxPermNames = 32;
         /// <summary>What one call of another mod's module may pass in, and get back.</summary>

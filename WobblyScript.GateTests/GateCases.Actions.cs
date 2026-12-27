@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using WobblyScript.Core;
@@ -6,7 +7,8 @@ using WobblyScript.Core;
 namespace WobblyScript.GateTests
 {
     // What scripts do to players: TA1 state fields, TA2 teleport, TA3 tint, TA4 banner replace, TA7 free_spots,
-    // TN1 one waiting command per joined player, TB3 banner targets forgotten.
+    // TN1 one waiting command per joined player, TB3 banner targets forgotten,
+    // TA5 settings, TA6 bundled packs.
     internal static partial class GateCases
     {
         // Ids from 0, as in the first world after the game starts.
@@ -532,6 +534,164 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "notify.banner(players.find('1'), 'hi')", "true");
                 Check.Equal(2, rig.Host.Banners.Count, "a target was remembered");
                 return "";
+            });
+
+            // Settings: each manifest mistake refused with its text; the host's value, read live; a stale one gives the default.
+            Add(list, "TA5", () =>
+            {
+                string Refusal(string settings)
+                {
+                    PackManifest.Parse(Rig.Manifest("case", ", \"settings\": " + settings), "case", out var error);
+                    return error;
+                }
+                string Many(int n, Func<int, string> one) => string.Join(",", Enumerable.Range(0, n).Select(one));
+                string Toggle(string id, string name = "N", string rest = "\"default\": true") =>
+                    "{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"type\": \"toggle\", " + rest + " }";
+                string Choice(string rest) => "[{ \"id\": \"c\", \"name\": \"C\", \"type\": \"choice\", " + rest + " }]";
+                string Values(int n) => Many(n, i => "\"v" + i + "\"");
+                const string idRule = "settings: id must match [a-z0-9][a-z0-9_.-]{0,63}";
+                const string name = "settings: a: name must be 1 to 40 characters";
+                const string onOff = "settings: a: default must be true or false";
+                const string count = "settings: c: values must be a list of 2 to 12";
+                const string value = "settings: c: each value must be a string of 1 to 32 characters";
+                const string labels = "settings: c: labels must be a list of strings, one for each value";
+                const string oneOf = "settings: c: default must be one of the values";
+                var cases = new (string Settings, string Error)[]
+                {
+                    ("{}", "settings must be a list"),
+                    ("[" + Many(13, i => Toggle("s" + i)) + "]", "too many settings (max 12)"),
+                    ("[" + Many(12, i => Toggle("s" + i)) + "]", null),
+                    ("[]", null),
+                    ("[1]", "settings: each one must be an object"),
+                    ("[{ \"name\": \"N\", \"type\": \"toggle\", \"default\": true }]", idRule),
+                    ("[" + Toggle("A") + "]", idRule),
+                    ("[" + Toggle("a/b") + "]", idRule),
+                    ("[" + Toggle("a") + "," + Toggle("a") + "]", "settings: 'a' is declared twice"),
+                    ("[" + Toggle("a", "") + "]", name),
+                    ("[" + Toggle("a", new string('n', 41)) + "]", name),
+                    ("[" + Toggle("a", new string('n', 40)) + "]", null),
+                    ("[{ \"id\": \"a\", \"name\": \"N\", \"default\": true }]", "settings: a: type must be toggle or choice"),
+                    ("[{ \"id\": \"a\", \"name\": \"N\", \"type\": \"slider\", \"default\": true }]", "settings: a: type must be toggle or choice"),
+                    ("[" + Toggle("a", rest: "\"default\": \"true\"") + "]", onOff),
+                    ("[" + Toggle("a", rest: "\"default\": 1") + "]", onOff),
+                    ("[" + Toggle("a", rest: "\"x\": 1") + "]", onOff),
+                    (Choice("\"default\": \"v0\""), count),
+                    (Choice("\"values\": \"v0\", \"default\": \"v0\""), count),
+                    (Choice("\"values\": [\"v0\"], \"default\": \"v0\""), count),
+                    (Choice("\"values\": [" + Values(13) + "], \"default\": \"v0\""), count),
+                    (Choice("\"values\": [" + Values(12) + "], \"default\": \"v11\""), null),
+                    (Choice("\"values\": [\"v0\", 2], \"default\": \"v0\""), value),
+                    (Choice("\"values\": [\"v0\", \"\"], \"default\": \"v0\""), value),
+                    (Choice("\"values\": [\"v0\", \"" + new string('v', 33) + "\"], \"default\": \"v0\""), value),
+                    (Choice("\"values\": [\"v0\", \"" + new string('v', 32) + "\"], \"default\": \"v0\""), null),
+                    (Choice("\"values\": [\"v0\", \"v0\"], \"default\": \"v0\""), "settings: c: the value 'v0' is there twice"),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": \"ab\", \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\"], \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", \"B\", \"C\"], \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"], \"labels\": [\"A\", 2], \"default\": \"a\""), labels),
+                    (Choice("\"values\": [\"a\", \"b\"]"), oneOf),
+                    (Choice("\"values\": [\"a\", \"b\"], \"default\": \"c\""), oneOf),
+                    (Choice("\"values\": [\"2\", \"3\"], \"default\": 3"), oneOf),
+                };
+                foreach (var c in cases) Check.Equal(c.Error, Refusal(c.Settings), c.Settings);
+
+                var rig = new Rig();
+                Check.That(rig.Start(Rig.Dir("bad", "", ", \"settings\": {}")) == null && rig.Last.Reason == "settings must be a list",
+                    "the pack isn't refused: " + rig.Last.Reason);
+
+                const string declared = ", \"settings\": [" +
+                    "{ \"id\": \"minutes\", \"name\": \"Round length\", \"type\": \"choice\", \"values\": [\"2\",\"3\",\"10\"], \"labels\": [\"2 min\",\"3 min\",\"10 min\"], \"default\": \"3\" }," +
+                    "{ \"id\": \"gather\", \"name\": \"Gather\", \"type\": \"toggle\", \"default\": true }," +
+                    "{ \"id\": \"quiet\", \"name\": \"Quiet\", \"type\": \"toggle\", \"default\": false }," +
+                    "{ \"id\": \"area\", \"name\": \"Area\", \"type\": \"choice\", \"values\": [\"off\",\"small\"], \"default\": \"small\" }]";
+                const string all = "settings.get('minutes'), type(settings.get('gather')), tostring(settings.get('gather')), tostring(settings.get('quiet')), settings.get('area')";
+                var pack = rig.Load("case", "log.info('loaded', " + all + ")", declared);
+                Check.That(rig.Host.Logged("loaded 3 boolean true false small"), "defaults while loading: " + rig.LastErrors());
+
+                string Line(string expected)
+                {
+                    Says(rig, pack, "table.concat({ " + all + " }, ' ')", expected);
+                    return "";
+                }
+                rig.Host.Settings["case/minutes"] = "10";
+                rig.Host.Settings["case/gather"] = "false";
+                rig.Host.Settings["case/quiet"] = "true";
+                rig.Host.Settings["case/area"] = "off";
+                Line("10 boolean false true off");
+                rig.Host.Settings["case/minutes"] = "4";        // no longer one of the values
+                rig.Host.Settings["case/gather"] = "no";
+                rig.Host.Settings["case/quiet"] = "True";
+                rig.Host.Settings["case/area"] = "";
+                Line("3 boolean true false small");
+                rig.Host.Settings.Clear();
+                rig.Host.Settings["other/minutes"] = "10";      // another pack's
+                Line("3 boolean true false small");
+
+                Errors(rig, pack, "settings.get('nope')", "the manifest has no setting 'nope'");
+                Errors(rig, pack, "settings.get('Minutes')", "the manifest has no setting 'Minutes'");
+                Errors(rig, pack, "settings.get()", "string expected");
+                Errors(rig, rig.Load("plain", ""), "settings.get('minutes')", "the manifest has no setting 'minutes'");
+
+                // what the host window and the world page show
+                var minutes = pack.Info.Manifest.Settings[0];
+                Check.Equal("10 min", minutes.Label("10"), "label");
+                Check.Equal("3 min", minutes.Label("4"), "label of a stale value");
+                Check.Equal("On", pack.Info.Manifest.Settings[1].Label(null), "a toggle's label");
+                Check.Equal("small", pack.Info.Manifest.Settings[3].Label("small"), "labels default to the values");
+                return "";
+            });
+
+            // The bundled packs: they load, a player's own copy wins, dev mode's stamp ignores them, and none is on by itself.
+            Add(list, "TA6", () =>
+            {
+                const string id = "bundled-test";
+                var root = Path.Combine(Path.GetTempPath(), "ws-gate-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var sources = FolderSource.Installed(root, () => true);
+                    var rig = new Rig();
+                    var registry = new PackRegistry(rig.Host, sources);
+                    registry.Scan();
+                    var bundled = registry.Get(id);
+                    Check.That(bundled != null && bundled.State == PackState.Off && bundled.Dir.Bundled, "not listed");
+                    Check.Equal("server/main.lua shared/words.lua wobblyscript.json",
+                        string.Join(" ", bundled.Dir.Memory.Keys.OrderBy(k => k, StringComparer.Ordinal)), "files");
+
+                    // a fresh setup starts no pack
+                    Check.Equal(0, registry.Packs.Count(BundledSource.DefaultOn), "packs on by default");
+                    Check.Equal(0, HostPicks.Parse(BundledSource.DefaultHostPacks, "none").Packs.Count, "packs ticked in the host window");
+
+                    rig.S.StartPack(bundled, Side.Server, SessionKind.Offline);
+                    rig.Idle();
+                    Check.That(rig.Host.Logged("hello from the bundle loud true"), "it didn't run: " + bundled.Reason + " " + rig.LastErrors());
+                    rig.S.UnloadAll("reload");
+
+                    var stamp = new System.Text.StringBuilder();
+                    PackSource.Stamp(bundled.Dir, stamp);
+                    Check.Equal("", stamp.ToString(), "stamp");
+                    var watch = new DevWatch(sources);
+                    watch.Watch(new[] { id }, 100, true);
+                    Check.That(!watch.Poll(101) && !watch.Poll(102), "a reload with nothing changed");
+
+                    WritePack(root, "scripts", id, "log.info('the player\\'s own')");
+                    Check.That(!watch.Poll(103) && watch.Poll(104), "the player's copy doesn't reload");
+                    registry.Scan(newWorld: true);
+                    var own = registry.Get(id);
+                    Check.That(!own.Dir.Bundled && own.Dir.Memory == null, "the bundled copy wins over CWAN/scripts");
+                    Check.That(registry.Packs.Count(p => p.Id == id && p.State == PackState.Duplicate && p.Dir.Bundled) == 1, "the bundled copy isn't listed as skipped");
+                    Check.That(!BundledSource.DefaultOn(own), "the player's copy is on by default");
+                    rig.Host.Logs.Clear();
+                    rig.S.StartPack(own, Side.Server, SessionKind.Offline);
+                    rig.Idle();
+                    Check.That(rig.Host.Logged("the player's own") && !rig.Host.Logged("hello from the bundle"), "which copy ran");
+                    rig.S.UnloadAll("reload");
+
+                    WritePack(root, "scripts-dev", id, "log.info('dev')");
+                    registry.Scan(newWorld: true);
+                    Check.That(registry.Get(id).Dir.Folder.Contains("scripts-dev"), "the dev copy doesn't win");
+                    return "";
+                }
+                finally { try { Directory.Delete(root, true); } catch (IOException) { } }
             });
         }
     }

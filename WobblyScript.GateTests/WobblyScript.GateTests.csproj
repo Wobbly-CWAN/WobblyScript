@@ -15,6 +15,10 @@
     <!-- DOC1 runs the README's Lua examples. -->
     <EmbeddedResource Include="../README.md" LogicalName="README.md" />
     <Compile Include="../WobblyScript/Core/**/*.cs" />
+    <!-- A small bundled pack for TA6, named as BundledSource reads them. -->
+    <EmbeddedResource Include="packs/bundled-test/wobblyscript.json" LogicalName="packs/bundled-test/wobblyscript.json" />
+    <EmbeddedResource Include="packs/bundled-test/server/main.lua" LogicalName="packs/bundled-test/server/main.lua" />
+    <EmbeddedResource Include="packs/bundled-test/shared/words.lua" LogicalName="packs/bundled-test/shared/words.lua" />
     <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="true" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
   </ItemGroup>

@@ -12,6 +12,7 @@ namespace WobblyScript
         private static readonly ModIcon ModeIcon = ModIcon.FromResource(typeof(HostWindow).Assembly, "mode.png");
         private static readonly ModIcon PackIcon = ModIcon.Game("main_menu_Arcade Screen");
         private static readonly ModIcon AllowIcon = ModIcon.FromResource(typeof(HostWindow).Assembly, "allow.png");
+        private static readonly ModIcon OptionIcon = ModIcon.FromResource(typeof(HostWindow).Assembly, "option.png");
 
         public static void Add(WobblyScriptPlugin plugin)
         {
@@ -80,6 +81,7 @@ namespace WobblyScript
                 box.Help = info.Manifest.Modes.Count > 0
                     ? "Game modes: " + string.Join(", ", info.Manifest.Modes.Select(m => m.Name))
                     : "Add-on: runs the whole game";
+                foreach (var setting in info.Manifest.Settings) Option(plugin, page, info.Id, setting);
                 foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
                 {
                     var key = HostDraft.GrantKey(info.Id, grant);
@@ -94,6 +96,19 @@ namespace WobblyScript
                 page.AddNote(id + " was used last time but isn't installed any more.");
             if (packs.Count == 0) page.AddNote("No script packs installed. Packs go in CWAN/scripts/.");
             page.AddNote("Packs stay on for the whole game. You can switch the game mode while playing: pause > Mods, or mode in the console (F6).");
+        }
+
+        // Stored at once, unlike the picks and the permissions.
+        private static void Option(WobblyScriptPlugin plugin, MenuPage page, string pack, SettingDecl setting)
+        {
+            var stored = plugin.Setting(pack, setting);
+            if (setting.Toggle)
+                page.AddCheckbox(setting.Name, OptionIcon, () => setting.Effective(stored.Value) == "true",
+                    on => stored.Value = on ? "true" : "false");
+            else
+                page.AddChoice(setting.Name, OptionIcon, setting.Labels,
+                    () => setting.Values.IndexOf(setting.Effective(stored.Value)),
+                    i => stored.Value = setting.Values[i]);
         }
 
         /// <returns>Why the pack can't load in a hosted game, or null.</returns>

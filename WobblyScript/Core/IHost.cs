@@ -67,6 +67,8 @@ namespace WobblyScript.Core
         /// <returns>null without a body. Throws when the game version can't be read.</returns>
         BodyColour? Body(uint id);
         void SetBody(uint id, Rgb colour, bool smooth);
+        /// <returns>What this PC has stored for a pack's setting, unchecked; null when nothing.</returns>
+        string Setting(string pack, string id);
         IHostScope BeginScope(string name);
         /// <summary>The active mode after a switch or a fault; "none" for none.</summary>
         void ModeChanged(string key);

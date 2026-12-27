@@ -120,6 +120,12 @@ namespace WobblyScript
 
         public void DropFeed() => waiting.Clear();
 
+        public string Setting(string pack, string id)
+        {
+            var setting = plugin.Registry.Get(pack)?.Manifest?.Settings.Find(s => s.Id == id);
+            return setting == null ? null : plugin.Setting(pack, setting).Value;
+        }
+
         public IHostScope BeginScope(string name) => new HostScope(ModScope.Begin(plugin, "pack " + name));
 
         public void ModeChanged(string key)

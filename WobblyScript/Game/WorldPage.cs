@@ -44,6 +44,7 @@ namespace WobblyScript
                 foreach (var info in packs.Where(p => plugin.SessionPicks.Packs.Contains(p.Id)))
                 {
                     page.Note(Name(info) + ": " + State(plugin, info));
+                    Options(plugin, page, info);
                     Permissions(plugin, page, info);
                 }
                 if (plugin.SessionPicks.Packs.Count == 0) page.Note("No packs were picked.");
@@ -55,12 +56,20 @@ namespace WobblyScript
                 if (info.State != PackState.Duplicate) page.Toggle(Name(info), plugin.PackSettings[info.Id]);
                 var state = State(plugin, info);
                 if (state != "Off") page.Note(state);       // the switch already says Off
+                Options(plugin, page, info);
                 Permissions(plugin, page, info);
             }
             if (packs.Count == 0) page.Note("No script packs installed. Packs go in CWAN/scripts/.");
         }
 
         private static string Name(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
+
+        private static void Options(WobblyScriptPlugin plugin, SettingsPage page, PackInfo info)
+        {
+            if (info.State == PackState.Duplicate || info.Manifest == null) return;
+            foreach (var setting in info.Manifest.Settings)
+                page.Choice(setting.Name, plugin.Setting(info.Id, setting), setting.Values, setting.Label);
+        }
 
         private static void Permissions(WobblyScriptPlugin plugin, SettingsPage page, PackInfo info)
         {

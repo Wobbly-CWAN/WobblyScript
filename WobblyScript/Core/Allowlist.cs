@@ -20,6 +20,7 @@ namespace WobblyScript.Core
             "math.pow", "math.rad", "math.random", "math.randomseed", "math.sin", "math.sinh", "math.sqrt",
             "math.tan", "math.tanh", "modes", "modes.register", "next", "notify", "notify.banner", "pack", "pairs",
             "pcall", "players", "players.all", "players.find", "rawequal", "rawget", "rawlen", "rawset", "require", "select",
+            "settings", "settings.get",
             "setmetatable", "string", "string.byte", "string.char", "string.contains", "string.endsWith",
             "string.find", "string.format", "string.gmatch", "string.gsub", "string.len", "string.lower",
             "string.match", "string.rep", "string.reverse", "string.startsWith", "string.sub", "string.unicode",

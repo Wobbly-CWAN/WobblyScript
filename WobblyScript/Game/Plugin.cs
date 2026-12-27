@@ -95,7 +95,7 @@ namespace WobblyScript
             ModeSetting = World.Bind("Mode", "active", "none", "The game mode running in this world");
             ModeSetting.Changed += OnModeSettingChanged;
             Rescan();
-            hostPacks = Config.Bind("Host", "Packs", "", "The script packs the last hosted game used, by id, comma-separated");
+            hostPacks = Config.Bind("Host", "Packs", BundledSource.DefaultHostPacks, "The script packs the last hosted game used, by id, comma-separated");
             hostMode = Config.Bind("Host", "Mode", "none", "The game mode the last hosted game started with: <pack>:<mode>, or none");
             LoadDraft();
             hostPacks.SettingChanged += OnHostSettingChanged;
@@ -126,6 +126,18 @@ namespace WobblyScript
         }
 
         private readonly Dictionary<string, ConfigEntry<bool>> approvals = new Dictionary<string, ConfigEntry<bool>>(StringComparer.Ordinal);
+
+        /// <summary>The host's value of a pack's setting, kept in the config file like the approvals.</summary>
+        internal ConfigEntry<string> Setting(string pack, SettingDecl setting)
+        {
+            var key = pack + "/" + setting.Id;
+            if (!settings.TryGetValue(key, out var entry))
+                // Always a string: BepInEx throws when a key is bound again with another type, which a reload can do.
+                settings[key] = entry = Config.Bind("PackSettings", key, setting.Default, "The script pack '" + pack + "': " + setting.Name);
+            return entry;
+        }
+
+        private readonly Dictionary<string, ConfigEntry<string>> settings = new Dictionary<string, ConfigEntry<string>>(StringComparer.Ordinal);
 
         // The world page and the config command write the store; the window then shows that.
         private void OnAnySettingChanged(object sender, SettingChangedEventArgs e)
@@ -182,7 +194,7 @@ namespace WobblyScript
             Registry.Scan(newWorld);
             foreach (var info in Registry.Packs)
                 if (!PackSettings.ContainsKey(info.Id))
-                    PackSettings[info.Id] = World.Bind("Packs", info.Id, false, "Run the script pack '" + info.Id + "'");
+                    PackSettings[info.Id] = World.Bind("Packs", info.Id, BundledSource.DefaultOn(info), "Run the script pack '" + info.Id + "'");
         }
 
         private void OnLoaded(WorldKind kind)

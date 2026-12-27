@@ -10,6 +10,23 @@ namespace WobblyScript.Core
         public string Name;
     }
 
+    /// <summary>A setting of the host's, from the manifest. A toggle is held as the two values "false" and "true".</summary>
+    internal sealed class SettingDecl
+    {
+        public string Id;
+        public string Name;
+        public bool Toggle;
+        public List<string> Values;
+        /// <summary>What a player sees for each of <see cref="Values"/>.</summary>
+        public List<string> Labels;
+        public string Default;
+
+        /// <summary>The stored value, or the default when there is none or it's no longer one of the values.</summary>
+        public string Effective(string stored) => stored != null && Values.Contains(stored) ? stored : Default;
+
+        public string Label(string stored) => Labels[Values.IndexOf(Effective(stored))];
+    }
+
     /// <summary>wobblyscript.json.</summary>
     internal sealed class PackManifest
     {
@@ -28,6 +45,7 @@ namespace WobblyScript.Core
         public readonly List<string> Grants = new List<string>();
         /// <summary>The game modes the pack declares ("modes").</summary>
         public readonly List<ModeDecl> Modes = new List<ModeDecl>();
+        public readonly List<SettingDecl> Settings = new List<SettingDecl>();
         public string EntryServer = "server/main.lua";
         public string EntryClient = "client/main.lua";
 
@@ -89,12 +107,67 @@ namespace WobblyScript.Core
                     Modes.Add(new ModeDecl { Id = id, Name = name });
                 }
             }
+            if (o.TryGetValue("settings", out var settings))
+            {
+                if (!(settings is List<object> list)) return "settings must be a list";
+                if (list.Count > Limits.MaxPackSettings) return "too many settings (max " + Limits.MaxPackSettings + ")";
+                foreach (var x in list)
+                {
+                    var problem = ReadSetting(x);
+                    if (problem != null) return "settings: " + problem;
+                }
+            }
             if (o.TryGetValue("entry", out var entry))
             {
                 if (!(entry is Dictionary<string, object> e)) return "entry must be an object";
                 if (e.ContainsKey("server") && (EntryServer = Str(e, "server")) == null) return "entry.server must be a path";
                 if (e.ContainsKey("client") && (EntryClient = Str(e, "client")) == null) return "entry.client must be a path";
             }
+            return null;
+        }
+
+        private string ReadSetting(object x)
+        {
+            if (!(x is Dictionary<string, object> o)) return "each one must be an object";
+            var s = new SettingDecl { Id = Str(o, "id"), Name = Str(o, "name") };
+            if (s.Id == null || !IdRule.IsMatch(s.Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
+            if (Settings.Exists(other => other.Id == s.Id)) return "'" + s.Id + "' is declared twice";
+            if (s.Name == null || s.Name.Length < 1 || s.Name.Length > Limits.MaxSettingName)
+                return s.Id + ": name must be 1 to " + Limits.MaxSettingName + " characters";
+            var type = Str(o, "type");
+            if (type != "toggle" && type != "choice") return s.Id + ": type must be toggle or choice";
+            o.TryGetValue("default", out var fallback);
+            if (type == "toggle")
+            {
+                if (!(fallback is bool on)) return s.Id + ": default must be true or false";
+                s.Toggle = true;
+                s.Values = new List<string> { "false", "true" };
+                s.Labels = new List<string> { "Off", "On" };
+                s.Default = on ? "true" : "false";
+            }
+            else
+            {
+                if (!o.TryGetValue("values", out var values) || !(values is List<object> v) || v.Count < 2 || v.Count > Limits.MaxSettingValues)
+                    return s.Id + ": values must be a list of 2 to " + Limits.MaxSettingValues;
+                s.Values = new List<string>();
+                foreach (var item in v)
+                {
+                    if (!(item is string value) || value.Length < 1 || value.Length > Limits.MaxSettingValue)
+                        return s.Id + ": each value must be a string of 1 to " + Limits.MaxSettingValue + " characters";
+                    if (s.Values.Contains(value)) return s.Id + ": the value '" + value + "' is there twice";
+                    s.Values.Add(value);
+                }
+                s.Labels = s.Values;
+                if (o.TryGetValue("labels", out var labels))
+                {
+                    if (!(labels is List<object> l) || l.Count != s.Values.Count || !l.TrueForAll(item => item is string))
+                        return s.Id + ": labels must be a list of strings, one for each value";
+                    s.Labels = l.ConvertAll(item => (string)item);
+                }
+                s.Default = fallback as string;
+                if (s.Default == null || !s.Values.Contains(s.Default)) return s.Id + ": default must be one of the values";
+            }
+            Settings.Add(s);
             return null;
         }
 

@@ -17,12 +17,14 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
-        /// The game folder's packs: in dev mode CWAN/scripts-dev/ first, so its copy of a pack wins, then CWAN/scripts/.
+        /// The installed packs: in dev mode CWAN/scripts-dev/ first, so its copy of a pack wins, then CWAN/scripts/, then
+        /// the bundled ones, so a player's own copy wins over ours.
         /// </summary>
         public static IPackSource[] Installed(string gameRoot, Func<bool> devMode) => new IPackSource[]
         {
             new FolderSource(Path.Combine(gameRoot, "CWAN", "scripts-dev"), devMode),
             new FolderSource(Path.Combine(gameRoot, "CWAN", "scripts")),
+            new BundledSource(),
         };
 
         public string Describe => root;

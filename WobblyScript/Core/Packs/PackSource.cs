@@ -13,8 +13,9 @@ namespace WobblyScript.Core
         public string Folder;
         /// <summary>Where it is, for messages.</summary>
         public string Where;
-        /// <summary>A pack held in memory (tests): pack-relative path to bytes. Null reads <see cref="Folder"/>.</summary>
+        /// <summary>A pack held in memory (bundled, tests): pack-relative path to bytes. Null reads <see cref="Folder"/>.</summary>
         public Dictionary<string, byte[]> Memory;
+        public bool Bundled;
     }
 
     internal interface IPackSource

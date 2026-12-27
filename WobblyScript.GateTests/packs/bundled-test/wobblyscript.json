@@ -1,0 +1,4 @@
+{
+  "id": "bundled-test", "name": "Bundled test", "version": "0.1.0", "wobblyscript": "0.1",
+  "settings": [ { "id": "loud", "name": "Loud", "type": "toggle", "default": true } ]
+}

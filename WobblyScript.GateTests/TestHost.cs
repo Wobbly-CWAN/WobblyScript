@@ -97,6 +97,10 @@ namespace WobblyScript.GateTests
         public void NewBody(uint id) =>
             Bodies[id] = new BodyColour { BodyId = ++bodies, Now = new Rgb(1, 1, 1), Default = new Rgb(1, 1, 1) };
 
+        /// <summary>The stored settings, by &lt;pack&gt;/&lt;id&gt;.</summary>
+        public readonly Dictionary<string, string> Settings = new Dictionary<string, string>();
+        public string Setting(string pack, string id) => Settings.TryGetValue(pack + "/" + id, out var v) ? v : null;
+
         public BodyColour? Body(uint id)
         {
             if (BodyThrows) throw new InvalidOperationException("no colours here");

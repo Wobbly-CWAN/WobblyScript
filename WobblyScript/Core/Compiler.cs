@@ -34,7 +34,7 @@ namespace WobblyScript.Core
                 try
                 {
                     foreach (var f in files)
-                        chunks[f.Path] = s.LoadString(f.Source, null, packId + "/" + f.Path);
+                        chunks[f.Path] = s.LoadString(LocalNil.Apply(f.Source), null, packId + "/" + f.Path);
                 }
                 catch (SyntaxErrorException e) { error = Location(e.DecoratedMessage ?? e.Message); }
                 catch (Exception e) { error = "compile failed: " + e.GetType().Name + ": " + e.Message; }

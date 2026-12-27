@@ -30,7 +30,7 @@ One player glows green and is "it". Touch someone and they're "it" instead. When
 - You're in reach at about 1.6 m, or 3 m when you sit in a vehicle. An "it" has to be on foot and awake.
 - You score a point for every second you aren't "it". Time spent dead or away doesn't count.
 - An "it" who leaves, has no character (in an arcade machine, say) or stays dead for 15 seconds hands the role to someone else. Joining mid-round works.
-- With a play area on, anyone outside it for 8 seconds is brought back, up to 3 times a round. After that they're out until they walk back in.
+- With a play area on, anyone outside it for 8 seconds is brought back, up to 3 times a round. After that they're out until they walk back in; an "it" who stays out for 15 seconds hands the role to someone else.
 - "Gather everyone" brings the players to the host before the first round. The host needs open ground around them; without it nobody is moved and there is no play area.
 
 | Setting | Values | Default |
@@ -282,7 +282,6 @@ admin.Event("frozen");
 - Three aborts or five errors within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
-- Write `local x = nil`, not `local x`: the script engine can leave an old value in a local declared without one, for example inside a `for ... in` loop.
 - `load`, `dofile`, `io`, `os` and `package` aren't there. See `WobblyScript/Core/BUILTINS.md` for every builtin.
 
 ### Dev mode

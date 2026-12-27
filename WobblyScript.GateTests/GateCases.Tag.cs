@@ -121,6 +121,8 @@ namespace WobblyScript.GateTests
                 Is(r + ".names({'Ann','Bob','Cy'})", "Ann, Bob and Cy");
                 Is(r + ".clean('<b>Ann</b>')", "bAnn/b");
                 Is(r + ".clean('<<abcdefghijklmnopqrstu')", "abcdefghijklmnop");
+                Is(r + ".clean('Ann\\nBob')", "AnnBob");
+                Is(r + ".clean('< >')", "Player");
                 string Line(string what, params (string Name, double Score)[] rows) => r + "." + what + "(" + r + ".ranking({" +
                     string.Join(",", rows.Select((x, i) => "{id=" + i + ",name='" + x.Name + "',score=" +
                         x.Score.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}")) + "}))";
@@ -130,6 +132,10 @@ namespace WobblyScript.GateTests
                 Is(Line("score_line", ("A", 9), ("B", 9), ("C", 9), ("D", 9)), "It's a tie! A, B and C with 9");
                 Is(Line("score_line", ("Ann", 3)), "Ann wins with 3!");
                 Is(Line("standings", ("Bob", 98), ("Ann", 142)), "Ann 142, Bob 98");
+                // Stage 9's copy of the pack (WobblyScriptSelfTest/TagPack.cs) hangs its log line on this one.
+                using (var main = new System.IO.StreamReader(typeof(BundledSource).Assembly.GetManifestResourceStream("packs/tag/server/main.lua")))
+                    Check.That(main.ReadToEnd().Contains("  if now >= S.head_until and touches(now, its, runners) then changed = true end\n"),
+                        "TagPack.cs needs the head start line");
                 return "it_count, touches, names, clean, score lines";
             });
 
@@ -213,6 +219,23 @@ namespace WobblyScript.GateTests
                 g.Run(0.1);
                 g.Run(0.3);
                 Check.Equal(others[1], g.It(), "nearest, then lowest id");
+                g.Clean();
+
+                // a time that has to wait for its turn says what's left when it shows
+                g = new TagGame(2);
+                g.Play();
+                it = g.It();
+                runner = g.Runner();
+                double end = g.At("seconds to run") - 4 + 120;
+                g.Until(end - 11);
+                g.Put(runner, g.X(it) + 1);
+                g.Run(0.5);
+                Check.Equal(runner, g.It(), "the late tag");
+                g.Until(end - 1);
+                Check.Equal(0, g.Count("10 seconds!"), "a late 10 seconds: " + g.Said());
+                var late = g.Host.Banners.Single(b => b.Text.EndsWith(" seconds!"));
+                double left = int.Parse(late.Text.Split(' ')[0]);
+                Check.That(left < 9 && Math.Abs(end - late.At - left) < 0.7, late.Text + " with " + (end - late.At) + " s left");
                 g.Clean();
                 return "head start, protection, wait, scores, lines, next round";
             });
@@ -358,6 +381,23 @@ namespace WobblyScript.GateTests
                 Check.Equal(it, g.It(), "a joiner is protected");
                 g.Until(arrived + 6);
                 Check.Equal(3u, g.It(), "and then isn't");
+
+                // a slow one who joined in the break: protected once they have a body
+                var slow = new TagGame(3);
+                slow.Play();
+                slow.Until(slow.At("seconds to run") + 122);
+                Check.Equal(0, slow.Its().Count, "not the break");
+                slow.Add(3);
+                slow.Host.Place(3, 0, 0, 0, false);
+                slow.Until(slow.At("seconds to run") + 145);
+                uint green = slow.It();
+                slow.Put(green, 100);
+                slow.Put(3, 101);
+                slow.Run(4);
+                Check.Equal(green, slow.It(), "a joiner from the break is protected");
+                slow.Run(2);
+                Check.Equal(3u, slow.It(), "and then isn't");
+                slow.Clean();
 
                 // twice the same id changes nothing; a new id starts at 0
                 g.Rig.S.RaisePlayer("player_joined", 3, g.Host.PlayerById(3).Value);
@@ -539,6 +579,16 @@ namespace WobblyScript.GateTests
                 Check.Equal(runner, g.It(), "back inside and still out");
                 g.Clean();
 
+                // an "it" who stays outside: 3 returns of 8 s, then 15 s, and someone else takes over
+                g.Put(it, 0);
+                g.Put(runner, 300);
+                out_ = g.Now;
+                g.Until(out_ + 14);
+                Check.Equal(runner, g.It(), "the role moved too soon");
+                g.Until(out_ + 17);
+                Check.That(g.It() != runner, "nobody can be tagged while it stays outside");
+                g.Clean();
+
                 // the spot farthest from "it", and a fresh count each round
                 g = new TagGame(3, area: "40", gather: true);
                 g.Host.FreeSpots.AddRange(new[] { new Vec3 { X = 5 }, new Vec3 { X = -5 } });
@@ -685,6 +735,7 @@ namespace WobblyScript.GateTests
                 var random = new Random(1);
                 double end = g.Now + 600;
                 int most = 0, changes = 0;
+                long total = 0, ticks = 0;
                 var was = "";
                 while (g.Now < end)
                 {
@@ -700,6 +751,8 @@ namespace WobblyScript.GateTests
                         if (random.Next(400) == 0) g.State(p.Id, PlayerState.Seated, random.Next(2) == 0);
                     }
                     g.Run(0.1);
+                    total += g.Pack.FrameInstructions;
+                    ticks++;
                     var its = g.Its();
                     most = Math.Max(most, its.Count);
                     var now = string.Join(",", its);
@@ -710,8 +763,28 @@ namespace WobblyScript.GateTests
                 Check.That(g.Count("seconds to run") >= 4, "rounds: " + g.Count("seconds to run"));
                 Check.That(changes > 30, "hardly any tags: " + changes);
                 Check.Equal(3, most, "most it at once");
-                Check.That(g.Pack.PeakInstructions < 20000, "instructions in a frame: " + g.Pack.PeakInstructions);
-                return "16 players, 10 minutes, peak " + g.Pack.PeakInstructions + " instructions";
+                long peak = g.Pack.PeakInstructions, average = total / ticks;
+                Check.That(peak < 12000 && average < 5000, "instructions in a frame: " + peak + ", on average " + average);
+
+                // the dearest places to be: everyone 2 m from every "it", then everyone sent back at once
+                g = new TagGame(16, area: "80", gather: true);
+                for (int i = 0; i < 16; i++) g.Host.FreeSpots.Add(new Vec3 { X = i % 4 * 2, Z = i / 4 * 2, Y = 1 });
+                g.Play();
+                var green = g.Its();
+                foreach (var p in g.Host.PlayerList.ToList()) g.Put(p.Id, green.Contains(p.Id) ? 0 : 2);
+                g.Pack.PeakInstructions = 0;
+                g.Run(5);
+                long crowd = g.Pack.PeakInstructions;
+                Check.That(green.SequenceEqual(g.Its()), "a tag at 2 m");
+                foreach (var p in g.Host.PlayerList.ToList()) g.Put(p.Id, 90);
+                g.Pack.PeakInstructions = 0;
+                int moves = g.Host.Teleports.Count;
+                g.Run(9);
+                Check.Equal(moves + 16, g.Host.Teleports.Count, "everyone is sent back");
+                long bus = g.Pack.PeakInstructions;
+                Check.That(crowd < 12000 && bus < 16000, "in a crowd " + crowd + ", all sent back " + bus);
+                g.Clean();
+                return "16 players, 10 minutes, peak " + peak + " instructions, average " + average + "; in a crowd " + crowd + ", all sent back " + bus;
             });
         }
     }

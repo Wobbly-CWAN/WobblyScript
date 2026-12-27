@@ -22,9 +22,10 @@ function rules.names(list)
   return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
 end
 
--- Banners draw rich text.
+-- Banners draw rich text, on one line.
 function rules.clean(name)
-  local plain = string.gsub(name, "[<>]", "")
+  local plain = string.gsub(name, "[<>%c]", "")
+  if not string.find(plain, "%S") then return "Player" end
   return string.sub(plain, 1, 16)
 end
 

@@ -12,7 +12,7 @@ namespace WobblyScriptSelfTest
         public const string TagPack = "tag", TagTest = "ws-test-tag";
         public const string TagTestKey = TagTest + ":tag", MoveKey = TagTest + ":move";
         /// <summary>The test copy's round lengths in minutes: long enough to work in, and one that ends soon.</summary>
-        public const string LongRound = "10", ShortRound = "1.25";
+        public const string LongRound = "10", ShortRound = "0.5";
 
         private const string TagManifest = "{ \"id\": \"" + TagTest + "\", \"name\": \"Tag test\", \"version\": \"0.1.0\", \"wobblyscript\": \"1.0\",\n"
             + "  \"modes\": [ { \"id\": \"tag\", \"name\": \"Tag test\" }, { \"id\": \"move\", \"name\": \"Move test\" } ],\n"
@@ -23,13 +23,11 @@ namespace WobblyScriptSelfTest
             + "  ] }\n";
 
         // The line in main.lua that the ready log hangs on.
-        private const string HeadStart = "  if now < S.head_until then return changed end\n";
+        private const string HeadStart = "  if now >= S.head_until and touches(now, its, runners) then changed = true end\n";
 
-        private const string Ready = @"  if now < S.head_until then S.ready = false return changed end
-  local ready = true
-  for _, id in ipairs(S.order) do
-    local P = S.players[id]
-    if (S.its[id] and now < P.wait_until) or (not S.its[id] and now < P.safe_until) then ready = false end
+        private const string Ready = HeadStart + @"  local ready = now >= S.head_until
+  for _, P in ipairs(S.order) do
+    if now < (P.it and P.wait_until or P.safe_until) then ready = false end
   end
   if ready and not S.ready then log.info(""tag-ready"") end
   S.ready = ready

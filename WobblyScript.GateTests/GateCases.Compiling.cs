@@ -89,6 +89,35 @@ namespace WobblyScript.GateTests
                 Check.That(r.Error == null, r.Error);
                 return "";
             });
+            // "local x" is nil everywhere, and MoonSharp still needs LocalNil for it.
+            Add(list, "D6", () =>
+            {
+                string Run(string source)
+                {
+                    var script = new Script(MoonSharpSetup.AllowedModules);
+                    var r = Compiler.CompileAll(script, "p", new[] { new PackFile { Path = "server/main.lua", Source = source } });
+                    return r.Error ?? script.Call(r.Chunks["server/main.lua"]).ToPrintString();
+                }
+                string InLoop(string body) => "local t = {7, 8} for i, v in ipairs(t) do " + body + " end return 'end'";
+                foreach (var declared in new[] { "local x", "local x;", "local\nx --[[ = 1 ]] -- = 2\n", "local y, x", "local x, y", "do local x end local x" })
+                    Check.Equal("nil", Run(InLoop(declared + " do return type(x) end")), declared);
+                Check.Equal("nil", Run(InLoop("if v then local x do return type(x) end end")), "in an if");
+                Check.Equal("5", Run(InLoop("local x --[[ a comment ]] = 5 do return x end")), "a value after a comment");
+                Check.Equal("3", Run(InLoop("local function x() return 3 end do return x() end")), "a local function");
+                Check.Equal("4", Run(InLoop("local x (function() x = 4 end)() do return x end")), "a call on the next statement");
+                Check.Equal("local x", Run("return 'local x'"), "a string");
+                Check.Equal(" local x \\' local y", Run("return [[ local x \\' local y]]"), "a long string");
+                Check.Equal("a' local x", Run("return 'a\\' local x'"), "an escaped quote");
+                Check.Equal("nil", Run("#!it's\n" + InLoop("local x do return type(x) end")), "after a #! line");
+                foreach (var bad in new[] { "local x - 1", "local x.y = 1", "local x == 1", "local 5", "local x, = 1", "local" })
+                {
+                    var error = Run("\n" + bad);
+                    Check.That(error.StartsWith("p/server/main.lua:2:"), bad + ": " + error);
+                }
+                var plain = new Script(MoonSharpSetup.AllowedModules).DoString(InLoop("local x do return type(x) end")).String;
+                Check.Equal("table", plain, "MoonSharp has fixed issue 263: delete LocalNil");
+                return "";
+            });
         }
     }
 }

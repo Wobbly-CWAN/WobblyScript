@@ -79,7 +79,7 @@ namespace WobblyScript.Core
             len == word.Length && string.CompareOrdinal(s, start, word, 0, len) == 0;
 
         // The level of a long bracket opening at i ("[[" is 0, "[==[" is 2), or -1.
-        private static int LongOpen(string s, int i)
+        internal static int LongOpen(string s, int i)
         {
             if (i >= s.Length || s[i] != '[') return -1;
             int j = i + 1;
@@ -88,7 +88,7 @@ namespace WobblyScript.Core
         }
 
         // Returns the index after the matching "]=*]", or the end.
-        private static int SkipLong(string s, int i, int level, ref int line)
+        internal static int SkipLong(string s, int i, int level, ref int line)
         {
             while (i < s.Length)
             {

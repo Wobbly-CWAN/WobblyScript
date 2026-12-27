@@ -85,7 +85,7 @@ namespace WobblyScript.GateTests
                 Check.That(bare.Options.GrantApproved == null, "a default approval");
                 Check.That(Grants.Check(manifest, Side.Server, SessionKind.Offline, rig.S.Modules, null) != null, "no store approved");
 
-                foreach (var bad in new[] { "", "A", "a b", "a\n", "a/b", new string('a', 65) })
+                foreach (var bad in new[] { "", "t.A", "t.a b", "t.a\n", "t.a/b", "t." + new string('a', 63) })
                     Check.That(!rig.Module("t.bad" + rig.Reports.Count, 1, bad, "x").Registered, "registered the grant '" + bad + "'");
                 return "";
             });
@@ -113,6 +113,7 @@ namespace WobblyScript.GateTests
                 var v1 = rig.Module("t.admin", 1);
                 v1.Event("ping");
                 var v2 = Guarded(rig, calls, major: 2);
+                rig.Approved.Add("case/" + Manage);        // left from a version of the pack that listed v2
                 rig.Load("case", Rig.AddOn("use('t.admin', 1) for _, major in ipairs({ 2, '2', 1.5, 0/0, 1/0 }) do " +
                     "log.info('got', (use('t.admin', major))) end " +
                     "events.on('t.admin.ping', function(v) log.info('ping', v) end)"), Uses(("t.admin", 1)));
@@ -303,6 +304,7 @@ namespace WobblyScript.GateTests
                 Check.That(thrown != null && !thrown.Boolean && pack.Info.State == PackState.Running, "a throwing check: " + Lines(rig));
                 rig.Host.PermissionThrows = false;
 
+                rig.Host.PermissionCalls = 0;
                 foreach (var method in new[] { "valid", "position", "has_perm" })
                 {
                     var r = rig.Eval(pack, "return players.find('1')." + method);
@@ -312,6 +314,7 @@ namespace WobblyScript.GateTests
                     catch (ScriptAbort e) { kind = e.Kind; }
                     Check.Equal("unarmed", kind, method + " with the guard disarmed");
                 }
+                Check.Equal(0, rig.Host.PermissionCalls, "the host was asked with the guard disarmed");
 
                 rig.Host.PermissionCalls = 0;
                 var flood = rig.Load("flood", Rig.AddOn("local p = players.find('1') for i = 1, 1000 do p:has_perm('x' .. i) end " +

@@ -179,6 +179,12 @@ namespace WobblyScript.GateTests
             {
                 "CON", "con", "NUL", "shared/NUL", "shared/nul", "shared/CON", "AUX", "PRN", "COM1", "LPT1", "shared/COM1",
                 "NUL:", "shared/NUL ", "\\\\.\\NUL", "shared/util::$DATA", "shared/util.", "shared/util ", "/dev/null", "/dev/stdin",
+            }, (root, folder) =>
+            {
+                if (Path.DirectorySeparatorChar != '/') return "devices";
+                foreach (var name in new[] { "CON", "con", "NUL", "AUX", "PRN", "COM1", "LPT1" })
+                    File.WriteAllText(Path.Combine(folder, name + ".lua"), Secret);
+                return "files of those names at the root";
             }));
         }
     }

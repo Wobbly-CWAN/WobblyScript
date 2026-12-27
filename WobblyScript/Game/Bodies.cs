@@ -1,0 +1,55 @@
+using System.Runtime.CompilerServices;
+using ModdingToolkit;
+using UnityEngine;
+using WobblyScript.Core;
+
+namespace WobblyScript
+{
+    /// <summary>
+    /// The colour of a player's body, the one paint and toxic waste change: the host's call reaches vanilla players too.
+    /// Each game call is in its own method, so one a game version lacks throws to the caller (Tints).
+    /// </summary>
+    internal static class Bodies
+    {
+        public static BodyColour? Get(ModPlayer p) => p != null && p.IsValid ? Read(p.GameController) : (BodyColour?)null;
+
+        public static void Set(ModPlayer p, Rgb colour, bool smooth)
+        {
+            if (p != null && p.IsValid) Write(p.GameController, colour, smooth);
+        }
+
+        private static CharacterCustomize Customize(object controller)
+        {
+            var character = ((PlayerController)controller).GetPlayerCharacter();
+            if (!character) return null;
+            var customize = character.GetPlayerCharacterCustomize();
+            return customize && customize.GetDefaultMaterial() ? customize : null;
+        }
+
+        // Not the mesh's own material: a wizard effect may have swapped it.
+        private static Color Default(CharacterCustomize customize) => customize.GetDefaultMaterial().GetColor(CharacterCustomize._TintID);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static BodyColour? Read(object controller)
+        {
+            var customize = Customize(controller);
+            if (customize == null) return null;
+            return new BodyColour
+            {
+                BodyId = customize.GetInstanceID(),
+                Now = From(customize.GetCharacterColor()),
+                Default = From(Default(customize)),
+            };
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Write(object controller, Rgb colour, bool smooth)
+        {
+            var customize = Customize(controller);
+            if (customize == null) return;
+            customize.SetCharacterColor(new Color(colour.R, colour.G, colour.B, Default(customize).a), smooth);
+        }
+
+        private static Rgb From(Color c) => new Rgb(c.r, c.g, c.b);
+    }
+}

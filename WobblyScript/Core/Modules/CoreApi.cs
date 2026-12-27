@@ -313,10 +313,25 @@ namespace WobblyScript.Core
         {
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
             var text = Texts.Cut(c.ArgString(1), Limits.BannerChars);
+            var replace = ReplaceKey(c);
             if (target.HasValue && c.Pack.Host.PlayerById(target.Value) == null)
                 return DynValue.NewTuple(DynValue.False, DynValue.NewString("player left"));
-            var why = c.Pack.Scheduler.Banners.Banner(c.Scope, target, text);
+            var why = c.Pack.Scheduler.Banners.Banner(c.Scope, target, text, replace);
             return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
+        }
+
+        // The banner's options: { replace = "key" } and nothing else.
+        private static string ReplaceKey(CallCtx c)
+        {
+            if (c.Args[2].IsNil()) return null;
+            var t = c.ArgTable(2);
+            foreach (var pair in t.Pairs)
+                if (pair.Key.Type != DataType.String || pair.Key.String != "replace")
+                    throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
+            var key = t.Get("replace");
+            if (key.Type != DataType.String || key.String.Length < 1 || key.String.Length > Limits.MaxReplaceKey)
+                throw new ScriptRuntimeException(c.Name + ": replace must be a string of 1 to " + Limits.MaxReplaceKey + " characters");
+            return key.String;
         }
 
         private static DynValue Use(CallCtx c)

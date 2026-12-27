@@ -59,6 +59,58 @@ namespace WobblyScript.GateTests
         public void Feed(string text) => Feeds.Add(text);
         public void ModeChanged(string key) => ModeKeys.Add(key);
 
+        /// <summary>What State answers, by id and state; nil when unset.</summary>
+        public readonly Dictionary<(uint, PlayerState), bool?> States = new Dictionary<(uint, PlayerState), bool?>();
+        public bool? State(uint id, PlayerState what) => States.TryGetValue((id, what), out var v) ? v : null;
+
+        public readonly List<(uint Id, float X, float Y, float Z, float? Yaw)> Teleports = new List<(uint, float, float, float, float?)>();
+        /// <summary>Answer before Teleport returns; else the answer waits in <see cref="Moves"/>.</summary>
+        public bool TeleportsNow;
+        public string TeleportStatus;
+        public bool TeleportThrows;
+        public readonly List<Action<string>> Moves = new List<Action<string>>();
+
+        public void Teleport(uint id, float x, float y, float z, float? yaw, Action<string> done)
+        {
+            if (TeleportThrows) throw new InvalidOperationException("no teleport here");
+            Teleports.Add((id, x, y, z, yaw));
+            if (PlayerById(id) == null) done("TargetLeft");
+            else if (TeleportsNow) done(TeleportStatus);
+            else Moves.Add(done);
+        }
+
+        public readonly List<Vec3> FreeSpots = new List<Vec3>();
+        public int SpotCalls, SpotsAsked;
+        public List<Vec3> Spots(uint id, int count)
+        {
+            SpotCalls++;
+            SpotsAsked = count;
+            return FreeSpots.Take(count).ToList();
+        }
+
+        /// <summary>Bodies by player id; a player without one here has none.</summary>
+        public readonly Dictionary<uint, BodyColour> Bodies = new Dictionary<uint, BodyColour>();
+        public readonly List<(double At, uint Id, Rgb Colour, bool Smooth)> Paints = new List<(double, uint, Rgb, bool)>();
+        public bool BodyThrows;
+        private int bodies;
+
+        public void NewBody(uint id) =>
+            Bodies[id] = new BodyColour { BodyId = ++bodies, Now = new Rgb(1, 1, 1), Default = new Rgb(1, 1, 1) };
+
+        public BodyColour? Body(uint id)
+        {
+            if (BodyThrows) throw new InvalidOperationException("no colours here");
+            return Bodies.TryGetValue(id, out var b) ? b : (BodyColour?)null;
+        }
+
+        public void SetBody(uint id, Rgb colour, bool smooth)
+        {
+            Paints.Add((Time, id, colour, smooth));
+            if (!Bodies.TryGetValue(id, out var b)) return;
+            b.Now = colour;
+            Bodies[id] = b;
+        }
+
         public IHostScope BeginScope(string name)
         {
             var s = new TestScope { Name = name };

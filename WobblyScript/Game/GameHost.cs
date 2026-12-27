@@ -61,6 +61,42 @@ namespace WobblyScript
             return info;
         }
 
+        public bool? State(uint id, PlayerState what)
+        {
+            var p = Net.PlayerById(id);
+            if (p == null || !p.IsValid) return null;
+            switch (what)
+            {
+                case PlayerState.Dead: return p.IsDead;
+                case PlayerState.KnockedOut: return p.IsKnockedOut;
+                case PlayerState.Seated: return p.IsSeated;
+                default: return p.InWater;
+            }
+        }
+
+        public void Teleport(uint id, float x, float y, float z, float? yaw, Action<string> done)
+        {
+            var p = Net.PlayerById(id);
+            if (p == null)
+            {
+                done(ModMoveStatus.TargetLeft.ToString());
+                return;
+            }
+            p.Teleport(plugin, new Vector3(x, y, z), yaw.HasValue ? Quaternion.Euler(0f, yaw.Value, 0f) : (Quaternion?)null,
+                r => done(r.Status == ModMoveStatus.Done ? null : r.Status.ToString()));
+        }
+
+        public List<Vec3> Spots(uint id, int count)
+        {
+            var p = Net.PlayerById(id);
+            var position = p != null && p.IsValid ? p.Position : null;
+            return position.HasValue ? OpenSpots.Find(position.Value, count) : new List<Vec3>();
+        }
+
+        public BodyColour? Body(uint id) => Bodies.Get(Net.PlayerById(id));
+
+        public void SetBody(uint id, Rgb colour, bool smooth) => Bodies.Set(Net.PlayerById(id), colour, smooth);
+
         public string Banner(uint? target, string text) =>
             (target.HasValue ? ModNotify.Banner(plugin, Net.PlayerById(target.Value), text) : ModNotify.BannerToAll(plugin, text)).ToString();
 

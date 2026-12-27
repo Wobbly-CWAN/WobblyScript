@@ -6,7 +6,7 @@ namespace WobblyScript.Core
     /// <summary>One banner per 4 s per target, a queue of 3 per target, repeats dropped. Shared by all packs.</summary>
     internal sealed class BannerLimiter
     {
-        private sealed class Entry { public Scope Scope; public string Text; }
+        private sealed class Entry { public Scope Scope; public string Text; public string Key; }
 
         private sealed class Target
         {
@@ -21,24 +21,34 @@ namespace WobblyScript.Core
 
         public BannerLimiter(IHost host) { this.host = host; }
 
+        /// <remarks>With the pack's <paramref name="replace"/> key, a queued banner with it is replaced and the text may repeat.</remarks>
         /// <returns>null when the banner was sent or queued, else why not.</returns>
-        public string Banner(Scope scope, uint? id, string text)
+        public string Banner(Scope scope, uint? id, string text, string replace = null)
         {
             if (!host.IsAuthority) return "not the host";
             double now = host.RealTime;
             long key = id.HasValue ? id.Value : -1L;
             if (!targets.TryGetValue(key, out var t)) targets[key] = t = new Target { Id = id };
 
-            if (t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return "duplicate";
+            string own = replace == null ? null : scope.Pack.Info.Id + "/" + replace;
+            if (own == null && t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return "duplicate";
 
-            if (t.Queue.Count == 0 && now >= t.NextAllowed)
+            var queued = own == null ? null : t.Queue.Find(e => e.Key == own);
+            if (queued != null)
+            {
+                queued.Scope.QueuedBanners--;
+                scope.QueuedBanners++;
+                queued.Scope = scope;
+                queued.Text = text;
+            }
+            else if (t.Queue.Count == 0 && now >= t.NextAllowed)
             {
                 var failed = Send(t, text, now);
                 if (failed != null) return failed;
             }
             else if (t.Queue.Count < Limits.BannerQueue)
             {
-                t.Queue.Add(new Entry { Scope = scope, Text = text });
+                t.Queue.Add(new Entry { Scope = scope, Text = text, Key = own });
                 scope.QueuedBanners++;
             }
             else return "queue full";
@@ -82,6 +92,9 @@ namespace WobblyScript.Core
                 if (failed != null) host.Log(LogLevel.Warning, "a queued banner wasn't sent: " + failed);
             }
         }
+
+        /// <summary>Forgets every target, once the packs stopped.</summary>
+        public void Clear() => targets.Clear();
 
         public void DropScope(Scope scope)
         {

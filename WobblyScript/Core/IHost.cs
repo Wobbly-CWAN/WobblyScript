@@ -20,6 +20,28 @@ namespace WobblyScript.Core
         public float X, Y, Z;
     }
 
+    /// <summary>The state reads of a player, <c>p.is_dead</c> and its neighbours.</summary>
+    internal enum PlayerState { Dead, KnockedOut, Seated, InWater }
+
+    internal struct Vec3
+    {
+        public float X, Y, Z;
+    }
+
+    internal struct Rgb
+    {
+        public float R, G, B;
+        public Rgb(float r, float g, float b) { R = r; G = g; B = b; }
+    }
+
+    internal struct BodyColour
+    {
+        /// <summary>Changes when the player gets a new body.</summary>
+        public int BodyId;
+        public Rgb Now;
+        public Rgb Default;
+    }
+
     /// <summary>What the runtime needs from the game.</summary>
     internal interface IHost
     {
@@ -36,6 +58,15 @@ namespace WobblyScript.Core
         /// <returns>The ModSendResult name.</returns>
         string Banner(uint? target, string text);
         void Feed(string text);
+        /// <returns>null when the game can't say or the player left.</returns>
+        bool? State(uint id, PlayerState what);
+        /// <summary>Feet position and yaw in degrees. <paramref name="done"/> runs once, maybe before this returns: with null on arrival, else the toolkit's status name.</summary>
+        void Teleport(uint id, float x, float y, float z, float? yaw, Action<string> done);
+        /// <returns>Up to <paramref name="count"/> free places near the player, none when there's no room.</returns>
+        List<Vec3> Spots(uint id, int count);
+        /// <returns>null without a body. Throws when the game version can't be read.</returns>
+        BodyColour? Body(uint id);
+        void SetBody(uint id, Rgb colour, bool smooth);
         IHostScope BeginScope(string name);
         /// <summary>The active mode after a switch or a fault; "none" for none.</summary>
         void ModeChanged(string key);

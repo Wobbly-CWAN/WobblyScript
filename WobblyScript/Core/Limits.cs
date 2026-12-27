@@ -102,6 +102,15 @@ namespace WobblyScript.Core
         public const int BannerGapSeconds = 4;
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;
+        public const int MaxReplaceKey = 32;
+        /// <summary>Teleports of one pack still under way; one per player.</summary>
+        public const int MaxPendingMoves = 16;
+        /// <summary>The wire clamps positions at 2000 on each axis.</summary>
+        public const int MaxCoordinate = 1990;
+        public const int MaxSpots = 16;
+        public const int SpotsGapSeconds = 1;
+        public const double TintCheckSeconds = 0.5;
+        public const double TintGapSeconds = 0.25;
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
         public static readonly System.Version RuntimeVersion = new System.Version(0, 3, 0);

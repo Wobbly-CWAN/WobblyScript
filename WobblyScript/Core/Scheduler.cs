@@ -25,6 +25,8 @@ namespace WobblyScript.Core
         public bool Started;
         /// <summary>A task (task.spawn): the only item that may wait.</summary>
         public bool IsTask;
+        /// <summary>A pack command (cmd): a joined player has at most one in a pack's queue.</summary>
+        public bool IsCommand;
         /// <summary>Set by wait in the running resume: when the task goes on.</summary>
         public double? WakeAt;
         /// <summary>
@@ -53,6 +55,7 @@ namespace WobblyScript.Core
         public readonly Options Options;
         public readonly ModuleRegistry Modules = new ModuleRegistry();
         public readonly BannerLimiter Banners;
+        public readonly Tints Tints;
         public readonly LogOnce Once;
         public readonly PackCommands Commands;
         public readonly Func<long> Meter;
@@ -92,6 +95,7 @@ namespace WobblyScript.Core
             Meter = options.Meter ?? (options.MeterKind.HasValue ? AllocMeter.For(MeterKind) : AllocMeter.Now);
             Banners = new BannerLimiter(host);
             Once = new LogOnce(host);
+            Tints = new Tints(host, Once);
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
         }
@@ -159,6 +163,8 @@ namespace WobblyScript.Core
         public void StopAll(string why, bool runLua)
         {
             foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
+            Banners.Clear();
+            Tints.Clear();
             pendingMode = null;
             StartingMode = null;
             heapBase = -1;
@@ -231,6 +237,7 @@ namespace WobblyScript.Core
             }
 
             Banners.Tick();
+            Tints.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();
         }

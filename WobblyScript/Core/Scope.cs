@@ -47,6 +47,8 @@ namespace WobblyScript.Core
         public int QueuedBanners;
         /// <summary>How many of <see cref="Ends"/> modules added.</summary>
         public int ModuleUndos;
+        /// <summary>One of <see cref="Ends"/> takes back this scope's tints.</summary>
+        public bool TintUndo;
         /// <summary>Undo actions, run newest first.</summary>
         public readonly List<Action> Ends = new List<Action>();
         public IHostScope HostScope;

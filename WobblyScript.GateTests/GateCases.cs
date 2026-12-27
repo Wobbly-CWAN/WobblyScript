@@ -37,6 +37,7 @@ namespace WobblyScript.GateTests
             Lifecycle(list);
             Session(list);
             Docs(list);
+            Actions(list);
             return list;
         }
 

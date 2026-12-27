@@ -57,6 +57,10 @@ namespace WobblyScript.Core
         /// <summary>The names <c>player:has_perm</c> asked the host about.</summary>
         public readonly HashSet<string> PermNames = new HashSet<string>(StringComparer.Ordinal);
         public bool PermCapLogged;
+        /// <summary>The players this pack is teleporting.</summary>
+        public readonly HashSet<uint> PendingMoves = new HashSet<uint>();
+        /// <summary>When the pack last looked for free spots.</summary>
+        public double SpotsAt = double.NegativeInfinity;
         /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>
         public WorkItem CurrentItem;
         /// <summary>The joined player whose cmd the running item comes from, or 0.</summary>

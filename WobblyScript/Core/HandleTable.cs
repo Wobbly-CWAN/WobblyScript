@@ -47,6 +47,8 @@ namespace WobblyScript.Core
     /// <item><c>is_host</c>: the host's player 1 only, the one who sets host rules (D106); split-screen guests are false.</item>
     /// <item><c>valid()</c>, <c>position()</c>.</item>
     /// <item><c>has_perm(name)</c>: whether the player definitely has the capability.</item>
+    /// <item><c>is_dead</c>, <c>is_knocked_out</c>, <c>is_seated</c>, <c>is_in_water</c>: nil when the game can't say or the player left.</item>
+    /// <item><c>teleport(x, y, z, options)</c>, <c>free_spots(count)</c>, <c>tint(r, g, b)</c>: see <see cref="PlayerActions"/>.</item>
     /// </list>
     /// After the player leaves, id, name, is_local and is_host stay readable as last seen; position() is nil, and valid() and has_perm() false.
     /// The methods charge the guard: each of them runs the game's or other mods' code.
@@ -68,6 +70,13 @@ namespace WobblyScript.Core
                 case "name": return Fact(p, i => DynValue.NewString(i.Name ?? ""));
                 case "is_local": return Fact(p, i => DynValue.NewBoolean(i.IsLocal));
                 case "is_host": return Fact(p, i => DynValue.NewBoolean(i.IsPrimary && p.Host.IsAuthority));
+                case "is_dead": return State(p, PlayerState.Dead);
+                case "is_knocked_out": return State(p, PlayerState.KnockedOut);
+                case "is_seated": return State(p, PlayerState.Seated);
+                case "is_in_water": return State(p, PlayerState.InWater);
+                case "teleport": return Method(p, "player.teleport", PlayerActions.Teleport);
+                case "free_spots": return Method(p, "player.free_spots", PlayerActions.FreeSpots);
+                case "tint": return Method(p, "player.tint", PlayerActions.Tint);
                 case "valid":
                     return DynValue.NewCallback((c, a) =>
                     {
@@ -97,6 +106,34 @@ namespace WobblyScript.Core
                 default: return DynValue.Nil;
             }
         }
+
+        private static DynValue State(PlayerRef p, PlayerState what)
+        {
+            p.Pack.Charge();
+            if (Read(p) == null) return DynValue.Nil;
+            try
+            {
+                var value = p.Host.State(p.Id, what);
+                return value.HasValue ? DynValue.NewBoolean(value.Value) : DynValue.Nil;
+            }
+            catch (Exception e)
+            {
+                p.Host.Log(LogLevel.Warning, "reading player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
+                return DynValue.Nil;
+            }
+        }
+
+        // p:name(...) passes the player first, p.name(...) doesn't; either way it acts on p.
+        private static DynValue Method(PlayerRef p, string name, Func<PlayerRef, CallCtx, DynValue> f) =>
+            DynValue.NewCallback((exec, a) =>
+            {
+                var pack = p.Pack;
+                pack.Charge();
+                if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
+                bool self = a.Count > 0 && a[0].UserData?.Object is PlayerRef;
+                var args = self ? new CallbackArguments(a.GetArray(1), false) : a;
+                return f(p, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+            }, name);
 
         private static PlayerInfo? Read(PlayerRef p)
         {

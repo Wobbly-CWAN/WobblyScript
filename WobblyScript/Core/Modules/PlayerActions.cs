@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    /// <summary>What a script does to a player: <c>p:teleport</c>, <c>p:free_spots</c> and <c>p:tint</c>.</summary>
+    internal static class PlayerActions
+    {
+        // Lua's words for the toolkit's statuses: its enum names may change, these can't.
+        private static readonly Dictionary<string, string> Whys = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "NotAuthority", "not the host" }, { "NoCharacter", "no character" }, { "Dead", "dead" }, { "InCutscene", "in a cutscene" },
+            { "StillSeated", "still seated" }, { "Busy", "busy" }, { "TargetLeft", "player left" }, { "NotInWorld", "not in a world" },
+            { "NotArrived", "not arrived" }, { "Unavailable", "unavailable" },
+        };
+
+        internal static string Why(string status) => Whys.TryGetValue(status, out var why) ? why : "failed";
+
+        private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
+        private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
+
+        private static void Failed(PackRuntime pack, string name, Exception e) =>
+            pack.Scheduler.Once.Log(LogLevel.Warning, "player " + name, e.GetType().Name,
+                "[" + pack.Info.Id + "] " + name + " failed: " + e);
+
+        public static DynValue Teleport(PlayerRef p, CallCtx c)
+        {
+            double x = c.ArgNumber(0), y = c.ArgNumber(1), z = c.ArgNumber(2);
+            float? yaw = null;
+            DynValue done = null;
+            if (!c.Args[3].IsNil())
+                foreach (var pair in c.ArgTable(3).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "yaw")
+                    {
+                        if (pair.Value.Type != DataType.Number) throw new ScriptRuntimeException(c.Name + ": yaw must be a number");
+                        yaw = (float)pair.Value.Number;
+                    }
+                    else if (key == "done")
+                    {
+                        if (pair.Value.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": done must be a function");
+                        done = pair.Value;
+                    }
+                    else throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
+                }
+            if (!Fits(x) || !Fits(y) || !Fits(z) || yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)))
+                return No("bad position");
+
+            var pack = c.Pack;
+            uint id = p.Id;
+            if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return No("busy");
+            var scope = c.Scope;
+            uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
+            var what = c.Name + " done" + CoreApi.Where(c);
+            bool answered = false;
+            try
+            {
+                p.Host.Teleport(id, (float)x, (float)y, (float)z, yaw, status =>
+                {
+                    if (answered) return;
+                    answered = true;
+                    pack.PendingMoves.Remove(id);
+                    if (done == null || scope.Ended || !pack.Live) return;
+                    // Always queued: the game may answer before Teleport returns.
+                    pack.Scheduler.Enqueue(new WorkItem
+                    {
+                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote,
+                        Args = new[]
+                        {
+                            pack.Handles.Get(id), DynValue.NewBoolean(status == null),
+                            status == null ? DynValue.Nil : DynValue.NewString(Why(status)),
+                        },
+                    });
+                });
+            }
+            catch (Exception e)
+            {
+                answered = true;
+                pack.PendingMoves.Remove(id);
+                Failed(pack, c.Name, e);
+                return No("unavailable");
+            }
+            return DynValue.True;
+        }
+
+        // False for NaN too.
+        private static bool Fits(double v) => Math.Abs(v) <= Limits.MaxCoordinate;
+
+        public static DynValue FreeSpots(PlayerRef p, CallCtx c)
+        {
+            double count = c.ArgNumber(0);
+            if (!(count >= 1 && count <= Limits.MaxSpots && count == Math.Floor(count)))
+                throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (a whole number from 1 to " + Limits.MaxSpots + ")");
+            var pack = c.Pack;
+            var info = p.Host.PlayerById(p.Id);
+            if (info == null) return None("player left");
+            if (!info.Value.HasPosition) return None("no position");
+            if (p.Host.State(p.Id, PlayerState.Seated) == true) return None("seated");
+            if (p.Host.State(p.Id, PlayerState.InWater) == true) return None("in water");
+            double now = p.Host.RealTime;
+            if (now - pack.SpotsAt < Limits.SpotsGapSeconds) return None("too soon");
+            pack.SpotsAt = now;
+            var list = new Table(c.Exec.GetScript());
+            try
+            {
+                foreach (var spot in p.Host.Spots(p.Id, (int)count))
+                {
+                    var t = new Table(c.Exec.GetScript());
+                    t.Set("x", DynValue.NewNumber(spot.X));
+                    t.Set("y", DynValue.NewNumber(spot.Y));
+                    t.Set("z", DynValue.NewNumber(spot.Z));
+                    list.Append(DynValue.NewTable(t));
+                }
+            }
+            catch (Exception e) { Failed(pack, c.Name, e); }
+            return DynValue.NewTable(list);
+        }
+
+        public static DynValue Tint(PlayerRef p, CallCtx c)
+        {
+            Rgb? colour = null;
+            if (!c.Args[0].IsNil()) colour = new Rgb(Part(c, 0), Part(c, 1), Part(c, 2));
+            if (!p.Host.IsAuthority) return No("not the host");
+            if (c.Scope.Ended) return No("stopped");
+            if (p.Host.PlayerById(p.Id) == null) return No("player left");
+            var why = c.Pack.Scheduler.Tints.Set(c.Scope, p.Id, colour);
+            return why == null ? DynValue.True : No(why);
+        }
+
+        private static float Part(CallCtx c, int i)
+        {
+            double v = c.ArgNumber(i);
+            if (double.IsNaN(v)) throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + c.Name + "' (not a number)");
+            return (float)Math.Max(0, Math.Min(1, v));
+        }
+    }
+}

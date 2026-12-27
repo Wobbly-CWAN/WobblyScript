@@ -88,6 +88,9 @@ namespace WobblyScript.Core
             if (scope == null) return command.Name + " only works in game mode " + pack.Info.Id + ":" + command.Mode;
             if (remote && pack.ShutOut(player, scheduler.Host.RealTime))
                 return pack.Info.Id + " refuses your commands for a while: too many of them failed";
+            // One at a time: heavy commands typed faster than they run would hold up the pack's events.
+            if (remote && pack.Queue.Any(w => w.IsCommand && w.RemoteFrom == player))
+                return pack.Info.Id + " is still running your last command";
             if (pack.Queue.Count >= Limits.MaxQueue) return pack.Info.Id + " is busy";
             var info = scheduler.Host.PlayerById(player);
             if (info == null) return "join a world first";
@@ -96,7 +99,7 @@ namespace WobblyScript.Core
             foreach (var word in words.Skip(1)) args.Append(DynValue.NewString(word));
             scheduler.Enqueue(new WorkItem
             {
-                Pack = pack, Scope = scope, Fn = command.Fn, What = "command " + command.Name, Actor = player,
+                Pack = pack, Scope = scope, Fn = command.Fn, IsCommand = true, What = "command " + command.Name, Actor = player,
                 RemoteFrom = remote ? player : (uint?)null,
                 Args = new[] { pack.Handles.Get(player, info), DynValue.NewTable(args) },
             });

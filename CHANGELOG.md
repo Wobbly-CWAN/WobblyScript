@@ -1,25 +1,27 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (unreleased)
 
-- First slice: the sandbox, server packs offline, add-ons and game modes.
-- A "Script packs" section in the Custom Multiplayer Game window: pick the packs and the starting game mode. The picks are remembered.
-- `mode` works in hosted games as well as offline.
-- The manifest's `modes` lists a pack's game modes, so the host window can offer them.
-- A faulted pack stays off until the main menu, even if the world reloads.
-- An error deep in nested callbacks (a sort inside a sort) no longer crashes the Game Pass game. A script error that crosses very many nested calls can end as "aborted: stack".
-- `pcall` and `xpcall` work with builtins and module functions given to them directly.
-- WobblyScript 0.3.0. Other mods can offer their own modules to script packs (`ScriptModules.Register`). A pack gets one only if its manifest lists the name and major version in `uses`.
-- A module can hand scripts opaque handles to its own objects (`ScriptHandles.Kind`), take Lua functions to call later, raise events a pack listens to with `events.on("mymod.admin.event", fn)`, run code when a pack starts and stops, and undo what a game mode or add-on made when it ends.
-- A mod's module can need the host's permission (`grant` in `ScriptModules.Register`). A pack asks for it in its manifest's `grants` and loads once the host approves it, in the Custom Multiplayer Game window or on the world's page, once per PC.
-- A pack can write a burst of 100 log lines, then 20 a second.
-- Host window: the starting mode's name is no longer cut off, packs with game modes come first, and each pack says what it is.
-- World page: a custom game shows only the packs picked for it, and a game from the game's own Host button says only that packs don't run.
-- `require("shared/util")` shares code between a pack's files.
-- `task.spawn(fn)` starts a function that can pause itself with `wait(seconds)`.
-- Packs can add commands with `commands.register`; players run them with `cmd <name>` in the console.
-- Dev mode (`DevMode` under `[Dev]` in the config): packs in `CWAN/scripts-dev/` load too, saved files reload the packs, and `ws reload` and `ws run <pack> <lua>` work.
-- `ws errors [pack]`, `ws budget <pack>` and `ws modules`.
-- The Allow switches have a padlock icon, and say what switching them does.
-- `player:has_perm(name)` tells a script whether a player has a capability.
-- Taking a permission back stops the running pack's calls and events at once. For mod authors: `ScriptCall.OnEnd` and `Quota` can be given back early, and a permission's name starts with the module's first word.
+First release. Needs BepInEx and ModdingToolkit 0.6.0 or newer. Builds for Steam and PC Game Pass.
+
+### For players and hosts
+
+- Script packs: Lua game modes and add-ons that run on the host's PC. Friends without mods can join.
+- Tag, a game mode that comes inside WobblyScript. Settings for round length, play area and gathering everyone.
+- Packs are off until you choose them: per world under pause > Mods, or in the "Script packs" section of the Custom Multiplayer Game window, which also picks the starting game mode and remembers your choices.
+- One game mode runs at a time. Switch it under pause > Mods or with `mode` in the console (F6).
+- Some packs ask for a permission. You approve it once per PC and can take it back while the pack runs.
+- A pack that keeps failing is stopped until you go back to the main menu.
+
+### For pack authors
+
+- Put a pack in `CWAN/scripts/<id>/` with a `wobblyscript.json` manifest. A pack that asks for an older `wobblyscript` version still loads.
+- A sandbox with no file, network or .NET access, and limits on instructions, time, stack and memory.
+- `addons.register`, `modes.register`, `timer`, `events`, `task.spawn` with `wait`, `require`, `log` and `time`.
+- Players: `players.all()` and `find`, position, state (dead, knocked out, seated, in water), `teleport`, `free_spots`, `tint` and `has_perm`.
+- Banners with `notify.banner`, host settings declared in the manifest and read with `settings.get`, and console commands with `commands.register`.
+- Dev mode: a `scripts-dev` folder, reload on save, `ws reload` and `ws run`. `ws list`, `errors`, `budget` and `modules` work without it.
+
+### For mod authors
+
+- Offer your own module to packs with `ScriptModules.Register`: functions, events, handles to your objects, undo, and a permission the host approves.

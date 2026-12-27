@@ -14,11 +14,13 @@ namespace WobblyScriptSelfTest
         public const string TagTestKey = TagTest + ":tag", MoveKey = TagTest + ":move";
         /// <summary>The test copy's round lengths in minutes: long enough to work in, and one that ends soon.</summary>
         public const string LongRound = "10", ShortRound = "0.5";
+        /// <summary>The two-PC run's: its round starts before the other PC does and has to outlast the join and the whole run.</summary>
+        public const string TwoPcRound = "30";
 
         private const string TagManifest = "{ \"id\": \"" + TagTest + "\", \"name\": \"Tag test\", \"version\": \"0.1.0\", \"wobblyscript\": \"1.0\",\n"
             + "  \"modes\": [ { \"id\": \"tag\", \"name\": \"Tag test\" }, { \"id\": \"move\", \"name\": \"Move test\" } ],\n"
             + "  \"settings\": [\n"
-            + "    { \"id\": \"minutes\", \"name\": \"Round length (test)\", \"type\": \"choice\", \"values\": [\"" + ShortRound + "\", \"" + LongRound + "\"], \"default\": \"" + LongRound + "\" },\n"
+            + "    { \"id\": \"minutes\", \"name\": \"Round length (test)\", \"type\": \"choice\", \"values\": [\"" + ShortRound + "\", \"" + LongRound + "\", \"" + TwoPcRound + "\"], \"default\": \"" + LongRound + "\" },\n"
             + "    { \"id\": \"area\", \"name\": \"Play area (test)\", \"type\": \"choice\", \"values\": [\"off\", \"80\"], \"default\": \"off\" },\n"
             + "    { \"id\": \"gather\", \"name\": \"Gather everyone (test)\", \"type\": \"toggle\", \"default\": true }\n"
             + "  ] }\n";

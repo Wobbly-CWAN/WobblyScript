@@ -18,7 +18,7 @@ namespace WobblyScript
             if (p != null && p.IsValid) Write(p.GameController, colour, smooth);
         }
 
-        private static CharacterCustomize Customize(object controller)
+        internal static CharacterCustomize Customize(object controller)
         {
             var character = ((PlayerController)controller).GetPlayerCharacter();
             if (!character) return null;

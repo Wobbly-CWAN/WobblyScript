@@ -1,6 +1,6 @@
 <Project Sdk="WobblyCWAN.Sdk/0.2.0">
   <!-- Built with WobblyCWAN.Sdk for Steam (net472) and PC Game Pass (net6.0); see its README for the settings.
-       Game references: only Game/Bodies.cs uses the game's types. -->
+       Game references: only Game/Bodies.cs and Game/Clothes.cs use the game's types. -->
   <PropertyGroup>
     <!-- The DLL file name must equal the assembly name (BepInEx Chainloader constraint). -->
     <AssemblyName>WobblyScript</AssemblyName>

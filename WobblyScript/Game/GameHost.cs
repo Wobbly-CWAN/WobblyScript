@@ -97,6 +97,10 @@ namespace WobblyScript
 
         public void SetBody(uint id, Rgb colour, bool smooth) => Bodies.Set(Net.PlayerById(id), colour, smooth);
 
+        public OutfitState? Outfit(uint id) => Clothes.Get(Net.PlayerById(id));
+        public void TakeOffOutfit(uint id) => Clothes.TakeOff(Net.PlayerById(id));
+        public void GiveBackOutfit(uint id) => Clothes.GiveBack(Net.PlayerById(id));
+
         public string Banner(uint? target, string text) =>
             (target.HasValue ? ModNotify.Banner(plugin, Net.PlayerById(target.Value), text) : ModNotify.BannerToAll(plugin, text)).ToString();
 

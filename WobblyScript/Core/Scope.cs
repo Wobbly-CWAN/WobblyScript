@@ -49,6 +49,8 @@ namespace WobblyScript.Core
         public int ModuleUndos;
         /// <summary>One of <see cref="Ends"/> takes back this scope's tints.</summary>
         public bool TintUndo;
+        /// <summary>One of <see cref="Ends"/> gives back the outfits this scope holds off.</summary>
+        public bool OutfitUndo;
         /// <summary>Undo actions, run newest first.</summary>
         public readonly List<Action> Ends = new List<Action>();
         public IHostScope HostScope;

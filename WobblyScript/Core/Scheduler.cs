@@ -58,6 +58,7 @@ namespace WobblyScript.Core
         public readonly ModuleRegistry Modules = new ModuleRegistry();
         public readonly BannerLimiter Banners;
         public readonly Tints Tints;
+        public readonly Outfits Outfits;
         public readonly LogOnce Once;
         public readonly PackCommands Commands;
         public readonly Func<long> Meter;
@@ -98,6 +99,7 @@ namespace WobblyScript.Core
             Banners = new BannerLimiter(host);
             Once = new LogOnce(host);
             Tints = new Tints(host, Once);
+            Outfits = new Outfits(host, Once);
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
         }
@@ -167,6 +169,7 @@ namespace WobblyScript.Core
             foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
             Banners.Clear();
             Tints.Clear();
+            Outfits.Clear();
             pendingMode = null;
             StartingMode = null;
             heapBase = -1;
@@ -240,6 +243,7 @@ namespace WobblyScript.Core
 
             Banners.Tick();
             Tints.Tick();
+            Outfits.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();
         }

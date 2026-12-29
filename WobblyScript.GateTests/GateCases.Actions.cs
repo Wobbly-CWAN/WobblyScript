@@ -455,6 +455,175 @@ namespace WobblyScript.GateTests
                 return rig.Host.Paints.Count + " sends";
             });
 
+            Add(list, "TA10", () =>
+            {
+                var rig = new Rig();
+                void Wait(double seconds) => rig.Run((int)Math.Ceiling(seconds / Rig.FrameSeconds));
+                Ids(rig, 3);
+                rig.Host.NewBody(0);
+                rig.Host.NewBody(1);
+                rig.Host.Dress(0);
+                rig.Host.Dress(1);
+                var pack = rig.Load("case", "");
+                var a = Open(pack, "a");
+                var b = Open(pack, "b");
+                In(rig, pack, a, "z = players.find('0') q = players.find('1') r = players.find('2')");
+                TestHost.TestOutfit Of(uint id) => rig.Host.Outfits[id];
+                int Off(uint id) => rig.Host.TakeOffs.Count(t => t.Id == id);
+                int Back(uint id) => rig.Host.GiveBacks.Count(t => t.Id == id);
+
+                In(rig, pack, a, "log.info('free', z:outfit(true))");
+                Logged(rig, "free true");
+                Check.Equal("0 0", rig.Host.TakeOffs.Count + " " + rig.Host.GiveBacks.Count, "a host call without a hold");
+
+                int ends = a.Ends.Count;
+                In(rig, pack, a, "log.info('off', z:outfit(false))");
+                Logged(rig, "off true");
+                Check.That(!Of(0).Worn, "still dressed");
+                Check.Equal(1, Off(0), "one take-off, at once");
+                In(rig, pack, a, "for i = 1, 1000 do z:outfit(false) end");
+                Check.Equal(1, Off(0), "asked 1,000 times");
+                Check.Equal(ends + 1, a.Ends.Count, "undo actions");
+
+                // the wardrobe, then a new body
+                Wait(1.1);
+                Of(0).Worn = true;
+                Wait(1.1);
+                Check.That(!Of(0).Worn, "dressed again at a wardrobe");
+                Check.Equal(2, Off(0), "take-offs after the wardrobe");
+                rig.Host.NewBody(0);
+                Check.That(Of(0).Worn, "the fake's new body is bare");
+                Wait(1.1);
+                Check.That(!Of(0).Worn, "a new body kept its outfit");
+
+                // dressed before every frame: spaced
+                Wait(1.1);
+                int was = Off(0);
+                double from = rig.Host.Time;
+                while (rig.Host.Time < from + 3)
+                {
+                    Of(0).Worn = true;
+                    rig.Frame();
+                }
+                Check.That(Off(0) - was <= 7 && Off(0) > was, "take-offs in 3 s: " + (Off(0) - was));
+
+                // a parachute stays on until it is gone
+                Wait(1.1);
+                Of(0).Worn = true;
+                Of(0).Parachute = true;
+                was = Off(0);
+                Wait(2);
+                Check.Equal(was, Off(0), "took a parachute off");
+                Of(0).Parachute = false;
+                Wait(1.1);
+                Check.That(!Of(0).Worn, "kept on after landing");
+
+                // two scopes
+                In(rig, pack, b, "z:outfit(false)");
+                Wait(1.1);
+                In(rig, pack, a, "z:outfit(true)");
+                Wait(1.1);
+                Check.That(!Of(0).Worn && Back(0) == 0, "given back while held: " + Back(0));
+                pack.EndScope(b, "test", false);
+                Check.That(Of(0).Worn, "not given back at the last scope's end");
+                Check.Equal(1, Back(0), "give-backs");
+
+                // never undressed: nothing to give back
+                Of(1).Worn = false;
+                Wait(1.1);
+                In(rig, pack, a, "q:outfit(false)");
+                Wait(1.1);
+                In(rig, pack, a, "q:outfit(true)");
+                Wait(1.1);
+                Check.Equal(0, Back(1), "gave back what was never taken");
+
+                // the scope ends
+                In(rig, pack, a, "z:outfit(false)");
+                Check.That(!Of(0).Worn, "not held again");
+                pack.EndScope(a, "test", false);
+                Check.That(Of(0).Worn && Back(0) == 2, "not given back in the call that ended the scope: " + Back(0));
+
+                // no body yet
+                a = Open(pack, "a");
+                Wait(1.1);
+                In(rig, pack, a, "log.info('nobody', r:outfit(false))");
+                Logged(rig, "nobody true");
+                Wait(1.1);
+                Check.Equal(0, Off(2), "sent without a body");
+                rig.Host.Dress(2);
+                rig.Host.NewBody(2);
+                Wait(1.1);
+                Check.That(!Of(2).Worn && Off(2) == 1, "not taken off when the body came");
+
+                // a player leaves while held
+                rig.Host.RemovePlayer(2);
+                int calls = rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count;
+                Wait(2);
+                pack.EndScope(a, "test", false);
+                Check.Equal(calls, rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count, "host calls for who left");
+                rig.Host.AddPlayer(2, "P2", false, primary: true);
+                a = Open(pack, "a");
+                In(rig, pack, a, "r = players.find('2') log.info('again', r:outfit(false))");
+                Logged(rig, "again true");
+
+                // a take-off that fails half-way is undone
+                Wait(1.1);
+                pack.EndScope(a, "test", false);
+                a = Open(pack, "a");
+                Of(1).Worn = Of(1).Saved = true;
+                Wait(1.1);
+                rig.Host.TakeOffFails = 1;
+                int backs = Back(1);
+                In(rig, pack, a, "log.info('half', q:outfit(false))");
+                Logged(rig, "half false unavailable");
+                Check.That(!Of(1).Worn, "the fake's half take-off");
+                Wait(3);
+                Check.That(Of(1).Worn && Back(1) == backs + 1, "left bare after a failed take-off");
+
+                // the game can't: said so, logged once
+                var other = rig.Load("other", "");
+                var o = Open(other, "o");
+                In(rig, other, o, "z = players.find('0')");
+                Wait(1.1);
+                int logged = rig.Host.LogCount("taking off or giving back an outfit failed");
+                int gave = rig.Host.GiveBacks.Count;
+                rig.Host.OutfitThrows = true;
+                Says(rig, other, "z:outfit(false)", "false unavailable");
+                Says(rig, other, "z:outfit(false)", "false unavailable");
+                Wait(3);
+                Check.That(rig.Host.LogCount("taking off or giving back an outfit failed") <= logged + 1, "log lines");
+                Check.That(rig.Host.Logged("taking off or giving back an outfit failed"), "not logged");
+                Check.Equal(PackState.Running, other.Info.State, "the pack's state");
+                Check.Equal(gave, rig.Host.GiveBacks.Count, "gave back what was never taken, on a retry");
+                rig.Host.OutfitThrows = false;
+
+                // not the host, an ended scope, a player who left
+                calls = rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count;
+                rig.Host.IsAuthority = false;
+                Says(rig, pack, "z:outfit(false)", "false not the host");
+                rig.Host.IsAuthority = true;
+                var ended = Open(pack, "ended");
+                ended.Ended = true;
+                In(rig, pack, ended, "log.info('after', z:outfit(false))");
+                Logged(rig, "after false stopped");
+                rig.Host.RemovePlayer(2);
+                Says(rig, pack, "r:outfit(false)", "false player left");
+                Check.Equal(calls, rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count, "host calls after a refusal");
+
+                Errors(rig, pack, "z:outfit()", "boolean expected");
+                Errors(rig, pack, "z:outfit(1)", "boolean expected");
+                Errors(rig, pack, "z:outfit('no')", "boolean expected");
+                Errors(rig, pack, "z:outfit(nil)", "boolean expected");
+
+                // without the colon, as z.tint(nil) in TA3
+                Wait(1.1);
+                Of(0).Worn = true;
+                was = Off(0);
+                In(rig, pack, a, "z.outfit(false)");
+                Check.That(!Of(0).Worn && Off(0) == was + 1, "a call without the colon");
+                return rig.Host.TakeOffs.Count + " take-offs, " + rig.Host.GiveBacks.Count + " give-backs";
+            });
+
             Add(list, "TA4", () =>
             {
                 var rig = new Rig();

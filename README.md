@@ -28,7 +28,7 @@ Tag comes inside WobblyScript, so there's nothing to copy. Like every pack, it's
 - **Offline:** switch the pack on under pause > Mods and load the world again. Its settings are on the same page. Then pick the mode there or type `mode tag`. You need a second, split-screen player. `mode none` ends the game.
 - **In a game you already host:** if Tag was ticked when you started it, pick the mode under pause > Mods or type `mode tag`. Otherwise start the game again.
 
-One player turns green and is "it". Touch someone and they're "it" instead. When the round ends, whoever was free the longest wins.
+One player turns green, loses their outfit for the time being and is "it". Touch someone and they're "it" instead. When the round ends, whoever was free the longest wins.
 
 - A round starts with 2 players. From 7 players two are "it", from 13 three. The game's own limit is 4 players; [Host Tools](https://github.com/Wobbly-CWAN/HostTools) raises it to 16.
 - Nobody can be tagged for the first 5 seconds. A new "it" waits 3 seconds, and the one who passed it on is safe for 5.
@@ -43,10 +43,11 @@ One player turns green and is "it". Touch someone and they're "it" instead. When
 | Round length | 2, 3, 5 or 10 minutes | 3 |
 | Play area | off, or a circle of 40, 80 or 160 m around the start | 80 m |
 | Gather everyone at the start | on, off | on |
+| "It" plays without an outfit | on, off | on |
 
 A changed round length or play area counts from the next round; gathering from the next time the mode starts.
 
-Clothes don't turn green, so a full costume hides most of the colour. The messages at the top left of the screen name who's "it". Friends without the mod see the green and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; a parachute stays on until you land. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
 
 ## Writing a pack
 
@@ -125,6 +126,7 @@ A player has `id`, `name`, `is_local`, `is_host` (the host's first player only),
 | `teleport(x, y, z, options)` | moves the player's feet there. Options: `yaw` in degrees, `done = function(player, ok, why)`. Returns `true`, or `false` and why, and then `done` isn't called. One move at a time per player, 16 per pack |
 | `free_spots(count)` | up to `count` (1 to 16) free, level places `{x=, y=, z=}` near the player; an empty list means no room. `nil` and why when it can't look. Once a second per pack. It doesn't see water |
 | `tint(r, g, b)`, `tint(nil)` | colours the body (0 to 1 each) until you take it back or your mode or add-on ends. Returns `true`, or `false` and why |
+| `outfit(false)`, `outfit(true)` | `false` takes off what the player wears and keeps it off until `outfit(true)` or until your mode or add-on ends; then their saved outfit comes back. The saved outfit is never changed. Returns `true`, or `false` and why |
 
 A banner shows for a few seconds, one at a time, at most one every 4 s to everyone and one every 4 s to each player. The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
 

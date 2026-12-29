@@ -1,5 +1,5 @@
 -- server/main.lua
--- Tag: one player glows green and is "it". Touch someone and they're "it" instead. After the round, whoever was free the
+-- Tag: one player glows green, plays without an outfit and is "it". Touch someone and they're "it" instead. After the round, whoever was free the
 -- longest wins. The host simulates every player, so friends without mods can play.
 local rules = require("shared/rules")
 
@@ -251,16 +251,19 @@ end
 -- ---- phases
 
 local begin_round = nil
+local bare = true          -- the host's "outfit" setting
 
 local function make_it(P, now)
   P.it = true
   P.wait_until = now + TAGGER_WAIT
   P.h:tint(GREEN[1], GREEN[2], GREEN[3])
+  if bare then P.h:outfit(false) end
 end
 
 local function drop_it(P)
   P.it = false
   P.h:tint(nil)
+  P.h:outfit(true)
 end
 
 local function no_its(S)
@@ -537,6 +540,7 @@ end
 local current = nil
 
 local function on_start()
+  bare = settings.get("outfit")
   local S = {
     players = {}, order = {}, last_first = {}, due = {}, last_due = -BANNER_GAP * 2, intro_due = true, gather = settings.get("gather"),
     phase = "wait", ticks = 0, last = time.real(), played = 0, wanted = 1, head_until = 0,

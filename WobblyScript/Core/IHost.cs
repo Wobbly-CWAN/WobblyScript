@@ -42,6 +42,15 @@ namespace WobblyScript.Core
         public Rgb Default;
     }
 
+    internal struct OutfitState
+    {
+        /// <summary>Changes when the player gets a new body.</summary>
+        public int BodyId;
+        public bool Wearing;
+        /// <summary>A parachute is on: taking it off in the air would drop the player.</summary>
+        public bool Parachute;
+    }
+
     /// <summary>What the runtime needs from the game.</summary>
     internal interface IHost
     {
@@ -67,6 +76,12 @@ namespace WobblyScript.Core
         /// <returns>null without a body. Throws when the game version can't be read.</returns>
         BodyColour? Body(uint id);
         void SetBody(uint id, Rgb colour, bool smooth);
+        /// <returns>null without a body. Throws when the game version can't be read.</returns>
+        OutfitState? Outfit(uint id);
+        /// <summary>Takes off every piece on the host's copy of the body; the game tells the others.</summary>
+        void TakeOffOutfit(uint id);
+        /// <summary>Loads the player's saved outfit onto the body, as the game does at a spawn. Nothing without a body.</summary>
+        void GiveBackOutfit(uint id);
         /// <returns>What this PC has stored for a pack's setting, unchecked; null when nothing.</returns>
         string Setting(string pack, string id);
         IHostScope BeginScope(string name);

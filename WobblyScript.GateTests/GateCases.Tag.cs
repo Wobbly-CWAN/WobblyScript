@@ -8,7 +8,7 @@ namespace WobblyScript.GateTests
 {
     // The bundled Tag pack: TG1 rules.lua, TG2 a whole round, TG3 "it" leaving, dying and being two, TG4 joining, TG5 waiting
     // and gathering, TG6 the play area, TG13 a busy teleport is asked again, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes,
-    // TG10 every banner fits the game's box, TG11 the self-test's copy of the pack and the lines it types,
+    // TG10 every banner fits the game's box, TG14 "it" without an outfit, TG11 the self-test's copy of the pack and the lines it types,
     // TG12 the first start of a session, with .NET still compiling.
     internal static partial class GateCases
     {
@@ -22,7 +22,7 @@ namespace WobblyScript.GateTests
 
             private readonly string id;
 
-            public TagGame(int players, string minutes = "2", string area = "off", bool gather = false, PackDir from = null, bool realClock = false)
+            public TagGame(int players, string minutes = "2", string area = "off", bool gather = false, PackDir from = null, bool realClock = false, bool outfit = true)
             {
                 Rig = new Rig(realClock);
                 Host.PlayerList.Clear();
@@ -32,6 +32,7 @@ namespace WobblyScript.GateTests
                 Host.Settings[id + "/minutes"] = minutes;
                 Host.Settings[id + "/area"] = area;
                 Host.Settings[id + "/gather"] = gather ? "true" : "false";
+                Host.Settings[id + "/outfit"] = outfit ? "true" : "false";
                 Host.TeleportsNow = true;
                 Pack = Rig.Start(dir);
                 Check.That(Pack != null, "Tag didn't start: " + Rig.Last.Reason);
@@ -74,6 +75,9 @@ namespace WobblyScript.GateTests
             public List<uint> Its() => Host.PlayerList
                 .Where(p => Host.Bodies.TryGetValue(p.Id, out var b) && b.Now.G == 1 && b.Now.R < 0.5f)
                 .Select(p => p.Id).OrderBy(i => i).ToList();
+
+            public List<uint> Dressed() => Host.PlayerList
+                .Where(p => Host.Outfits.TryGetValue(p.Id, out var o) && o.Worn).Select(p => p.Id).OrderBy(i => i).ToList();
 
             public uint It()
             {
@@ -986,6 +990,113 @@ namespace WobblyScript.GateTests
                 Check.That(crowd < 12000 && bus < 16000, "in a crowd " + crowd + ", all sent back " + bus);
                 g.Clean();
                 return "16 players, 10 minutes, peak " + peak + " instructions, average " + average + "; in a crowd " + crowd + ", all sent back " + bus;
+            });
+
+            Add(list, "TG14", () =>
+            {
+                TagGame Three(bool outfit = true, Action<TagGame> before = null)
+                {
+                    var t = new TagGame(3, outfit: outfit);
+                    foreach (uint i in new uint[] { 0, 1, 2 }) t.Host.Dress(i);
+                    before?.Invoke(t);
+                    t.Play();
+                    return t;
+                }
+                // everyone but these wears their outfit
+                void Bare(TagGame t, string what, params uint[] bare)
+                {
+                    var want = t.Host.PlayerList.Select(p => p.Id).Where(i => !bare.Contains(i)).OrderBy(i => i);
+                    Check.Equal(string.Join(",", want), string.Join(",", t.Dressed()), what + ": dressed");
+                }
+
+                var g = Three();
+                uint it = g.It(), runner = g.Runner();
+                Bare(g, "a round", it);
+
+                // the role passes
+                g.Put(runner, g.X(it) + 1);
+                for (int i = 0; i < 50 && g.It() != runner; i++) g.Run(0.1);
+                Check.Equal(runner, g.It(), "no tag");
+                g.Run(0.2);
+                Check.That(g.Dressed().Contains(it), "the old it is still bare");
+                g.Run(0.4);
+                Bare(g, "after a tag", runner);
+                g.Put(it, 200);
+
+                // "it" dies, the new body is dressed by the game
+                it = runner;
+                g.State(it, PlayerState.Dead, true);
+                g.Run(1);
+                g.Host.NewBody(it);
+                g.State(it, PlayerState.Dead, false);
+                g.Run(1.1);
+                Check.Equal(it, g.It(), "a death moved the role");
+                Bare(g, "respawned", it);
+
+                // dead for 15 s: the role moves on
+                g.State(it, PlayerState.Dead, true);
+                g.Run(17);
+                uint next = g.It();
+                Check.That(next != it, "a dead it kept the role");
+                g.Host.NewBody(it);
+                g.State(it, PlayerState.Dead, false);
+                Bare(g, "the role moved", next);
+                g.Run(3);
+                Bare(g, "and stays", next);
+
+                // "it" leaves
+                g.Host.RemovePlayer(next);
+                g.Run(5);
+                Bare(g, "it left", g.It());
+                g.Clean();
+
+                // mode off mid-round
+                g = Three();
+                g.Rig.S.RequestMode("none");
+                g.Run(0.1);
+                Bare(g, "mode off");
+                Check.Equal(0, g.Its().Count, "tints left");
+
+                // a fault
+                g = Three();
+                it = g.It();
+                Bare(g, "before the fault", it);
+                g.Pack.Fault("test");
+                Bare(g, "after a fault");
+
+                // the setting off
+                g = Three(outfit: false);
+                for (int tag = 0; tag < 2; tag++)
+                {
+                    it = g.It();
+                    runner = g.Runner(tag == 0 ? it : 99u);
+                    g.Put(runner, g.X(it) + 1);
+                    g.Run(0.3);
+                    Check.Equal(runner, g.It(), "no tag with the setting off");
+                    g.Put(it, 100 + 100 * tag);
+                    g.Run(6);
+                }
+                g.Run(130);
+                Check.That(g.Count("wins with") + g.Count("Tie with") > 0, "no round end: " + g.Said());
+                Check.Equal("0 0", g.Host.TakeOffs.Count + " " + g.Host.GiveBacks.Count, "outfit calls with the setting off");
+                g.Clean();
+
+                // every take-off fails: the round goes on
+                g = Three(before: t => t.Host.TakeOffFails = 1000);
+                for (int tag = 0; tag < 2; tag++)
+                {
+                    it = g.It();
+                    runner = g.Runner();
+                    g.Put(runner, g.X(it) + 1);
+                    for (int i = 0; i < 60 && g.It() != runner; i++) g.Run(0.1);
+                    Check.Equal(runner, g.It(), "no tag while take-offs fail");
+                    g.Put(it, 100 + 100 * tag);
+                    g.Run(4);
+                }
+                g.Run(130);
+                Check.That(g.Count("wins with") + g.Count("Tie with") > 0, "no round end: " + g.Said());
+                Check.Equal(PackState.Running, g.Pack.Info.State, "the pack: " + g.Rig.LastErrors());
+                return "it bare, given back, setting off, failures";
             });
 
             // Alone in its process this is a cold start. The self-test runs it before anything else has warmed up MoonSharp.

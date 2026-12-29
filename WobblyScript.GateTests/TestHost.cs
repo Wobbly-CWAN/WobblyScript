@@ -121,8 +121,52 @@ namespace WobblyScript.GateTests
         public int SetBodyFails;
         private int bodies;
 
-        public void NewBody(uint id) =>
+        public void NewBody(uint id)
+        {
             Bodies[id] = new BodyColour { BodyId = ++bodies, Now = new Rgb(1, 1, 1), Default = new Rgb(1, 1, 1) };
+            if (Outfits.TryGetValue(id, out var o))     // the game dresses a new body from the save
+            {
+                o.Worn = o.Saved;
+                o.BodyId = bodies;
+            }
+        }
+
+        public sealed class TestOutfit { public int BodyId; public bool Worn, Saved, Parachute; }
+        /// <summary>Clothes by player id; a player with a body and none here wears nothing.</summary>
+        public readonly Dictionary<uint, TestOutfit> Outfits = new Dictionary<uint, TestOutfit>();
+        public readonly List<(double At, uint Id)> TakeOffs = new List<(double, uint)>(), GiveBacks = new List<(double, uint)>();
+        /// <summary>Outfit() throws.</summary>
+        public bool OutfitThrows;
+        /// <summary>How many more TakeOffOutfit calls throw, after taking the clothes off.</summary>
+        public int TakeOffFails;
+
+        public void Dress(uint id) => Outfits[id] = new TestOutfit { Worn = true, Saved = true };
+
+        public OutfitState? Outfit(uint id)
+        {
+            if (OutfitThrows) throw new InvalidOperationException("no clothes here");
+            if (!Bodies.ContainsKey(id)) return null;
+            return Outfits.TryGetValue(id, out var o)
+                ? new OutfitState { BodyId = o.BodyId, Wearing = o.Worn, Parachute = o.Parachute }
+                : new OutfitState();
+        }
+
+        public void TakeOffOutfit(uint id)
+        {
+            if (Outfits.TryGetValue(id, out var o)) o.Worn = false;
+            if (TakeOffFails > 0)
+            {
+                TakeOffFails--;
+                throw new InvalidOperationException("half undressed");
+            }
+            TakeOffs.Add((Time, id));
+        }
+
+        public void GiveBackOutfit(uint id)
+        {
+            GiveBacks.Add((Time, id));
+            if (Bodies.ContainsKey(id) && Outfits.TryGetValue(id, out var o)) o.Worn = o.Saved;
+        }
 
         /// <summary>The stored settings, by &lt;pack&gt;/&lt;id&gt;.</summary>
         public readonly Dictionary<string, string> Settings = new Dictionary<string, string>();

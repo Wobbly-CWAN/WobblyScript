@@ -22,7 +22,8 @@ namespace WobblyScriptSelfTest
             + "  \"settings\": [\n"
             + "    { \"id\": \"minutes\", \"name\": \"Round length (test)\", \"type\": \"choice\", \"values\": [\"" + ShortRound + "\", \"" + LongRound + "\", \"" + TwoPcRound + "\"], \"default\": \"" + LongRound + "\" },\n"
             + "    { \"id\": \"area\", \"name\": \"Play area (test)\", \"type\": \"choice\", \"values\": [\"off\", \"80\"], \"default\": \"off\" },\n"
-            + "    { \"id\": \"gather\", \"name\": \"Gather everyone (test)\", \"type\": \"toggle\", \"default\": true }\n"
+            + "    { \"id\": \"gather\", \"name\": \"Gather everyone (test)\", \"type\": \"toggle\", \"default\": true },\n"
+            + "    { \"id\": \"outfit\", \"name\": \"No outfit (test)\", \"type\": \"toggle\", \"default\": true }\n"
             + "  ] }\n";
 
         // The line in main.lua that the ready log hangs on.

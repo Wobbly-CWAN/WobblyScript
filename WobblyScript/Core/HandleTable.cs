@@ -48,7 +48,7 @@ namespace WobblyScript.Core
     /// <item><c>valid()</c>, <c>position()</c>.</item>
     /// <item><c>has_perm(name)</c>: whether the player definitely has the capability.</item>
     /// <item><c>is_dead</c>, <c>is_knocked_out</c>, <c>is_seated</c>, <c>is_in_water</c>: nil when the game can't say or the player left.</item>
-    /// <item><c>teleport(x, y, z, options)</c>, <c>free_spots(count)</c>, <c>tint(r, g, b)</c>: see <see cref="PlayerActions"/>.</item>
+    /// <item><c>teleport(x, y, z, options)</c>, <c>free_spots(count)</c>, <c>tint(r, g, b)</c>, <c>outfit(wear)</c>: see <see cref="PlayerActions"/>.</item>
     /// </list>
     /// After the player leaves, id, name, is_local and is_host stay readable as last seen; position() is nil, and valid() and has_perm() false.
     /// The methods charge the guard: each of them runs the game's or other mods' code.
@@ -77,6 +77,7 @@ namespace WobblyScript.Core
                 case "teleport": return Method(p, "player.teleport", PlayerActions.Teleport);
                 case "free_spots": return Method(p, "player.free_spots", PlayerActions.FreeSpots);
                 case "tint": return Method(p, "player.tint", PlayerActions.Tint);
+                case "outfit": return Method(p, "player.outfit", PlayerActions.Outfit);
                 case "valid":
                     return DynValue.NewCallback((c, a) =>
                     {

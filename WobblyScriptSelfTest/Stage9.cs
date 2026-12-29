@@ -294,6 +294,29 @@ namespace WobblyScriptSelfTest
             o.Seconds = Time.realtimeSinceStartup - start;
         }
 
+        // The game's own wake-up, forced. A player gets up by pressing jump (RagdollController.Wakeup, called from
+        // SimulateButtons); a body nobody steers stays knocked out for good (Game Pass 2026-12-30: "it" fell off a roof
+        // it was put on for a picture, lay knocked out for 90 s, and Tag doesn't let a knocked-out "it" tag).
+        private static void Wake(ModPlayer p)
+        {
+            var pc = Pc(p);
+            var character = pc ? pc.GetPlayerCharacter() : null;
+            var ragdoll = character ? character.GetRagdollController() : null;
+            if (ragdoll) ragdoll.Wakeup(true);
+        }
+
+        // Knocked out: woken, and a second to stand up in. Does nothing for a player who isn't.
+        private IEnumerator GetUp(ModPlayer p, string where)
+        {
+            if (p == null || p.IsKnockedOut != true) yield break;
+            Wake(p);
+            var o = new Outcome();
+            yield return Until(() => p.IsKnockedOut != true, 5f, o);
+            Info(where + ": local " + p.LocalIndex + " was knocked out and was woken: " + (o.Ok ? "up" : "STILL knocked out")
+                + " after " + F(o.Seconds) + " s");
+            yield return Wait(1f);
+        }
+
         // The body's height above the first thing below it that isn't a player.
         private static float? HeightAboveGround(ModPlayer p)
         {
@@ -523,12 +546,16 @@ namespace WobblyScriptSelfTest
             var ready = new Outcome();
             yield return Until(() => LoggedSince(tagMark, "tag-ready"), 40f, ready);
             Check("Tag: the waits after the last change end", ready.Ok, F(ready.Seconds) + " s");
+            yield return GetUp(it, "T4 before the ask");
+            yield return GetUp(runner, "T4 before the ask");
+            // Only a tag from "it" to the runner counts: with the roles already the other way round the swap would show at once.
+            bool rolesRight = IsGreen(it) && !IsGreen(runner);
             string status = null;
-            int asks = 1, frames = 0;
+            int asks = 1, frames = 0, wakes = 0;
             Vector3 back = Vector3.zero;   // how far the runner's centre lands from the point it is put at
             Vector3 aim = Feet(it) + Vector3.right * 0.8f;
             runner.Teleport(this, aim, null, r => status = r.Status.ToString());
-            float start = Time.realtimeSinceStartup, lastAsk = start, nextTrace = start;
+            float start = Time.realtimeSinceStartup, lastAsk = start, nextTrace = start, nextWake = start;
             float reachSince = -1f, leftAt = -1f, swapped = -1f, reachFrame = 0f, missed = 0f, closest = float.MaxValue;
             slowFrame = 0f;
             while (Time.realtimeSinceStartup - start < 30f)
@@ -536,7 +563,15 @@ namespace WobblyScriptSelfTest
                 float now = Time.realtimeSinceStartup;
                 Vector3 a = Body(runner), b = Body(it);
                 float flat = Flat(a, b);
-                bool reach = flat <= 1.2f && Mathf.Abs(a.y - b.y) <= 1.8f;
+                // A knocked-out "it" can't tag (the pack's rule): not counted as in reach, and woken, at most once a second.
+                bool down = it.IsKnockedOut == true;
+                if (down && now >= nextWake)
+                {
+                    nextWake = now + 1f;
+                    wakes++;
+                    Wake(it);
+                }
+                bool reach = !down && flat <= 1.2f && Mathf.Abs(a.y - b.y) <= 1.8f;
                 bool swap = IsGreen(runner) && IsDefault(it);
                 slowFrame = Mathf.Max(slowFrame, Time.unscaledDeltaTime);
                 if (!float.IsNaN(flat)) closest = Mathf.Min(closest, flat);
@@ -577,7 +612,7 @@ namespace WobblyScriptSelfTest
                     break;
                 }
                 // Not in reach 2 s after an answered ask: put there again, aimed back by where the last one came to rest.
-                if (reachSince < 0f && status != null && asks < 5 && now - lastAsk >= 2f)
+                if (!down && reachSince < 0f && status != null && asks < 5 && now - lastAsk >= 2f)
                 {
                     if (status == "Done" && !float.IsNaN(flat))
                     {
@@ -597,13 +632,15 @@ namespace WobblyScriptSelfTest
             if (swapped < 0f && reachSince >= 0f)
                 missed = Mathf.Max(missed, (leftAt >= 0f ? leftAt : Time.realtimeSinceStartup) - reachSince);
             bool fault = missed > 0.3f + 2f * slowFrame;
-            o.Ok = swapped >= 0f && !fault;
+            o.Ok = swapped >= 0f && !fault && rolesRight;
             o.Seconds = swapped >= 0f && reachSince >= 0f ? swapped - reachSince : -1f;
             o.Detail = "teleport " + status + (asks > 1 ? " (" + asks + " asks, aimed back " + F(back.magnitude) + " m)" : "")
                 + ", closest " + F(closest) + " m, "
                 + (swapped >= 0f ? "swap " + F(o.Seconds) + " s after coming into reach (frame " + F(reachFrame) + " s)"
                     : closest > 1.2f ? "never within 1.2 m in 30 s" : "no swap in 30 s")
                 + (missed > 0f ? ", " + F(missed) + " s in reach with no swap" + (fault ? " (longer than the limit: Tag missed it)" : " (a brush)") : "")
+                + (wakes > 0 ? ", \"it\" was knocked out and woken " + wakes + " times" : "")
+                + (rolesRight ? "" : ", NOT SET UP: the runner was green or \"it\" wasn't before the ask")
                 + "; runner " + Colours(runner) + "; old it " + Colours(it);
             // Apart again before the old "it" loses its protection.
             yield return Place(it, home);
@@ -652,7 +689,7 @@ namespace WobblyScriptSelfTest
             Check("T4o player 2, no longer it, stays dressed for 2 s", Clothes(Look(p2)) == clothesTwo, clothesTwo + " -> " + Clothes(Look(p2)));
             yield return TagOnto(p2, p1, o);
             yield return Until(() => Bare(p2), 10f, back);
-            Check("T4o bare again as \"it\" a second time", back.Ok, o.Detail + "; " + Clothes(Look(p2)));
+            Check("T4o bare again as \"it\" a second time", o.Ok && back.Ok, o.Detail + "; " + Clothes(Look(p2)));
             Check("T4 player 2 is still it and the round runs", IsGreen(p2) && Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey,
                 Ws.Scheduler.ActiveMode?.Key + "; " + Colours(p2));
         }
@@ -726,6 +763,7 @@ namespace WobblyScriptSelfTest
             Info(name + ": " + F(Vector3.Distance(eye, Body(p))) + " m away, in water " + p.InWater + ", " + Colours(p));
             yield return CameraShot(name, eye, Body(p));
             yield return Place(p, far);
+            yield return GetUp(p, name);
         }
 
         // ---------------------------------------------------------------- the costume

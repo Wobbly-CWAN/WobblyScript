@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (2026-12-29)
+## 1.0.0 (2026-12-30)
 
 First release. Needs BepInEx and ModdingToolkit 0.6.0 or newer. Builds for Steam and PC Game Pass.
 

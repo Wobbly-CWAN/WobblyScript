@@ -6,7 +6,7 @@ First release. Needs BepInEx and ModdingToolkit 0.6.0 or newer. Builds for Steam
 
 ### For players and hosts
 
-- Script packs: Lua game modes and add-ons that run on the host's PC. Only the host installs it. Joining without mods hasn't been tested with a second PC yet.
+- Script packs: Lua game modes and add-ons that run on the host's PC. Only the host installs it. A second PC without the mod has joined and played Tag over the local network.
 - Tag, a game mode that comes inside WobblyScript. Settings for round length, play area and gathering everyone.
 - Packs are off until you choose them: per world under pause > Mods, or in the "Script packs" section of the Custom Multiplayer Game window, which also picks the starting game mode and remembers your choices.
 - One game mode runs at a time. Switch it under pause > Mods or with `mode` in the console (F6).

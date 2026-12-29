@@ -1,6 +1,6 @@
 # WobblyScript
 
-Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without any mods should be able to join. That hasn't been tried with a second PC yet.
+Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. That has been tested with a second PC on the same network, not yet through a Steam invite.
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
@@ -16,7 +16,7 @@ Packs are off until you choose them.
 - **Hosting:** on the main menu, open **World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
-Hosting has been tested on one PC with split-screen players: on the Steam exe over a local connection, without a Steam lobby, and on PC Game Pass with a friends-only lobby. The Crossplay exe hasn't been tried, and nobody has joined from a second PC yet.
+Hosting has been tested on the Steam exe with a second PC joining over the local network by direct IP, and on PC Game Pass with a friends-only lobby and split-screen players. The second PC had neither ModdingToolkit nor WobblyScript. Joining through a Steam or Xbox invite and the Crossplay exe haven't been tried.
 
 <!-- TODO before release: two-PC and Game Pass results -->
 
@@ -46,7 +46,7 @@ One player turns green and is "it". Touch someone and they're "it" instead. When
 
 A changed round length or play area counts from the next round; gathering from the next time the mode starts.
 
-Clothes don't turn green, so a full costume hides most of the colour. The messages at the top left of the screen name who's "it". The green and the messages both go through the game itself, so friends without mods should see them too, but Tag hasn't been checked on a second PC yet. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+Clothes don't turn green, so a full costume hides most of the colour. The messages at the top left of the screen name who's "it". Friends without the mod see the green and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
 
 ## Writing a pack
 

@@ -1157,7 +1157,7 @@ namespace WobblyScript.GateTests
                     }
                 }
                 foreach (var text in Lines("'Bartholomew_2016', 'Maximiliana Rose', '" + wide + "'").Split('\n')) BannerFits(text);
-                foreach (var whole in new[] { "Bartholomew_2016", "Maximiliana Rose", "KERNEL PANIC", "xX_Shadow_Xx", "TheRealGamer_123", "Kernel Panic_1" })
+                foreach (var whole in new[] { "Bartholomew_2016", "Maximiliana Rose", "WOBBLY DUCKS", "xX_Shadow_Xx", "TheRealGamer_123", "Wobbly Ducks_1" })
                     Says(g.Rig, g.Pack, "require('shared/rules').clean('" + whole + "')", whole);
                 Says(g.Rig, g.Pack, "require('shared/rules').clean('" + wide + "')", "WWWWWWWWWW");
                 Says(g.Rig, g.Pack, "require('shared/rules').numbered('Bartholomew_2016', 2)", "Bartholomew (2)");

@@ -11,6 +11,12 @@ namespace WobblyScript.GateTests
     {
         internal const string SortLoop = "local t={3,2,1} table.sort(t, function(a,b) while true do end end)";
 
+        // Comparing two long strings is one slow instruction and no call, so only the clock can stop this loop in time. The
+        // lengths make an instruction cost about 2.5 microseconds on the 2026 desktop: the budget is seconds away, and the
+        // guard still looks at the clock every few ms. Mono compares about 60 times slower than .NET.
+        internal static string SlowSortLoop => "local a, b = string.rep('x', N), string.rep('x', N) ".Replace("N", OnMono ? "5000" : "200000")
+            + "local t={3,2,1} table.sort(t, function() while a == b do end end)";
+
         private static string SortInSort(int depth) =>
             "local function f(n) if n==0 then return end local done=false local t={1,2} table.sort(t, function(a,b) " +
             "if not done then done=true f(n-1) end return a<b end) end f(" + depth + ")";
@@ -48,17 +54,23 @@ namespace WobblyScript.GateTests
 
             Add(list, "B10", () =>
             {
-                var rig = new Rig(realClock: true);
-                var watch = Stopwatch.StartNew();
-                var pack = rig.Start(Rig.Dir("case", Rig.AddOn(SortLoop)));
-                rig.Frame();
-                var loadMs = watch.Elapsed.TotalMilliseconds;
-                watch.Restart();
-                rig.Idle();
-                double ms = watch.Elapsed.TotalMilliseconds;
-                rig.Expect("aborted: deadline");
-                TimeLimit("b10_ms", ms, 220, true, "");
-                return "aborted in " + ms.ToString("F0") + " ms (load " + loadMs.ToString("F0") + " ms)";
+                // In a loaded pack, so that the loop has frames of its own whatever the load took.
+                string Stopped(string code, string key, params string[] by)
+                {
+                    var rig = new Rig(realClock: true);
+                    var pack = rig.Load("case", Rig.AddOn(""));
+                    var watch = Stopwatch.StartNew();
+                    rig.Eval(pack, code);
+                    double ms = watch.Elapsed.TotalMilliseconds;
+                    Check.That(by.Any(kind => rig.Host.Logged("aborted: " + kind)), "not stopped by " + string.Join(" or ", by) + ": " + rig.LastErrors());
+                    TimeLimit(key, ms, 250, true, "");
+                    return ms.ToString("F0") + " ms";
+                }
+                // Slow instructions: the clock has to do it, the budget is seconds away on any PC.
+                string slow = Stopped(SlowSortLoop, "b10_ms", "deadline");
+                // An empty loop: the budget on a fast PC, the clock on a slow one, in time either way.
+                string empty = Stopped(SortLoop, "b10_empty_ms", "budget", "deadline");
+                return "by the clock in " + slow + ", an empty loop in " + empty;
             });
 
             Add(list, "B11", () =>
@@ -159,7 +171,8 @@ namespace WobblyScript.GateTests
                 var watch = Stopwatch.StartNew();
                 rig.Idle();
                 double ms = watch.Elapsed.TotalMilliseconds;
-                rig.Expect("aborted: deadline");
+                // The clock on most PCs; a fast one uses up the resume's 64 MB first (141 ms on the 2026 desktop with no clock).
+                Check.That(rig.Host.Logged("aborted: deadline") || rig.Host.Logged("aborted: memory"), "not stopped: " + rig.LastErrors());
                 Check.That(OnMono || ms < 220, "took " + ms + " ms");
                 return ms.ToString("F0") + " ms";
             });

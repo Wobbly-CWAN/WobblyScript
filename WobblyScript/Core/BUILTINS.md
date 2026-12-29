@@ -78,8 +78,8 @@ All functions: constant.
 ## Removed besides the above
 `load`, `loadsafe`, `loadfile`, `loadfilesafe`, `dofile`, MoonSharp's `require`, `package`, `getfenv`, `setfenv`. The IO, OS,
 Debug, Dynamic and Json modules are never registered.
-`string.startsWith`, `string.endsWith`, `string.contains` (MoonSharp's own, not Lua: `contains` is quadratic and
-`endsWith` takes minutes on long strings on Mono).
+Also removed: `string.startsWith`, `string.endsWith`, `string.contains` (MoonSharp's own, not Lua: `contains` is quadratic
+and `endsWith` takes minutes on long strings on Mono). A call to one fails with "attempt to call a nil value".
 
 ## What one instruction can cost
 No cap applies to these: each counts as one instruction. Milliseconds for one, .NET 6 / system Mono, on a 2026 desktop;

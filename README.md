@@ -286,10 +286,10 @@ admin.Event("frozen");
 
 - One call gets 2,000,000 instructions, 64 MB of allocations and 100 ms per frame (250 ms for a pack's main chunk and a mode's `on_start`), and recursion has a stack limit. Going over aborts it. The time is looked at before every instruction, so a call is cut at the first one after its time is up; a single instruction or built-in call that is slow by itself still runs to its end first. A long handler pauses every 50,000 instructions and goes on in the next frame.
 - Three aborts or five errors within a minute fault the pack. A call that runs out of time after fewer than 10,000 instructions counts as a stall of the PC, not as an abort: it's still cut off, and ten stalls within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
-- Some steps work through everything they are given: comparing two long strings, using one as a table key, and `#t`, which is counted again after every new entry. So `t[#t + 1] = v` and `table.insert(t, v)` get slower as a list grows (a list of 3,000 built that way takes most of a call's 100 ms). For long lists keep your own count: `n = n + 1; t[n] = v`.
+- Some steps work through everything they are given: comparing two long strings, using one as a table key, and `#t`, which is counted again after every new entry. So `t[#t + 1] = v` and `table.insert(t, v)` get slower as a list grows (building a list of 2,000 that way takes about half of a call's 100 ms, and at 3,000 the call can be cut). For long lists keep your own count: `n = n + 1; t[n] = v`.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
-- `load`, `dofile`, `io`, `os` and `package` aren't there. See `WobblyScript/Core/BUILTINS.md` for every builtin.
+- `load`, `dofile`, `io`, `os` and `package` aren't there. MoonSharp's own `string.startsWith`, `endsWith` and `contains` aren't either: calling one fails with "attempt to call a nil value". Use `s:sub(1, #p) == p`, `s:sub(-#p) == p` (for a `p` that isn't empty) and `s:find(p, 1, true) ~= nil`. See `WobblyScript/Core/BUILTINS.md` for every builtin.
 
 ### Dev mode
 

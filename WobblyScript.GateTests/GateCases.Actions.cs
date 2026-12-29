@@ -623,10 +623,11 @@ namespace WobblyScript.GateTests
             Add(list, "TA9", () =>
             {
                 // Each run logs a line first: the log folds repeated errors, so the runs are what gets counted.
-                // Light: two teleports of 110 ms. The longer one is the game's own time, the other uses up the call's 100 ms
-                // after a dozen instructions. Heavy: every look at the clock takes 5 microseconds and every instruction looks,
-                // so the loop is cut after 20,000 instructions.
-                const string Light = "log.info('cut') a:teleport(1, 2, 3) b:teleport(1, 2, 3)";
+                // Light: 300 turns of a loop, then two teleports of 110 ms. The longer one is the game's own time, the other
+                // uses up the call's 100 ms: cut after 3,341 instructions, between a stall's lowest and highest count.
+                // Heavy: every look at the clock takes 5 microseconds and every instruction looks, so the loop is cut after
+                // 20,000 instructions.
+                const string Light = "log.info('cut') local k = 0 for i = 1, 300 do k = k + i end a:teleport(1, 2, 3) b:teleport(1, 2, 3)";
                 const string Heavy = "log.info('cut') local n = 0 for i = 1, 40000 do n = n + i end";
                 Rig rig = null;
                 // Host time is separate, so the minute is counted in frames.
@@ -657,7 +658,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(PackState.Faulted, pack.Info.State, "after the 10th stall");
                 Check.That(pack.Info.Reason.StartsWith("10 stalled calls in 60 s"), pack.Info.Reason);
                 Check.That(rig.Host.Logs.Any(l => l.Contains("aborted: deadline") && l.Contains("counted as a stall")), rig.LastErrors());
-                Check.That(Counts().Count > 0 && Counts().All(c => c < 10_000), "counts " + string.Join(",", Counts()));
+                Check.That(Counts().Count > 0 && Counts().All(c => c >= 1_000 && c < 10_000), "counts " + string.Join(",", Counts()));
 
                 pack = Timers(Every(Heavy));
                 UntilCutOffs(2);

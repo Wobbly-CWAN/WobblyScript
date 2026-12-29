@@ -4,6 +4,9 @@ Every builtin of the nine MoonSharp core modules (plus the global constants) at 
 wrapper in `Wrappers.cs` checks the input first, "bounded" that its work is linear in an input that is itself capped
 (or in the number of arguments or table entries a call budget already bounds), "constant" that it does a fixed amount
 of work. The `..` operator runs in the VM and is covered by the allocation meter on every instruction.
+Its result has no length cap of its own: the 64 MB a call may allocate bounds a string at 33,550,336 characters, so
+"bounded" below means linear in that. The guard looks at the clock before every instruction, so a slow instruction or
+call is followed by a look, never by a second slow one.
 
 **Every CLR function a pack can reach charges the guard once per call.** CLR calling CLR (`pcall`, `__pairs`,
 `__tostring`, a sort comparator) runs no Lua instruction, so without the charge the guard would never look at the stack,
@@ -44,7 +47,7 @@ The matcher can't be stopped mid-call, hence the work cap: long subjects need sh
 ## Table
 | Builtin | |
 |---|---|
-| `concat`, `insert`, `remove`, `sort` (our own merge sort), `unpack` (also global) | cap |
+| `concat`, `insert`, `remove`, `sort` (our own merge sort; each comparator call and each string comparison charges), `unpack` (also global) | cap |
 | `pack` (also global) | bounded |
 
 ## ErrorHandling
@@ -75,3 +78,23 @@ All functions: constant.
 ## Removed besides the above
 `load`, `loadsafe`, `loadfile`, `loadfilesafe`, `dofile`, MoonSharp's `require`, `package`, `getfenv`, `setfenv`. The IO, OS,
 Debug, Dynamic and Json modules are never registered.
+`string.startsWith`, `string.endsWith`, `string.contains` (MoonSharp's own, not Lua: `contains` is quadratic and
+`endsWith` takes minutes on long strings on Mono).
+
+## What one instruction can cost
+No cap applies to these: each counts as one instruction. Milliseconds for one, .NET 6 / system Mono, on a 2026 desktop;
+not measured in the game. "4 M" is 4,194,304 characters or 1,000,000 entries; "max" is what a pack can reach within its
+memory limit, 33,550,336 characters or about 1,300,000 entries (measured where marked m, else scaled by 8).
+
+| Instruction | 4 M | max | Note |
+|---|---|---|---|
+| `a == b`, equal content | 0.55 / 14 | 8 / 137 (m) | |
+| `a < b`, `a <= b` | 1.9 / 5.3 | 19 / 51 (m) | culture-aware `CompareTo`; non-ASCII the same |
+| `t[a]` read, long string key | 1.0 to 1.6 / 17 to 31 | 12 / 250 | the key is hashed again on every access |
+| `t[a] = v` | 2.9 / 61 | 23 / 490 | |
+| `t[a]` through 100 `__index` tables | 96 / 1,518 | 770 / 12,000 | MoonSharp follows 100 levels in one instruction |
+| `s + 0`, `-s`, a `for` bound: a string of digits | 10 / 13 | 80 / 100 | |
+| `#t` after a new or removed entry | 24 / 51 per million entries | 27 / 55 at 1.3 M | recounted from 1 |
+| a call passing 8,000 values | 0.6 / 1.4 | same | capped by `unpack` and `string.byte` |
+| `a .. b` | 3.4 / 5.3 | | charged: the memory meter stops it after 64 MB in one call |
+| `#a`, `tostring(n)`, number `..` | constant | | |

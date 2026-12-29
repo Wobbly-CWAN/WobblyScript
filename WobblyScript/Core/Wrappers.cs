@@ -402,7 +402,11 @@ namespace WobblyScript.Core
                 return ctx.Call(meta, x, y).CastToBool();
             }
             if (x.Type == DataType.Number && y.Type == DataType.Number) return x.Number.CompareTo(y.Number) < 0;
-            if (x.Type == DataType.String && y.Type == DataType.String) return x.String.CompareTo(y.String) < 0;
+            if (x.Type == DataType.String && y.Type == DataType.String)
+            {
+                pack.Charge();      // long strings take ms each: looked at as often as a script's own a < b
+                return x.String.CompareTo(y.String) < 0;
+            }
             throw ScriptRuntimeException.CompareInvalidType(x, y);
         }
 

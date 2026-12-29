@@ -573,7 +573,8 @@ namespace WobblyScript.GateTests
             Add(list, "TA8", () =>
             {
                 Rig rig = null;
-                // Every look at the clock takes 1 ms, and each math.abs looks at it at least once.
+                // Every look at the clock takes 1 ms: one before each instruction and one in each math.abs, 13 for each turn of
+                // the loop. So 5 turns take 65 ms, 12 take 156 and 40 take 520.
                 PackRuntime Ticking(string main)
                 {
                     rig = new Rig();
@@ -584,20 +585,20 @@ namespace WobblyScript.GateTests
                 string Mode(int calls) => "modes.register{ id = 'm', name = 'M', on_start = function() " + Work(calls) + "log.info('mode on') end }";
                 bool Aborted() => rig.Host.Logged("aborted: deadline");
 
-                Ticking(Work(130) + "log.info('loaded')");
+                Ticking(Work(12) + "log.info('loaded')");
                 Check.That(rig.Host.Logged("loaded") && !Aborted(), "a slow main chunk: " + rig.LastErrors());
-                var pack = Ticking(Work(400));
+                var pack = Ticking(Work(40));
                 Check.That(Aborted() && !pack.Live, "a main chunk without an end");
-                Ticking(Rig.AddOn(Work(70)));
+                Ticking(Rig.AddOn(Work(5)));
                 Check.That(!Aborted(), "an add-on's start gets 100 ms: " + rig.LastErrors());
-                Ticking(Rig.AddOn(Work(130)));
+                Ticking(Rig.AddOn(Work(12)));
                 Check.That(Aborted(), "an add-on's start gets no more than 100 ms");
 
-                Ticking(Mode(130));
+                Ticking(Mode(12));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.That(rig.Host.Logged("mode on") && !Aborted() && rig.S.ActiveMode != null, "a slow on_start: " + rig.LastErrors());
-                Ticking(Mode(400));
+                Ticking(Mode(40));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.That(Aborted() && rig.S.ActiveMode == null, "an on_start without an end");
@@ -622,15 +623,21 @@ namespace WobblyScript.GateTests
             Add(list, "TA9", () =>
             {
                 // Each run logs a line first: the log folds repeated errors, so the runs are what gets counted.
-                const string Light = "log.info('cut') for i = 1, 60 do math.abs(i) end";
+                // Light: two teleports of 110 ms. The longer one is the game's own time, the other uses up the call's 100 ms
+                // after a dozen instructions. Heavy: every look at the clock takes 5 microseconds and every instruction looks,
+                // so the loop is cut after 20,000 instructions.
+                const string Light = "log.info('cut') a:teleport(1, 2, 3) b:teleport(1, 2, 3)";
                 const string Heavy = "log.info('cut') local n = 0 for i = 1, 40000 do n = n + i end";
                 Rig rig = null;
-                // Every look at the clock takes 3 ms. Host time is separate, so the minute is counted in frames.
+                // Host time is separate, so the minute is counted in frames.
                 PackRuntime Timers(string bodies, bool slowClock = true)
                 {
                     rig = new Rig();
-                    if (slowClock) rig.Clock.Ticks = () => rig.Clock.Now += 3 * rig.Clock.TicksPerMs;
-                    return rig.Start(Rig.Dir("case", Rig.AddOn(bodies)));
+                    Ids(rig, 3);
+                    rig.Host.TeleportsNow = true;
+                    rig.Host.SlowMs = 110;
+                    if (slowClock) rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs / 200;
+                    return rig.Start(Rig.Dir("case", Rig.AddOn("local a, b = players.find('0'), players.find('1') " + bodies)));
                 }
                 string Every(string body) => "timer.every(0, function() " + body + " end) ";
                 int CutOffs() => rig.Host.LogCount("[case] cut");

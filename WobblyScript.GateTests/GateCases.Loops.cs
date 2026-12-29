@@ -12,8 +12,8 @@ namespace WobblyScript.GateTests
         internal const string SortLoop = "local t={3,2,1} table.sort(t, function(a,b) while true do end end)";
 
         // Comparing two long strings is one slow instruction and no call, so only the clock can stop this loop in time. The
-        // lengths make an instruction cost about 2.5 microseconds on the 2026 desktop: the budget is seconds away, and the
-        // guard still looks at the clock every few ms. Mono compares about 60 times slower than .NET.
+        // lengths make an instruction cost about 2.5 microseconds on the 2026 desktop: the budget is seconds away. Mono
+        // compares about 60 times slower than .NET. B28 has the strings of millions of characters.
         internal static string SlowSortLoop => "local a, b = string.rep('x', N), string.rep('x', N) ".Replace("N", OnMono ? "5000" : "200000")
             + "local t={3,2,1} table.sort(t, function() while a == b do end end)";
 
@@ -71,6 +71,80 @@ namespace WobblyScript.GateTests
                 // An empty loop: the budget on a fast PC, the clock on a slow one, in time either way.
                 string empty = Stopped(SortLoop, "b10_empty_ms", "budget", "deadline");
                 return "by the clock in " + slow + ", an empty loop in " + empty;
+            });
+
+            // The clock is looked at before every instruction, so a call that calls nothing and ends within 1,024 instructions
+            // is cut as well. Every look takes 1 ms here: the 101st instruction is past the 100 ms.
+            Add(list, "B27", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", Rig.AddOn(""));
+                rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
+                rig.Eval(pack, "local n = 0 for i = 1, 60 do n = n + i end");
+                rig.Clock.Ticks = () => rig.Clock.Now;
+                var cut = rig.Host.Logs.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"eval aborted: deadline \(after (\d+) instructions\)"))
+                    .FirstOrDefault(m => m.Success);
+                Check.That(cut != null, "not cut: " + rig.LastErrors());
+                Check.Equal("101", cut.Groups[1].Value, "instructions before the cut");
+                var whole = rig.Eval(pack, "local n = 0 for i = 1, 60 do n = n + i end return n");
+                Check.That(whole != null && pack.FrameInstructions < 1024, "the loop is longer than the old gap: " + pack.FrameInstructions);
+                return "cut after " + cut.Groups[1].Value + " of " + pack.FrameInstructions + " instructions";
+            });
+
+            // One instruction that is slow by itself, in a loop that calls nothing: the cut comes at 100 ms plus one of them.
+            // On the 2026 desktop one takes 0.5 ms (==), 2 ms (<=) and 3 ms (#t recounted) on .NET, and 14, 5 and 5 ms on Mono.
+            Add(list, "B28", () =>
+            {
+                // Two chunks: in the game one call's time is not much for 24 MB of strings.
+                var strings = new[] { "A = string.rep('x', 4000000)", "B = string.rep('x', 3999999) .. 'x'" };
+                var details = new List<string>();
+                foreach (var (name, setup, made, size, loop) in new[]
+                {
+                    ("eq", strings, "return #A + #B", 8000000, "local a, b = A, B while a == b do end"),
+                    ("le", strings, "return #A + #B", 8000000, "local a, b = A, B while a <= b do end"),
+                    ("len", new[] { "T = {} for i = 1, 100000 do T[i] = i end" }, "return #T", 100000,
+                        "local t, n = T while true do t[100000] = nil n = #t t[100000] = 1 end"),
+                })
+                {
+                    var rig = new Rig(realClock: true);
+                    var resume = HoldClock(rig);
+                    var pack = rig.Load("case", setup[0]);
+                    foreach (var more in setup.Skip(1)) rig.Eval(pack, more);
+                    CheckSetup(rig, pack, made, size, name + ", ");
+                    resume();
+                    var watch = Stopwatch.StartNew();
+                    rig.Eval(pack, loop);
+                    double ms = watch.Elapsed.TotalMilliseconds;
+                    Check.That(rig.Host.Logged("eval aborted: deadline"), name + " not stopped by the clock: " + rig.LastErrors());
+                    TimeLimit("b28_" + name + "_ms", ms, 250, true, name + " ");
+                    details.Add(name + " " + ms.ToString("F0") + " ms");
+                }
+                return string.Join(", ", details);
+            });
+
+            // table.sort without a comparator compares strings in C#: each comparison is looked at like a script's own.
+            Add(list, "B29", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "T = {} for i = 1, 400 do T[i] = (i % 2 == 0) and 'a' or 'b' end");
+                rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
+                rig.Eval(pack, "table.sort(T)");
+                rig.Clock.Ticks = () => rig.Clock.Now;
+                rig.Expect("eval aborted: deadline");
+                rig.NextCallWorks(pack);
+
+                rig = new Rig(realClock: true);
+                var resume = HoldClock(rig);
+                pack = rig.Load("case", "A = string.rep('x', 4000000)");
+                rig.Eval(pack, "local a, b = A, string.rep('x', 3999999) .. 'x' T = {} for i = 1, 200 do T[i] = (i % 2 == 0) and a or b end");
+                CheckSetup(rig, pack, "return #T * 10000000 + #T[1] + #T[2]", 2008000000, "");
+                resume();
+                var watch = Stopwatch.StartNew();
+                rig.Eval(pack, "table.sort(T)");
+                double ms = watch.Elapsed.TotalMilliseconds;
+                rig.Expect("eval aborted: deadline");
+                TimeLimit("b29_ms", ms, 250, true, "the sort ");
+                return "200 strings of 4 million characters: cut after " + ms.ToString("F0") + " ms";
             });
 
             Add(list, "B11", () =>
@@ -193,6 +267,25 @@ namespace WobblyScript.GateTests
                 Check.That(OnMono || longest < 250, "a resume took " + longest + " ms");
                 return longest.ToString("F0") + " ms";
             });
+        }
+
+        // For gates that time one loop: their setup runs on a stopped clock, so a busy PC can't cut it. The real clock runs
+        // again from the call of the returned action.
+        private static System.Action HoldClock(Rig rig)
+        {
+            var real = rig.Clock.Ticks;
+            long held = real();
+            rig.Clock.Ticks = () => held;
+            return () => rig.Clock.Ticks = real;
+        }
+
+        // The setup must have run to its end and made what the timed loop works on: two nils are equal too.
+        private static void CheckSetup(Rig rig, PackRuntime pack, string made, double size, string name)
+        {
+            Check.That(pack.Live && !rig.Host.Logged("aborted"), name + "the setup was cut: " + rig.LastErrors());
+            var r = rig.Eval(pack, made);
+            Check.That(r != null && r.Type == MoonSharp.Interpreter.DataType.Number && r.Number == size,
+                name + "the setup didn't make its data (" + made + "): " + rig.LastErrors());
         }
 
         private static string Aborts(string code, string kind)

@@ -7,7 +7,7 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// MoonSharp's debugger hook, called before every instruction, coroutines and CLR callbacks included. It counts
-    /// instructions and stops a resume that goes over its budget, stack, memory or time.
+    /// instructions and stops a resume that goes over its budget, stack, memory or time, each looked at every time.
     /// </summary>
     internal sealed unsafe class Guard : IDebugger
     {
@@ -81,7 +81,9 @@ namespace WobblyScript.Core
             int y;
             if (SpBase - (long)&y > MaxStack) throw Trip("stack");
             if (Meter() - AllocBase > MaxAlloc) throw Trip("memory");
-            if ((Count & 1023) == 0 && Clock.Ticks() - StartTicks > DeadlineTicks) throw Trip("deadline");
+            // Every instruction: one can take ms by itself (two long strings compared, #t recounted), and a short resume
+            // would end before any sparser look.
+            if (Clock.Ticks() - StartTicks > DeadlineTicks) throw Trip("deadline");
             return false;
         }
 

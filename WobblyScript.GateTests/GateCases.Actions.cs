@@ -8,7 +8,8 @@ namespace WobblyScript.GateTests
 {
     // What scripts do to players: TA1 state fields, TA2 teleport, TA3 tint, TA4 banner replace, TA7 free_spots,
     // TN1 one waiting command per joined player, TB3 banner targets forgotten,
-    // TA5 settings, TA6 bundled packs, TA8 what does and doesn't count as a script's time.
+    // TA5 settings, TA6 bundled packs, TA8 what does and doesn't count as a script's time,
+    // TA9 a cut-off after few instructions is a stall.
     internal static partial class GateCases
     {
         // Ids from 0, as in the first world after the game starts.
@@ -583,14 +584,16 @@ namespace WobblyScript.GateTests
                 string Mode(int calls) => "modes.register{ id = 'm', name = 'M', on_start = function() " + Work(calls) + "log.info('mode on') end }";
                 bool Aborted() => rig.Host.Logged("aborted: deadline");
 
-                Ticking(Work(70) + "log.info('loaded')");
+                Ticking(Work(130) + "log.info('loaded')");
                 Check.That(rig.Host.Logged("loaded") && !Aborted(), "a slow main chunk: " + rig.LastErrors());
                 var pack = Ticking(Work(400));
                 Check.That(Aborted() && !pack.Live, "a main chunk without an end");
                 Ticking(Rig.AddOn(Work(70)));
-                Check.That(Aborted(), "an add-on's start gets 50 ms");
+                Check.That(!Aborted(), "an add-on's start gets 100 ms: " + rig.LastErrors());
+                Ticking(Rig.AddOn(Work(130)));
+                Check.That(Aborted(), "an add-on's start gets no more than 100 ms");
 
-                Ticking(Mode(70));
+                Ticking(Mode(130));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.That(rig.Host.Logged("mode on") && !Aborted() && rig.S.ActiveMode != null, "a slow on_start: " + rig.LastErrors());
@@ -605,7 +608,7 @@ namespace WobblyScript.GateTests
                     rig = new Rig();
                     Ids(rig, 3);
                     rig.Host.TeleportsNow = true;
-                    rig.Host.SlowMs = 60;
+                    rig.Host.SlowMs = 110;
                     rig.Load("case", Rig.AddOn("local a, b = players.find('0'), players.find('1') " + code + " math.abs(1) log.info('through')"));
                     Check.Equal(passes, rig.Host.Logged("through"), what + ": " + rig.LastErrors());
                     Check.Equal(!passes, Aborted(), what + ", aborted");
@@ -613,7 +616,75 @@ namespace WobblyScript.GateTests
                 Slow("a:teleport(1, 2, 3)", true, "one slow teleport");
                 Slow("a:free_spots(4)", true, "one slow free_spots");
                 Slow("a:teleport(1, 2, 3) b:teleport(1, 2, 3)", false, "two slow teleports");
-                return "250 ms to start, 50 ms otherwise, the longest game call left out";
+                return "250 ms to start, 100 ms otherwise, the longest game call left out";
+            });
+
+            Add(list, "TA9", () =>
+            {
+                // Each run logs a line first: the log folds repeated errors, so the runs are what gets counted.
+                const string Light = "log.info('cut') for i = 1, 60 do math.abs(i) end";
+                const string Heavy = "log.info('cut') local n = 0 for i = 1, 40000 do n = n + i end";
+                Rig rig = null;
+                // Every look at the clock takes 3 ms. Host time is separate, so the minute is counted in frames.
+                PackRuntime Timers(string bodies, bool slowClock = true)
+                {
+                    rig = new Rig();
+                    if (slowClock) rig.Clock.Ticks = () => rig.Clock.Now += 3 * rig.Clock.TicksPerMs;
+                    return rig.Start(Rig.Dir("case", Rig.AddOn(bodies)));
+                }
+                string Every(string body) => "timer.every(0, function() " + body + " end) ";
+                int CutOffs() => rig.Host.LogCount("[case] cut");
+                void UntilCutOffs(int n)
+                {
+                    for (int i = 0; i < 2000 && CutOffs() < n; i++) rig.Frame();
+                    Check.Equal(n, CutOffs(), "cut-offs: " + rig.LastErrors());
+                }
+                List<long> Counts() => rig.Host.Logs.Where(l => l.Contains("aborted: "))
+                    .Select(l => System.Text.RegularExpressions.Regex.Match(l, @"after ([\d,]+) instructions"))
+                    .Where(m => m.Success).Select(m => long.Parse(m.Groups[1].Value.Replace(",", ""))).ToList();
+
+                var pack = Timers(Every(Light));
+                UntilCutOffs(9);
+                Check.Equal(PackState.Running, pack.Info.State, "after 9 stalls");
+                UntilCutOffs(10);
+                Check.Equal(PackState.Faulted, pack.Info.State, "after the 10th stall");
+                Check.That(pack.Info.Reason.StartsWith("10 stalled calls in 60 s"), pack.Info.Reason);
+                Check.That(rig.Host.Logs.Any(l => l.Contains("aborted: deadline") && l.Contains("counted as a stall")), rig.LastErrors());
+                Check.That(Counts().Count > 0 && Counts().All(c => c < 10_000), "counts " + string.Join(",", Counts()));
+
+                pack = Timers(Every(Heavy));
+                UntilCutOffs(2);
+                Check.Equal(PackState.Running, pack.Info.State, "after 2 aborts");
+                UntilCutOffs(3);
+                Check.Equal(PackState.Faulted, pack.Info.State, "after the 3rd abort");
+                Check.That(pack.Info.Reason.StartsWith("3 aborts in 60 s") && pack.Info.Reason.EndsWith("aborted: deadline"), pack.Info.Reason);
+                Check.That(Counts().Count > 0 && Counts().All(c => c >= 10_000), "counts " + string.Join(",", Counts()));
+                Check.That(!rig.Host.Logged("counted as a stall"), rig.LastErrors());
+
+                // two counters: 2 aborts and 9 stalls
+                pack = Timers("local h, l = 0, 0 " + Every("if h >= 2 then return end h = h + 1 " + Heavy)
+                    + Every("if l >= 9 then return end l = l + 1 " + Light));
+                UntilCutOffs(11);
+                rig.Run(20);
+                Check.Equal(11, CutOffs(), "cut-offs");
+                Check.Equal(PackState.Running, pack.Info.State, "2 aborts and 9 stalls: " + pack.Info.Reason);
+
+                // the window
+                pack = Timers("local n = 0 " + Every("if n >= 9 then return end n = n + 1 " + Light)
+                    + "local m = 0 timer.every(70, function() if m >= 1 then return end m = 1 n = 0 end)");
+                UntilCutOffs(9);
+                for (double end = rig.Host.Time + 75; rig.Host.Time < end;) rig.Frame();
+                for (int i = 0; i < 2000 && CutOffs() < 18; i++) rig.Frame();
+                Check.Equal(18, CutOffs(), "cut-offs: " + rig.LastErrors());
+                Check.Equal(PackState.Running, pack.Info.State, "9 stalls, 61 s, 9 stalls: " + pack.Info.Reason);
+
+                // other kinds stay aborts
+                pack = Timers(Every("local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end"), slowClock: false);
+                for (int i = 0; i < 2000 && pack.Info.State != PackState.Faulted; i++) rig.Frame();
+                Check.Equal(PackState.Faulted, pack.Info.State, "memory");
+                Check.That(pack.Info.Reason.StartsWith("3 aborts in 60 s") && pack.Info.Reason.EndsWith("aborted: memory"), pack.Info.Reason);
+                Check.That(Counts().Count > 0 && Counts().All(c => c < 10_000), "memory counts " + string.Join(",", Counts()));
+                return "under 10,000 instructions a cut-off is a stall: ten a minute, not three";
             });
 
             Add(list, "TN1", () =>

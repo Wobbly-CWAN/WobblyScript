@@ -19,7 +19,7 @@ namespace WobblyScript.Core
         public const int CompileTimeoutMs = 10_000;
         public const int SliceInstructions = 50_000;
         public const long CallInstructions = 2_000_000;
-        public const int ResumeMs = 50;
+        public const int ResumeMs = 100;
         /// <summary>For a pack's main chunk and a mode's on_start: the first ones of a session are mostly .NET compiling MoonSharp
         /// and this mod, which took Tag's on_start past 40 ms on a fast PC.</summary>
         public const int StartResumeMs = 250;
@@ -93,6 +93,11 @@ namespace WobblyScript.Core
         public const int LogLineChars = 500;
         public const int FaultErrors = 5;
         public const int FaultAborts = 3;
+        /// <summary>A call the clock cut off after fewer instructions than this didn't use the time itself: the PC stalled.
+        /// Tag's tick is about 1,100 with 4 players and 4,000 with 16.</summary>
+        public const int StallInstructions = 10_000;
+        /// <summary>Stalls in FaultWindowSeconds that fault the pack: a built-in like string.find can use the time in one instruction.</summary>
+        public const int FaultStalls = 10;
         public const int FaultWindowSeconds = 60;
         public const int ErrorSummarySeconds = 10;
         /// <summary>A pack's errors kept for <c>ws errors</c>.</summary>

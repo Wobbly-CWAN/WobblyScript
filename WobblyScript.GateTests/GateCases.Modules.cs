@@ -287,11 +287,11 @@ namespace WobblyScript.GateTests
                 }
                 string Once(string body) => "addons.register{ id='a', start=function() " + body + " end }";
 
-                var pack = Slow(Once("m.go(60) log.info('finished')"));
+                var pack = Slow(Once("m.go(110) log.info('finished')"));
                 Logged(rig, "finished");
                 Check.Equal(1, rig.Reports.Count(r => r.What == "slow t.slow.go"), "slow report");
 
-                pack = Slow(Once("m.go(60) m.go(60) seen = true"));
+                pack = Slow(Once("m.go(110) m.go(110) seen = true"));
                 Check.That(rig.Host.Logged("aborted: deadline"), "not aborted: " + Lines(rig));
                 var r2 = rig.Eval(pack, "return seen == nil");
                 Check.That(r2 != null && r2.Boolean, "the line after the second slow call ran");

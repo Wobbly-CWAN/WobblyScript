@@ -434,7 +434,7 @@ namespace WobblyScript.Core
             try
             {
                 co = Take(pack, fn);
-                co.Coroutine.AutoYieldCounter = 0;     // no pause: the guard's whole call budget, or 50 ms
+                co.Coroutine.AutoYieldCounter = 0;     // no pause: the guard's whole call budget, or 100 ms
                 pack.CurrentScope = scope;
                 pack.CurrentActor = actor;
                 pack.CurrentItem = null;
@@ -494,14 +494,17 @@ namespace WobblyScript.Core
                 return;
             }
             string message;
-            bool limit;
+            bool limit, stalled = false;
             double now = Host.RealTime;
             if (abort != null)
             {
+                // The clock ran out with hardly anything done: a first-time compile, a collection or the game's own call.
+                stalled = abort.Kind == "deadline" && abort.Instructions < Limits.StallInstructions;
+                string note = stalled ? "; counted as a stall" : "";
                 message = "aborted: " + abort.Kind;
-                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + " aborted: " + abort.Message);
-                KeepError(pack.Info.Id, what + " aborted: " + abort.Message);
-                limit = !remote.HasValue && pack.Faults.Abort(now);
+                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + " aborted: " + abort.Message + note);
+                KeepError(pack.Info.Id, what + " aborted: " + abort.Message + note);
+                limit = !remote.HasValue && (stalled ? pack.Faults.Stall(now) : pack.Faults.Abort(now));
             }
             else
             {
@@ -515,7 +518,8 @@ namespace WobblyScript.Core
             if (remote.HasValue) pack.RemoteFailed(remote.Value, now);
             // A load failure has its own reason, so it goes to the callback first.
             if (limit && pack.Phase == Phase.Loaded)
-                pack.Fault((abort != null ? Limits.FaultAborts + " aborts" : Limits.FaultErrors + " errors") + " in " + Limits.FaultWindowSeconds + " s, last: " + message);
+                pack.Fault((abort == null ? Limits.FaultErrors + " errors" : stalled ? Limits.FaultStalls + " stalled calls" : Limits.FaultAborts + " aborts")
+                    + " in " + Limits.FaultWindowSeconds + " s, last: " + message);
             failed?.Invoke(message);
         }
 

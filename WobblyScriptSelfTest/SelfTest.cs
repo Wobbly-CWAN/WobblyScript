@@ -438,12 +438,12 @@ namespace WobblyScriptSelfTest
             Check("W5 it was started once", CountLines("crash pack fresh") == 1, CountLines("crash pack fresh").ToString());
         }
 
-        // The crash pack overflows MoonSharp's value stack, unless a busy PC runs into the 50 ms limit first, three times.
+        // The crash pack overflows MoonSharp's value stack, unless a busy PC runs into the 100 ms limit first, three times.
         private void CrashReason(string at)
         {
             var info = Ws.Registry.Get(TestPacks.Crash);
             var reason = info.Reason ?? "";
-            if (info.State == PackState.Faulted && reason.Contains("aborts in") && reason.EndsWith("aborted: deadline"))
+            if (info.State == PackState.Faulted && (reason.Contains("aborts in") || reason.Contains("stalled calls in")) && reason.EndsWith("aborted: deadline"))
                 Skip(at + " Faulted by the raw exception", "this PC was too slow to overflow: " + reason + "; B14 covers it");
             else Check(at + " Faulted by the raw exception",
                 info.State == PackState.Faulted && reason.Contains("internal error in the script engine"), State(TestPacks.Crash));

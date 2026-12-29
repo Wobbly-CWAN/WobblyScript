@@ -169,7 +169,7 @@ addons.register{ id = "scores", start = function()
 end }
 ```
 
-A required file can't pause, so no `wait` at its top level, and it runs on the time and budget of whoever called it: keep it under the 50 ms a call gets. Files can require each other 8 deep, and a cycle is an error.
+A required file can't pause, so no `wait` at its top level, and it runs on the time and budget of whoever called it: keep it under the 100 ms a call gets. Files can require each other 8 deep, and a cycle is an error.
 
 ### Tasks
 
@@ -284,8 +284,8 @@ admin.Event("frozen");
 
 ### Limits and faults
 
-- One call gets 2,000,000 instructions, 64 MB of allocations and 50 ms per frame (250 ms for a pack's main chunk and a mode's `on_start`), and recursion has a stack limit. Going over aborts it. A long handler pauses every 50,000 instructions and goes on in the next frame.
-- Three aborts or five errors within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
+- One call gets 2,000,000 instructions, 64 MB of allocations and 100 ms per frame (250 ms for a pack's main chunk and a mode's `on_start`), and recursion has a stack limit. Going over aborts it. A long handler pauses every 50,000 instructions and goes on in the next frame.
+- Three aborts or five errors within a minute fault the pack. A call that runs out of time after fewer than 10,000 instructions counts as a stall of the PC, not as an abort: it's still cut off, and ten stalls within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
 - `load`, `dofile`, `io`, `os` and `package` aren't there. See `WobblyScript/Core/BUILTINS.md` for every builtin.

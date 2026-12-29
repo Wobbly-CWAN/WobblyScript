@@ -36,6 +36,7 @@ namespace WobblyScriptSelfTest
         private bool Hosts => stage == 3 || Full || Tagged;      // two-PC: the host machine only, see Awake
 
         private static readonly Regex Stage8Gates = new Regex("^(F|P|G|R|T)\\d|^(A1|C2[5-9]|C30|E16)$");
+        private static readonly Regex ClockGates = new Regex("^(B10|B2[789]|C32)$");
 
         private ScriptModule adminV1, adminV2;
 

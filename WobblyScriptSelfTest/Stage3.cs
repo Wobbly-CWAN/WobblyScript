@@ -64,6 +64,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("M1b a cold start of Tag", Sync(ColdStart));
             yield return Guard("M6 packs on disk", Sync(PackChecks));
             if (Full && !Short) yield return Guard("M3 gate cases", Gates(Stage8Gates.IsMatch), 1500f);
+            else if (TagOnly) yield return Guard("M3 clock gates", Gates(ClockGates.IsMatch), 120f);
             TestPacks.WriteGrant(ScriptsRoot);
             NoteApproval();
             Approved().Value = false;

@@ -290,23 +290,69 @@ namespace WobblyScriptSelfTest
         }
 
         // mover is put beside target; newIt turns green and oldIt goes back.
+        // A body nobody steers lies down after a teleport, and its centre then rests up to 0.5 m from where it was put, the same
+        // way every time (two-PC run A, 2026-12-29: 0.47 m, so 0.8 m asked became 1.379 m). The second try aims back by that.
         private IEnumerator Tagging(string at, ModPlayer mover, ModPlayer target, ModPlayer newIt, ModPlayer oldIt, float beside, Outcome o)
         {
             yield return Ready();
-            // The first side with level ground: beside a car, some sides are the car itself. Tag wants less than 1.8 m of height between them.
-            var feet = Feet(target) + Vector3.right * beside;
-            for (int angle = 0; angle < 360; angle += 30)
-                if (GroundBeside(Feet(target), beside, angle, out var spot) && Mathf.Abs(spot.y - Feet(target).y) < 1.2f) { feet = spot; break; }
+            float reach = beside <= 1.2f ? 1.2f : 3.0f;   // rules.touches: on foot, against a seated runner
+            // Sides with level ground: beside a car, some sides are the car itself. Tag wants less than 1.8 m of height between them.
+            var sides = new List<Vector3>();
+            foreach (int angle in new[] { 0, 90, 180, 270, 30, 60, 120, 150, 210, 240, 300, 330 })
+                if (GroundBeside(Feet(target), beside, angle, out var spot) && Mathf.Abs(spot.y - Feet(target).y) < 1.2f) sides.Add(spot - Feet(target));
+            if (sides.Count == 0) sides.Add(Vector3.right * beside);
+            float start = Time.realtimeSinceStartup, closest = float.MaxValue, inReach = 0f, firstReach = -1f, swapped = -1f;
             string status = null;
+            int tries = 0;
+            var back = Vector3.zero;   // how far the mover's centre rests from the point it is put at
             Mark(at + " teleport");
-            mover.Teleport(this, feet, null, r => status = r.Status.ToString());
-            float start = Time.realtimeSinceStartup;
-            yield return Until(() => IsGreen(newIt) && IsDefault(oldIt), 30f, o);
+            for (int i = 0; i < sides.Count && swapped < 0f && Time.realtimeSinceStartup - start < 30f; i++)
+                for (int pass = 0; pass < 2 && swapped < 0f && Time.realtimeSinceStartup - start < 30f; pass++)
+                {
+                    var aim = Feet(target) + sides[i] - back;
+                    string answer = null;
+                    tries++;
+                    mover.Teleport(this, aim, null, r => answer = r.Status.ToString());
+                    float asked = Time.realtimeSinceStartup;
+                    bool measured = false, again = false;
+                    while (Time.realtimeSinceStartup - asked < 3f)
+                    {
+                        Vector3 a = Body(mover), b = Body(target);
+                        float flat = Flat(a, b);
+                        if (!float.IsNaN(flat))
+                        {
+                            closest = Mathf.Min(closest, flat);
+                            if (flat <= reach && Mathf.Abs(a.y - b.y) <= 1.8f)
+                            {
+                                inReach += Time.unscaledDeltaTime;
+                                if (firstReach < 0f) firstReach = Time.realtimeSinceStartup;
+                            }
+                        }
+                        if (IsGreen(newIt) && IsDefault(oldIt)) { swapped = Time.realtimeSinceStartup; break; }
+                        if (!measured && answer != null && Time.realtimeSinceStartup - asked >= 0.5f)
+                        {
+                            measured = true;
+                            var off = a - aim;
+                            off.y = 0f;
+                            Info(at + " try " + tries + ": " + answer + ", centre " + F(off.magnitude) + " m from where it was put, "
+                                + F(flat) + " m from the other player");
+                            if (pass == 0 && answer == "Done" && flat > reach - 0.2f && off.magnitude <= 0.8f) { back = off; again = true; }
+                        }
+                        if (again) break;
+                        yield return null;
+                    }
+                    status = answer ?? status;
+                }
+            o.Ok = swapped >= 0f;
+            o.Seconds = (o.Ok ? swapped : Time.realtimeSinceStartup) - start;
             tagMark = log.Count;
             Mark(at + " swap");
+            Check(at + " the mover came within Tag's reach", closest <= reach,
+                "closest " + F(closest) + " m, reach " + F(reach) + " m, " + tries + " teleports, last " + (status ?? "no answer"));
             Check(at + " " + Who(newIt) + " turns green, " + Who(oldIt) + " goes back", o.Ok,
-                F(Time.realtimeSinceStartup - start) + " s after asking for the teleport (" + status + "), " + F(Flat(Body(mover), Body(target)))
-                + " m apart; new " + Colours(newIt) + "; old " + Colours(oldIt));
+                (o.Ok && firstReach >= 0f ? F(swapped - firstReach) + " s after coming into reach" : F(inReach) + " s within reach")
+                + ", " + F(o.Seconds) + " s after the first teleport, " + F(Flat(Body(mover), Body(target))) + " m apart; new "
+                + Colours(newIt) + "; old " + Colours(oldIt));
         }
 
         private IEnumerator TwoPcShot(string name)
@@ -732,7 +778,8 @@ namespace WobblyScriptSelfTest
                 it = P(0);
             }
             yield return Place(it, home);
-            yield return Place(guest, Park(it, 0));
+            var parked = Park(it, 0);
+            yield return Place(guest, parked);
             yield return Place(Net.LocalPlayers.First(p => p.NetworkId != it.NetworkId), Park(it, 1));
             var o = new Outcome();
             yield return Settle(it, guest, o);
@@ -742,6 +789,10 @@ namespace WobblyScriptSelfTest
             if (!a.Ok) yield break;
             var mine = new List<string>();
             float start = Time.realtimeSinceStartup, next = 0f;
+            var rest = Body(guest) - parked;
+            rest.y = 0f;
+            if (float.IsNaN(rest.x) || rest.magnitude > 0.8f) rest = Vector3.zero;
+            Info("B5 the client's centre rests " + F(rest.magnitude) + " m from where it is put");
             var target = Feet(it) + Vector3.right * 0.8f;
             bool asked = false;
             double askedAt = 0;
@@ -757,7 +808,7 @@ namespace WobblyScriptSelfTest
                     asked = true;
                     askedAt = Utc;
                     Mark("B5 remote teleport");
-                    guest.Teleport(this, target, null, r => Info("B5 teleport: " + r.Status));
+                    guest.Teleport(this, target - rest, null, r => Info("B5 teleport: " + r.Status));
                 }
                 yield return null;
             }

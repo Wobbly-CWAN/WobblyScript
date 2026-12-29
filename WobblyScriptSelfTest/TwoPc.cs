@@ -1,7 +1,7 @@
 // The two-PC run: this PC hosts a custom game over direct IP and another joins it. Stage 12 is launch A, stage 13 launch B
 // (the joined player's cmd). Launch A's other PC has no toolkit and no WobblyScript, so every check of A is made here and its
 // screen is only photographed (WobblyScriptShots). Launch B's other PC runs this same test and answers over one channel.
-// Green and default are read from the body colour alone: what "it" wears doesn't matter to any check. Steam only.
+// Green and default are read from the body colour alone; clothes matter to the "o" checks only. Steam only.
 #if !NET6_0_OR_GREATER
 using System;
 using System.Collections;
@@ -185,6 +185,9 @@ namespace WobblyScriptSelfTest
             Info("2P2 body height " + F(bodyHeight) + " m, player 1 at " + F(home) + ", clothes " + Clothes(Look(P(0))));
             startSpots = Spots();
             Info("2P2 free spots: " + startSpots.Count);
+            savedOne = Saved(P(0));
+            savedTwo = Saved(P(1));
+            outfitMark = log.Count;
             yield return TagStarts("2P2", o);
             set.Ok = o.Ok;
         }
@@ -373,6 +376,8 @@ namespace WobblyScriptSelfTest
             string clothes = null;
             yield return Guard("A1 a late joiner sees the colour", LateJoiner(c => clothes = c), 240f);
             if (tripped) yield break;
+            yield return Guard("A3o the host dresses the client", DressGuest(), 60f);
+            if (tripped) yield break;
             yield return Guard("A3 the client is tagged", ClientTagged(), 180f);
             if (tripped) yield break;
             yield return Guard("A4a the client dies while it", ClientDies(), 180f);
@@ -386,6 +391,28 @@ namespace WobblyScriptSelfTest
             yield return Guard("A4b a seated client is tagged", ClientSeated(), 300f);
             if (tripped) yield break;
             yield return Guard("A6 the client leaves as it", LeavesAsIt(), 240f);
+            if (tripped) yield break;
+            Check("Ao saved outfits of the host's players are unchanged", Saved(P(0)) == savedOne && Saved(P(1)) == savedTwo,
+                "player 1 " + savedOne + " -> " + Saved(P(0)) + "; player 2 " + savedTwo + " -> " + Saved(P(1)));
+            Check("Ao no outfit call failed", OutfitLog());
+        }
+
+        // An unsaved costume on the client's body, like one a mission puts on: the host player 2's saved outfit.
+        private IEnumerator DressGuest()
+        {
+            var data = Pc(P(1)).GetPlayerPersistentData();
+            var sig = Saved(P(1));
+            if (data == null || sig == BareSig)
+            {
+                Info("A3o the host's player 2 has no saved outfit to dress the client in: " + sig);
+                yield break;
+            }
+            Look(guest).SetClothesData(data.CurrentClothes);
+            var o = new Outcome();
+            yield return Until(() => Clothes(Look(guest)) == sig, 15f, o);
+            Check("A3o the host can dress the client's body", o.Ok, sig + " -> " + Clothes(Look(guest)));
+            yield return Hold("A3o the client dressed by the host", 6f);
+            yield return TwoPcShot("a3o-client-dressed");
         }
 
         private IEnumerator LateJoiner(Action<string> clothes)
@@ -398,6 +425,7 @@ namespace WobblyScriptSelfTest
             yield return Place(Net.LocalPlayers.First(p => p.NetworkId != it.NetworkId), Park(guest, 1));
             // The other PC may still be on its loading screen.
             yield return Hold("A1 settle", 15f);
+            Check("A1o the green host player has no outfit", Bare(it), Clothes(Look(it)));
             Info("A1 the client's clothes " + Clothes(Look(guest)));
             clothes(Clothes(Look(guest)));
             // Its camera's direction isn't known here: the green player stands on four sides, 3 m away (out of reach).
@@ -426,6 +454,11 @@ namespace WobblyScriptSelfTest
             if (!o.Ok) yield break;
             yield return Until(() => Near(Shown(guest), Green), 10f, o);
             Check("A3 the client's mesh is green on the host", o.Ok, Colours(guest));
+            yield return Timed(() => Bare(guest), 10f, o);
+            Check("A3o the client, now it, has no outfit on the host within 2 s", o.Ok && o.Seconds <= 2f + 2f * slowFrame,
+                Within(o.Seconds, 2f) + "; " + Clothes(Look(guest)));
+            yield return Until(() => Clothes(Look(it)) == Saved(it), 10f, o);
+            Check("A3o the host player that was it wears its saved outfit again", o.Ok, Saved(it) + " -> " + Clothes(Look(it)));
             Info("A3 banner on the host: " + (OnScreen(" is it!")?.text ?? "none showing"));
             yield return ParkHosts();
             yield return Hold("A3 the client's own body green", 8f);
@@ -517,6 +550,9 @@ namespace WobblyScriptSelfTest
             Check("A5 every mesh shows its default colour", o.Ok, string.Join("; ", Net.Players.Select(Colours)));
             yield return Until(() => Clothes(Look(guest)) == clothes, 15f, o);
             Check("A5 the client wears what it came with", clothes != null && o.Ok, "came with " + clothes + "; now " + Clothes(Look(guest)));
+            yield return Until(() => Net.LocalPlayers.All(p => Clothes(Look(p)) == Saved(p)), 10f, o);
+            Check("A5o every host player wears its saved outfit", o.Ok,
+                string.Join("; ", Net.LocalPlayers.Select(p => Saved(p) + " -> " + Clothes(Look(p)))));
             yield return Hold("A5 colours back", 10f);
         }
 

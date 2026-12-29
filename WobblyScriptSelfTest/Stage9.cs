@@ -31,6 +31,11 @@ namespace WobblyScriptSelfTest
         // Where player 1 stood when the section began (feet), and the free spot farthest from it.
         private Vector3 home, far;
         private string clothesBefore, clothesTwo;
+        // What each player's save says they wear, from before Tag; and player 2's clothes themselves, for the undo.
+        private string savedOne, savedTwo;
+        private PlayerClothesData dataTwo;
+        // The log's length before anything could touch an outfit.
+        private int outfitMark;
 
         private static ModPlayer P(int i) => Net.LocalPlayers.Count > i ? Net.LocalPlayers[i] : null;
 
@@ -174,6 +179,7 @@ namespace WobblyScriptSelfTest
 
         internal IEnumerator TagSection()
         {
+            outfitMark = log.Count;
             yield return Guard("T1 world page and settings.get", TagSettings(), 120f);
             if (!tripped) yield return Guard("T1b player 2 joins", TagSetUp(), 120f);
             bool runs = Ws.Registry.Get(TestPacks.TagTest)?.State == PackState.Running;
@@ -186,6 +192,7 @@ namespace WobblyScriptSelfTest
                 if (!tripped && !Short) yield return Guard("T3b reach, passenger seat", TagSeatReach(), 240f);
                 if (!tripped) yield return Guard("T4 tags and colours", TagRound(), 600f);
                 if (!tripped && Short) yield return Guard("T4 the round ends", StopTag(), 60f);
+                if (!tripped && Short) yield return Guard("T4o outfits back", OutfitsBack("T4"), 60f);
                 if (!tripped && !Short) yield return Guard("T5 paint", TagPaint(), 120f);
                 if (!tripped && !Short) yield return Guard("T6 death while it", TagDeath(), 180f);
                 if (!tripped && !Short) yield return Guard("T7 mode off", TagOff(), 120f);
@@ -207,6 +214,8 @@ namespace WobblyScriptSelfTest
             if (!o.Ok) yield break;
             home = far = Body(P(0)) - Vector3.up * bodyHeight;
             clothesTwo = Clothes(Look(P(1)));
+            dataTwo = Look(P(1)).GetClothesData();
+            savedTwo = Saved(P(1));
             Info("T1b player 2's clothes " + clothesTwo);
         }
 
@@ -216,6 +225,7 @@ namespace WobblyScriptSelfTest
             var body = new Outcome();
             yield return Until(() => P(0) != null && Look(P(0)), 30f, body);
             clothesBefore = body.Ok ? Clothes(Look(P(0))) : null;
+            savedOne = Saved(P(0));
             Info("T1 player 1's clothes " + clothesBefore + ", colour " + Colours(P(0)));
             yield return WorldPageNote("This game's packs were picked", "world-page-tag", (w, texts) =>
             {
@@ -562,11 +572,27 @@ namespace WobblyScriptSelfTest
             if (!IsGreen(p2)) yield break;
             yield return Until(() => Near(Shown(p2), Green), 10f, o);
             Check("T4 the mesh itself is green", o.Ok, Colours(p2) + " after " + F(o.Seconds) + " s");
-            yield return Shot("green-default-clothes-game-view");
-            yield return CloseShot("green-default-clothes-close", p2);
-            yield return FarShot("green-default-clothes-15m", p2, true);
-            yield return FarShot("green-default-clothes-40m", p2);
-            yield return CostumeShots(p2);
+            yield return Timed(() => Bare(p2), 10f, o);
+            Check("T4o player 2, now it, has no outfit within 2 s", o.Ok && o.Seconds <= 2f + 2f * slowFrame,
+                Within(o.Seconds, 2f) + "; " + Clothes(Look(p2)));
+            Check("T4o player 1, not it, wears what it came with", Clothes(Look(p1)) == clothesBefore,
+                clothesBefore + " -> " + Clothes(Look(p1)));
+            yield return Shot("green-bare-game-view");
+            yield return CloseShot("green-bare-close", p2);
+            yield return FarShot("green-bare-15m", p2, true);
+            yield return FarShot("green-bare-40m", p2);
+            yield return ForcedCostume(p2);
+            int gave = Ws.Scheduler.Outfits.GivenBack;
+            yield return TagOnto(p1, p2, o);
+            var back = new Outcome();
+            yield return Timed(() => Clothes(Look(p2)) == clothesTwo, 10f, back);
+            Check("T4o player 2 has its saved outfit back within 3 s of passing the role", back.Ok && back.Seconds <= 3f + 2f * slowFrame,
+                Within(back.Seconds, 3f) + "; " + clothesTwo + " -> " + Clothes(Look(p2)) + "; " + o.Detail);
+            Check("T4o the give-back call ran", Ws.Scheduler.Outfits.GivenBack > gave, gave + " -> " + Ws.Scheduler.Outfits.GivenBack);
+            yield return CloseShot("dressed-again-close", p2);
+            yield return TagOnto(p2, p1, o);
+            yield return Until(() => Bare(p2), 10f, back);
+            Check("T4o bare again as \"it\" a second time", back.Ok, o.Detail + "; " + Clothes(Look(p2)));
             Check("T4 player 2 is still it and the round runs", IsGreen(p2) && Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey,
                 Ws.Scheduler.ActiveMode?.Key + "; " + Colours(p2));
         }
@@ -656,10 +682,33 @@ namespace WobblyScriptSelfTest
 
         private const string NoPiece = "00000000-0000-0000-0000-000000000000";
 
-        private static string Clothes(CharacterCustomize c)
+        private const string BareSig = "Hat none; Top none; Bottom none; Outfit none";
+
+        private static string Clothes(CharacterCustomize c) => c ? Sig(c.GetClothesData()) : "no body";
+
+        private static bool Bare(ModPlayer p) => Clothes(Look(p)) == BareSig;
+
+        // What the player's save says they wear, as this PC holds it.
+        private static string Saved(ModPlayer p)
         {
-            if (!c) return "no body";
-            var d = c.GetClothesData();
+            var pc = Pc(p);
+            var data = pc ? pc.GetPlayerPersistentData() : null;
+            return data == null ? "no data" : Sig(data.CurrentClothes);
+        }
+
+        private bool OutfitLog() => !log.Since(outfitMark).Any(l => l.Contains("an outfit failed"));
+
+        // Both players as they were before Tag, after it was switched off.
+        private IEnumerator OutfitsBack(string step)
+        {
+            var o = new Outcome();
+            yield return Timed(() => Clothes(Look(P(1))) == clothesTwo && Clothes(Look(P(0))) == clothesBefore, 10f, o);
+            Check(step + "o both wear their saved outfit within 3 s of mode off", o.Ok && o.Seconds <= 3f + 2f * slowFrame,
+                Within(o.Seconds, 3f) + "; player 1 " + Clothes(Look(P(0))) + "; player 2 " + Clothes(Look(P(1))));
+        }
+
+        private static string Sig(PlayerClothesData d)
+        {
             return string.Join("; ", Slots.Select(s => s + " " + (Piece(Slot(d, s)).StartsWith(NoPiece) ? "none" : Piece(Slot(d, s)))));
         }
 
@@ -689,12 +738,11 @@ namespace WobblyScriptSelfTest
 
         // The game has no whole-body costumes (its outfit list holds "none" and a test piece): players wear a hat, a top and a
         // bottom. Up to 14 of each are tried on, spread over the list; the biggest of each together, then the second biggest, are
-        // the most covering clothes for the pictures.
-        private IEnumerator CostumeShots(ModPlayer p)
+        // the most covering clothes. Put on "it", they have to come off again.
+        private IEnumerator ForcedCostume(ModPlayer p)
         {
             var customize = Look(p);
-            var before = customize.GetClothesData();
-            var signature = Clothes(customize);
+            var before = dataTwo;       // "it" wears nothing now
             var clothing = UnitySingleton<ClothingManager>.Instance;
             Undo("player 2's clothes", () => { var c = Look(P(1)); if (c) Wear(c, before); });
             var worn = new[] { ClothingSelectionType.Hat, ClothingSelectionType.Top, ClothingSelectionType.Bottom };
@@ -729,19 +777,17 @@ namespace WobblyScriptSelfTest
             for (int n = 1; n <= 2; n++)
             {
                 var set = worn.Where(slot => best[slot].Count >= n).Select(slot => (Slot: slot, Piece: best[slot][n - 1])).ToList();
+                var names = string.Join(", ", set.Select(x => x.Piece.Name));
+                int took = Ws.Scheduler.Outfits.TakenOff;
                 foreach (var x in set) customize.SetClothesData(x.Piece.Data, x.Slot);
+                // Not waited for to show: it can be gone in the frame it arrives.
                 var o = new Outcome();
-                yield return Until(() => set.All(x => Worn(customize, x.Slot, x.Piece.Guid)), 10f, o);
-                yield return Until(() => Near(Shown(p), Green), 10f, o);
-                yield return Frames(10);
-                Check("T4 green is still set in costume " + n + ": " + string.Join(", ", set.Select(x => x.Piece.Name)), IsGreen(p), Colours(p));
-                yield return CloseShot("green-costume" + n + "-close", p);
-                yield return FarShot("green-costume" + n + "-15m", p, true);
+                yield return Until(() => Ws.Scheduler.Outfits.TakenOff > took && Bare(p), 12f, o);
+                yield return Wait(2f);
+                Check("T4o a costume put on \"it\" comes off again (" + n + ": " + names + ")", o.Ok && Bare(p), Clothes(customize));
+                Check("T4 green is still set in costume " + n + ": " + names, IsGreen(p), Colours(p));
+                if (n == 1) yield return CloseShot("green-forced-costume-after", p);
             }
-            Wear(customize, before);
-            var back = new Outcome();
-            yield return Until(() => Clothes(customize) == signature, 15f, back);
-            Check("T4 player 2's own clothes are back", back.Ok, signature + " -> " + Clothes(customize));
         }
 
         private static bool Worn(CharacterCustomize c, ClothingSelectionType slot, string guid)
@@ -788,6 +834,7 @@ namespace WobblyScriptSelfTest
             if (!IsGreen(p) || !body) yield break;
             var replies = new List<string>();
             int from = log.Count;
+            int took = Ws.Scheduler.Outfits.TakenOff;
             body.Kill(2f);
             KitProbe.RunLine("ws run " + TestPacks.TagTest + " " + TestPacks.DeadLine(p.NetworkId), (t, e) => replies.Add(t));
             float died = Time.realtimeSinceStartup;
@@ -800,12 +847,20 @@ namespace WobblyScriptSelfTest
                 var now = Pc(p) ? Pc(p).GetPlayerCharacter() : null;
                 return now && now != body && p.IsDead == false && Look(p);
             }, 60f, o);
-            float respawn = Time.realtimeSinceStartup - died;
+            float born = Time.realtimeSinceStartup;
+            float respawn = born - died;
             Num("tag_respawn_s", respawn);
             Check("T6 player 2 respawns, inside the 15 s after which it would lose the role", o.Ok && respawn < 15f, F(respawn) + " s");
             if (!o.Ok) yield break;
             yield return Timed(() => IsGreen(p), 15f, o);
             Check("T6 green again within 1 s of respawning", o.Ok && o.Seconds <= 1f + 2f * slowFrame, Within(o.Seconds, 1f) + "; " + Colours(p));
+            if (savedTwo != BareSig)
+            {
+                yield return Timed(() => Ws.Scheduler.Outfits.TakenOff > took && Bare(p), 10f, o);
+                float bare = Time.realtimeSinceStartup - born;
+                Num("tag_respawn_bare_s", bare);
+                Check("T6o the new body loses its outfit within 3 s", o.Ok && bare <= 3f + 2f * slowFrame, Within(bare, 3f) + "; " + Clothes(Look(p)));
+            }
             Check("T6 the round is still on, player 1 not it", Ws.Scheduler.ActiveMode?.Key == TestPacks.TagTestKey && IsDefault(p1),
                 (Ws.Scheduler.ActiveMode?.Key ?? "none") + "; player 1 " + Colours(p1));
             var second = Pc(p).GetPlayerCharacter();
@@ -841,6 +896,7 @@ namespace WobblyScriptSelfTest
             Check("T7 both meshes show the default colour within 1.5 s", o.Ok && took <= 1.5f + 2f * slowFrame, Within(took, 1.5f) + "; " + Colours(p1) + "; " + Colours(p2));
             Check("T7 the mode's scope is ended and empty", scope != null && scope.Ended && scope.Items == 0 && scope.Timers.Count == 0
                 && scope.Handlers.Count == 0 && scope.Coroutines.Count == 0 && scope.QueuedBanners == 0, scope?.ToString() ?? "no scope");
+            yield return OutfitsBack("T7");
         }
 
         private int Moving() => Pack(TestPacks.TagTest)?.PendingMoves.Count ?? -1;
@@ -1036,6 +1092,9 @@ namespace WobblyScriptSelfTest
             {
                 yield return Until(() => Clothes(Look(P(1))) == clothesTwo && P(1).IsSeated != true && P(0).IsSeated != true, 20f, back);
                 Check("T12 player 2 has its own clothes and nobody is seated", back.Ok, clothesTwo + " -> " + Clothes(Look(P(1))));
+                Check("T12o saved outfits are unchanged", Saved(P(0)) == savedOne && Saved(P(1)) == savedTwo,
+                    "player 1 " + savedOne + " -> " + Saved(P(0)) + "; player 2 " + savedTwo + " -> " + Saved(P(1)));
+                Check("T12o no outfit call failed", OutfitLog());
             }
             if (p1 != null) yield return Place(p1, home);
             var o = new Outcome();
@@ -1059,7 +1118,7 @@ namespace WobblyScriptSelfTest
             DevEntry().Value = true;
             yield return Frames(3);
             var replies = new List<string>();
-            yield return Typed("ws run " + TestPacks.Hello + " for _, p in ipairs(players.all()) do p:tint(0.1, 1, 0.1) end", replies);
+            yield return Typed("ws run " + TestPacks.Hello + " for _, p in ipairs(players.all()) do p:tint(0.1, 1, 0.1) p:outfit(false) end", replies);
             var o = new Outcome();
             yield return Until(() => IsGreen(P(0)), 10f, o);
             Check("T13 player 1 is green as the game is left", o.Ok, Colours(P(0)) + " " + Joined(replies));

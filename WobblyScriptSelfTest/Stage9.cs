@@ -507,7 +507,11 @@ namespace WobblyScriptSelfTest
             yield return Switch("none", () => Ws.ModeSetting.Value = "none");
         }
 
-        // The runner is put beside "it"; the roles swap. Timed from the first frame the two are within reach.
+        // The runner is put beside "it"; the roles swap. Timed from the first frame of the stretch in reach the swap came in.
+        // A body nobody steers lies down after a teleport, and its centre then lands up to 0.5 m from where it was put, the
+        // same way every time (TwoPc's Tagging; Game Pass 2026-12-29: 0.8 m asked became 1.229 m, then 1.2 m for one frame).
+        // A try that ends out of reach is asked again, aimed back by what the last one missed by. Tag looks every 0.1 s, so
+        // a brush shorter than that may pass with no tag; a stretch in reach longer than the limit with no swap fails.
         private IEnumerator TagOnto(ModPlayer runner, ModPlayer it, Outcome o)
         {
             o.Ok = false;
@@ -520,44 +524,87 @@ namespace WobblyScriptSelfTest
             yield return Until(() => LoggedSince(tagMark, "tag-ready"), 40f, ready);
             Check("Tag: the waits after the last change end", ready.Ok, F(ready.Seconds) + " s");
             string status = null;
-            int asks = 1;
-            runner.Teleport(this, Feet(it) + Vector3.right * 0.8f, null, r => status = r.Status.ToString());
-            float start = Time.realtimeSinceStartup, lastAsk = start, inReach = -1f, swapped = -1f, reachFrame = 0f;
-            float closest = float.MaxValue;
+            int asks = 1, frames = 0;
+            Vector3 back = Vector3.zero;   // how far the runner's centre lands from the point it is put at
+            Vector3 aim = Feet(it) + Vector3.right * 0.8f;
+            runner.Teleport(this, aim, null, r => status = r.Status.ToString());
+            float start = Time.realtimeSinceStartup, lastAsk = start, nextTrace = start;
+            float reachSince = -1f, leftAt = -1f, swapped = -1f, reachFrame = 0f, missed = 0f, closest = float.MaxValue;
             slowFrame = 0f;
             while (Time.realtimeSinceStartup - start < 30f)
             {
+                float now = Time.realtimeSinceStartup;
                 Vector3 a = Body(runner), b = Body(it);
                 float flat = Flat(a, b);
+                bool reach = flat <= 1.2f && Mathf.Abs(a.y - b.y) <= 1.8f;
+                bool swap = IsGreen(runner) && IsDefault(it);
                 slowFrame = Mathf.Max(slowFrame, Time.unscaledDeltaTime);
-                closest = Mathf.Min(closest, flat);
-                if (inReach < 0f && flat <= 1.2f && Mathf.Abs(a.y - b.y) <= 1.8f)
+                if (!float.IsNaN(flat)) closest = Mathf.Min(closest, flat);
+                frames++;
+                // Every frame for a second after each ask, then once a second.
+                if (now - lastAsk <= 1f || now >= nextTrace)
                 {
-                    inReach = Time.realtimeSinceStartup;
-                    reachFrame = Time.unscaledDeltaTime;
+                    nextTrace = now + 1f;
+                    Info("T4 trace " + F(now - start) + " s, frame " + frames + " (" + F(Time.unscaledDeltaTime) + " s), ask " + asks + " "
+                        + (status ?? "pending") + ": flat " + flat.ToString("0.00000", CultureInfo.InvariantCulture) + " m, up " + F(a.y - b.y)
+                        + " m, reach " + reach + ", swap " + swap + "; runner " + runner.LocalIndex + " " + F(a) + " green " + IsGreen(runner)
+                        + " ko " + runner.IsKnockedOut + " dead " + runner.IsDead + "; it " + it.LocalIndex + " " + F(b) + " green " + IsGreen(it)
+                        + " ko " + it.IsKnockedOut + " seated " + it.IsSeated + " dead " + it.IsDead);
                 }
-                if (IsGreen(runner) && IsDefault(it))
+                if (reach)
                 {
-                    swapped = Time.realtimeSinceStartup;
+                    if (reachSince < 0f)
+                    {
+                        reachSince = now;
+                        reachFrame = Time.unscaledDeltaTime;
+                    }
+                    leftAt = -1f;
+                }
+                else if (reachSince >= 0f)
+                {
+                    if (leftAt < 0f) leftAt = now;
+                    // Out of reach again for longer than a swap may take: that stretch ended with no tag.
+                    if (now - leftAt > 0.3f + 2f * slowFrame)
+                    {
+                        missed = Mathf.Max(missed, leftAt - reachSince);
+                        reachSince = -1f;
+                        leftAt = -1f;
+                    }
+                }
+                if (swap)
+                {
+                    swapped = now;
                     break;
                 }
-                // A teleported body lands and slides up to 0.5 m from where it was put (Game Pass, 2026-12-29: rest at 1.229 m,
-                // reach 1.2 m). Not in reach 3 s after an answered ask: put it there again, closer. As in TwoPc's Tagging.
-                if (inReach < 0f && status != null && asks < 5 && Time.realtimeSinceStartup - lastAsk >= 3f)
+                // Not in reach 2 s after an answered ask: put there again, aimed back by where the last one came to rest.
+                if (reachSince < 0f && status != null && asks < 5 && now - lastAsk >= 2f)
                 {
+                    if (status == "Done" && !float.IsNaN(flat))
+                    {
+                        var miss = a - Vector3.up * bodyHeight - aim;
+                        miss.y = 0f;
+                        if (miss.magnitude <= 0.8f) back = miss;
+                    }
                     asks++;
-                    lastAsk = Time.realtimeSinceStartup;
+                    lastAsk = now;
                     status = null;
-                    runner.Teleport(this, Feet(it) + Vector3.right * 0.6f, null, r => status = r.Status.ToString());
+                    aim = Feet(it) + Vector3.right * 0.8f - back;
+                    runner.Teleport(this, aim, null, r => status = r.Status.ToString());
                 }
                 yield return null;
             }
             tagMark = log.Count;
-            o.Ok = swapped >= 0f;
-            o.Seconds = swapped >= 0f && inReach >= 0f ? swapped - inReach : -1f;
-            o.Detail = "teleport " + status + (asks > 1 ? " (" + asks + " asks)" : "") + ", closest " + F(closest) + " m, "
+            if (swapped < 0f && reachSince >= 0f)
+                missed = Mathf.Max(missed, (leftAt >= 0f ? leftAt : Time.realtimeSinceStartup) - reachSince);
+            bool fault = missed > 0.3f + 2f * slowFrame;
+            o.Ok = swapped >= 0f && !fault;
+            o.Seconds = swapped >= 0f && reachSince >= 0f ? swapped - reachSince : -1f;
+            o.Detail = "teleport " + status + (asks > 1 ? " (" + asks + " asks, aimed back " + F(back.magnitude) + " m)" : "")
+                + ", closest " + F(closest) + " m, "
                 + (swapped >= 0f ? "swap " + F(o.Seconds) + " s after coming into reach (frame " + F(reachFrame) + " s)"
-                    : inReach < 0f ? "never within 1.2 m in 30 s" : "in reach, no swap in 30 s") + "; runner " + Colours(runner) + "; old it " + Colours(it);
+                    : closest > 1.2f ? "never within 1.2 m in 30 s" : "no swap in 30 s")
+                + (missed > 0f ? ", " + F(missed) + " s in reach with no swap" + (fault ? " (longer than the limit: Tag missed it)" : " (a brush)") : "")
+                + "; runner " + Colours(runner) + "; old it " + Colours(it);
             // Apart again before the old "it" loses its protection.
             yield return Place(it, home);
             yield return Place(runner, far);

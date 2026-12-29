@@ -1,6 +1,6 @@
 // Stage 9's copy of the bundled Tag pack: the shipped Lua as it is in the DLL, under a test id, with a choice of round lengths,
-// the play area off, one log line for when a tag can land, and a second mode that only asks for a teleport. Gate TG11 runs the
-// copy and the typed lines offline, so nothing here may need the game.
+// the play area off, log lines for when a tag can land and what the pack sees of a pair within 3 m, and a second mode that
+// only asks for a teleport. Gate TG11 runs the copy and the typed lines offline, so nothing here may need the game.
 using System;
 using System.IO;
 using System.Text;
@@ -29,7 +29,25 @@ namespace WobblyScriptSelfTest
         // The line in main.lua that the ready log hangs on.
         private const string HeadStart = "  if now >= S.head_until and touches(now, its, runners) then changed = true end\n";
 
-        private const string Ready = HeadStart + @"  local ready = now >= S.head_until
+        // Before a tag is tried: what the pack sees of an "it" and a runner within 3 m of each other, with two players only
+        // (the rounds the self-test tags in). One line a look, 10 a second: half of what the log allows.
+        private const string See = @"  if #order == 2 then
+    for _, it in ipairs(its) do
+      for _, P in ipairs(runners) do
+        local dx, dz = P.x - it.x, P.z - it.z
+        local flat = math.sqrt(dx * dx + dz * dz)
+        if flat <= 3 then
+          log.info(string.format(""tag-see tick %d now %.3f head %.3f it %s wait %.3f ko %s seated %s dead %s runner %s safe %.3f seated %s dead %s flat %.5f up %.3f touches %s"",
+            S.ticks, now, S.head_until - now, tostring(it.id), it.wait_until - now, tostring(it.h.is_knocked_out), tostring(it.h.is_seated),
+            tostring(it.h.is_dead), tostring(P.id), P.safe_until - now, tostring(P.h.is_seated), tostring(P.h.is_dead), flat, P.y - it.y,
+            tostring(rules.touches(it, P, P.h.is_seated == true))))
+        end
+      end
+    end
+  end
+";
+
+        private const string Ready = See + HeadStart + @"  local ready = now >= S.head_until
   for _, P in ipairs(S.order) do
     if now < (P.it and P.wait_until or P.safe_until) then ready = false end
   end

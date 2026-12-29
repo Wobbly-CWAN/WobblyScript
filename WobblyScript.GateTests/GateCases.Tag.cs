@@ -7,7 +7,7 @@ using WobblyScriptSelfTest;
 namespace WobblyScript.GateTests
 {
     // The bundled Tag pack: TG1 rules.lua, TG2 a whole round, TG3 "it" leaving, dying and being two, TG4 joining, TG5 waiting
-    // and gathering, TG6 the play area, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes,
+    // and gathering, TG6 the play area, TG13 a busy teleport is asked again, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes,
     // TG10 every banner fits the game's box, TG11 the self-test's copy of the pack and the lines it types,
     // TG12 the first start of a session, with .NET still compiling.
     internal static partial class GateCases
@@ -671,6 +671,135 @@ namespace WobblyScript.GateTests
                 Check.Equal((runner, 5f), (g.Host.Teleports.Last().Id, g.Host.Teleports.Last().X), "respawn: the far spot");
                 g.Clean();
                 return "play area";
+            });
+
+            Add(list, "TG13", () =>
+            {
+                TagGame g = null;
+                uint it = 0, runner = 0, other = 0;
+                int moves = 0;
+                double out_ = 0;
+                void New(string minutes = "2", bool later = false)
+                {
+                    g = new TagGame(3, minutes: minutes, area: "40", gather: true);
+                    g.Host.FreeSpots.AddRange(new[] { new Vec3 { X = 5 }, new Vec3 { X = -5 } });
+                    g.Play();
+                    if (later) g.Host.TeleportsNow = false;     // before the gathering it would never finish
+                    it = g.It();
+                    runner = g.Host.PlayerList.Select(p => p.Id).First(i => i != 0 && i != it);
+                    other = g.Host.PlayerList.Select(p => p.Id).First(i => i != runner && i != it);
+                    g.Put(other, -20);
+                    if (it != 0) g.Put(it, 20);
+                    moves = g.Host.Teleports.Count;
+                }
+                void Leave()
+                {
+                    g.Put(runner, 41);
+                    out_ = g.Now;
+                }
+                int Asked() => g.Host.Teleports.Count;
+                void Step(Func<bool> done, string what)
+                {
+                    for (int i = 0; i < 2000 && !done(); i++) g.Run(0.1);
+                    Check.That(done(), what + ": " + g.Said());
+                }
+
+                // answered busy, bounded
+                New();
+                g.Host.TeleportStatus = "Busy";
+                Leave();
+                g.Until(out_ + 7.5);
+                Check.Equal(moves, Asked(), "sent back too soon");
+                g.Until(out_ + 9);
+                Check.That(Asked() >= moves + 2, "not asked again: " + (Asked() - moves));
+                g.Until(out_ + 14);
+                Check.Equal(moves + 5, Asked(), "five asks, then it gives up");
+                Check.That(g.Host.Teleports.Skip(moves).All(t => t.Id == runner), "all for the runner");
+                g.Clean();
+
+                // stops once it works
+                New();
+                g.Host.TeleportStatus = "Busy";
+                Leave();
+                g.Until(out_ + 7.5);
+                Step(() => Asked() >= moves + 2, "a second ask");
+                Check.Equal(moves + 2, Asked(), "two asks");
+                g.Host.TeleportStatus = null;
+                g.Run(1);
+                Check.Equal(moves + 3, Asked(), "the third");
+                g.Run(3);
+                Check.Equal(moves + 3, Asked(), "asked on after it worked");
+                g.Clean();
+
+                // one player's move works while another's still waits: only the waiting one is asked again
+                New();
+                int For(uint id) => g.Host.Teleports.Skip(moves).Count(x => x.Id == id);
+                g.Host.TeleportStatus = "Busy";
+                Leave();
+                g.Run(0.2);
+                g.Put(other, -41);
+                Step(() => For(runner) == 2, "the runner's second ask");
+                Step(() => For(other) == 2, "the other's second ask");
+                g.Host.TeleportStatus = null;
+                Step(() => For(runner) == 3, "the runner's third ask");
+                g.Host.TeleportStatus = "Busy";
+                g.Run(1.5);
+                Check.Equal(3, For(runner), "asked on after it worked, while another waits");
+                Check.That(For(other) > 2, "the other wasn't asked again");
+                g.Clean();
+
+                // busy at once: the pack's own move is still under way
+                New(later: true);
+                Leave();
+                g.Until(out_ + 9);
+                Check.Equal(moves + 1, Asked(), "one ask");
+                Check.Equal(1, g.Host.Moves.Count, "one answer waiting");
+                g.State(runner, PlayerState.Dead, true);
+                g.Put(runner, 0);
+                g.Run(1);
+                g.State(runner, PlayerState.Dead, false);
+                g.Run(1);       // long enough for the respawn to be noticed: its move is refused and waits
+                Check.Equal(moves + 1, Asked(), "refused before it reaches the game");
+                g.Host.Moves.Last()(null);
+                g.Run(1);
+                Check.Equal(moves + 2, Asked(), "the respawn's move was dropped");
+                Check.Equal(runner, g.Host.Teleports.Last().Id, "who");
+                g.Clean();
+
+                // the player leaves
+                New();
+                g.Host.TeleportStatus = "Busy";
+                Leave();
+                Step(() => Asked() >= moves + 1, "one ask");
+                g.Host.RemovePlayer(runner);
+                g.Run(4);
+                Check.Equal(moves + 1, Asked(), "asked after the player left");
+                g.Clean();
+
+                // the round ends
+                New(minutes: "2");
+                Step(() => g.Count(" seconds!") == 1, "10 s left");
+                g.Run(1);
+                moves = Asked();
+                Leave();
+                g.Host.TeleportStatus = "Busy";
+                Step(() => g.Its().Count == 0, "the round's end");
+                int n = Asked();
+                Check.That(n > moves && n < moves + 5, "asks before the end: " + (n - moves));
+                g.Run(3);
+                Check.Equal(n, Asked(), "asked again after the round");
+                g.Clean();
+
+                // the mode is switched off
+                New();
+                g.Host.TeleportStatus = "Busy";
+                Leave();
+                Step(() => Asked() >= moves + 1, "one ask");
+                g.Rig.S.RequestMode("none");
+                g.Run(4);
+                Check.Equal(moves + 1, Asked(), "asked after the mode was switched off");
+                g.Clean();
+                return "a busy teleport is asked again, 5 times at most";
             });
 
             Add(list, "TG7", () =>

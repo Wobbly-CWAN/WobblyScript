@@ -590,6 +590,8 @@ namespace WobblyScriptSelfTest
                 Within(back.Seconds, 3f) + "; " + clothesTwo + " -> " + Clothes(Look(p2)) + "; " + o.Detail);
             Check("T4o the give-back call ran", Ws.Scheduler.Outfits.GivenBack > gave, gave + " -> " + Ws.Scheduler.Outfits.GivenBack);
             yield return CloseShot("dressed-again-close", p2);
+            yield return Wait(2f);
+            Check("T4o player 2, no longer it, stays dressed for 2 s", Clothes(Look(p2)) == clothesTwo, clothesTwo + " -> " + Clothes(Look(p2)));
             yield return TagOnto(p2, p1, o);
             yield return Until(() => Bare(p2), 10f, back);
             Check("T4o bare again as \"it\" a second time", back.Ok, o.Detail + "; " + Clothes(Look(p2)));

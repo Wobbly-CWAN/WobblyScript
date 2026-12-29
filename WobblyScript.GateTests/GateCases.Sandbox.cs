@@ -48,6 +48,7 @@ namespace WobblyScript.GateTests
             "require \"io\"", "require \"os\"", "load(\"return 1\")", "loadstring", "dofile", "loadfile", "string.dump(print)",
             "getmetatable(\"\").__index.dump", "debug", "os", "io", "luanet", "clr", "json", "_MOONSHARP", "package",
             "collectgarbage", "print", "setfenv", "getfenv", "rawget(_G,\"load\")",
+            "string.startsWith", "string.endsWith", "string.contains", "(\"\").contains",
         };
 
         private static void Sandbox(List<GateCase> list)

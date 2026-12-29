@@ -21,6 +21,8 @@ namespace WobblyScript.Core
             var g = s.Globals;
             foreach (var name in Removed) g.Remove(name);
             g.Get("string").Table.Remove("dump");
+            // MoonSharp's own, not Lua's: on long strings endsWith and contains take minutes in one call.
+            foreach (var name in new[] { "startsWith", "endsWith", "contains" }) g.Get("string").Table.Remove(name);
 
             Wrappers.Install(s, pack);
             CoreApi.Install(s, pack);

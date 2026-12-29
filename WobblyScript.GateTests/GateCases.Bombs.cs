@@ -207,6 +207,16 @@ namespace WobblyScript.GateTests
                 }
                 return string.Join(", ", details);
             });
+            Add(list, "C32", () =>
+            {
+                Refused("local s = ('a'):rep(65537) return s:find(('a'):rep(511)..'b', 1, true)", "for this plain search");
+                Refused("local s = ('a'):rep(4000000) return s:find('aaaaaaaab', 1, true)", "for this plain search");
+                var rig = new Rig();
+                var pack = rig.Case("");
+                var r = rig.Eval(pack, "return ((('a'):rep(4000000) .. 'bc'):find('bc', 1, true))");
+                Check.That(r != null && r.Number == 4000001, "a short pattern in a long subject: " + rig.LastErrors());
+                return "";
+            });
             Add(list, "C27", () =>
             {
                 var rig = new Rig();

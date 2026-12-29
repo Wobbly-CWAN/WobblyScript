@@ -44,6 +44,9 @@ namespace WobblyScript.Core
         /// <summary>KopiLua's matcher can't be stopped mid-call: #subject x (#pattern + 400) bounds its steps (about 15 ns each).</summary>
         public const long MaxPatternWork = 8_000_000;
         public const int PatternWorkPerChar = 400;
+        /// <summary>A plain find compares the pattern at every place of the subject at worst, about 2 ns a character on Mono.
+        /// This is the 65,536 x 512 that a find without the plain flag could already ask for.</summary>
+        public const long MaxPlainWork = 33_554_432;
         /// <summary>%b scans to the end of the subject from every start: quadratic.</summary>
         public const int MaxBalanceSubject = 4_096;
         public const int MaxCoroutines = 16;

@@ -237,7 +237,13 @@ namespace WobblyScript.Core
         {
             if (!Text(a[0], out var s) || !Text(a[1], out var p)) return original();
             PatternSize("string.find", p);
-            if (a[3].CastToBool()) return original();
+            if (a[3].CastToBool())
+            {
+                if ((long)s.Length * p.Length > Limits.MaxPlainWork)
+                    throw new ScriptRuntimeException("string.find: subject too long for this plain search (#subject * #pattern is over " +
+                        Limits.MaxPlainWork + ")");
+                return original();
+            }
             SubjectSize("string.find", s);
             if (p.IndexOfAny(Specials) >= 0) PatternWork("string.find", s, p);     // no specials: a plain search
             return original();

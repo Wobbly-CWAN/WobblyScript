@@ -38,7 +38,7 @@ nothing.
 | Builtin | |
 |---|---|
 | `rep`, `format`, `byte`, `unicode`, `char` | cap |
-| `find`, `match`, `gmatch`, `gsub` | cap; work cap: #subject × (#pattern + 400) ≤ 8,000,000, and a `%b` subject ≤ 4,096; a plain find is exempt |
+| `find`, `match`, `gmatch`, `gsub` | cap; work cap: #subject × (#pattern + 400) ≤ 8,000,000, and a `%b` subject ≤ 4,096; a plain find (fourth argument) has its own: #subject × #pattern ≤ 33,554,432 |
 | `len`, `lower`, `upper`, `reverse`, `sub`, `startsWith`, `endsWith`, `contains` | bounded |
 | `dump` | removed |
 

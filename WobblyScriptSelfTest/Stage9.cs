@@ -243,13 +243,24 @@ namespace WobblyScriptSelfTest
         private IEnumerator Place(ModPlayer p, Vector3 feet, Outcome o = null)
         {
             string status = null;
-            p.Teleport(this, feet, null, r => status = r.Status.ToString());
             var wait = new Outcome();
-            yield return Until(() => status != null, 40f, wait);
+            float first = Time.realtimeSinceStartup;
+            int asks = 0;
+            // One move per player at a time: a second one while the first hasn't answered is refused as Busy (two-PC run A,
+            // 2026-12-29: the park after a tag came 0.3 s after the tag's own teleport). Asked again until the first is over.
+            while (true)
+            {
+                status = null;
+                asks++;
+                p.Teleport(this, feet, null, r => status = r.Status.ToString());
+                yield return Until(() => status != null, 40f, wait);
+                if (status != "Busy" || Time.realtimeSinceStartup - first > 5f) break;
+                yield return Wait(0.2f);
+            }
             float off = Flat(Body(p), feet);
             bool ok = wait.Ok && off < 2.5f;
-            Info("teleport of local " + p.LocalIndex + " to " + F(feet) + ": " + (status ?? "no answer") + " after " + F(wait.Seconds)
-                + " s, " + F(off) + " m off sideways");
+            Info("teleport of local " + p.LocalIndex + " to " + F(feet) + ": " + (status ?? "no answer") + " after "
+                + F(Time.realtimeSinceStartup - first) + " s" + (asks > 1 ? " (" + asks + " asks)" : "") + ", " + F(off) + " m off sideways");
             if (o != null) { o.Ok = ok; o.Detail = status; }
         }
 

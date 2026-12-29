@@ -304,6 +304,7 @@ namespace WobblyScriptSelfTest
             float start = Time.realtimeSinceStartup, closest = float.MaxValue, inReach = 0f, firstReach = -1f, swapped = -1f;
             string status = null;
             int tries = 0;
+            int open = 0;   // teleports asked and not answered yet
             var back = Vector3.zero;   // how far the mover's centre rests from the point it is put at
             Mark(at + " teleport");
             for (int i = 0; i < sides.Count && swapped < 0f && Time.realtimeSinceStartup - start < 30f; i++)
@@ -312,7 +313,8 @@ namespace WobblyScriptSelfTest
                     var aim = Feet(target) + sides[i] - back;
                     string answer = null;
                     tries++;
-                    mover.Teleport(this, aim, null, r => answer = r.Status.ToString());
+                    open++;
+                    mover.Teleport(this, aim, null, r => { answer = r.Status.ToString(); open--; });
                     float asked = Time.realtimeSinceStartup;
                     bool measured = false, again = false;
                     while (Time.realtimeSinceStartup - asked < 3f)
@@ -353,6 +355,9 @@ namespace WobblyScriptSelfTest
                 (o.Ok && firstReach >= 0f ? F(swapped - firstReach) + " s after coming into reach" : F(inReach) + " s within reach")
                 + ", " + F(o.Seconds) + " s after the first teleport, " + F(Flat(Body(mover), Body(target))) + " m apart; new "
                 + Colours(newIt) + "; old " + Colours(oldIt));
+            // The swap usually comes before the teleport's answer, and the mover takes no other move until it has answered.
+            float left = Time.realtimeSinceStartup;
+            while (open > 0 && Time.realtimeSinceStartup - left < 5f) yield return null;
         }
 
         private IEnumerator TwoPcShot(string name)
@@ -900,11 +905,32 @@ namespace WobblyScriptSelfTest
             sw.Value = true;
             Undo("the client's pack switch", () => sw.Value = was);
             OpenWire();
-            Info("joining with the connect command");
-            KitProbe.RunLine("connect " + NetHostIp.Value + ":" + NetPort.Value + " " + SaveSlot.Value, (t, e) => Info("connect: " + (e ? "refused: " : "") + t));
+            // The connect command refuses while the menu is still loading (two-PC run B, 2026-12-29: typed a moment after the
+            // menu came up), and gives up by itself with a prompt after 20 s without an answer. Tried again for 2 minutes in all.
+            string line = "connect " + NetHostIp.Value + ":" + NetPort.Value + " " + SaveSlot.Value;
             var o = new Outcome();
-            yield return UntilInWorld(300f, o);
-            Check("client: joins the host and the island and a local character load", o.Ok && Net.IsOnlineClient, F(o.Seconds) + " s");
+            float joinFrom = Time.realtimeSinceStartup;
+            int tries = 0;
+            string last = "not tried";
+            while (!o.Ok && tries < 8 && Time.realtimeSinceStartup - joinFrom < 120f)
+            {
+                var menu = new Outcome();
+                yield return Until(() => OnMainMenu && KitProbe.DirectIp("settled").Length == 0 && KitProbe.DirectIp("busy").Length == 0, 30f, menu);
+                if (!menu.Ok) Info("the menu isn't settled after 30 s: '" + KitProbe.DirectIp("settled") + "' '" + KitProbe.DirectIp("busy") + "'; trying anyway");
+                tries++;
+                bool refused = false;
+                Info("joining with the connect command, try " + tries);
+                KitProbe.RunLine(line, (t, e) => { Info("connect: " + (e ? "refused: " : "") + t); if (e) { refused = true; last = t; } });
+                yield return Frames(2);
+                if (refused) { yield return Wait(2f); continue; }
+                yield return UntilInWorld(Mathf.Max(30f, 120f - (Time.realtimeSinceStartup - joinFrom)), o);
+                if (o.Ok) break;
+                last = o.Detail ?? "no reason";
+                Info("connect try " + tries + " ended: " + last);
+                if (ClickMenuPrompt(0)) yield return Wait(1f);
+            }
+            Check("client: joins the host and the island and a local character load", o.Ok && Net.IsOnlineClient,
+                F(Time.realtimeSinceStartup - joinFrom) + " s, " + tries + " tries" + (o.Ok ? "" : ", last: " + last));
             if (!o.Ok || !Net.IsOnlineClient) { Finish(); yield break; }
             yield return SkipDialogs();
             yield return Guard("client: the host's orders", Orders(), 1200f);

@@ -45,9 +45,9 @@ One player turns green, loses their outfit for the time being and is "it". Touch
 | Gather everyone at the start | on, off | on |
 | "It" plays without an outfit | on, off | on |
 
-A changed round length or play area counts from the next round; gathering from the next time the mode starts.
+A changed round length or play area counts from the next round; gathering and the outfit setting from the next time the mode starts.
 
-Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; a parachute stays on until you land. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
 
 ## Writing a pack
 

@@ -520,8 +520,9 @@ namespace WobblyScriptSelfTest
             yield return Until(() => LoggedSince(tagMark, "tag-ready"), 40f, ready);
             Check("Tag: the waits after the last change end", ready.Ok, F(ready.Seconds) + " s");
             string status = null;
+            int asks = 1;
             runner.Teleport(this, Feet(it) + Vector3.right * 0.8f, null, r => status = r.Status.ToString());
-            float start = Time.realtimeSinceStartup, inReach = -1f, swapped = -1f, reachFrame = 0f;
+            float start = Time.realtimeSinceStartup, lastAsk = start, inReach = -1f, swapped = -1f, reachFrame = 0f;
             float closest = float.MaxValue;
             slowFrame = 0f;
             while (Time.realtimeSinceStartup - start < 30f)
@@ -540,13 +541,23 @@ namespace WobblyScriptSelfTest
                     swapped = Time.realtimeSinceStartup;
                     break;
                 }
+                // A teleported body lands and slides up to 0.5 m from where it was put (Game Pass, 2026-12-29: rest at 1.229 m,
+                // reach 1.2 m). Not in reach 3 s after an answered ask: put it there again, closer. As in TwoPc's Tagging.
+                if (inReach < 0f && status != null && asks < 5 && Time.realtimeSinceStartup - lastAsk >= 3f)
+                {
+                    asks++;
+                    lastAsk = Time.realtimeSinceStartup;
+                    status = null;
+                    runner.Teleport(this, Feet(it) + Vector3.right * 0.6f, null, r => status = r.Status.ToString());
+                }
                 yield return null;
             }
             tagMark = log.Count;
             o.Ok = swapped >= 0f;
             o.Seconds = swapped >= 0f && inReach >= 0f ? swapped - inReach : -1f;
-            o.Detail = "teleport " + status + ", closest " + F(closest) + " m, " + (swapped < 0f ? "no swap in 30 s" : "swap " + F(o.Seconds)
-                + " s after coming into reach (frame " + F(reachFrame) + " s)") + "; runner " + Colours(runner) + "; old it " + Colours(it);
+            o.Detail = "teleport " + status + (asks > 1 ? " (" + asks + " asks)" : "") + ", closest " + F(closest) + " m, "
+                + (swapped >= 0f ? "swap " + F(o.Seconds) + " s after coming into reach (frame " + F(reachFrame) + " s)"
+                    : inReach < 0f ? "never within 1.2 m in 30 s" : "in reach, no swap in 30 s") + "; runner " + Colours(runner) + "; old it " + Colours(it);
             // Apart again before the old "it" loses its protection.
             yield return Place(it, home);
             yield return Place(runner, far);

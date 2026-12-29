@@ -1,12 +1,12 @@
 # WobblyScript
 
-Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. That has been tested with a second PC on the same network, not yet through a Steam invite.
+Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked.
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
-**Not released yet.** Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.6.0 or newer, on game version 1.2 (Steam or PC Game Pass). Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.6.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.0.0.zip` into `BepInEx/plugins/`. On PC Game Pass use `WobblyScript-IL2CPP-1.0.0.zip`; CWAN can't install it there yet. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 
@@ -16,9 +16,25 @@ Packs are off until you choose them.
 - **Hosting:** on the main menu, open **World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
-Hosting has been tested on the Steam exe with a second PC joining over the local network by direct IP, and on PC Game Pass with a friends-only lobby and split-screen players. The second PC had neither ModdingToolkit nor WobblyScript. Joining through a Steam or Xbox invite and the Crossplay exe haven't been tried.
+### What was tested
 
-<!-- TODO before release: two-PC and Game Pass results -->
+All of this ran on game version 1.2 with the 1.0.0 code. A test program moved the players; nobody sat at the controls.
+
+- **Steam, one PC:** hosting with split-screen players, the pack menus and rounds of Tag.
+- **Steam, two PCs:** a second PC joined the host over a direct connection on the same network and played Tag. It had neither ModdingToolkit nor WobblyScript, only BepInEx with two small test helpers: one joins the host, the other takes pictures. It was tagged on foot and in a vehicle seat, kept the role through a respawn, and the role passed on when it left. Its screen showed the green, the messages, and the outfit going on and coming off.
+- **PC Game Pass, one PC:** hosting with a friends-only lobby and split-screen players, the pack menus and rounds of Tag.
+
+No test has covered these yet:
+
+- joining through a Steam or Xbox lobby or invite, which is how friends join
+- a second PC with no mod loader at all
+- playing over the internet
+- Game Pass to Game Pass, and the Crossplay exe
+- a joined player tagging someone (so far the host's players tagged the joined one)
+- a round steered by people
+- more than one joined PC, more than four players, and joining in the middle of a round. Only automated checks outside the game cover those.
+
+If one of them goes wrong for you, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
 ## Tag
 
@@ -47,7 +63,7 @@ One player turns green, loses their outfit for the time being and is "it". Touch
 
 A changed round length or play area counts from the next round; gathering and the outfit setting from the next time the mode starts.
 
-Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green, the outfit coming off and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
 
 ## Writing a pack
 

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- WobblyScript: a script scroll under a crescent moon. Original artwork, Wobbly-CWAN. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="1" stop-color="#0F9F6E"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#bg)" stroke="#0B2E2B" stroke-width="10"/>
+  <!-- scroll: sheet, then the two rolls -->
+  <rect x="52" y="72" width="124" height="136" fill="#FFF7DC" stroke="#0B2E2B" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="34" y="54" width="160" height="38" rx="19" fill="#F4D98B" stroke="#0B2E2B" stroke-width="10"/>
+  <rect x="34" y="190" width="160" height="38" rx="19" fill="#F4D98B" stroke="#0B2E2B" stroke-width="10"/>
+  <!-- script lines -->
+  <g stroke-linecap="round" stroke-width="13" fill="none">
+    <path d="M76 116 H150" stroke="#0B2E2B"/>
+    <path d="M96 141 H152" stroke="#10B981"/>
+    <path d="M76 166 H128" stroke="#0B2E2B"/>
+  </g>
+  <!-- crescent moon -->
+  <path d="M231.4 91.0 A44 44 0 1 1 190.1 32.0 A36 36 0 1 0 231.4 91.0 Z" fill="#FFD23F" stroke="#0B2E2B" stroke-width="10" stroke-linejoin="round"/>
+</svg>

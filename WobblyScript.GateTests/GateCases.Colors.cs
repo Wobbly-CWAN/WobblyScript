@@ -25,8 +25,8 @@ namespace WobblyScript.GateTests
                     Says(rig, pack, "return tostring(color." + name + ")", hex, name);
                     Says(rig, pack, "return tostring(color." + name + " == color.from_string('" + name + "'))", "true", name);
                 }
-                Says(rig, pack, "local c = color.red return c.r .. ' ' .. tostring(c.g == 0x39 / 255) .. ' ' .. tostring(c.b == 0x35 / 255)",
-                    (0xe5 / 255.0).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " true true", "parts");
+                Says(rig, pack, "local c = color.red " +
+                    "return tostring(c.r == 0xe5 / 255) .. tostring(c.g == 0x39 / 255) .. tostring(c.b == 0x35 / 255)", "truetruetrue", "parts");
                 Says(rig, pack, "local t = {} t[color.red] = 'team' return t[color.red]", "team", "as a key");
                 return "";
             });

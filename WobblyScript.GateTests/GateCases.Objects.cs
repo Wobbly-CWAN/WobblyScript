@@ -266,6 +266,15 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "n, last", Limits.MovesPerSecond + " too fast");
                 Check.Equal(asked + Limits.MovesPerSecond, rig.Host.ObjectMoves.Count, "asked of the host");
 
+                // A vehicle's move makes it anew: it takes from the spawns, not from the moves.
+                rig.Host.Time += 5;
+                rig.Host.Objects.Values.Last().InUse = false;
+                In(rig, pack, scope, "n, last = 0, nil for i = 1, " + (Limits.SpawnBurst + 1) + " do " +
+                    "local ok, why = car:move(1, 1, 1) if ok then n = n + 1 else last = why end end");
+                Says(rig, pack, "n, last", Limits.SpawnBurst + " too fast");
+                Says(rig, pack, Spawn("flag"), "too fast");
+                Says(rig, pack, "a:move(1, 1, 1)", "true");
+
                 rig.Host.Time += 5;
                 rig.Host.HoldSpawns = true;
                 In(rig, pack, scope, "late = world.spawn('flag', 0, 0, 0)");

@@ -137,7 +137,7 @@ Puts a prop or a vehicle into the world and returns its handle at once, or nil a
 
 Spawning only works where a map square is loaded, which means near some player. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
-A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. Not during load.
+A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. Not during load.
 
 Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown thing`, `not in this game version`, `bad position`, `vehicles can't be fixed`, `too many`, `busy` (with `done`, while too much of yours is waiting), `too fast`. `done` says `blocked` (something is in the way; the thing is removed) or `failed`. `done` isn't called when the call returned nil, when you removed the thing before it arrived, or after your mode or add-on ended.
 
@@ -496,7 +496,7 @@ Not during load.
 
 Picks the thing up and puts it down at another place; returns true, or false and why.
 
-A loose prop is loose again afterwards. At most 16 moves a second per pack. Not during load. Why it can fail: `not allowed`, `stopped`, `gone`, `busy` (not put down yet, only just appeared, the game is replacing it, or a vehicle someone sits in), `bad position`, `too fast`, `blocked` (it stays where it was; also when no map square is loaded at the new place), `failed`.
+A loose prop is loose again afterwards. At most 16 moves a second per pack. A vehicle is made anew at the new place (damage, a hitched trailer and what lay on it don't come along), and moving one counts as a spawn. Not during load. Why it can fail: `not allowed`, `stopped`, `gone`, `busy` (not put down yet, only just appeared, the game is replacing it, or a vehicle someone sits in), `bad position`, `too fast`, `blocked` (it stays where it was; also when no map square is loaded at the new place), `failed`.
 
 ### object:fix() -> boolean, string?
 - since: 1.1.0

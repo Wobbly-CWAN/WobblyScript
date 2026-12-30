@@ -239,7 +239,8 @@ namespace WobblyScript.Core
             if (o.State == ObjectRef.Life.Pending) return No("busy");
             if (!Fits(x) || !Fits(y) || !Fits(z) || yaw.HasValue && (double.IsNaN(yaw.Value) || double.IsInfinity(yaw.Value)))
                 return No("bad position");
-            if (!pack.MoveBucket.Take(Host.RealTime)) return No("too fast");
+            // A vehicle is made anew at the new place, so moving one counts as a spawn.
+            if (!(o.Vehicle ? pack.SpawnBucket : pack.MoveBucket).Take(Host.RealTime)) return No("too fast");
             return Ask(pack, c.Name, () => Host.MoveObject(o.Key, (float)x, (float)y, (float)z, (float?)yaw));
         }
 

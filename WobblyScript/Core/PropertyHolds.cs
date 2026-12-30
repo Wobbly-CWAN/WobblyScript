@@ -15,6 +15,8 @@ namespace WobblyScript.Core
 
         private sealed class Hold
         {
+            /// <summary>The thing as core last saw it: a mod may make an equal object anew, and the old one is then no use.</summary>
+            public HandleValue Item;
             /// <summary>What the getter gave before the first write; nil for a property with a reset.</summary>
             public ScriptValue Before;
             /// <summary>The part's object at the last write or read; for a thing's own property the item.</summary>
@@ -27,12 +29,20 @@ namespace WobblyScript.Core
             new Dictionary<(HandleValue, ThingMember), Hold>();
         private readonly Dictionary<PackRuntime, int> counts = new Dictionary<PackRuntime, int>();
 
-        public bool Has(HandleValue item, ThingMember member) => holds.ContainsKey((item, member));
+        /// <summary>What was there before any script; false when nothing is held yet.</summary>
+        public bool Before(HandleValue item, ThingMember member, out ScriptValue before)
+        {
+            bool held = holds.TryGetValue((item, member), out var hold);
+            before = held ? hold.Before : ScriptValue.Nil;
+            return held;
+        }
 
         /// <summary>A script read the property from this object.</summary>
         public void Saw(HandleValue item, ThingMember member, object on)
         {
-            if (holds.Count > 0 && member.CanSet && holds.TryGetValue((item, member), out var hold)) hold.Part = on;
+            if (holds.Count == 0 || !member.CanSet || !holds.TryGetValue((item, member), out var hold)) return;
+            hold.Item = item;
+            hold.Part = on;
         }
 
         /// <summary>Before a write: stops the script when its pack can't hold one more.</summary>
@@ -46,10 +56,11 @@ namespace WobblyScript.Core
                 throw new ScriptRuntimeException("too many changed things (max " + Limits.MaxHolds + ")");
         }
 
-        /// <summary>The setter took the value. <paramref name="before"/> counts for the first write only.</summary>
+        /// <summary>The setter took the value. <paramref name="before"/> counts only when nothing is held.</summary>
         public void Set(Scope scope, HandleValue item, ThingMember member, object part, ScriptValue before, ScriptValue value)
         {
             if (!holds.TryGetValue((item, member), out var hold)) holds[(item, member)] = hold = new Hold { Before = before };
+            hold.Item = item;
             hold.Part = part;
             int i = hold.Entries.FindIndex(e => e.Scope == scope);
             if (i >= 0)
@@ -75,7 +86,7 @@ namespace WobblyScript.Core
             bool newest = i == hold.Entries.Count - 1;
             Drop(hold, i);
             if (hold.Entries.Count == 0) holds.Remove((item, member));
-            if (newest) Show(scope.Pack, item, member, hold);
+            if (newest) Show(scope.Pack, member, hold);
         }
 
         private int Count(PackRuntime pack) => counts.TryGetValue(pack, out int n) ? n : 0;
@@ -91,18 +102,19 @@ namespace WobblyScript.Core
 
         private void DropGone()
         {
-            foreach (var key in holds.Keys.ToList())
+            foreach (var pair in holds.ToList())
             {
-                if (key.Item.Kind.IsValid(key.Item.Item)) continue;
-                var hold = holds[key];
+                var hold = pair.Value;
+                if (hold.Item.Kind.IsValid(hold.Item.Item)) continue;
                 while (hold.Entries.Count > 0) Drop(hold, hold.Entries.Count - 1);
-                holds.Remove(key);
+                holds.Remove(pair.Key);
             }
         }
 
         // pack: whose mode or code ended. What goes wrong here is the mod's, and the other undos go on.
-        private static void Show(PackRuntime pack, HandleValue item, ThingMember member, Hold hold)
+        private static void Show(PackRuntime pack, ThingMember member, Hold hold)
         {
+            var item = hold.Item;
             var kind = (IThingKind)item.Kind;
             var module = kind.Module;
             var what = member.Owner.Name + "." + member.Name;

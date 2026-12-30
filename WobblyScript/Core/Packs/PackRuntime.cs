@@ -55,6 +55,7 @@ namespace WobblyScript.Core
         public readonly Dictionary<string, int> Quotas = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>What modules warned this pack's host about, with the line.</summary>
         private readonly HashSet<string> warned = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Bucket warnBucket = new Bucket(Limits.WarnBurst, 1.0 / Limits.WarnGapSeconds);
         /// <summary>The player the running resume acts for, or 0.</summary>
         public uint? CurrentActor;
         /// <summary>A module event was dropped on a full queue: it is logged once.</summary>
@@ -304,11 +305,15 @@ namespace WobblyScript.Core
             Host.Log(level, line);
         }
 
-        /// <summary>A module's warning, once per line and text.</summary>
+        /// <summary>
+        /// A module's warning, once per line and text. One that comes too soon after others is dropped and not remembered, so
+        /// it can come again: a text with a counter in it would else fill the feed and the memory.
+        /// </summary>
         public void Warn(string line, string text)
         {
             var full = Texts.Cut(line == null ? text : line + ": " + text, Limits.ReasonChars);
-            if (!warned.Add(full)) return;
+            if (warned.Contains(full) || !warnBucket.Take(Host.RealTime)) return;
+            warned.Add(full);
             ScriptLog(LogLevel.Warning, "[" + Info.Id + "] " + full);
             Host.Feed(full);
         }

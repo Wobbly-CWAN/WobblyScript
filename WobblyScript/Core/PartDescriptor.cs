@@ -16,8 +16,8 @@ namespace WobblyScript.Core
             Part = part;
         }
 
-        public override bool Equals(object obj) => obj is PartRef p && p.Part == Part && Thing.Value.Equals(p.Thing.Value);
-        public override int GetHashCode() => (Thing.Value.GetHashCode() * 397) ^ Part.Name.GetHashCode();
+        public override bool Equals(object obj) => obj is PartRef p && p.Part == Part && Thing.Equals(p.Thing);
+        public override int GetHashCode() => (Thing.Hash * 397) ^ Part.Name.GetHashCode();
         public override string ToString() => Part.Name + " of " + Thing;
     }
 

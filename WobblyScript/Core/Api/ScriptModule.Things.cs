@@ -8,7 +8,10 @@ namespace WobblyScript
     {
         /// <summary>
         /// A kind of your objects that scripts use: see <see cref="ScriptThing{T}"/>. <typeparamref name="T"/> is your own
-        /// class with a sound <c>Equals</c>, never a game object's wrapper. Never null, never throws.
+        /// class with a sound <c>Equals</c> and <c>GetHashCode</c>, never a game object's wrapper. Scripts and core keep the
+        /// object they got: when you make an equal one anew, <paramref name="isValid"/> and your functions must answer the same
+        /// for both, so look things up by their id. <paramref name="isValid"/> runs at every use: keep it fast. Never null,
+        /// never throws.
         /// </summary>
         public ScriptThing<T> Thing<T>(string name, Func<T, bool> isValid) where T : class
         {
@@ -102,7 +105,7 @@ namespace WobblyScript
         internal ScriptMember AddMethod(MemberSet set, string name, Action<object, ScriptCall> run) =>
             AddMember(set, new ThingMember { Name = name, IsMethod = true, Run = run }, run == null ? NoFunction : null);
 
-        internal void AddEvent(MemberSet set, string name) => AddMember(set, new ThingMember { Name = name, IsEvent = true }, null);
+        internal ScriptMember AddEvent(MemberSet set, string name) => AddMember(set, new ThingMember { Name = name, IsEvent = true }, null);
 
         // A null set: the thing or part didn't register, and said why.
         private ScriptMember AddMember(MemberSet set, ThingMember member, string problem)

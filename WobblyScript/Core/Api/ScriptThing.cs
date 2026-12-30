@@ -38,7 +38,9 @@ namespace WobblyScript
 
         /// <summary>
         /// A value scripts read without brackets. With <paramref name="set"/> scripts can set it too. The setter must take
-        /// whatever the getter gives, because core uses it to put the old value back; or give <paramref name="reset"/>.
+        /// whatever the getter gives, because core uses it to put the old value back; or give <paramref name="reset"/>. A getter
+        /// that can give nil needs a <paramref name="reset"/>. Look at the value first and change things last: what a setter
+        /// changed before it failed isn't put back.
         /// <paramref name="reset"/> may be called with a part whose thing isn't built. What should stay after a mode is a
         /// method, not a property.
         /// </summary>
@@ -52,7 +54,7 @@ namespace WobblyScript
             module.AddMethod(def, name, run == null ? (Action<object, ScriptCall>)null : (o, c) => run((T)o, c));
 
         /// <summary>Declares an event of the thing.</summary>
-        public void Event(string name) => module.AddEvent(def, name);
+        public ScriptMember Event(string name) => module.AddEvent(def, name);
 
         /// <summary>Says that things of this kind can have the part. <paramref name="get"/> gives null when this one doesn't.</summary>
         public void Add<P>(ScriptPart<P> part, Func<T, P> get) where P : class

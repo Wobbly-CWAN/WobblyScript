@@ -14,9 +14,8 @@ namespace WobblyScript.Core
         private sealed class Miss
         {
             public DynValue Value;
-            public string Thing;
+            public HandleRef Thing;
             public PartDef Part;
-            public string Sentence;
         }
 
         private Miss last;
@@ -36,25 +35,29 @@ namespace WobblyScript.Core
         public static string Sentence(string thing, string part, IReadOnlyList<string> has) =>
             thing + " has no " + part + (has.Count == 0 ? ". It has no parts" : ". It has: " + string.Join(", ", has));
 
-        /// <summary>The nil for a part that isn't there.</summary>
-        public DynValue Give(string thing, PartDef part, IReadOnlyList<string> has)
+        /// <summary>
+        /// The nil for a part that isn't there. The mod is asked for the texts only when a script trips over it: most looks are
+        /// an <c>if chair.light</c>.
+        /// </summary>
+        public DynValue Give(HandleRef thing, PartDef part)
         {
-            last = new Miss
-            {
-                Value = DynValue.NewNil().AsReadOnly(), Thing = thing, Part = part, Sentence = Sentence(thing, part.Name, has),
-            };
+            last = new Miss { Value = DynValue.NewNil().AsReadOnly(), Thing = thing, Part = part };
             return last.Value;
         }
 
         private DynValue Fail(PackRuntime pack, CallbackArguments a, string doing)
         {
             pack.Charge();
-            if (last != null && ReferenceEquals(a[0], last.Value)) throw new ScriptRuntimeException(last.Sentence);
+            if (last != null && ReferenceEquals(a[0], last.Value))
+            {
+                var at = new ThingAccess(last.Thing);
+                throw new ScriptRuntimeException(Sentence(at.Text(), last.Part.Name, at.PartsOf(last.Part)));
+            }
             var key = a[1].Type == DataType.String ? a[1].String : null;
             var text = "attempt to index a nil value";
             if (key != null) text += " (" + doing + " '" + Texts.Cut(key, Limits.TraceNameChars) + "')";
             if (last != null && last.Part.Find(key) != null)
-                text += " The last part that wasn't there: " + last.Part.Name + " on " + last.Thing + ".";
+                text += " The last part that wasn't there: " + last.Part.Name + " on " + new ThingAccess(last.Thing).Text() + ".";
             throw new ScriptRuntimeException(text);
         }
     }

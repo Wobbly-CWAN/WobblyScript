@@ -1156,6 +1156,7 @@ namespace WobblyScript.GateTests
                 var pack = Holding(w, "a");
                 string Fed(string code)
                 {
+                    rig.Host.Time += Limits.WarnBurst * Limits.WarnGapSeconds;      // room for as many as at first
                     int feeds = rig.Host.Feeds.Count, logs = rig.Host.Logs.Count;
                     Check.That(rig.Eval(pack, code) != null, code + ": " + rig.LastErrors());
                     var fed = rig.Host.Feeds.Skip(feeds).ToList();
@@ -1174,6 +1175,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("eval:2: careful y", Fed("local function f()\n a.light.tag = 'y' end coroutine.wrap(f)()"), "coroutine");
                 Check.Equal("eval:3: careful no", Fed("local x\nlocal ok = pcall(function()\n a.light.tag = 'no' end)\nx = 1"),
                     "a refused write in pcall");
+                rig.Host.Time += Limits.WarnGapSeconds;
                 Refuses(rig, pack, "a.light.tag = 'no'", "not that");
                 Check.That(rig.Host.Feeds.Contains("eval:1: careful no"), "a refused write: " + string.Join("|", rig.Host.Feeds));
                 Check.Equal(1, Fed("lib.warn(string.rep('z', 400))").Split('|').Count(f => f.Length == Limits.ReasonChars), "cut");

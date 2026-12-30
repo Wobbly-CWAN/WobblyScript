@@ -58,6 +58,7 @@ namespace WobblyScript
 
         /// <summary>
         /// Writes <c>main.lua:12: text</c>, with the script's line, to the log and the host's feed, once per pack, line and text.
+        /// At most 5 at once and then one every 10 seconds; the others are dropped.
         /// </summary>
         public void Warn(string text)
         {

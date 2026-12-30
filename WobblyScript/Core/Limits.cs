@@ -180,6 +180,8 @@ namespace WobblyScript.Core
         public const int HeapForcedGapSeconds = 1;
         /// <summary>A pack's reason on the Mods page, the feed and the log.</summary>
         public const int ReasonChars = 300;
+        /// <summary>Modules' warnings a pack passes on: some at once, then one per gap. The rest are dropped.</summary>
+        public const int WarnBurst = 5, WarnGapSeconds = 10;
         public const int TraceNameChars = 100;
         /// <summary>What a mod prints for one of its things.</summary>
         public const int MaxPrintChars = 100;

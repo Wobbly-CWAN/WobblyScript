@@ -76,8 +76,13 @@ namespace WobblyScript.Core
         public override string ToString() => Value.Kind.Name + "#" + number.ToString(CultureInfo.InvariantCulture);
 
         // MoonSharp compares userdata, table keys too, by these: a thing has a new HandleRef at each hand-out.
-        public override bool Equals(object obj) => obj is HandleRef h && Value.Equals(h.Value);
-        public override int GetHashCode() => Value.GetHashCode();
+        // MoonSharp gives every userdata the same hash, so a table compares a key with all the others: the hashes first, which
+        // are asked for once, and the mod's Equals only when they are the same.
+        public override bool Equals(object obj) => obj is HandleRef h && (ReferenceEquals(this, h) || Hash == h.Hash && Value.Equals(h.Value));
+        public override int GetHashCode() => Hash;
+
+        private int? hash;
+        internal int Hash => hash ?? (hash = Value.GetHashCode()).Value;
     }
 
     /// <summary>One pack's handles to modules' objects: the same object gives the same handle, at most 1,024 at a time.</summary>

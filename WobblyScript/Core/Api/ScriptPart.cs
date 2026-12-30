@@ -37,6 +37,6 @@ namespace WobblyScript
             module.AddMethod(Def, name, run == null ? (Action<object, ScriptCall>)null : (o, c) => run((P)o, c));
 
         /// <summary>Declares an event of the part.</summary>
-        public void Event(string name) => module.AddEvent(Def, name);
+        public ScriptMember Event(string name) => module.AddEvent(Def, name);
     }
 }

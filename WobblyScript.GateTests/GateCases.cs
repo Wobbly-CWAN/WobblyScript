@@ -61,6 +61,8 @@ namespace WobblyScript.GateTests
             Review12b(list);
             LibraryCases(list);
             ThingCases(list);
+            ThingReviewCases(list);
+            ThingSampleCases(list);
             VoteKick(list);
             Permissions(list);
             ObjectCases(list);

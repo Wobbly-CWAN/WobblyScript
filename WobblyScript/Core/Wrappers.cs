@@ -433,8 +433,11 @@ namespace WobblyScript.Core
 
         private static void CheckCoroutines(PackRuntime pack)
         {
-            if (pack.LiveCoroutines() >= Limits.MaxCoroutines)
-                throw new ScriptRuntimeException("too many live coroutines (max " + Limits.MaxCoroutines + ")");
+            // 1.2 counts the script's own alone; without the small stacks everything shares the old 16.
+            bool alone = !pack.Old && pack.Scheduler.Stacks.Small;
+            int max = alone ? Limits.MaxOwnCoroutines : Limits.MaxCoroutines;
+            if ((alone ? pack.OwnCoroutines() : pack.LiveCoroutines()) >= max)
+                throw new ScriptRuntimeException("too many live coroutines (max " + max + ")");
         }
     }
 }

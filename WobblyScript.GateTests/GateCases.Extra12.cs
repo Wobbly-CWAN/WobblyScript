@@ -42,6 +42,10 @@ namespace WobblyScript.GateTests
                     ("areas.box(" + at + ", 4, 4, 4, 90)", "areas.box takes 4 arguments, got 5"),
                     ("areas.box(" + at + ", 4, 4, 4, { yaw = 90 })", "areas.box" + YawHint),
                     ("world.spawn('flag', " + at + ", {}, 1)", "world.spawn takes 3 arguments, got 4"),
+                    // Only in New, which the walk below doesn't reach.
+                    ("task.delay(1, function() end, 1)", "task.delay takes 2 arguments, got 3"),
+                    ("task.every(1, function() end, 1)", "task.every takes 2 arguments, got 3"),
+                    ("task.wait(1, 2)", "task.wait takes 1 argument, got 2"),
                 };
                 foreach (var (call, text) in calls) Refuses(rig, pack, "local _ = " + call, text);
                 NothingDone(rig, "extra arguments");

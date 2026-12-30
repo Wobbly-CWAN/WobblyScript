@@ -92,6 +92,12 @@ namespace WobblyScript.Core
         /// <summary>%b scans to the end of the subject from every start: quadratic.</summary>
         public const int MaxBalanceSubject = 4_096;
         public const int MaxCoroutines = 16;
+        /// <summary>The functions of a 1.2 pack paused in <c>task.wait</c>: per pack, over all packs, and of joined players'
+        /// commands per pack. The Fallback ones hold where the small stacks don't work.</summary>
+        public const int MaxPaused = 256, MaxPausedAll = 512, RemotePaused = 128;
+        public const int FallbackPaused = MaxCoroutines, FallbackPausedAll = 64, FallbackRemotePaused = 8;
+        /// <summary>The coroutines a 1.2 pack makes itself with <c>coroutine.create</c> and <c>wrap</c>.</summary>
+        public const int MaxOwnCoroutines = 64;
         /// <summary>The stacks of a coroutine of a 1.2 pack, the depth from which a tail call reuses its frame (half the
         /// smaller one), and how many ended coroutines such a pack keeps for reuse.</summary>
         public const int ValueSlots = 16_384, CallSlots = 4_096, TailCallDepth = 2_048, PoolSize = 8;

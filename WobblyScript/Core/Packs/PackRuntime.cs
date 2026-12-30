@@ -78,6 +78,30 @@ namespace WobblyScript.Core
         public WorkItem CurrentItem;
         /// <summary>The joined player whose cmd the running item comes from, or 0.</summary>
         public uint? CurrentRemote => CurrentItem?.RemoteFrom;
+        /// <summary>See <see cref="WorkItem.FromRemote"/>: copied to everything the running item makes.</summary>
+        public bool FromRemote => CurrentItem != null && CurrentItem.FromRemote;
+        /// <summary>
+        /// How many C# calls that may call Lua the running resume is inside: no wait there. MoonSharp's own refusal can't be
+        /// relied on, since after one nested call has returned it lets the outer one yield, which ends in a raw exception.
+        /// </summary>
+        public int Nested;
+
+        /// <summary>The functions paused in a wait: asleep, or woken and not yet resumed.</summary>
+        public int Paused => Scopes.Sum(s => s.Sleepers.Count) + Queue.Woken;
+        public int PausedRemote => Scopes.Sum(s => s.Sleepers.Count(w => w.FromRemote)) + Queue.WokenRemote;
+        public IEnumerable<WorkItem> PausedItems => Scopes.SelectMany(s => s.Sleepers).Concat(Queue.Where(w => w.Woken));
+
+        /// <summary>The unfinished coroutines the script made itself; finished ones are dropped here.</summary>
+        public int OwnCoroutines()
+        {
+            int n = 0;
+            foreach (var scope in Scopes)
+            {
+                scope.Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
+                n += scope.Coroutines.Count;
+            }
+            return n;
+        }
         /// <summary>The files compiled at load, by pack-relative path: all that require can reach.</summary>
         public Dictionary<string, DynValue> Chunks;
         /// <summary>What each required file returned, by the name given to require.</summary>
@@ -206,9 +230,13 @@ namespace WobblyScript.Core
         public DynValue Enter(CallbackFunction cb, ScriptExecutionContext ctx, CallbackArguments a)
         {
             Charge();
-            Exception error;
-            try { return cb.Invoke(ctx, a.GetArray(), a.IsMethodCall); }
+            Exception error = null;
+            DynValue result = null;
+            Nested++;
+            try { result = cb.Invoke(ctx, a.GetArray(), a.IsMethodCall); }
             catch (Exception e) { error = e; }      // no throw in here
+            Nested--;
+            if (error == null) return result;
             if (error is ScriptAbort || error is InterpreterException) throw error;
             ExceptionDispatchInfo.Capture(error).Throw();       // a raw exception is logged with where it came from
             throw error;

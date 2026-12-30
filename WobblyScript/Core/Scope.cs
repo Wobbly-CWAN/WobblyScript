@@ -16,6 +16,8 @@ namespace WobblyScript.Core
         public uint? Actor;
         /// <summary>The joined player whose cmd made it, or null.</summary>
         public uint? RemoteFrom;
+        /// <summary>Made, however indirectly, by a joined player's cmd.</summary>
+        public bool FromRemote;
         public string What;
         /// <summary>Its place in the pack's <see cref="TimerHeap"/>, or -1: fired (not to fire again until that ends) or removed.</summary>
         public int Slot = -1;
@@ -72,6 +74,8 @@ namespace WobblyScript.Core
         public DynValue Fn;
         /// <summary>The player the script acts for, or null.</summary>
         public uint? Actor;
+        /// <summary>See <see cref="ScriptTimer.FromRemote"/>.</summary>
+        public bool FromRemote;
         public string What;
     }
 

@@ -19,7 +19,7 @@ namespace WobblyScript.Core
               "area_entered", "area_left", "object_gone" };
         private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
 
-        /// <summary>Core's functions that differ for a pack of 1.2, by "module.function".</summary>
+        /// <summary>Core's functions that differ for a pack of 1.2 or that only it has, by "module.function".</summary>
         internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
         {
             { "areas.circle", new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader) },
@@ -91,6 +91,10 @@ namespace WobblyScript.Core
 
             var task = Def("task");
             task.Functions["spawn"] = new ModuleFn(Tasks.Spawn, max: 1);
+            New["task.spawn"] = new ModuleFn(TaskLibrary.Spawn, max: 1);
+            New["task.delay"] = new ModuleFn(TaskLibrary.Delay, max: 2);
+            New["task.every"] = new ModuleFn(TaskLibrary.Every, max: 2);
+            New["task.wait"] = new ModuleFn(TaskLibrary.Wait, true, 1);
 
             var wait = Def("wait");
             wait.Functions["wait"] = new ModuleFn(Tasks.Wait, max: 1);
@@ -277,7 +281,7 @@ namespace WobblyScript.Core
             var h = new ScriptHandler
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Event = name, Fn = fn, Actor = c.Pack.CurrentActor,
-                What = "events." + name + Where(c),
+                FromRemote = c.Pack.FromRemote, What = "events." + name + Where(c),
             };
             if (!c.Scope.Ended) c.Scope.Handlers.Add(h);
             return DynValue.NewNumber(h.Token);
@@ -307,6 +311,11 @@ namespace WobblyScript.Core
         {
             double seconds = c.ArgNumber(0);
             var fn = c.ArgFunction(1);
+            return DynValue.NewNumber(AddTimer(c, seconds, fn, repeat).Token);
+        }
+
+        internal static ScriptTimer AddTimer(CallCtx c, double seconds, DynValue fn, bool repeat)
+        {
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
             if (c.Pack.TimerCount + c.Pack.Queue.Fired >= Limits.MaxTimers)
                 throw new ScriptRuntimeException(c.Name + ": too many timers (" + Limits.MaxTimers +
@@ -317,7 +326,7 @@ namespace WobblyScript.Core
             var t = new ScriptTimer
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Fn = fn, Interval = seconds, Repeat = repeat,
-                Actor = c.Pack.CurrentActor, RemoteFrom = remote,
+                Actor = c.Pack.CurrentActor, RemoteFrom = remote, FromRemote = c.Pack.FromRemote,
                 Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c),
             };
             if (!c.Scope.Ended)
@@ -325,7 +334,7 @@ namespace WobblyScript.Core
                 c.Scope.Timers.Add(t.Token, t);
                 c.Scope.Pack.Timers.Add(t);
             }
-            return DynValue.NewNumber(t.Token);
+            return t;
         }
 
         private static DynValue TimerCancel(CallCtx c)

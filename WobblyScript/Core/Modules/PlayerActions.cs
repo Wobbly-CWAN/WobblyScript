@@ -45,6 +45,7 @@ namespace WobblyScript.Core
             if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return No("busy");
             var scope = c.Scope;
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
+            bool fromRemote = pack.FromRemote;
             var what = c.Name + " done" + CoreApi.Where(c);
             bool answered = false;
             long began = pack.Clock.Ticks();
@@ -59,7 +60,7 @@ namespace WobblyScript.Core
                     // Always queued: the game may answer before Teleport returns.
                     pack.Scheduler.Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote,
+                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote,
                         Args = new[]
                         {
                             pack.Handles.Get(id), DynValue.NewBoolean(status == null),
@@ -106,6 +107,7 @@ namespace WobblyScript.Core
             pack.RespawnAt[id] = now;
             var scope = c.Scope;
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
+            bool fromRemote = pack.FromRemote;
             var what = c.Name + " done" + CoreApi.Where(c);
             bool answered = false;
             long began = pack.Clock.Ticks();
@@ -119,7 +121,7 @@ namespace WobblyScript.Core
                     if (done == null || scope.Ended || !pack.Live) return;
                     pack.Scheduler.Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote,
+                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote,
                         Args = new[]
                         {
                             pack.Handles.Get(id), DynValue.NewBoolean(status == null),

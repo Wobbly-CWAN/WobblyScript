@@ -79,6 +79,7 @@ namespace WobblyScript
             Host = new GameHost(this);
             Scheduler = new Scheduler(Host, Clock.Real(), new Options
             {
+                DevMode = () => DevMode,
                 HeapMeterAllowed = true,
                 GrantApproved = (pack, grant) => Approval(pack, grant).Value,
                 Spawnables = () => SpawnTable.All,

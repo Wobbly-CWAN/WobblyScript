@@ -39,6 +39,18 @@ namespace WobblyScript.Core
         /// tasks and <c>timer.after</c> calls it makes, which end with their first error; not by <c>timer.every</c> or a handler.
         /// </summary>
         public uint? RemoteFrom;
+        /// <summary>
+        /// A joined player's cmd, or made while one of those ran, however indirectly: what counts against their share of the
+        /// paused functions. <see cref="RemoteFrom"/> says who gets the blame.
+        /// </summary>
+        public bool FromRemote;
+        /// <summary>Back in the queue after a wait, not yet resumed (1.2 packs).</summary>
+        public bool Woken;
+        /// <summary>It has waited in <c>task.wait</c>.</summary>
+        public bool Waited;
+        /// <summary>When and in what order it last went to sleep in <c>task.wait</c>.</summary>
+        public double SleptAt;
+        public long SleepSeq;
         public Action<DynValue> Done;
         public Action<string> Failed;
     }
@@ -48,13 +60,16 @@ namespace WobblyScript.Core
     {
         private readonly List<WorkItem> items = new List<WorkItem>();
         private int head;       // the places before it are empty
-        private int timers;
+        private int uncapped;       // timer callbacks and woken functions
 
         public int Count => items.Count - head;
         /// <summary>
-        /// What <see cref="Limits.MaxQueue"/> counts: all but timer callbacks, however many came due at once.
+        /// What <see cref="Limits.MaxQueue"/> counts: all but timer callbacks and woken functions, however many came due at once.
         /// </summary>
-        public int Capped => Count - timers;
+        public int Capped => Count - uncapped;
+        /// <summary>The woken functions, and those of them from a joined player's cmd: still paused until they resume.</summary>
+        public int Woken { get; private set; }
+        public int WokenRemote { get; private set; }
         /// <summary>Fired <c>timer.after</c> callbacks: no longer among the scopes' timers, so the backstop adds them.</summary>
         public int Fired { get; private set; }
         public WorkItem this[int i] => items[head + i];
@@ -67,9 +82,21 @@ namespace WobblyScript.Core
 
         private void Tally(WorkItem w, int by)
         {
-            if (w.Timer == null) return;
-            timers += by;
-            if (!w.Timer.Repeat) Fired += by;
+            if (w.Timer != null || w.Woken) uncapped += by;
+            if (w.Woken)
+            {
+                Woken += by;
+                if (w.FromRemote) WokenRemote += by;
+            }
+            if (w.Timer != null && !w.Timer.Repeat) Fired += by;
+        }
+
+        /// <summary>A woken item of this queue is about to resume.</summary>
+        public void Unwoke(WorkItem w)
+        {
+            Tally(w, -1);
+            w.Woken = false;
+            Tally(w, 1);
         }
 
         public void Remove(WorkItem w)
@@ -89,7 +116,7 @@ namespace WobblyScript.Core
         public void Clear()
         {
             items.Clear();
-            head = timers = Fired = 0;
+            head = uncapped = Woken = WokenRemote = Fired = 0;
         }
 
         public void RemoveAll(Predicate<WorkItem> match)
@@ -349,17 +376,20 @@ namespace WobblyScript.Core
             {
                 if (!pack.Live) continue;
                 foreach (var scope in pack.Scopes)
-                    for (int i = scope.Sleepers.Count - 1; i >= 0; i--)      // a pack has at most MaxCoroutines
+                    for (int i = scope.Sleepers.Count - 1; i >= 0; i--)      // a pack has at most MaxPaused
                     {
                         if (!(now >= scope.Sleepers[i].WakeAt)) continue;
                         woken.Add(scope.Sleepers[i]);
                         scope.Sleepers.RemoveAt(i);
                     }
                 if (woken.Count == 0) continue;
-                woken.Sort((a, b) => a.Token.CompareTo(b.Token));
+                // 1.2: the one due first, and of two due at once the one that went to sleep first.
+                if (pack.Old) woken.Sort((a, b) => a.Token.CompareTo(b.Token));
+                else woken.Sort((a, b) => a.WakeAt != b.WakeAt ? a.WakeAt.Value.CompareTo(b.WakeAt.Value) : a.SleepSeq.CompareTo(b.SleepSeq));
                 foreach (var w in woken)
                 {
                     w.Used = 0;
+                    w.Woken = !pack.Old;
                     Enqueue(w);
                 }
                 woken.Clear();
@@ -394,7 +424,7 @@ namespace WobblyScript.Core
             var item = new WorkItem
             {
                 Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor, Timer = t,
-                RemoteFrom = t.Repeat ? null : t.RemoteFrom,
+                RemoteFrom = t.Repeat ? null : t.RemoteFrom, FromRemote = t.FromRemote,
             };
             if (t.Repeat)
             {
@@ -430,6 +460,7 @@ namespace WobblyScript.Core
                     Enqueue(new WorkItem
                     {
                         Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor, Args = args(pack),
+                        FromRemote = h.FromRemote,
                     });
                 }
             }
@@ -468,7 +499,8 @@ namespace WobblyScript.Core
                             "[" + pack.Info.Id + "] event " + full + " dropped: " + e.Message);
                         break;
                     }
-                    Enqueue(new WorkItem { Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = converted, What = h.What, Token = h.Token, Actor = h.Actor });
+                    Enqueue(new WorkItem { Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = converted, What = h.What, Token = h.Token, Actor = h.Actor,
+                        FromRemote = h.FromRemote });
                 }
             }
         }
@@ -485,10 +517,14 @@ namespace WobblyScript.Core
             long alloc = 0, began = 0;
             uint? previousActor = pack.CurrentActor;
             var previousItem = pack.CurrentItem;
+            int nested = pack.Nested;
             try
             {
                 pack.CurrentActor = w.Actor;
                 pack.CurrentItem = w;
+                pack.Nested = 0;
+                bool woken = w.Woken;
+                if (woken) pack.Queue.Unwoke(w);
                 w.WakeAt = null;
                 if (!pack.Old)      // making a coroutine is on the pack's time
                 {
@@ -504,7 +540,10 @@ namespace WobblyScript.Core
                     began = Clock.Ticks();
                 }
                 guard.Arm(Limits.CallInstructions - w.Used, w.IsStart ? Limits.StartResumeMs : Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
-                result = w.Started ? w.Co.Coroutine.Resume() : w.Co.Coroutine.Resume(w.Args);
+                // task.wait answers how long it was; a paused slice goes on in the middle of its code and gets nothing.
+                result = !w.Started ? w.Co.Coroutine.Resume(w.Args)
+                    : woken && w.Waited ? w.Co.Coroutine.Resume(DynValue.NewNumber(Host.RealTime - w.SleptAt))
+                    : w.Co.Coroutine.Resume();
             }
             catch (ScriptAbort e) { abort = e; }
             catch (InterpreterException e) { error = e; }
@@ -517,6 +556,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = null;
                 pack.CurrentActor = previousActor;
                 pack.CurrentItem = previousItem;
+                pack.Nested = nested;
                 w.Used += used;
                 pack.FrameMs += (Clock.Ticks() - began) / (double)Clock.TicksPerMs;
                 long grown = Math.Max(0, Meter() - alloc);
@@ -583,6 +623,7 @@ namespace WobblyScript.Core
             var previous = pack.CurrentScope;
             uint? previousActor = pack.CurrentActor;
             var previousItem = pack.CurrentItem;
+            int nested = pack.Nested;
             DynValue co = null;
             ScriptAbort abort = null;
             InterpreterException error = null;
@@ -594,6 +635,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = scope;
                 pack.CurrentActor = actor;
                 pack.CurrentItem = null;
+                pack.Nested = 0;
                 guard.Arm(Limits.CallInstructions, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 co.Coroutine.Resume(args);
             }
@@ -606,6 +648,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = previous;
                 pack.CurrentActor = previousActor;
                 pack.CurrentItem = previousItem;
+                pack.Nested = nested;
             }
 
             if (pack.Script == null) return;
@@ -665,7 +708,7 @@ namespace WobblyScript.Core
                 return;
             }
             string message;
-            bool limit, stalled = false;
+            bool limit, stalled = false, full = false;
             double now = Host.RealTime;
             if (abort != null)
             {
@@ -683,10 +726,12 @@ namespace WobblyScript.Core
                 var trace = Traceback(error);
                 Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + trace);
                 KeepError(pack.Info.Id, what + ": " + message + trace);
-                limit = !remote.HasValue && pack.Faults.Error(now);
+                // Too many functions waiting already is no mistake of this run: it counts against nobody.
+                full = error is PausedFull;
+                limit = !full && !remote.HasValue && pack.Faults.Error(now);
             }
             // A joined player can't kill a pack: what their cmd does wrong only shuts that player out for a while.
-            if (remote.HasValue) pack.RemoteFailed(remote.Value, now);
+            if (remote.HasValue && !full) pack.RemoteFailed(remote.Value, now);
             // A load failure has its own reason, so it goes to the callback first.
             if (limit && pack.Phase == Phase.Loaded)
                 pack.Fault((abort == null ? Limits.FaultErrors + " errors" : stalled ? Limits.FaultStalls + " stalled calls" : Limits.FaultAborts + " aborts")

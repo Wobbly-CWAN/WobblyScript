@@ -10,6 +10,8 @@ namespace WobblyScript.Core
         public bool HeapMeterAllowed = true;
         /// <summary>How the coroutines of 1.2 packs are made; null is <see cref="CoStacks.Shared"/>.</summary>
         public CoStacks Stacks = null;
+        /// <summary>Whether script authors' dev mode is on: the log says more.</summary>
+        public Func<bool> DevMode = () => false;
         /// <summary>The allocation meter; null is <see cref="AllocMeter.Now"/>.</summary>
         public Func<long> Meter = null;
         /// <summary>Whether the host approved a pack's permission (pack id, permission). Null approves nothing.</summary>

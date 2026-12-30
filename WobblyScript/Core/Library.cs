@@ -30,11 +30,13 @@ namespace WobblyScript.Core
         public static DynValue Make(PackRuntime pack, ModuleDef def)
         {
             var lib = new LibraryRef(def.Name, pack);
-            foreach (var pair in def.Functions)
+            var functions = new Dictionary<string, ModuleFn>(def.Functions, StringComparer.Ordinal);
+            if (def.Owner == ModuleRegistry.CoreOwner)
+                foreach (var pair in CoreApi.New.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
+                    functions[pair.Key.Substring(def.Name.Length + 1)] = pair.Value;
+            foreach (var pair in functions)
             {
-                var f = pair.Value;
-                if (def.Owner == ModuleRegistry.CoreOwner && CoreApi.New.TryGetValue(def.Name + "." + pair.Key, out var newer)) f = newer;
-                var function = CoreApi.Boundary(pack, def, pair.Key, f, lib);
+                var function = CoreApi.Boundary(pack, def, pair.Key, pair.Value, lib);
                 pack.Charged.Add(function.Callback);
                 lib.Functions.Add(pair.Key, function);
             }

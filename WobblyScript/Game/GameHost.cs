@@ -12,7 +12,14 @@ namespace WobblyScript
     {
         private readonly WobblyScriptPlugin plugin;
 
-        public GameHost(WobblyScriptPlugin plugin) { this.plugin = plugin; }
+        public GameHost(WobblyScriptPlugin plugin)
+        {
+            this.plugin = plugin;
+            Objects = new WorldObjects(Log);
+        }
+
+        /// <summary>The spawned things.</summary>
+        internal WorldObjects Objects { get; }
 
         public void Log(LogLevel l, string msg)
         {
@@ -86,22 +93,31 @@ namespace WobblyScript
                 r => done(r.Status == ModMoveStatus.Done ? null : r.Status.ToString()));
         }
 
+        private bool bodyIdWarned;
+
         public int? BodyId(uint id)
         {
             try { return Bodies.Id(Net.PlayerById(id)); }
-            catch (Exception) { return null; }
+            catch (Exception e)
+            {
+                if (!bodyIdWarned)
+                {
+                    bodyIdWarned = true;
+                    Log(LogLevel.Warning, "player_respawned is off: reading a player's body failed: " + e.GetType().Name + ": " + e.Message);
+                }
+                return null;
+            }
         }
 
-        // Spawned things aren't connected to the game yet: world.spawn answers "unavailable" and nothing else is ever asked.
-        public bool PrefabKnown(string prefab) => false;
-        public bool ObjectsAvailable => false;
+        public bool PrefabKnown(string prefab) => ModWorldObjects.IsKnown(prefab);
+        public bool ObjectsAvailable => ModWorldObjects.Available;
         public long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done) =>
-            throw new NotSupportedException();
-        public Vec3? ObjectPosition(long key) => null;
-        public float? ObjectYaw(long key) => null;
-        public string MoveObject(long key, float x, float y, float z, float? yaw) => "gone";
-        public string FixObject(long key, bool fix) => "gone";
-        public bool RemoveObject(long key) => true;
+            Objects.Spawn(row, x, y, z, yaw, fixedInPlace, done);
+        public Vec3? ObjectPosition(long key) => Objects.Position(key);
+        public float? ObjectYaw(long key) => Objects.Yaw(key);
+        public string MoveObject(long key, float x, float y, float z, float? yaw) => Objects.Move(key, x, y, z, yaw);
+        public string FixObject(long key, bool fix) => Objects.Fix(key, fix);
+        public bool RemoveObject(long key) => Objects.Remove(key);
 
         public void Respawn(uint id, Vec3? at, float? yaw, Action<string> done)
         {

@@ -81,6 +81,7 @@ namespace WobblyScript
             {
                 HeapMeterAllowed = true,
                 GrantApproved = (pack, grant) => Approval(pack, grant).Value,
+                Spawnables = () => SpawnTable.All,
             });
             Scheduler.Init();
             Scheduler.BeforeModeSwitch = () => diff.Poll(Scheduler, Host);
@@ -173,6 +174,7 @@ namespace WobblyScript
                 PollPlayers();
                 long began = Stopwatch.GetTimestamp();
                 Scheduler.Tick();
+                Host.Objects.Pump();
                 LastTickMs = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency;
             }
             catch (Exception e)
@@ -306,6 +308,7 @@ namespace WobblyScript
         {
             ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("world unloading", true));
             Scheduler.Packs.Clear();
+            Host.Objects.Clear();
             reloadRequested = false;
             Host.DropFeed();
             Flow.WorldUnloading();

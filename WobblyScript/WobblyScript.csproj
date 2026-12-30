@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Icons/*.png" LogicalName="%(Filename)%(Extension)" />
+    <!-- What world.spawn knows (SpawnTable). -->
+    <EmbeddedResource Include="Data/spawnables.tsv" LogicalName="spawnables.tsv" />
     <!-- Tag, the pack inside the DLL: BundledSource reads these names. -->
     <EmbeddedResource Include="../Packs/tag/wobblyscript.json" LogicalName="packs/tag/wobblyscript.json" />
     <EmbeddedResource Include="../Packs/tag/server/main.lua" LogicalName="packs/tag/server/main.lua" />

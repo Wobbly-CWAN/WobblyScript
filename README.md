@@ -1,6 +1,6 @@
 # WobblyScript
 
-Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked.
+Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
@@ -124,25 +124,7 @@ What you can call while the pack loads: `log`, `time`, `addons.register`, `modes
 
 ### The core API
 
-| Call | What it does |
-|---|---|
-| `log.info(...)`, `log.warn(...)`, `log.error(...)` | a line in the game's log |
-| `time.real()`, `time.game()` | seconds, of the clock and of the game |
-| `timer.after(s, fn)`, `timer.every(s, fn)`, `timer.cancel(token)` | run `fn` later; both return a token |
-| `events.on(name, fn)`, `events.off(token)` | `player_joined`, `player_left`, `world_unloading`, or a module's event |
-| `players.all()`, `players.find(id_or_name)` | player handles, the host's own players first |
-| `notify.banner(player_or_nil, text, options)` | a banner for one player or everyone; returns `true`, or `false` and why |
-| `settings.get(id)` | the host's value of one of your settings; works while the pack loads |
-
-A player has `id`, `name`, `is_local`, `is_host` (the host's first player only), `valid()`, `position()` (x, y, z of the body) and `has_perm(name)`.
-
-| Player member | What it is or does |
-|---|---|
-| `is_dead`, `is_knocked_out`, `is_seated`, `is_in_water` | fields, not functions: `true`, `false`, or `nil` when the game can't say or the player left |
-| `teleport(x, y, z, options)` | moves the player's feet there. Options: `yaw` in degrees, `done = function(player, ok, why)`. Returns `true`, or `false` and why, and then `done` isn't called. One move at a time per player, 16 per pack |
-| `free_spots(count)` | up to `count` (1 to 16) free, level places `{x=, y=, z=}` near the player; an empty list means no room. `nil` and why when it can't look. Once a second per pack. It doesn't see water |
-| `tint(r, g, b)`, `tint(nil)` | colours the body (0 to 1 each) until you take it back or your mode or add-on ends. Returns `true`, or `false` and why |
-| `outfit(false)`, `outfit(true)` | `false` takes off what the player wears and keeps it off until `outfit(true)` or until your mode or add-on ends; then their saved outfit comes back. The saved outfit is never changed. Returns `true`, or `false` and why |
+Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md), each marked with who it works for. In short: `log`, `time`, `timer`, `events`, `players`, `settings`, `notify.banner`, `task.spawn` and `wait`, `require`, `commands`, `use`, and on a player `teleport`, `free_spots`, `tint` and `outfit`.
 
 A banner shows for a few seconds, one at a time, at most one every 4 s to everyone and one every 4 s to each player. The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
 
@@ -251,7 +233,7 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
 - Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
 - Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
-- Friends who play without mods have no console, so don't make the game depend on a command.
+- Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
 ### Modules from other mods
 

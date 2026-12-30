@@ -1,0 +1,11 @@
+# WobblyScript manual
+
+WobblyScript runs Lua script packs: game modes and add-ons. Only the host installs it. Their PC runs the scripts, and friends can join with a game that has no mods.
+
+- [Players without mods](players-without-mods.md): what your friends see and can do when only you have the mod, and what they can't.
+- [Script calls](script-calls.md): every call, event and player field a pack can use, each marked with who it works for.
+- [Lua's own functions](lua-builtins.md): which parts of Lua a pack has, which were taken out, and the limits on them.
+
+Installing, choosing packs, the Tag game mode and writing your first pack are in the [README](https://github.com/Wobbly-CWAN/WobblyScript#readme).
+
+Found something that doesn't match these pages? [Open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).

@@ -141,16 +141,16 @@ namespace WobblyScript.GateTests
                 Check.That(g.LastTold(2).StartsWith("Wait "), "the gap between votes: " + g.Told(2).Last());
                 g.Run(31);
                 g.Cmd(2, "votekick P3");
-                Check.That(g.LastTold(2).StartsWith("Your last vote failed. Wait "), "starter cooldown: " + g.Told(2).Last());
+                Check.That(g.LastTold(2).StartsWith("You started a vote a moment ago. Wait "), "starter cooldown: " + g.Told(2).Last());
                 g.Cmd(3, "votekick P1");
-                Check.That(g.LastTold(3).StartsWith("A vote against P1 failed not long ago. Wait "), "target cooldown: " + g.Told(3).Last());
+                Check.That(g.LastTold(3).StartsWith("There was a vote against P1 a moment ago. Wait "), "target cooldown: " + g.Told(3).Last());
                 // A rejoin under another id is the same PC number.
                 g.Ht.Pc[9] = g.Ht.PcOf(1);
                 g.Host.RemovePlayer(1);
                 g.Add(9, "Back");
                 g.Run(1);
                 g.Cmd(3, "votekick Back");
-                Check.That(g.LastTold(3).StartsWith("A vote against Back failed not long ago."), "after a rejoin: " + g.Told(3).Last());
+                Check.That(g.LastTold(3).StartsWith("There was a vote against Back a moment ago."), "after a rejoin: " + g.Told(3).Last());
                 g.Run(failedAt + 301 - g.Now);
                 g.Cmd(2, "votekick P3");
                 Check.That(g.Heard.Last().StartsWith("Vote: kick P3?"), "the starter after 5 min: " + g.Heard.Last());
@@ -461,9 +461,9 @@ namespace WobblyScript.GateTests
                 Check.Equal("The host cancelled the vote.", g.Last(), "cancel");
                 g.Run(31);
                 g.Cmd(2, "votekick P3");
-                Check.That(g.LastTold(2).StartsWith("Your last vote failed. Wait "), "the starter's wait after a cancel: " + g.Told(2).LastOrDefault());
+                Check.That(g.LastTold(2).StartsWith("You started a vote a moment ago. Wait "), "the starter's wait after a cancel: " + g.Told(2).LastOrDefault());
                 g.Cmd(3, "votekick P1");
-                Check.That(g.LastTold(3).StartsWith("A vote against P1 failed not long ago. Wait "), "the PC's wait after a cancel: " + g.Told(3).LastOrDefault());
+                Check.That(g.LastTold(3).StartsWith("There was a vote against P1 a moment ago. Wait "), "the PC's wait after a cancel: " + g.Told(3).LastOrDefault());
                 g.Cmd(3, "votekick P4");
                 Check.That(g.Heard.Last().StartsWith("Vote: kick P4?"), "another starter and target after a cancel: " + g.Heard.Last());
                 g.Cmd(0, "votecancel");

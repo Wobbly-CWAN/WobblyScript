@@ -96,7 +96,7 @@ local function start(starter, target)
   if S.vote then return tell(starter, "A vote is already running.") end
   if now < S.next_vote then return tell(starter, "Wait " .. rules.minutes(S.next_vote - now) .. " before the next vote.") end
   local mine = S.starter_until[starter.id]
-  if mine and now < mine then return tell(starter, "Your last vote failed. Wait " .. rules.minutes(mine - now) .. ".") end
+  if mine and now < mine then return tell(starter, "You started a vote a moment ago. Wait " .. rules.minutes(mine - now) .. ".") end
   if settings.get("starters") == "host" and not starter.is_host then return tell(starter, "Only the host can start a vote here.") end
   if starter.id == target.id then return tell(starter, "You can't vote yourself out.") end
 
@@ -112,7 +112,7 @@ local function start(starter, target)
   local number = info.pc(target)
   local spared = number and S.pc_until[number]
   if spared and now < spared then
-    return tell(starter, "A vote against " .. name .. " failed not long ago. Wait " .. rules.minutes(spared - now) .. ".")
+    return tell(starter, "There was a vote against " .. name .. " a moment ago. Wait " .. rules.minutes(spared - now) .. ".")
   end
 
   local emoting = thumbs() ~= nil

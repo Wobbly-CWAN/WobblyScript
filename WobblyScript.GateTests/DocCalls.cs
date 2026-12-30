@@ -324,12 +324,26 @@ namespace WobblyScript.GateTests
             }
 
             var wrong = new List<string>();
+            // Why each refused file is refused here, so that one refused for the wrong reason shows.
+            var rules = new Dictionary<string, string>
+            {
+                ["bad-blank-before-list.md"] = "since,description",
+                ["bad-two-blank-lines.md"] = "description",
+                ["bad-entry-before-section.md"] = "section-heading",
+                ["bad-duplicate-section.md"] = "duplicate",
+                ["bad-event-returns.md"] = "heading",
+                ["bad-key-capital.md"] = "heading",
+                ["bad-list-twice.md"] = "list-order",
+            };
             foreach (var row in rows)
             {
                 var problems = new List<string>();
                 var doc = CallsDoc.Parse(Embedded(Root + row[0]), problems);
                 var keys = problems.Count > 0 ? "" : string.Join(",", doc.Sections.SelectMany(s => s.Entries)
                     .Select(e => e.Kind.ToString().ToLowerInvariant() + "=" + e.Key));
+                var found = string.Join(",", problems.Select(p => p.Split(new[] { ": " }, StringSplitOptions.None)[1]));
+                if (row[1] == "reject" && (!rules.TryGetValue(row[0], out var expected) || found != expected))
+                    wrong.Add(row[0] + ": refused for " + found);
                 if ((row[1] == "accept") != (problems.Count == 0) || keys != row[3])
                     wrong.Add(row[0] + ": expected " + row[1] + ", got " +
                         (problems.Count == 0 ? "accept " + keys : string.Join(" & ", problems)));

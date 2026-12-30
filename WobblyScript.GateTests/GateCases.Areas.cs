@@ -217,6 +217,40 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "AR9", () =>
+            {
+                // AR3's and AR7's moves with the players looked at as seldom as the plugin does, so that the area look runs
+                // several times between two polls.
+                var (rig, pack, scope) = Map();
+                rig.PollEvery = 15;
+                string Later(Action change) => Events(rig, () =>
+                {
+                    change();
+                    rig.Run(2 * rig.PollEvery);
+                });
+                In(rig, pack, scope, PlayerHandlers);
+                In(rig, pack, scope, "a = areas.circle(0, 0, 5)");
+                Check.Equal("in area#1 1", Later(() => rig.Host.Place(1, 0, 2, 0)), "walks in");
+                Check.Equal("out area#1 1 P1", Later(() => rig.Host.States[(1, PlayerState.Dead)] = true).Replace(",died 1", "").Replace("died 1,", ""), "dies");
+                Check.Equal("in area#1 1", Later(() => rig.Host.States[(1, PlayerState.Dead)] = false), "alive again");
+                Check.Equal("out area#1 1 P1", Later(() => rig.Host.Place(1, 0, 2, 0, false)), "no body");
+                Check.Equal("in area#1 1", Later(() => rig.Host.Place(1, 0, 2, 0)), "a body again");
+                Check.Equal("out area#1 1 P1,left 1", Later(() => rig.Host.RemovePlayer(1)), "leaves the game");
+
+                for (uint id = 7; id < 7 + 4; id++)
+                {
+                    uint joins = id;
+                    rig.Run(5);     // a different point between two polls each time
+                    Check.Equal("joined " + joins + ",in area#1 " + joins, Later(() =>
+                    {
+                        rig.Host.AddPlayer(joins, "Late" + joins, false);
+                        rig.Host.Place(joins, 0, 2, 0);
+                    }), "joins");
+                    Check.Equal("out area#1 " + joins + " Late" + joins + ",left " + joins, Later(() => rig.Host.RemovePlayer(joins)), "goes");
+                }
+                return "";
+            });
+
             Add(list, "AR8", () =>
             {
                 // A mode switched off and a pack that faults take their areas with them.

@@ -43,6 +43,8 @@ namespace WobblyScript.GateTests
         public readonly TestModules Modules;
         public readonly PlayerDiff Diff = new PlayerDiff();
         public int Frames;
+        /// <summary>Frames between two looks at the players; the plugin's is 15.</summary>
+        public int PollEvery = 1;
 
         public Rig(bool realClock = false, Options options = null)
         {
@@ -144,7 +146,7 @@ namespace WobblyScript.GateTests
             if (Clock.TicksPerMs == 10_000 && Clock.Now >= 0) Clock.Advance(FrameSeconds * 1000);
             Host.Time += FrameSeconds;
             Frames++;
-            Diff.Poll(S, Host);
+            if (Frames % PollEvery == 0) Diff.Poll(S, Host);
             S.Tick();
         }
 

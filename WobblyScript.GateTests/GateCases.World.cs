@@ -280,6 +280,7 @@ namespace WobblyScript.GateTests
 
                 // Not the host any more: the sky is left alone.
                 rig.Host.Time += 1000;
+                rig.Host.WeatherNow = 0;
                 var left = Open(pack, "left");
                 In(rig, pack, left, "world.set_weather('storm', {restore = true})");
                 rig.Host.IsAuthority = false;

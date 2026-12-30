@@ -74,7 +74,8 @@ modes.register{ id = "dash", name = "Checkpoint dash", on_start = function()
     if not gate or area ~= gate.area then return end -- not the gate they need next
     at[p.id] = n + 1
     if n == #gates then
-      notify.banner(nil, p.name .. " finished!") -- nil means everyone
+      local name = string.gsub(p.name, "[<>%c]", "") -- banners draw rich text
+      notify.banner(nil, name .. " finished!") -- nil means everyone
     else
       notify.banner(p, "Checkpoint " .. n .. " of " .. #gates)
     end

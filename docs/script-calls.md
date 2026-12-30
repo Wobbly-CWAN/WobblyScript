@@ -546,7 +546,8 @@ commands.register{
   name = "hello",
   who = "everyone",
   run = function(player, args)
-    notify.banner(player, "Hello, " .. player.name)
+    local name = string.gsub(player.name, "[<>%c]", "") -- banners draw rich text
+    notify.banner(player, "Hello, " .. name)
   end,
 }
 ```
@@ -563,7 +564,8 @@ It fires for players without mods too. It can name someone you already have from
 
 ```lua
 events.on("player_joined", function(p)
-  notify.banner(nil, "Welcome, " .. p.name)
+  local name = string.gsub(p.name, "[<>%c]", "") -- banners draw rich text
+  notify.banner(nil, "Welcome, " .. name)
 end)
 ```
 
@@ -595,7 +597,8 @@ The host looks about four times a second at 60 frames a second, so a death and a
 
 ```lua
 events.on("player_died", function(p)
-  notify.banner(nil, p.name .. " is out")
+  local name = string.gsub(p.name, "[<>%c]", "") -- banners draw rich text
+  notify.banner(nil, name .. " is out")
 end)
 ```
 

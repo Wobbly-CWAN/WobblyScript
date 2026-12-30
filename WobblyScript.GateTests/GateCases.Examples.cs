@@ -74,7 +74,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             var host = rig.Host;
-            host.AddPlayer(2, "Bo", false);
+            host.AddPlayer(2, "<size=90>x", false);
             host.Place(2, 500, 1, 0);
             host.BodyIds[2] = 20;
             host.TeleportsNow = true;
@@ -127,7 +127,7 @@ namespace WobblyScript.GateTests
             host.Place(2, 100, 1, 0);
             Seconds(rig, 5);
             Check.Equal(2, Alive(rig, "flag").Count, "flags after someone walked in");
-            Check.Equal(1, Said("Bo finished!"), "the finish banner");
+            Check.Equal(1, Said("size=90x finished!"), "the finish banner");
             Clean(rig, pack);
         }
 
@@ -135,7 +135,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             var host = rig.Host;
-            host.AddPlayer(2, "Bo", false);
+            host.AddPlayer(2, "<size=90>x", false);
             host.Place(1, 300, 1, 0);
             host.Place(2, 500, 1, 0);
             host.FreeSpots.Add(new Vec3 { X = 0, Y = 1, Z = 0 });
@@ -168,8 +168,19 @@ namespace WobblyScript.GateTests
             Check.Equal(2, host.Banners.Count(b => b.Text == "The hill moved!"), "moves");
 
             host.Place(2, 50, 1, 0);
-            Seconds(rig, 70);
-            Check.Equal(1, host.Banners.Count(b => b.Text == "Bo wins!"), "the winner: " + rig.LastErrors());
+            int Won() => host.Banners.Count(b => b.Text == "size=90x wins! New round, the hill moved.");
+            for (int i = 0; i < 80 && Won() == 0; i++) Seconds(rig, 1);
+            Check.Equal(1, Won(), "the winner: " + rig.LastErrors() + " " + string.Join(" | ", host.Banners.Select(b => b.Text)));
+            Check.That(!host.Banners.Any(b => b.Text.Contains("<")), "a name reached a banner as a tag");
+            Check.Equal("", Gold(), "the gold after the win");
+
+            // The next round starts at 0: 59 s more on the hill win nothing, the 60th does.
+            void Stand() => host.Place(2, Alive(rig, "flag")[0].X, 1, 0);
+            host.FreeSpots[0] = new Vec3 { X = 50, Y = 1, Z = 0 };
+            for (int i = 0; i < 55; i++) { Stand(); Seconds(rig, 1); }
+            Check.Equal(1, Won(), "a second win before 60 new points");
+            for (int i = 0; i < 20 && Won() == 1; i++) { Stand(); Seconds(rig, 1); }
+            Check.Equal(2, Won(), "the second round's winner");
             Clean(rig, pack);
         }
 

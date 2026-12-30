@@ -997,6 +997,29 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "SE11", () =>
+            {
+                // A pack that faults and a reload put back like any other end.
+                var w = Settable(new ThingWorld());
+                var rig = w.Rig;
+                var item = w.Put("a", "Stage lamp");
+                const string main = "lib = use('test.things', 1) modes.register{ id = 'm', name = 'M', on_start = function() " +
+                    "lib.get('a').light.label = 'set' end }";
+                foreach (var how in new[] { "fault", "reload" })
+                {
+                    var pack = rig.Load12(how, main, UsesThings);
+                    rig.S.RequestMode(how + ":m");
+                    rig.Idle();
+                    Check.Equal("set", item.Lamp.Label, "set, " + how);
+                    w.Calls.Clear();
+                    if (how == "fault") pack.Fault("test");
+                    else rig.S.UnloadAll("reload");
+                    Check.Equal("set label a", string.Join(",", w.Calls), "calls, " + how);
+                    Check.Equal("a", item.Lamp.Label, "after, " + how);
+                }
+                return "";
+            });
+
             Add(list, "UN1", () =>
             {
                 var w = Settable(new ThingWorld());

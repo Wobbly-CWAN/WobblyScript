@@ -42,6 +42,8 @@ namespace WobblyScript.Core
         public Version MinRuntime;
         /// <summary>Module name to major version.</summary>
         public readonly Dictionary<string, int> Uses = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>Modules the pack can do without ("optional"), by name, like <see cref="Uses"/>. Only from "wobblyscript" 1.1 on.</summary>
+        public readonly Dictionary<string, int> Optional = new Dictionary<string, int>(StringComparer.Ordinal);
         public readonly List<string> Grants = new List<string>();
         /// <summary>The game modes the pack declares ("modes").</summary>
         public readonly List<ModeDecl> Modes = new List<ModeDecl>();
@@ -72,15 +74,15 @@ namespace WobblyScript.Core
             if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "wobblyscript must be a version";
             if (MinRuntime > Limits.RuntimeVersion) return "needs WobblyScript " + MinRuntime + " or newer";
 
-            if (o.TryGetValue("uses", out var uses))
+            var problem = ReadModules(o, "uses", Uses);
+            if (problem != null) return problem;
+            // A manifest for an older runtime may hold anything under this key: it was ignored, and still is.
+            if (MinRuntime >= new Version(1, 1))
             {
-                if (!(uses is Dictionary<string, object> u)) return "uses must be an object";
-                foreach (var pair in u)
-                {
-                    if (!(pair.Value is double major) || major < 0 || major > 1000 || major != Math.Floor(major))
-                        return "uses: " + pair.Key + " needs a major version number";
-                    Uses[pair.Key] = (int)major;
-                }
+                problem = ReadModules(o, "optional", Optional);
+                if (problem != null) return problem;
+                foreach (var name in Optional.Keys)
+                    if (Uses.ContainsKey(name)) return name + " is in uses and in optional";
             }
             if (o.TryGetValue("grants", out var grants))
             {
@@ -113,7 +115,7 @@ namespace WobblyScript.Core
                 if (list.Count > Limits.MaxPackSettings) return "too many settings (max " + Limits.MaxPackSettings + ")";
                 foreach (var x in list)
                 {
-                    var problem = ReadSetting(x);
+                    problem = ReadSetting(x);
                     if (problem != null) return "settings: " + problem;
                 }
             }
@@ -125,6 +127,23 @@ namespace WobblyScript.Core
             }
             return null;
         }
+
+        private static string ReadModules(Dictionary<string, object> o, string key, Dictionary<string, int> into)
+        {
+            if (!o.TryGetValue(key, out var value)) return null;
+            if (!(value is Dictionary<string, object> u)) return key + " must be an object";
+            foreach (var pair in u)
+            {
+                if (!(pair.Value is double major) || major < 0 || major > 1000 || major != Math.Floor(major))
+                    return key + ": " + pair.Key + " needs a major version number";
+                into[pair.Key] = (int)major;
+            }
+            return null;
+        }
+
+        /// <summary>Whether the pack names this module and major, under uses or optional.</summary>
+        public bool Names(string module, int major) =>
+            Uses.TryGetValue(module, out int used) && used == major || Optional.TryGetValue(module, out int optional) && optional == major;
 
         private string ReadSetting(object x)
         {

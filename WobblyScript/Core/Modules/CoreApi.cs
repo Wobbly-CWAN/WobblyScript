@@ -257,7 +257,7 @@ namespace WobblyScript.Core
         private static void ModuleEvent(CallCtx c, string full, string module, string name)
         {
             var pack = c.Pack;
-            if (!pack.Info.Manifest.Uses.TryGetValue(module, out int major))
+            if (!pack.Info.Manifest.Uses.TryGetValue(module, out int major) && !pack.Info.Manifest.Optional.TryGetValue(module, out major))
                 throw new ScriptRuntimeException(c.Name + ": " + module + " isn't in this pack's uses");
             var def = pack.Scheduler.Modules.Find(module, major, pack.Side, pack.Session);
             if (def == null || def.Owner == ModuleRegistry.CoreOwner || !def.Events.Contains(name))
@@ -371,12 +371,20 @@ namespace WobblyScript.Core
             // Another mod's module only with the name and major the manifest lists: UsesCheck and grants go by that list.
             var modules = c.Pack.Scheduler.Modules;
             if (!modules.Named(name).Any(d => d.Owner == ModuleRegistry.CoreOwner)
-                && !(c.Pack.Info.Manifest.Uses.TryGetValue(name, out int listed) && listed == major))
+                && !(major == (int)major && c.Pack.Info.Manifest.Names(name, (int)major)))
                 return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(
                     name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't in this pack's uses"));
             var def = modules.Find(name, (int)major, c.Pack.Side, c.Pack.Session);
             if (def == null)
                 return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't installed"));
+            // A required module's permission stopped the load already (Grants); an optional one answers here instead.
+            if (def.Grant != null && c.Pack.Info.Manifest.Optional.ContainsKey(name))
+            {
+                if (!c.Pack.Info.Manifest.Grants.Contains(def.Grant))
+                    return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " needs the permission " + def.Grant + " in grants"));
+                if (!c.Pack.Allowed(def))
+                    return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(def.Label + ": not allowed by the host"));
+            }
             return c.Pack.ModuleTable(c.Exec.GetScript(), def);
         }
     }

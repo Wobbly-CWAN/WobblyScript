@@ -32,6 +32,13 @@ namespace WobblyScript.Core
         public static List<string> Unnamed(PackManifest m, ModuleRegistry reg) =>
             m.Grants.Where(g => !IsCore(g) && !reg.All.Any(d => d.Grant == g)).ToList();
 
+        /// <summary>Whether, of the modules the pack names, only optional ones need this permission: it loads without it.</summary>
+        public static bool OptionalOnly(PackManifest m, string grant, ModuleRegistry reg)
+        {
+            var named = reg.All.Where(d => d.Grant == grant && m.Names(d.Name, d.Major)).ToList();
+            return named.Count > 0 && named.All(d => m.Optional.ContainsKey(d.Name));
+        }
+
         /// <summary>
         /// What the host is asked for a pack: each permission it lists that an installed module names, with the label of the
         /// modules the pack uses, or else of every module that names it. WobblyScript's own come after the modules'.
@@ -43,7 +50,7 @@ namespace WobblyScript.Core
             {
                 var named = reg.All.Where(d => d.Grant == grant).OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Major).ToList();
                 if (named.Count == 0) continue;
-                var used = named.Where(d => m.Uses.TryGetValue(d.Name, out int major) && major == d.Major).ToList();
+                var used = named.Where(d => m.Names(d.Name, d.Major)).ToList();
                 asked.Add((grant, string.Join(", ", (used.Count > 0 ? used : named).Select(d => d.Label).Distinct())));
             }
             asked.AddRange(m.Grants.Where(IsCore).Select(g => (g, CorePermissions.Label(g))));

@@ -29,7 +29,10 @@ namespace WobblyScript
             plugin.Rescan(newWorld: world == WorldKind.None || world == WorldKind.MainMenu);
             var draft = plugin.Draft;
             // Packs with game modes first: picking a mode ticks its pack, which should be in sight.
+            var reg = plugin.Scheduler.Modules;
+            var hidden = plugin.Registry.Packs.Select(p => UsesCheck.HiddenNote(p, reg)).Where(n => n != null).ToList();
             var packs = plugin.Registry.Packs
+                .Where(p => UsesCheck.HiddenNote(p, reg) == null)
                 .OrderByDescending(p => p.Manifest?.Modes.Count > 0)
                 .ThenBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase)
                 .Select(info => (Info: info, Blocked: Blocked(plugin, info)))
@@ -89,13 +92,15 @@ namespace WobblyScript
                     page.AddCheckbox("Allow " + info.Manifest.Name + ": " + label, AllowIcon,
                         () => draft.Allowed(key, stored.Value),
                         on => draft.Grants[key] = on);
-                    page.AddNote(info.Manifest.Name + (Grants.IsCore(grant) ? " runs without this, but those calls do nothing." : " won't load without this.") +
+                    page.AddNote(info.Manifest.Name + (Grants.IsCore(grant) ? " runs without this, but those calls do nothing."
+                        : Grants.OptionalOnly(info.Manifest, grant, reg) ? " works without this, with less." : " won't load without this.") +
                         " Your answer is remembered on this PC.");
                 }
             }
             foreach (var id in draft.Picks.Packs.Where(id => plugin.Registry.Get(id) == null))
                 page.AddNote(id + " was used last time but isn't installed any more.");
             if (packs.Count == 0) page.AddNote("No script packs installed. Packs go in CWAN/scripts/.");
+            foreach (var note in hidden) page.AddNote(note);
             page.AddNote("Packs stay on for the whole game. You can switch the game mode while playing: pause > Mods, or mode in the console (F6).");
         }
 

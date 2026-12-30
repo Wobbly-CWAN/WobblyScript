@@ -17,6 +17,11 @@ namespace WobblyScript
         /// <param name="mod">Your mod; problems are logged under its name.</param>
         /// <param name="name">Lowercase words with dots, like <c>mymod.admin</c>.</param>
         /// <param name="major">Raised when a change would break packs.</param>
+        /// <remarks>
+        /// A mod that also works without WobblyScript declares the dependency with
+        /// <c>BepInDependency.DependencyFlags.SoftDependency</c>, keeps every use of WobblyScript's types in one class, and
+        /// reaches it through a <c>MethodImplOptions.NoInlining</c> method only when the WobblyScript assembly is loaded.
+        /// </remarks>
         /// <param name="minor">Raised when something is added.</param>
         /// <param name="side">Where the functions exist; only server packs run today.</param>
         /// <param name="needs">Whether only CustomServers sessions have it.</param>

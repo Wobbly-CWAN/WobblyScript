@@ -66,7 +66,7 @@ Only while the pack loads. The mode's timers, event handlers, tasks, colours and
 
 Calls `fn` each time the event happens, and returns a token for `events.off`.
 
-`name` is one of the events below, or `<module>.<event>` for a module your manifest lists in `uses`. An unknown name is an error. At most 64 handlers per pack.
+`name` is one of the events below, or `<module>.<event>` for a module your manifest lists in `uses` or `optional`. An unknown name is an error. At most 64 handlers per pack.
 
 ### events.off(token: number)
 - since: 1.0.0
@@ -231,7 +231,7 @@ The text is cut at 200 characters. A banner shows for about 3 seconds, one at a 
 
 Gives you a module another mod offers, or nil and why.
 
-The manifest must list that name and major under `uses`. Works while the pack loads. The core modules on this page are there under their names with major 1 as well. What a module's calls do for players without mods is on that mod's own page.
+The manifest must list that name and major under `uses`, or under `optional` when the pack can do without it (`"wobblyscript": "1.1"` or newer). An optional module the host didn't allow gives nil and why. Works while the pack loads. The core modules on this page are there under their names with major 1 as well. What a module's calls do for players without mods is on that mod's own page.
 
 ### require(path: string) -> any
 - since: 1.0.0

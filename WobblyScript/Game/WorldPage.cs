@@ -36,7 +36,10 @@ namespace WobblyScript
             page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Add-ons keep running whatever the mode.");
 
             page.Header("Script packs");
-            var packs = plugin.Registry.Packs.OrderBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var reg = plugin.Scheduler.Modules;
+            var hidden = plugin.Registry.Packs.Select(p => UsesCheck.HiddenNote(p, reg)).Where(n => n != null).ToList();
+            var packs = plugin.Registry.Packs.Where(p => UsesCheck.HiddenNote(p, reg) == null)
+                .OrderBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase).ToList();
             if (plugin.Flow.Kind == SessionKind.CustomGame)
             {
                 // The offline switches would contradict what runs: only this game's packs.
@@ -48,6 +51,7 @@ namespace WobblyScript
                     Permissions(plugin, page, info);
                 }
                 if (plugin.SessionPicks.Packs.Count == 0) page.Note("No packs were picked.");
+                foreach (var note in hidden) page.Note(note);
                 return;
             }
             page.Note("Packs switched on here load when this world starts offline. A change takes effect the next time the world loads.");
@@ -60,6 +64,7 @@ namespace WobblyScript
                 Permissions(plugin, page, info);
             }
             if (packs.Count == 0) page.Note("No script packs installed. Packs go in CWAN/scripts/.");
+            foreach (var note in hidden) page.Note(note);
         }
 
         private static string Name(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
@@ -79,7 +84,9 @@ namespace WobblyScript
                 page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
                 page.Note(Grants.IsCore(grant)
                     ? "Switched off, those calls do nothing. It takes effect at once."
-                    : "Needed to load. Switched off, its calls stop at once. Switched on, a pack that isn't running loads with the next game.");
+                    : Grants.OptionalOnly(info.Manifest, grant, plugin.Scheduler.Modules)
+                        ? "The pack works without this, with less. Switched off, those calls stop at once."
+                        : "Needed to load. Switched off, its calls stop at once. Switched on, a pack that isn't running loads with the next game.");
             }
         }
 

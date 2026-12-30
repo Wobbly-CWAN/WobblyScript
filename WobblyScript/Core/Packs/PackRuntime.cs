@@ -132,10 +132,10 @@ namespace WobblyScript.Core
             return context;
         }
 
-        /// <summary>Whether the pack has this module: core's, or one its manifest lists by name and major.</summary>
+        /// <summary>Whether the pack has this module: core's, or one its manifest lists by name and major (uses or optional).</summary>
         public bool Lists(ModuleDef def) =>
             def.Fits(Side, Session) && (def.Owner == ModuleRegistry.CoreOwner
-                || Info.Manifest.Uses.TryGetValue(def.Name, out int major) && major == def.Major);
+                || Info.Manifest.Names(def.Name, def.Major));
 
         /// <summary>False once the host took back the permission a module needs, also while the pack runs.</summary>
         public bool Allowed(ModuleDef def) =>

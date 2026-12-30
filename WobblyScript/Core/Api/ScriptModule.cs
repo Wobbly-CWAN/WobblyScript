@@ -135,6 +135,7 @@ namespace WobblyScript
             string problem = null;
             if (name == null || !MemberName.IsMatch(name)) problem = "the name must match [a-z][a-z0-9_]{0,31}";
             else if (def.Functions.ContainsKey(name) || def.Events.Contains(name)) problem = "the module already has that name";
+            else if (def.Things.Holds(name) != null) problem = ThingTable.Taken(name, def.Things.Holds(name));
             if (problem == null) return true;
             Complain(Name + "." + name, problem);
             return false;

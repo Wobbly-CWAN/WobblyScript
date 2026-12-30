@@ -46,6 +46,13 @@ namespace WobblyScript.Core
         }
     }
 
+    /// <summary>The kind of a mod's thing: a <see cref="ScriptThing{T}"/>.</summary>
+    internal interface IThingKind : IHandleKind
+    {
+        ThingDef Thing { get; }
+        ScriptModule Module { get; }
+    }
+
     /// <summary>What a handle's userdata holds.</summary>
     internal sealed class HandleRef
     {

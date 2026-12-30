@@ -1,0 +1,91 @@
+using System;
+using WobblyScript.Core;
+
+namespace WobblyScript
+{
+    public sealed partial class ScriptModule
+    {
+        /// <summary>
+        /// A kind of your objects that scripts use: see <see cref="ScriptThing{T}"/>. <typeparamref name="T"/> is your own
+        /// class with a sound <c>Equals</c>, never a game object's wrapper. Never null, never throws.
+        /// </summary>
+        public ScriptThing<T> Thing<T>(string name, Func<T, bool> isValid) where T : class
+        {
+            var thing = new ThingDef(name);
+            string problem = "the module isn't registered";
+            if (Registered && OnMainThread())
+            {
+                problem = isValid == null ? "no isValid function was given" : def.Things.Add(thing, Function(name));
+                if (problem != null) Complain(Name + "." + name, problem);
+            }
+            return new ScriptThing<T>(this, (what, e) => Report(what, e), name, isValid, problem == null ? thing : null, problem);
+        }
+
+        /// <summary>A part that things of this module can have; give it to a thing with <see cref="ScriptThing{T}.Add"/>.</summary>
+        public ScriptPart<P> Part<P>(string name) where P : class
+        {
+            var part = new PartDef(name);
+            string problem = "the module isn't registered";
+            if (Registered && OnMainThread())
+            {
+                problem = def.Things.Add(part, Function(name));
+                if (problem != null) Complain(Name + "." + name, problem);
+            }
+            return new ScriptPart<P>(this, name, problem == null ? part : null, problem);
+        }
+
+        /// <summary>A fact of the module itself: read-only, without brackets, read anew each time.</summary>
+        public ScriptMember Property(string name, Func<ScriptValue> get)
+        {
+            if (!Registered || !OnMainThread()) return new ScriptMember(this, null);
+            var held = def.Things.Holds(name) ?? Function(name);
+            var problem = ThingTable.BadName(name) ?? (held != null ? ThingTable.Taken(name, held) : get == null ? NoFunction : null);
+            if (problem != null)
+            {
+                Complain(Name + "." + name, problem);
+                return new ScriptMember(this, null);
+            }
+            var member = new ThingMember { Name = name, Get = _ => get() };
+            def.Things.Facts.Add(member);
+            return new ScriptMember(this, member);
+        }
+
+        /// <summary>What this module has declared. Empty lists for one that didn't register.</summary>
+        public ScriptDeclared Declared() => new ScriptDeclared(def);
+
+        private const string NoFunction = "no function was given";
+
+        // What the module's functions and events make of a name.
+        private string Function(string name) =>
+            name == null ? null : def.Functions.ContainsKey(name) ? "a function" : def.Events.Contains(name) ? "an event" : null;
+
+        internal bool CanDeclare(MemberSet set, string what, bool given)
+        {
+            if (set == null || !OnMainThread()) return false;
+            if (!given) Complain(Name + "." + set.Name + "." + what, NoFunction);
+            return given;
+        }
+
+        internal ScriptMember AddProperty(MemberSet set, string name, Func<object, ScriptValue> get, Action<object, ScriptSet> setter,
+            Action<object> reset)
+        {
+            var member = new ThingMember { Name = name, Get = get, Set = setter, Reset = reset };
+            return AddMember(set, member, get == null ? NoFunction : reset != null && setter == null ? name + " has a reset but can't be set" : null);
+        }
+
+        internal ScriptMember AddMethod(MemberSet set, string name, Action<object, ScriptCall> run) =>
+            AddMember(set, new ThingMember { Name = name, IsMethod = true, Run = run }, run == null ? NoFunction : null);
+
+        internal void AddEvent(MemberSet set, string name) => AddMember(set, new ThingMember { Name = name, IsEvent = true }, null);
+
+        // A null set: the thing or part didn't register, and said why.
+        private ScriptMember AddMember(MemberSet set, ThingMember member, string problem)
+        {
+            if (set == null || !OnMainThread()) return new ScriptMember(this, null);
+            problem = problem ?? def.Things.Add(set, member);
+            if (problem == null) return new ScriptMember(this, member);
+            Complain(Name + "." + set.Name + "." + member.Name, problem);
+            return new ScriptMember(this, null);
+        }
+    }
+}

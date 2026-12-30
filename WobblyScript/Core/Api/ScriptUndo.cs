@@ -4,7 +4,7 @@ using WobblyScript.Core;
 namespace WobblyScript
 {
     /// <summary>
-    /// What <see cref="ScriptCall.OnEnd"/> and <see cref="ScriptCall.Quota(string, int, out ScriptUndo)"/> hold until the add-on
+    /// What <see cref="ScriptCall.OnEnd(Action)"/> and <see cref="ScriptCall.Quota(string, int, out ScriptUndo)"/> hold until the add-on
     /// or game mode ends. Use it when the thing is gone before that; it then holds nothing any more.
     /// </summary>
     public sealed class ScriptUndo

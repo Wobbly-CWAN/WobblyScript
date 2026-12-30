@@ -9,7 +9,7 @@ namespace WobblyScript
     /// One kind of a mod's objects that scripts hold as opaque handles. A script can only keep one, compare it and give it
     /// back to a function that asks for this kind. A kind that didn't register (<see cref="Registered"/>) makes only nil.
     /// </summary>
-    public sealed class ScriptHandleKind<T> : IHandleKind where T : class
+    public class ScriptHandleKind<T> : IHandleKind where T : class
     {
         private static readonly Regex KindName = new Regex("^[a-z][a-z0-9_]{0,31}\\z");
 
@@ -17,7 +17,7 @@ namespace WobblyScript
         private readonly Func<T, bool> isValid;
         private readonly string name;
 
-        private ScriptHandleKind(Action<string, Exception> report, string name, Func<T, bool> isValid, string problem)
+        internal ScriptHandleKind(Action<string, Exception> report, string name, Func<T, bool> isValid, string problem)
         {
             this.report = report;
             this.name = name;

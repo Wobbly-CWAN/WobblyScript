@@ -40,6 +40,7 @@ namespace WobblyScript.Core
         public Action<string, Exception> Report = null;
         public Dictionary<string, ModuleFn> Functions = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
         public List<string> Events = new List<string>();
+        public readonly ThingTable Things = new ThingTable();
         public Action<ScriptCtx> OnStart = null, OnStop = null;
 
         public bool Fits(Side side, SessionKind session) =>

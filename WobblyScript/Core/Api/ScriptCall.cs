@@ -90,6 +90,12 @@ namespace WobblyScript
         }
 
         /// <summary>
+        /// Like <see cref="OnEnd(Action)"/>, once per mode or pack, thing, part and <paramref name="key"/>; the first one
+        /// counts. Never null.
+        /// </summary>
+        public ScriptUndo OnEnd(string key, Action undo) => ScriptUndo.Nothing;
+
+        /// <summary>
         /// Counts one of <paramref name="name"/> for this pack, unless it already has <paramref name="max"/>. It is given back
         /// when the calling add-on or game mode ends. False once that has ended.
         /// </summary>

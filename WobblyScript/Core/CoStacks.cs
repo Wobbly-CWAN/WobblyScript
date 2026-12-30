@@ -34,8 +34,10 @@ namespace WobblyScript.Core
                 var assembly = typeof(Script).Assembly;
                 processor = Need(assembly.GetType("MoonSharp.Interpreter.Execution.VM.Processor"), asked = "Processor");
                 var callItem = Need(assembly.GetType("MoonSharp.Interpreter.Execution.VM.CallStackItem"), asked = "CallStackItem");
+#pragma warning disable CWAN006 // MoonSharp's own fields, not the game's: real fields on both platforms
                 coProcessor = Field(typeof(Coroutine), asked = "m_Processor");
                 mainProcessor = Field(typeof(Script), asked = "m_MainProcessor");
+#pragma warning restore CWAN006
                 valueStack = Field(processor, asked = "m_ValueStack");
                 callStack = Field(processor, asked = "m_ExecutionStack");
                 valueStore = Field(valueStack.FieldType, asked = "m_Storage");

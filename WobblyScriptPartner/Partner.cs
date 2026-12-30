@@ -29,7 +29,7 @@ namespace WobblyScriptPartner
         public const string Guid = "cwan.wobblyscript.partner";
         private const string P = "[selftest] ";
         private const string OrderStart = "WS2 ";
-        private const int MostJoins = 5, MostPictures = 2000, MostNear = 30;
+        private const int MostJoins = 8, MostPictures = 2000, MostNear = 30;
         private const float HostGoneSeconds = 120f, NearMetres = 40f, CountMetres = 80f;
 
         private ConfigEntry<bool> _auto, _quit;

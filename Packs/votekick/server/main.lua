@@ -7,7 +7,7 @@ local kick = use("hosttools.kick", 1)
 local emotes = use("hosttools.emotes", 1)
 
 local TICK = 0.5
-local TALLY_GAP = 5           -- at most one tally in this time, and only when the count changed
+local TALLY_GAP = 5           -- the tally is said this often while a vote runs
 local VOTE_GAP = 30           -- between the end of one vote and the next
 local STARTER_WAIT = 300      -- after your vote failed
 local TARGET_WAIT = 600       -- after a vote against a PC failed
@@ -130,7 +130,7 @@ local function start(starter, target)
     target = target, target_id = target.id, name = name, names = rules.names(leaving), count = #leaving, scope = scope,
     number = number, pcs = pcs, of = of, ballots = {}, ends = now + seconds, emotes = emoting,
     needed = settings.get("needed"), starter_id = starter.id, starter_name = rules.clean(starter.name),
-    said_at = now, said = "0 0",
+    said_at = now,
   }
   log.info("vote against " .. target.name .. ", started by " .. starter.name)
   everyone_hears(rules.start_line(S.vote.names, seconds, emoting))
@@ -195,9 +195,8 @@ local function tick()
   local result = rules.result(yes, no, voters, need, now >= V.ends)
   if result == "pass" then return passed(V, yes, no) end
   if result == "fail" then return failed(V, yes, need) end
-  local so_far = yes .. " " .. no
-  if so_far ~= V.said and now - V.said_at >= TALLY_GAP then
-    V.said, V.said_at = so_far, now
+  if now - V.said_at >= TALLY_GAP then
+    V.said_at = now
     everyone_hears(rules.tally_line(V.names, yes, no, need, math.ceil(V.ends - now), V.emotes))
   end
 end

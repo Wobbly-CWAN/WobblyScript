@@ -10,7 +10,7 @@ namespace WobblyScript.GateTests
     // The bundled Vote Kick pack over a fake Host Tools: VK1 loading, VK2 the permission, VK3 a vote that passes, VK4 one that
     // fails and the waits after it, VK5 who can't be voted out, VK6 one vote per PC, VK7 early ends, VK8 leavers, VK9 who can
     // start, VK10 the kick comes from the ticker, VK11 a guest the host can't remove, VK12 the smallest game, VK13 the permission
-    // taken back, VK14 no emote keys, VK15 the contract, VK16 the tally, ballots changed, joiners, cancel, offline. OPT1-OPT5
+    // taken back, VK14 no emote keys, VK15 the contract, VK16 the tally through the vote, ballots changed, joiners, cancel, offline. OPT1-OPT5
     // the manifest's "optional", HID1 which bundled packs are left out of the host's lists.
     internal static partial class GateCases
     {
@@ -439,11 +439,11 @@ namespace WobblyScript.GateTests
                 g.Cmd(2, "votekick P1");
                 double start = g.Host.Banners[0].At;
                 g.Run(12);
-                Check.Equal(1, g.Heard.Count, "a tally with nothing new");
+                Check.Equal(3, g.Heard.Count, "tallies with nothing new, every 5 s");
+                Check.Equal("Kick P1? 0 yes, 0 no, 4 yes needed. Thumbs up or down, 35 s", g.Heard.Last(), "tally");
                 g.Emote(2, true);
-                Check.Equal("Kick P1? 1 yes, 0 no, 4 yes needed. Thumbs up or down, 33 s", g.Heard.Last(), "tally");
                 g.Emote(3, false);
-                Check.Equal(2, g.Heard.Count, "a second tally at once");
+                Check.Equal(3, g.Heard.Count, "a tally at once");
                 g.Run(5);
                 Check.That(g.Heard.Last().StartsWith("Kick P1? 1 yes, 1 no, 4 yes needed."), "next tally: " + g.Heard.Last());
                 // The last answer counts, and who joins now has no vote.
@@ -465,7 +465,13 @@ namespace WobblyScript.GateTests
                 off.Host.Session = SessionKind.Offline;
                 off.Cmd(2, "votekick P1");
                 Check.Equal("Vote kicks work only in a hosted custom game.", off.LastTold(2), "outside a custom game");
-                return "tally at most every 5 s and only on a change; cancel; joiners";
+                var whole = new VoteGame(6);
+                whole.Cmd(2, "votekick P1");
+                whole.Run(31);
+                var tallies = whole.Heard.Where(t => t.StartsWith("Kick P1? ", StringComparison.Ordinal)).ToList();
+                Check.Equal(5, tallies.Count, "tallies with no answers over 30 s: " + string.Join(" | ", tallies));
+                Check.That(whole.Heard.Last().StartsWith("Vote failed", StringComparison.Ordinal), "the end: " + whole.Heard.Last());
+                return "a tally every 5 s through the vote; cancel; joiners";
             });
 
             // ---- "optional"

@@ -152,6 +152,7 @@ namespace WobblyScriptPartner
             float t0 = Now;
             _first = LocalPcs()[0];
             _staying = true;
+            _quiet = false;   // a new stay starts with periodic pictures, whatever the last one was told
             Say($"in the host's world (join {n})");
             while (Connected() && !_menu && Now - t0 < _idle.Value) yield return null;
             _staying = false;
@@ -250,6 +251,16 @@ namespace WobblyScriptPartner
                     while (why == null && LocalPcs().Count > 1 && Now - u0 < 60f) yield return null;
                     if (why == null && LocalPcs().Count > 1) why = "the guest is still in";
                     break;
+                case "quiet": _quiet = true; break;          // no periodic pictures (the load section)
+                case "resume": _quiet = false; break;
+                case "picture":
+                    yield return new WaitForEndOfFrame();
+                    if (!_up || Loading()) { why = "the world isn't up"; break; }
+                    var name = Stamp();
+                    if (!SaveScreen(name + ".jpg")) { why = "no picture"; break; }
+                    Say("picture " + name + ".jpg");
+                    SaveAbove(name);
+                    break;
                 default: why = "unknown word"; break;
             }
             Say(why == null ? order + " done" : order + " failed: " + why);
@@ -310,6 +321,9 @@ namespace WobblyScriptPartner
         private double _lastHour = double.NaN;
         private string _lastWeather;
         private readonly List<float> _frames = new List<float>();
+        private bool _quiet, _noAbove;
+        private float _pictureAt = float.NegativeInfinity;   // when the last picture was done
+        private int _leftOut;                                // frames not counted, within 1 s after a picture
 
         private void Update()
         {
@@ -323,12 +337,15 @@ namespace WobblyScriptPartner
                 if (!_up)
                 {
                     _frames.Clear();
+                    _leftOut = 0;
                     _lastAngleSum = 0f; _angles = 0; _lastRotation = null;
                     _lastHour = double.NaN; _lastWeather = null;
                     _nextSample = 0f;
                     return;
                 }
-                _frames.Add(Time.unscaledDeltaTime * 1000f);
+                // Taking a picture stalls the game: those frames aren't the load's.
+                if (Now - _pictureAt < 1f) _leftOut++;
+                else _frames.Add(Time.unscaledDeltaTime * 1000f);
                 var cam = GameCamera();
                 if (cam)
                 {
@@ -374,14 +391,20 @@ namespace WobblyScriptPartner
         // The last second's frame times. All of them are written, so a longer stretch can be computed exactly.
         private void Frames()
         {
-            if (_frames.Count == 0) return;
+            if (_frames.Count == 0)
+            {
+                if (_leftOut > 0) Say($"FRAMES n=0 left={_leftOut}");
+                _leftOut = 0;
+                return;
+            }
             var sorted = _frames.OrderBy(x => x).ToList();
             int n = sorted.Count, worst = Math.Max(1, (n + 99) / 100);
             float median = n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2f;
             var all = new StringBuilder();
             foreach (var f in _frames) all.Append(all.Length > 0 ? ";" : "").Append(f.ToString("F1", Inv));
-            Say($"FRAMES n={n} median={median.ToString("F1", Inv)} worst1={sorted.Skip(n - worst).Average().ToString("F1", Inv)} ms={all}");
+            Say($"FRAMES n={n} left={_leftOut} median={median.ToString("F1", Inv)} worst1={sorted.Skip(n - worst).Average().ToString("F1", Inv)} ms={all}");
             _frames.Clear();
+            _leftOut = 0;
         }
 
         private Camera GameCamera()
@@ -510,24 +533,27 @@ namespace WobblyScriptPartner
         private IEnumerator Pictures()
         {
             int taken = 0;
-            bool above = true;
             while (taken < MostPictures)
             {
-                if (!_up) { yield return null; continue; }
+                if (!_up || _quiet) { yield return null; continue; }
                 float at = Now;
                 yield return new WaitForEndOfFrame();
-                if (!_up || Loading()) continue;
+                if (!_up || _quiet || Loading()) continue;
                 string name = Stamp();
                 if (!SaveScreen(name + ".jpg")) yield break;
                 if (++taken == 1) Say("pictures: the first one is " + name + ".jpg");
-                if (above && taken % 3 == 0)
-                {
-                    try { FromAbove(Path.Combine(_folder, name + "-top.jpg")); }
-                    catch (Exception e) { above = false; Say("no more pictures from above: " + e.GetType().Name + ": " + e.Message); }
-                }
+                if (taken % 3 == 0) SaveAbove(name);
                 while (Now - at < 1f) yield return null;
             }
             Say($"pictures: the limit of {MostPictures} is reached");
+        }
+
+        private void SaveAbove(string name)
+        {
+            if (_noAbove) return;
+            try { FromAbove(Path.Combine(_folder, name + "-top.jpg")); }
+            catch (Exception e) { _noAbove = true; Say("no more pictures from above: " + e.GetType().Name + ": " + e.Message); }
+            _pictureAt = Now;
         }
 
         // Call at the end of a frame.
@@ -548,6 +574,7 @@ namespace WobblyScriptPartner
                 File.WriteAllBytes(Path.Combine(_folder, file), ImageConversion.EncodeToJPG(half, 80));
                 Destroy(half);
                 Destroy(full);
+                _pictureAt = Now;
                 if (file.EndsWith("-kicked.jpg", StringComparison.Ordinal)) Say("picture " + file);
                 return true;
             }

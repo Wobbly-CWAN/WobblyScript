@@ -16,7 +16,7 @@ namespace WobblyScript.Core
     {
         private static readonly string[] EventNames =
             { "world_unloading", "player_joined", "player_left", "player_died", "player_respawned", "player_seated", "player_unseated",
-              "area_entered", "area_left" };
+              "area_entered", "area_left", "object_gone" };
         private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
 
         public static void Register(ModuleRegistry reg)
@@ -54,6 +54,11 @@ namespace WobblyScript.Core
             areas.Functions["circle"] = new ModuleFn(c => c.Pack.Scheduler.Areas.Circle(c));
             areas.Functions["box"] = new ModuleFn(c => c.Pack.Scheduler.Areas.Box(c));
 
+            var world = Def("world");
+            world.Functions["spawn"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawn(c));
+            world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c));
+            world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c));
+
             var settings = Def("settings");
             settings.Functions["get"] = new ModuleFn(SettingGet, true);
 
@@ -75,7 +80,7 @@ namespace WobblyScript.Core
             var commands = Def("commands");
             commands.Functions["register"] = new ModuleFn(PackCommands.Register, true);
 
-            foreach (var d in new[] { log, time, addons, modes, events, timer, players, areas, settings, notify, use, require, task, wait, commands })
+            foreach (var d in new[] { log, time, addons, modes, events, timer, players, areas, world, settings, notify, use, require, task, wait, commands })
                 reg.Register(d);
         }
 

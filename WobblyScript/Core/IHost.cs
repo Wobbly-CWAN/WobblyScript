@@ -28,6 +28,14 @@ namespace WobblyScript.Core
         public float X, Y, Z;
     }
 
+    /// <summary>One thing a pack can spawn: our id, "prop" or "vehicle", the Sandbox group, the game's prefab and name.</summary>
+    internal struct SpawnRow
+    {
+        public const string PropKind = "prop", VehicleKind = "vehicle";
+
+        public string Id, Kind, Group, Label, Prefab;
+    }
+
     internal struct Rgb
     {
         public float R, G, B;
@@ -82,6 +90,24 @@ namespace WobblyScript.Core
         void TakeOffOutfit(uint id);
         /// <summary>Loads the player's saved outfit onto the body, as the game does at a spawn. Nothing without a body.</summary>
         void GiveBackOutfit(uint id);
+        /// <summary>Whether this game version has the prefab (32 hex digits). False before a world is up.</summary>
+        bool PrefabKnown(string prefab);
+        /// <summary>False when the toolkit's world objects are off on this game version.</summary>
+        bool ObjectsAvailable { get; }
+        /// <summary>Starts a spawn; the key (over 0) names the object from now on. <paramref name="done"/> runs once, maybe
+        /// before this returns: null when it's put down (loose unless <paramref name="fixedInPlace"/>), else "blocked" or
+        /// "failed", and then the object is already gone.</summary>
+        long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done);
+        /// <returns>null when the object is gone.</returns>
+        Vec3? ObjectPosition(long key);
+        float? ObjectYaw(long key);
+        /// <returns>null, or "busy", "blocked", "failed", "gone".</returns>
+        string MoveObject(long key, float x, float y, float z, float? yaw);
+        /// <summary>Fixes a prop in place or lets it loose.</summary>
+        /// <returns>null, or "busy", "failed", "gone".</returns>
+        string FixObject(long key, bool fix);
+        /// <returns>True when it's gone now (or was). False: not yet, ask again (a vehicle in use, or the frame it appeared).</returns>
+        bool RemoveObject(long key);
         /// <summary>The body's identity, changing with every new body; null without one or when it can't be read.</summary>
         int? BodyId(uint id);
         /// <summary>done as in Teleport. Null place: the game's own spot, and then yaw isn't used.</summary>

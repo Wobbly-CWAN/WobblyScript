@@ -148,6 +148,13 @@ namespace WobblyScript.Core
         public bool Holds(AreaRef area, PlayerInfo p) =>
             !area.Removed && p.HasPosition && area.Contains(p.X, p.Y, p.Z) && !Dead(p.Id);
 
+        /// <summary>By where the object is now; false when it isn't valid.</summary>
+        public bool Holds(AreaRef area, ObjectRef o)
+        {
+            var at = scheduler.Objects.At(o);
+            return !area.Removed && at.HasValue && area.Contains(at.Value.X, at.Value.Y, at.Value.Z);
+        }
+
         private bool Dead(uint id)
         {
             try { return Host.State(id, PlayerState.Dead) == true; }
@@ -192,7 +199,7 @@ namespace WobblyScript.Core
             scheduler.RaiseCore(name, area.Pack, pack => new[] { area.Handle, pack.Handles.Get(id, info) }, true);
     }
 
-    /// <summary>What Lua sees of an area: <c>contains(player)</c>, <c>players()</c>, <c>remove()</c> and <c>valid()</c>.</summary>
+    /// <summary>What Lua sees of an area: <c>contains(player or object)</c>, <c>players()</c>, <c>remove()</c> and <c>valid()</c>.</summary>
     internal sealed class AreaDescriptor : IUserDataDescriptor
     {
         public static readonly AreaDescriptor Instance = new AreaDescriptor();
@@ -228,6 +235,9 @@ namespace WobblyScript.Core
 
         private static DynValue Contains(AreaRef area, CallCtx c)
         {
+            var kind = c.Args.AsType(0, c.Name, DataType.UserData, false).UserData.Object;
+            if (kind is ObjectRef) return DynValue.NewBoolean(c.Pack.Scheduler.Areas.Holds(area, c.ArgObject(0)));
+            if (!(kind is PlayerRef)) throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (player or object expected)");
             var player = c.ArgPlayer(0);
             var info = player.Host.PlayerById(player.Id);
             return DynValue.NewBoolean(info.HasValue && c.Pack.Scheduler.Areas.Holds(area, info.Value));

@@ -49,12 +49,27 @@ namespace WobblyScript.GateTests
             Clock = realClock ? Clock.Real() : Clock.Fake();
             Host.Clock = Clock;
             options = options ?? new Options();
+            if (options.Spawnables == null) options.Spawnables = () => Things;
             if (options.GrantApproved == null) options.GrantApproved = (pack, grant) => Approved.Contains(pack + "/" + grant);
             S = new Scheduler(Host, Clock, options);
             Modules = TestModules.Register(S.Modules);
             S.Init();
             Diff.Poll(S, Host);
         }
+
+        /// <summary>What packs can spawn: three props, two vehicles, and an id with a second row for a newer prefab.</summary>
+        public readonly List<SpawnRow> Things = new List<SpawnRow>
+        {
+            Thing("flag", SpawnRow.PropKind, "tv studio", "Flag Prop", "f1"),
+            Thing("beach_ball", SpawnRow.PropKind, "sports", "BeachBall", "b1"),
+            Thing("golf_cart", SpawnRow.VehicleKind, "land vehicles", "GolfCart", "g1"),
+            Thing("apple", SpawnRow.PropKind, "food", "Apple", "a1"),
+            Thing("apple", SpawnRow.PropKind, "food", "Apple", "a2"),
+            Thing("taxi", SpawnRow.VehicleKind, "land vehicles", "Taxi", "t1"),
+        };
+
+        private static SpawnRow Thing(string id, string kind, string group, string label, string prefab) =>
+            new SpawnRow { Id = id, Kind = kind, Group = group, Label = label, Prefab = prefab };
 
         public static string Manifest(string id, string extra = "") =>
             "{ \"id\": \"" + id + "\", \"name\": \"" + id + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }";

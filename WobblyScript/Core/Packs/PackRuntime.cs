@@ -63,6 +63,10 @@ namespace WobblyScript.Core
         public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>(), ShakeAt = new Dictionary<uint, double>();
         /// <summary>Areas made so far: the next one is area#(AreaNumber + 1).</summary>
         public long AreaNumber;
+        /// <summary>Things spawned so far: the next one is object#(ObjectNumber + 1).</summary>
+        public long ObjectNumber;
+        public readonly Bucket SpawnBucket = new Bucket(Limits.SpawnBurst, Limits.SpawnsPerSecond),
+            MoveBucket = new Bucket(Limits.MovesPerSecond, Limits.MovesPerSecond);
         /// <summary>When the pack last looked for free spots.</summary>
         public double SpotsAt = double.NegativeInfinity;
         /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>

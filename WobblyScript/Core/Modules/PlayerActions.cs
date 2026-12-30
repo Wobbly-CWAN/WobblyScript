@@ -24,7 +24,7 @@ namespace WobblyScript.Core
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
 
         // The game's own work isn't the script's: like a module call, the longest one of a resume doesn't count against its time.
-        private static void Excuse(PackRuntime pack, long began) =>
+        internal static void Excuse(PackRuntime pack, long began) =>
             pack.Guard?.Excuse((pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs);
 
         private static void Failed(PackRuntime pack, string name, Exception e) =>

@@ -92,6 +92,17 @@ namespace WobblyScript
             catch (Exception) { return null; }
         }
 
+        // Spawned things aren't connected to the game yet: world.spawn answers "unavailable" and nothing else is ever asked.
+        public bool PrefabKnown(string prefab) => false;
+        public bool ObjectsAvailable => false;
+        public long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done) =>
+            throw new NotSupportedException();
+        public Vec3? ObjectPosition(long key) => null;
+        public float? ObjectYaw(long key) => null;
+        public string MoveObject(long key, float x, float y, float z, float? yaw) => "gone";
+        public string FixObject(long key, bool fix) => "gone";
+        public bool RemoveObject(long key) => true;
+
         public void Respawn(uint id, Vec3? at, float? yaw, Action<string> done)
         {
             var p = Net.PlayerById(id);

@@ -142,8 +142,23 @@ namespace WobblyScript.GateTests
                 Order("0 1 2");     // at the call, not from the last look
                 Says(rig, pack, "a:contains(p), a.contains(p), a:players()[2] == p", "true true true");
                 Errors(rig, pack, "a:contains(1)", "bad argument #1");
-                Errors(rig, pack, "a:contains(a)", "player expected");
+                Errors(rig, pack, "a:contains(a)", "player or object expected");
                 Errors(rig, pack, "a:contains()", "bad argument #1");
+
+                // An object is inside by where it is, while it's valid.
+                pack.Info.Manifest.Grants.Add("spawn");
+                rig.Approved.Add("case/spawn");
+                rig.Host.HoldSpawns = true;
+                In(rig, pack, scope, "o = world.spawn('flag', 1, 2, 0) far = world.spawn('flag', 9, 2, 0)");
+                Says(rig, pack, "a:contains(o)", "false");
+                rig.Host.AnswerSpawns();
+                Says(rig, pack, "a:contains(o), a.contains(o), a:contains(far)", "true true false");
+                In(rig, pack, scope, "o:move(9, 2, 0) far:move(0, 2, 1)");
+                Says(rig, pack, "a:contains(o), a:contains(far)", "false true");
+                In(rig, pack, scope, "far:remove()");
+                Says(rig, pack, "a:contains(far)", "false");
+                In(rig, pack, scope, "o:move(0, 2, 0) a:remove()");
+                Says(rig, pack, "a:contains(o)", "false");
                 return "";
             });
 

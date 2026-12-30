@@ -38,7 +38,22 @@ namespace WobblyScript.GateTests
                 rig.Approved.Remove("unticked/players.control");
                 rig.Host.Time += 5;
                 foreach (var call in gated) Says(rig, unticked, call, NotAllowed);
-                return gated.Length + " gated calls";
+
+                // Spawning, and what a spawned thing can do: removing needs no permission.
+                var spawns = rig.Load("spawns", "", SpawnGrant);
+                var scope = Open(spawns, "s");
+                Says(rig, spawns, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
+                Says(rig, unlisted, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
+                Check.Equal(0, rig.Host.Objects.Count, "spawned without the tick");
+                rig.Approved.Add("spawns/spawn");
+                In(rig, spawns, scope, "a = world.spawn('flag', 0, 0, 0)");
+                Says(rig, spawns, "a:move(1, 1, 1), a:fix()", "true true");
+                rig.Approved.Remove("spawns/spawn");
+                foreach (var call in new[] { "a:move(2, 2, 2)", "a:fix()", "a:loosen()" }) Says(rig, spawns, call, NotAllowed);
+                Check.Equal(1, rig.Host.ObjectMoves.Count, "moved without the tick");
+                Says(rig, spawns, "a:remove()", "true");
+                Check.Equal(0, rig.Host.AliveObjects, "removed");
+                return gated.Length + " player calls and 4 spawning ones";
             });
 
             Add(list, "GR2", () =>

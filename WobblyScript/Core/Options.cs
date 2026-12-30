@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace WobblyScript.Core
 {
@@ -11,6 +12,8 @@ namespace WobblyScript.Core
         public Func<long> Meter = null;
         /// <summary>Whether the host approved a pack's permission (pack id, permission). Null approves nothing.</summary>
         public Func<string, string, bool> GrantApproved = null;
+        /// <summary>The things packs can spawn; null is none.</summary>
+        public Func<IReadOnlyList<SpawnRow>> Spawnables = null;
         /// <summary>Bytes of stack left, or -1 when unknown.</summary>
         public Func<long> StackLeft = StackInfo.Remaining;
         /// <summary>The kind of <see cref="Meter"/> when it is forced.</summary>

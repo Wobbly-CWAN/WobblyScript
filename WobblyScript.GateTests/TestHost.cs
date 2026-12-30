@@ -130,6 +130,110 @@ namespace WobblyScript.GateTests
             return ShakeOk;
         }
 
+        public sealed class TestObject
+        {
+            public long Key;
+            public SpawnRow Row;
+            public float X, Y, Z, Yaw;
+            public bool Fixed, Alive = true, InUse;
+            /// <summary>The spawn's answer is still held.</summary>
+            public bool Pending;
+        }
+
+        /// <summary>Every object SpawnObject made, gone ones included.</summary>
+        public readonly Dictionary<long, TestObject> Objects = new Dictionary<long, TestObject>();
+        /// <summary>One answer per spawn (null, "blocked" or "failed"); with none left the answer is null.</summary>
+        public readonly Queue<string> SpawnAnswers = new Queue<string>();
+        /// <summary>Spawns are answered by <see cref="AnswerSpawns"/>, not before SpawnObject returns.</summary>
+        public bool HoldSpawns;
+        /// <summary>Null: every prefab is known.</summary>
+        public HashSet<string> KnownPrefabs;
+        public bool Available = true, BlockMoves, SpawnThrows;
+        /// <summary>What FixObject answers instead of doing it.</summary>
+        public string FixAnswer;
+        public readonly List<(long Key, float X, float Y, float Z, float? Yaw)> ObjectMoves = new List<(long, float, float, float, float?)>();
+        public readonly List<long> Removes = new List<long>();
+        private readonly List<Action> held = new List<Action>();
+        private long keys;
+
+        public bool PrefabKnown(string prefab) => KnownPrefabs == null || KnownPrefabs.Contains(prefab);
+        public bool ObjectsAvailable => Available;
+
+        public long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done)
+        {
+            if (SpawnThrows) throw new InvalidOperationException("no spawning here");
+            var o = new TestObject
+            {
+                Key = ++keys, Row = row, X = x, Y = y, Z = z, Yaw = yaw, Pending = true,
+                Fixed = fixedInPlace,
+            };
+            Objects[o.Key] = o;
+            var why = SpawnAnswers.Count > 0 ? SpawnAnswers.Dequeue() : null;
+            Action answer = () =>
+            {
+                o.Pending = false;
+                if (why != null) o.Alive = false;
+                done(why);      // even for one removed meanwhile: the runtime has to ignore it
+            };
+            if (HoldSpawns) held.Add(answer);
+            else answer();
+            return o.Key;
+        }
+
+        public void AnswerSpawns()
+        {
+            var due = held.ToList();
+            held.Clear();
+            foreach (var answer in due) answer();
+        }
+
+        private TestObject Live(long key) => Objects.TryGetValue(key, out var o) && o.Alive && !o.Pending ? o : null;
+
+        /// <summary>The game took it.</summary>
+        public void Lose(long key) => Objects[key].Alive = false;
+
+        public Vec3? ObjectPosition(long key)
+        {
+            var o = Live(key);
+            return o == null ? (Vec3?)null : new Vec3 { X = o.X, Y = o.Y, Z = o.Z };
+        }
+
+        public float? ObjectYaw(long key) => Live(key)?.Yaw;
+
+        public string MoveObject(long key, float x, float y, float z, float? yaw)
+        {
+            var o = Live(key);
+            if (o == null) return "gone";
+            ObjectMoves.Add((key, x, y, z, yaw));
+            if (o.InUse) return "busy";
+            if (BlockMoves) return "blocked";
+            o.X = x;
+            o.Y = y;
+            o.Z = z;
+            o.Yaw = yaw ?? o.Yaw;
+            return null;
+        }
+
+        public string FixObject(long key, bool fix)
+        {
+            var o = Live(key);
+            if (o == null) return "gone";
+            if (FixAnswer != null) return FixAnswer;
+            o.Fixed = fix;
+            return null;
+        }
+
+        public bool RemoveObject(long key)
+        {
+            Removes.Add(key);
+            if (!Objects.TryGetValue(key, out var o)) return true;
+            if (o.InUse) return false;
+            o.Alive = false;
+            return true;
+        }
+
+        public int AliveObjects => Objects.Values.Count(o => o.Alive);
+
         public readonly List<Vec3> FreeSpots = new List<Vec3>();
         public int SpotCalls, SpotsAsked;
         public bool SpotsThrow;

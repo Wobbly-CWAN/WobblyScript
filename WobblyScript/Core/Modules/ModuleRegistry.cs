@@ -68,6 +68,13 @@ namespace WobblyScript.Core
             return v.UserData.Object as PlayerRef
                 ?? throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + Name + "' (player expected)");
         }
+
+        public ObjectRef ArgObject(int i)
+        {
+            var v = Args.AsType(i, Name, DataType.UserData, false);
+            return v.UserData.Object as ObjectRef
+                ?? throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + Name + "' (object expected)");
+        }
     }
 
     internal sealed class ModuleRegistry

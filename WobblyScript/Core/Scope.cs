@@ -53,6 +53,8 @@ namespace WobblyScript.Core
         public bool OutfitUndo;
         /// <summary>One of <see cref="Ends"/> removes the areas this scope made.</summary>
         public bool AreaUndo;
+        /// <summary>One of <see cref="Ends"/> removes the things this scope spawned.</summary>
+        public bool ObjectUndo;
         /// <summary>Undo actions, run newest first.</summary>
         public readonly List<Action> Ends = new List<Action>();
         public IHostScope HostScope;

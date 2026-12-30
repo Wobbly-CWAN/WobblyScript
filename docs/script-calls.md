@@ -72,7 +72,7 @@ end)
 - since: 1.0.0
 - works for: host
 
-Seconds of the game's own time, which stands still while the game is paused.
+Seconds of the game's own time. It runs on while the pause menu is open, and differs from `time.real()` only when a mod slows time or a frame takes very long.
 
 Works while the pack loads.
 
@@ -110,6 +110,8 @@ addons.register{
 Adds a game mode: `on_start` runs when the host switches it on, `on_stop` when it ends.
 
 Only while the pack loads. The mode's timers, event handlers, tasks, colours and outfits end with it. The manifest lists the mode too. At most 16 per pack. The mode runs for every player; only the host's first player can switch it.
+
+Show at most one banner in `on_stop`: one that has to wait is dropped with the mode.
 
 #### Example
 
@@ -160,7 +162,9 @@ end)
 
 Runs `fn` once after that many seconds, and returns a token for `timer.cancel`.
 
-A negative time counts as 0. At most 64 timers per pack.
+A negative time counts as 0. There's no fixed number of timers. A pack gets about 2 ms of each frame for everything it runs, so what doesn't fit waits for the next frame. Only a script that makes timers without end is stopped, at 10,000 waiting in one pack.
+
+They keep running while the pause menu is open.
 
 #### Example
 
@@ -174,6 +178,10 @@ timer.after(5, function() notify.banner(nil, "Go!") end)
 - works for: host
 
 Runs `fn` again and again, that many seconds apart, and returns a token for `timer.cancel`.
+
+It keeps running while the pause menu is open.
+
+As with `timer.after`, there's no fixed number of them; a callback that doesn't fit in the pack's 2 ms of a frame runs in a later one.
 
 #### Example
 
@@ -224,6 +232,8 @@ end
 The player with this id, or else with this name; nil when there is none.
 
 The id is tried first. Names are compared without regard to capitals, and the first match wins, so prefer ids.
+
+A player can have a name that looks like an id. If you already have the player, keep it and ask `player:valid()` instead of looking it up again.
 
 #### Example
 
@@ -281,7 +291,7 @@ Puts a prop or a vehicle into the world and returns its handle at once, or nil a
 
 Spawning only works where a map square is loaded, which means near some player. On the island, a place outside the grid of map squares always counts as loaded, and a thing put there never goes with a square. In a world that isn't the island and has no such grid, every spawn answers `failed` (read from the code, not run in a game). A loose prop spawned in water answers ok and is `lost` a moment later; a fixed one stays. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
-A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 150 things per pack and 300 over all packs, of which 32 and 48 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 32 spawns at once, then 10 a second. The game's own spawn pools aren't used, so the Sandbox's limit doesn't apply and these are the only limits. Not during load.
+A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 150 things per pack and 300 over all packs, of which 32 and 48 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 32 spawns at once, then 10 a second. The game's own spawn pools aren't used, so the Sandbox's limit doesn't apply and these are the only limits. A pack's limit of things includes its vehicles. Not during load.
 
 Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown thing`, `not in this game version`, `bad position`, `vehicles can't be fixed`, `too many`, `busy` (with `done`, while too much of yours is waiting), `too fast`. `done` says `blocked` (a player or a vehicle is in the way, or loose things there have no room above; the thing is removed) or `failed`. Walls, ground and fixed things never block: a spawn inside a wall or under the ground answers ok, a loose prop is pushed out or falls and is `lost`, a fixed one stays inside it. A spawn that `done` reports as `blocked` or `failed` raises no `object_gone`; one you remove before it arrived raises `removed`.
 
@@ -453,6 +463,8 @@ Shows the game's own banner to one player, or to everyone when `target` is nil; 
 
 The text is cut at 200 characters. A banner shows for about 3 seconds, one at a time: at most one every 4 s to everyone and one every 4 s to each player. The same text to the same target is refused for 10 s. With `replace`, a banner of yours still waiting under that key (1 to 32 characters) is replaced, and the text may repeat. Why it can fail: `not the host`, `player left`, `duplicate`, `queue full`. A banner to one joined player is read from the code, not tested yet; a banner to everyone is tested.
 
+Banners read rich text: take `<` and `>` out of a player's name before you put it in one, with `local name = string.gsub(player.name, "[<>%c]", "")`.
+
 #### Example
 
 ```lua
@@ -519,7 +531,7 @@ end)
 
 Pauses the task for that many seconds.
 
-Only in a task's own function. Anywhere else it is an error.
+Only in a task's own function. Anywhere else it is an error. The wait keeps running while the pause menu is open.
 
 #### Example
 
@@ -865,6 +877,8 @@ end)
 - works for: everyone
 
 The x, y and z of the player's body, or nil when they have none right now.
+
+In metres; y is up. This is the body, and `player:teleport` takes the feet, so the two heights differ.
 
 #### Example
 

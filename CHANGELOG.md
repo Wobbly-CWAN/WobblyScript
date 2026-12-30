@@ -20,11 +20,13 @@ Needs BepInEx and ModdingToolkit 0.7.0 or newer. No 1.0 call changed: packs writ
 - Permissions a manifest lists in `grants`: `spawn`, `players.control`, `world.weather`. The name `players.rename` is reserved for a call that doesn't exist yet.
 - Area and object handles refuse names they don't have, and a method called with `.` instead of `:`.
 - `optional` in the manifest lists modules a pack can do without (`"wobblyscript": "1.1"` or newer). `ws spawnables [filter]` in the console lists the kinds.
+- No fixed number of timers any more (it was 64): what they run shares the pack's 2 ms of each frame.
 - Every script call in the manual now has an example.
 
 ### For mod authors
 
 - A module can no longer name its permission `spawn`, `players.control`, `world.weather` or `players.rename`: those are WobblyScript's own. A pack manifest that lists one of them no longer gets the "no installed module names the grant" warning.
+- The documentation of `ScriptModules.Register` says how a mod that also works without WobblyScript declares it as a soft dependency.
 
 ## 1.0.1 (2026-12-30)
 

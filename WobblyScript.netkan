@@ -1,6 +1,6 @@
 identifier: WobblyScript
 name: WobblyScript
-abstract: Lua script packs for game modes and add-ons, run by the host. Comes with Tag.
+abstract: Lua script packs for game modes and add-ons, run by the host. Comes with Tag and Vote Kick.
 author: Wobbly-CWAN
 license: LGPL-3.0
 game_version_min: '1.2'

@@ -146,7 +146,8 @@ addons.register{
   start = function()
     for _, p in ipairs(players.all()) do log.info("here: " .. p.name) end
     events.on("player_joined", function(p)
-      notify.banner(nil, "Hi " .. p.name .. "!")
+      local name = string.gsub(p.name, "[<>%c]", "") -- banners read rich text
+      notify.banner(nil, "Hi " .. name .. "!")
     end)
     events.on("player_left", function(p) log.info(p.name .. " left") end)
     events.on("world_unloading", function() log.info("bye") end)
@@ -241,6 +242,8 @@ addons.register{ id = "countdown", start = function()
 end }
 ```
 
+The three numbers show about 4 seconds apart, not 1: banners to everyone are at least 4 s apart, and the later ones wait their turn.
+
 `wait` only works in the task's own function, not in a timer, a required file or a coroutine the task made. Tasks count in the 16 coroutines a pack may have alive, sleeping ones too.
 
 ### Commands
@@ -264,7 +267,8 @@ commands.register{
   help = "Shows your words to everyone",
   who = "everyone",
   run = function(player, args)
-    notify.banner(nil, player.name .. ": " .. table.concat(args, " "))
+    local name = string.gsub(player.name, "[<>%c]", "") -- banners read rich text
+    notify.banner(nil, name .. ": " .. table.concat(args, " "))
   end,
 }
 
@@ -285,7 +289,7 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - When two packs have the same name, it's `cmd <pack>:<name>`.
 - A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
 - Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
-- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
+- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 128 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
 ### Permissions

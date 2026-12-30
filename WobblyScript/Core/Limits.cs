@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.RegularExpressions;
 namespace WobblyScript.Core
 {
     internal static class Texts
@@ -5,6 +7,42 @@ namespace WobblyScript.Core
         /// <summary>At most <paramref name="max"/> characters, the last one "…" when it was cut.</summary>
         public static string Cut(string s, int max) =>
             s == null || s.Length <= max ? s : s.Substring(0, max - 1) + "\u2026";
+
+        private static readonly Regex ColorTag = new Regex("<color=[^<>]{1,16}>|</color>");
+
+        /// <summary>
+        /// <see cref="Cut"/> for text with colour tags: the tags don't count, none is split, and one left open by the cut
+        /// is closed.
+        /// </summary>
+        public static string CutRich(string s, int max)
+        {
+            if (s == null || s.Length <= max) return s;
+            var tags = ColorTag.Matches(s);
+            int visible = s.Length;
+            foreach (Match tag in tags) visible -= tag.Length;
+            if (visible <= max) return s;
+            var cut = new StringBuilder();
+            int next = 0, open = 0, shown = 0;
+            for (int i = 0; shown < max - 1; )
+            {
+                if (next < tags.Count && tags[next].Index == i)
+                {
+                    var tag = tags[next++].Value;
+                    if (tag[1] != '/') open++;
+                    else if (open > 0) open--;
+                    cut.Append(tag);
+                    i += tag.Length;
+                }
+                else
+                {
+                    cut.Append(s[i++]);
+                    shown++;
+                }
+            }
+            cut.Append('\u2026');
+            while (open-- > 0) cut.Append("</color>");
+            return cut.ToString();
+        }
     }
 
     /// <summary>Every fixed limit of the runtime, in one place.</summary>

@@ -15,7 +15,11 @@ namespace WobblyScript.Core
             }
         }
 
-        internal static readonly Row[] Rows = new Row[0];
+        internal static readonly Row[] Rows =
+        {
+            new Row("color", "grey", "color has no member 'grey', use color.gray"),
+            new Row("color", "rgba", "color.rgba isn't there yet, use color.rgb(r, g, b)"),
+        };
 
         /// <returns>The text for this name there, or null.</returns>
         public static string Text(string where, string old)

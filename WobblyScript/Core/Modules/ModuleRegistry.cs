@@ -39,6 +39,8 @@ namespace WobblyScript.Core
         /// <summary>Logs under the owning mod, once per "what"; null for modules without one.</summary>
         public Action<string, Exception> Report = null;
         public Dictionary<string, ModuleFn> Functions = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
+        /// <summary>Values read on every access; only core's libraries of 1.2 have them.</summary>
+        public Dictionary<string, Func<PackRuntime, DynValue>> Facts = new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal);
         public List<string> Events = new List<string>();
         public readonly ThingTable Things = new ThingTable();
         public Action<ScriptCtx> OnStart = null, OnStop = null;

@@ -38,6 +38,11 @@ namespace WobblyScript.Core
                 pack.Charged.Add(function.Callback);
                 lib.Functions.Add(pair.Key, function);
             }
+            foreach (var pair in def.Facts)
+            {
+                var fact = pair.Value;
+                lib.Facts.Add(pair.Key, () => fact(pack));
+            }
             lib.Names = lib.Functions.Keys.Concat(lib.Facts.Keys).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             return UserData.Create(lib, LibraryDescriptor.Instance);
         }

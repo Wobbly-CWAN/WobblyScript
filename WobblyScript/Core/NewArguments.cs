@@ -119,6 +119,36 @@ namespace WobblyScript.Core
             return DynValue.NewTable(list);
         }
 
+        // player:tint(color or nil)
+        public static DynValue Tint(PlayerRef p, CallCtx c)
+        {
+            var v = c.Args[0];
+            Rgb? colour = null;
+            if (v.UserData?.Object is ColorRef color)
+                colour = new Rgb(color.Color.R / 255f, color.Color.G / 255f, color.Color.B / 255f);
+            else if (v.Type == DataType.Number)
+                throw new ScriptRuntimeException("use player:tint(color.rgb(" + Numbers(c.Args) + "))");
+            else if (!v.IsNil())
+                throw new ScriptRuntimeException("player:tint takes a color like color.red, not " + ColorDescriptor.What(v));
+            for (int i = 1; i < c.Args.Count; i++)
+                if (!c.Args[i].IsNil())
+                    throw new ScriptRuntimeException("bad argument #2 to '" + c.Name + "' (a color is the only argument)");
+            return PlayerActions.TintTo(p, c, colour);
+        }
+
+        // 1.1's three numbers, put into the new call when they are a colour.
+        private static string Numbers(CallbackArguments a)
+        {
+            if (a.Count != 3) return "r, g, b";
+            var parts = new string[3];
+            for (int i = 0; i < 3; i++)
+            {
+                if (a[i].Type != DataType.Number || !(a[i].Number >= 0 && a[i].Number <= 1)) return "r, g, b";
+                parts[i] = a[i].Number.ToString(CultureInfo.InvariantCulture);
+            }
+            return string.Join(", ", parts);
+        }
+
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 

@@ -30,7 +30,7 @@ namespace WobblyScript.Core
         /// <summary>
         /// Core's libraries that only packs of 1.2 have. Not in the registry: CALLS1 and LUA compare that with the 1.1 page.
         /// </summary>
-        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make() };
+        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make() };
 
         public static void Register(ModuleRegistry reg)
         {
@@ -380,7 +380,9 @@ namespace WobblyScript.Core
         private static DynValue Banner(CallCtx c)
         {
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
-            var text = Texts.Cut(c.ArgString(1), Limits.BannerChars);
+            var words = c.ArgString(1);
+            // A 1.2 pack's banner may hold coloured text, whose tags must stay whole.
+            var text = c.Pack.Old ? Texts.Cut(words, Limits.BannerChars) : Texts.CutRich(words, Limits.BannerChars);
             var replace = ReplaceKey(c);
             if (target.HasValue && c.Pack.Host.PlayerById(target.Value) == null)
                 return DynValue.NewTuple(DynValue.False, DynValue.NewString("player left"));

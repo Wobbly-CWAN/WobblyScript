@@ -42,7 +42,7 @@ namespace WobblyScript.Core
                     return at.HasValue ? PositionRef.Make(p.Pack, at.Value, "player") : DynValue.Nil;
                 case "teleport": return Method(p, "player.teleport", "player:teleport(...)", NewArguments.Teleport);
                 case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", NewArguments.FreeSpots);
-                case "tint": return Method(p, "player.tint", "player:tint(color)", OldArguments.Tint);
+                case "tint": return Method(p, "player.tint", "player:tint(color)", NewArguments.Tint);
                 case "outfit": return Method(p, "player.outfit", "player:outfit(false)", PlayerActions.Outfit);
                 case "respawn": return Method(p, "player.respawn", "player:respawn()", NewArguments.Respawn);
                 case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", PlayerActions.Shake);

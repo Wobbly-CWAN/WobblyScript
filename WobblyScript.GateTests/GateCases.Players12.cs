@@ -103,7 +103,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "return tostring(p.is_valid)", "false", "is_valid");
                 foreach (var state in new[] { "is_dead", "is_knocked_out", "is_seated", "is_in_water", "position" })
                     Says(rig, pack, "return type(p." + state + ")", "nil", state);
-                foreach (var call in new[] { "teleport(position.new(1, 2, 3))", "respawn()", "tint(1, 1, 1)", "shake(1, 1)", "outfit(false)" })
+                foreach (var call in new[] { "teleport(position.new(1, 2, 3))", "respawn()", "tint(color.white)", "shake(1, 1)", "outfit(false)" })
                     Says(rig, pack, "local ok, why = p:" + call + " return tostring(ok) .. ' ' .. tostring(why)",
                         call == "respawn()" || call == "shake(1, 1)" ? "false not allowed" : "false player left", call);
                 Says(rig, pack, "local spots, why = p:free_spots(1) return tostring(spots) .. ' ' .. why", "nil player left", "free_spots");

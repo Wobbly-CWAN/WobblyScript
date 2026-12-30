@@ -51,8 +51,8 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 12 and 13: the two-PC run, parts A and B; 14: spawned things, offline; 15: those, then the hosted part; 0: the offline run.").Value;
-            var onlyText = Config.Bind("Test", "Only", "", "Comma list of section ids to run (stages 14 and 15); empty runs all.").Value;
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 12 and 13: the two-PC run, parts A and B; 14: spawned things, offline; 15: those, then the hosted part; 16: 11, then the Game Pass sections G1 to G7; 0: the offline run.").Value;
+            var onlyText = Config.Bind("Test", "Only", "", "Comma list of section ids to run (stages 14, 15 and 16); empty runs all.").Value;
             BindOnly(onlyText);
             Info("CONFIG auto=" + Auto.Value + " stage=" + stage + " only=" + onlyText);
             // The two-PC client joins: the hosting patches would bind its socket to this PC only.

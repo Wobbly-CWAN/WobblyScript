@@ -31,7 +31,7 @@ namespace WobblyScriptSelfTest
 
         // Stage 11: stage 9 without what Game Pass passed on 2026-12-27 and nothing later needs: the gates, the module and command
         // checks, the join during a switch, the reach, paint, death and mode-off checks.
-        private bool Short => stage == 11;
+        private bool Short => stage == 11 || stage == 16;     // 16 starts as 11 (Il2Cpp/Stage16.cs)
 
         private bool Hosts => stage == 3 || Full || Tagged;      // two-PC: the host machine only, see Awake
 
@@ -65,9 +65,12 @@ namespace WobblyScriptSelfTest
 
         private void NoteDev()
         {
-            notedDev = DevEntry().Value;
-            createdDevRoot = !Directory.Exists(DevRoot);
-            devNoted = true;
+            if (!devNoted)      // stages 15 and 16 come here more than once: the first answer is the player's
+            {
+                notedDev = DevEntry().Value;
+                createdDevRoot = !Directory.Exists(DevRoot);
+                devNoted = true;
+            }
             DevEntry().Value = false;
         }
 

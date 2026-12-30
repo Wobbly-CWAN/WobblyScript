@@ -1,5 +1,6 @@
 // The Steam (Mono) side of the hosted stages. Il2Cpp/Edition.Il2Cpp.cs has the same names. Hosting is closed by SafeHost.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -13,6 +14,8 @@ namespace WobblyScriptSelfTest
     internal static class Edition
     {
         internal const string InstallCheck = "SAFE the lobby and socket patches install";
+
+        internal static bool MayLack => false;
 
         internal static bool HostsOn(BuildFlavour flavour) => flavour == BuildFlavour.Steam;
 
@@ -56,5 +59,11 @@ namespace WobblyScriptSelfTest
                 SafeHost.SocketStarts + " and " + SafeHost.LobbyCalls);
 
         private static void RestoreClosed() { }
+
+        private IEnumerator GamePassSections()
+        {
+            yield return null;
+            Check("stage 16 is for Game Pass", false, "this is the Steam build");
+        }
     }
 }

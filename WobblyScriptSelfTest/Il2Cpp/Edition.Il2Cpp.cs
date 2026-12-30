@@ -14,6 +14,9 @@ namespace WobblyScriptSelfTest
     {
         internal const string InstallCheck = "SAFE the friends-only guard installs";
 
+        /// <summary>This edition's catalog and emotes haven't been compared with Steam's: what it lacks is listed, not failed.</summary>
+        internal static bool MayLack => true;
+
         internal static bool HostsOn(BuildFlavour flavour) => flavour == BuildFlavour.GamePass;
 
         internal static void SetActiveSlot(Action then, int slot) =>

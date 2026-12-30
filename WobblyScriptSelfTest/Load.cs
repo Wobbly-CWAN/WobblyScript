@@ -18,7 +18,8 @@ namespace WobblyScriptSelfTest
     public partial class SelfTest
     {
         private int loadVehicles, loadProps;
-        private bool loadWritten;
+
+        partial void LoadPackToo() => WriteLoadPack();
 
         // Before the game is hosted: the pack's counts are in its text.
         private void WriteLoadPack()

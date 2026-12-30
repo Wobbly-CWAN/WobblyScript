@@ -30,6 +30,8 @@ namespace WobblyScriptSelfTest
         private readonly Queue<(ModPeer From, string Text)> inbox = new Queue<(ModPeer, string)>();
         // While true, the other PC's player leaving ends the run.
         private bool expectGuest;
+
+        partial void GuestGone() => expectGuest = false;
         private ModPlayer guest;
         private int orderSeq;
         // The free spots round the host's player 1 before the mode started: what the pack gathers to.
@@ -265,25 +267,6 @@ namespace WobblyScriptSelfTest
         // ================================================================== host: moving people
 
         // Ground beside a point, this far and at this angle, with nothing between.
-        private static bool GroundBeside(Vector3 centre, float distance, int angle, out Vector3 feet)
-        {
-            var out_ = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), 0f, Mathf.Sin(angle * Mathf.Deg2Rad));
-            feet = centre + out_ * distance;
-            if (!Physics.Raycast(feet + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 8f, Physics.DefaultRaycastLayers,
-                    QueryTriggerInteraction.Ignore) || hit.normal.y < 0.8f || hit.collider.GetComponentInParent<PlayerCharacter>() || hit.collider.GetComponentInParent<PlayerVehicle>()) return false;
-            feet = hit.point + Vector3.up * 0.1f;
-            return true;
-        }
-
-        // Somewhere well out of reach of this player, a different one for each side.
-        private Vector3 Park(ModPlayer away, int side)
-        {
-            foreach (var distance in new[] { 9f, 7f, 5f, 12f })
-                for (int i = 0; i < 12; i++)
-                    if (GroundBeside(Feet(away), distance, side * 180 + i * 30, out var feet)) return feet;
-            return home;
-        }
-
         // Both host players out of everyone's reach.
         private IEnumerator ParkHosts()
         {
@@ -915,28 +898,6 @@ namespace WobblyScriptSelfTest
             var o = new Outcome();
             yield return Until(() => RemotePlayer == null, 90f, o);
             Check("B6 the client leaves", o.Ok, F(o.Seconds) + " s");
-        }
-
-        // ================================================================== host: put back
-
-        private IEnumerator TwoPcPutBack()
-        {
-            var p1 = P(0);
-            if (p1 != null && home != Vector3.zero) yield return Place(p1, home);
-            RestoreTag();
-            while (Net.LocalPlayers.Count > 1)
-            {
-                var dropped = new Outcome();
-                yield return DropLocalPlayer(dropped);
-                Check("2P the added player leaves", dropped.Ok, Net.LocalPlayers.Count + " local players");
-                if (!dropped.Ok) break;
-            }
-            Check("2P no mode and nobody green before leaving", Ws.Scheduler.ActiveMode == null && !Net.Players.Any(IsGreen),
-                (Ws.Scheduler.ActiveMode?.Key ?? "none") + ", " + string.Join("; ", Net.Players.Select(Colours)));
-            LeaveToMainMenu();
-            var o = new Outcome();
-            yield return Until(() => OnMainMenu, 120f, o);
-            Check("2P back on the main menu", o.Ok);
         }
 
         // ================================================================== the other PC (launch B)

@@ -45,7 +45,7 @@ namespace WobblyScriptSelfTest
         {
             var cwan = System.IO.Path.GetDirectoryName(ScriptsRoot);
             Info("CWAN/scripts " + (System.IO.Directory.Exists(ScriptsRoot) ? "existed" : "didn't exist") + " before the test (CWAN " + cwan + ")");
-            createdScripts = !System.IO.Directory.Exists(ScriptsRoot);
+            createdScripts |= !System.IO.Directory.Exists(ScriptsRoot);
             wrotePacks = true;
             TestPacks.WriteTier1(ScriptsRoot);
             strictMain = TestPacks.WriteStrict(ScriptsRoot);
@@ -121,7 +121,7 @@ namespace WobblyScriptSelfTest
             foreach (var grant in grants)
             {
                 var approval = Ws.Approval(pack, grant);
-                tier1Approvals[(pack, grant)] = approval.Value;
+                if (!tier1Approvals.ContainsKey((pack, grant))) tier1Approvals[(pack, grant)] = approval.Value;
                 approval.Value = true;
             }
             tier1On.Add(pack);
@@ -233,9 +233,17 @@ namespace WobblyScriptSelfTest
             {
                 var kind = every.FirstOrDefault(k => k.Row.Id == id);
                 if (kind?.Why == "ok") Check("T1-2 " + id + " spawns", true);
+                else if (Edition.MayLack && kind?.Why == "no prefab") Skip("T1-2 " + id, "not in this game version");
                 else Skip("T1-2 " + id, "REMOVE BEFORE THE TAG: " + (kind?.Why ?? "not in the table"));
             }
-            var known = bad.Where(k => !Unlisted.Contains(k.Row.Id)).ToList();
+            // Nobody has compared Game Pass's catalog with Steam's: what it lacks is listed by name and isn't a failure there.
+            var lacking = Edition.MayLack ? bad.Where(k => k.Why == "no prefab").Select(k => k.Row.Id).ToList() : new List<string>();
+            if (Edition.MayLack) Info("T1-2 not in this game version (" + lacking.Count + "): " + string.Join(" ", lacking));
+            var known = bad.Where(k => !Unlisted.Contains(k.Row.Id) && !lacking.Contains(k.Row.Id)).ToList();
+            // With kinds let off, a game that has none of them would pass: some of each have to have spawned.
+            if (Edition.MayLack)
+                Check("T1-2 props and vehicles did spawn", new[] { SpawnRow.PropKind, SpawnRow.VehicleKind }.All(t => every.Any(k => k.Why == "ok" && k.Row.Kind == t)),
+                    every.Count(k => k.Why == "ok") + " ok");
             Check("T1-2 every kind but the two unverified is ok", every.Count > Unlisted.Length && known.Count == 0,
                 (every.Count - bad.Count) + " of " + every.Count + " ok; " + string.Join(", ", known.Select(k => k.Row.Id + " (" + k.Why + ")")));
             Check("T1-2 nothing is left to delete", Ws.Host.Objects.DoomedCount == 0 && Ws.Host.Objects.Count == 0,

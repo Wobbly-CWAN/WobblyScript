@@ -41,6 +41,11 @@
     <EmbeddedResource Include="../Packs/tag/wobblyscript.json" LogicalName="packs/tag/wobblyscript.json" />
     <EmbeddedResource Include="../Packs/tag/server/main.lua" LogicalName="packs/tag/server/main.lua" />
     <EmbeddedResource Include="../Packs/tag/shared/rules.lua" LogicalName="packs/tag/shared/rules.lua" />
+    <!-- Vote Kick, the second pack inside the DLL. -->
+    <EmbeddedResource Include="../Packs/votekick/wobblyscript.json" LogicalName="packs/votekick/wobblyscript.json" />
+    <EmbeddedResource Include="../Packs/votekick/server/main.lua" LogicalName="packs/votekick/server/main.lua" />
+    <EmbeddedResource Include="../Packs/votekick/shared/rules.lua" LogicalName="packs/votekick/shared/rules.lua" />
+    <EmbeddedResource Include="../Packs/votekick/hosttools-contract.txt" LogicalName="hosttools-contract.txt" />
     <!-- A small bundled pack for TA6, named as BundledSource reads them. -->
     <EmbeddedResource Include="packs/bundled-test/wobblyscript.json" LogicalName="packs/bundled-test/wobblyscript.json" />
     <EmbeddedResource Include="packs/bundled-test/server/main.lua" LogicalName="packs/bundled-test/server/main.lua" />

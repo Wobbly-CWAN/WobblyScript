@@ -28,6 +28,8 @@
     <Compile Include="../WobblyScript.GateTests/GateCases*.cs" />
     <Compile Include="../WobblyScript.GateTests/Rig.cs" />
     <Compile Include="../WobblyScript.GateTests/TestHost.cs" />
+    <Compile Include="../WobblyScript.GateTests/FakeHostTools.cs" />
+    <EmbeddedResource Include="../Packs/votekick/hosttools-contract.txt" LogicalName="hosttools-contract.txt" />
   </ItemGroup>
 
   <ItemGroup>

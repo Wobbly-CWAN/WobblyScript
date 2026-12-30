@@ -40,6 +40,7 @@ namespace WobblyScript.GateTests
             SpawnDocs(list);
             Actions(list);
             Tag(list);
+            VoteKick(list);
             Permissions(list);
             ObjectCases(list);
             PlayerEvents(list);

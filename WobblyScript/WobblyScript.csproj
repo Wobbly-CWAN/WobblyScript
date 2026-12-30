@@ -32,6 +32,10 @@
     <EmbeddedResource Include="../Packs/tag/wobblyscript.json" LogicalName="packs/tag/wobblyscript.json" />
     <EmbeddedResource Include="../Packs/tag/server/main.lua" LogicalName="packs/tag/server/main.lua" />
     <EmbeddedResource Include="../Packs/tag/shared/rules.lua" LogicalName="packs/tag/shared/rules.lua" />
+    <!-- Vote Kick, the second pack inside the DLL. -->
+    <EmbeddedResource Include="../Packs/votekick/wobblyscript.json" LogicalName="packs/votekick/wobblyscript.json" />
+    <EmbeddedResource Include="../Packs/votekick/server/main.lua" LogicalName="packs/votekick/server/main.lua" />
+    <EmbeddedResource Include="../Packs/votekick/shared/rules.lua" LogicalName="packs/votekick/shared/rules.lua" />
   </ItemGroup>
 
   <!-- CwanPack and Deploy carry only the mod's own DLL, PDB and XML; MoonSharp ships next to them. -->

@@ -65,6 +65,36 @@ A changed round length or play area counts from the next round; gathering and th
 
 Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green, the outfit coming off and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
 
+## Vote Kick
+
+Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.3.0 or newer on the host's PC. Without Host Tools it isn't listed.
+
+**Friends without mods** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`, and they can only start a vote if the host picks "Anyone (two thumbs down)". They get no "your vote counted" answer; the running tally is the only feedback.
+
+The pack is off until the host ticks it in the Custom Multiplayer Game window and allows "Kick joined players (they can come back)". The answer is remembered for this pack on this PC, updates included.
+
+- `cmd votekick <name>` starts a vote (F6). `cmd yes` and `cmd no` answer; a split-screen player adds `p2`, `p3` or `p4`. The host can end a vote with `cmd votecancel`.
+- With two thumbs down: stand within 3 m of the player and give two thumbs down within 6 seconds.
+- Every PC has one vote, whoever on it answered last. The PC being voted on has none. Saying nothing counts as no, and starting a vote doesn't vote for you.
+- The host's own players can't be voted out. Voting out a PC's first player takes everyone on that PC.
+- The voted-out player is told so and can join again. Nobody is banned.
+- After a failed vote the one who started it waits 5 minutes, the same target is safe for 10, and any new vote waits 30 seconds.
+- Banners: one when the vote starts, the tally when it changes (at most every 5 seconds), and the result. A banner shows for about 3 seconds. All packs share the banner queue, so with another chatty pack running a banner can come late.
+
+| Setting | Values | Default |
+|---|---|---|
+| Who can start a vote | host only; anyone with the console; anyone (two thumbs down) | anyone with the console |
+| Votes needed | more than half, two thirds, everyone else | two thirds |
+| Smallest game that can vote | 3, 4, 5 or 6 players | 4 |
+| Time to vote | 20, 30, 45 or 60 seconds | 30 s |
+| Voting out a split-screen guest removes | only the guest, their whole PC | only the guest |
+
+On a PC Game Pass host a single split-screen guest can't be removed, and the pack says so.
+
+**What was tested:** the rules run offline against a stand-in for Host Tools. The pack hasn't run in the game yet. A script's banner and a joined player's thumbs reaching a script have been seen between two PCs; nobody has watched someone use the emote wheel itself for this, and a banner to one player (the pack's "why not" answers) is only read from the code.
+
+What each Host Tools call does for players without mods is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
+
 ## Writing a pack
 
 A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, next to a `server/main.lua`. Code both of your files need goes in `shared/`.
@@ -239,6 +269,8 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 
 A mod can offer a module. List it in the manifest's `uses` with the major version you were written for, and get it with `use(name, major)`. You get `nil` and a reason if the manifest doesn't list that name and version.
 
+**Modules you can do without.** List them under `optional` instead, in a manifest with `"wobblyscript": "1.1"` or newer. A name can't be in both lists. The pack loads either way, and `use` answers `nil` and why: the module isn't installed, the host didn't allow its permission, or the permission is missing from `grants`. An older WobblyScript doesn't know the key and says the module isn't in the pack's uses, so a pack that checks for `nil` works there too.
+
 Some modules need the host's permission. Then your pack also lists the permission in `grants` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
 
 ```json
@@ -278,6 +310,22 @@ var admin = ScriptModules.Register(this, "mymod.admin", 1,
 admin.Function("freeze", call => Freeze(call.Args.Player(0)));
 admin.Event("frozen");
 // later: admin.Raise("frozen", ScriptValue.Of(player));
+```
+
+A mod that works without WobblyScript makes the dependency soft. Declare it with `SoftDependency`, keep every line that names a WobblyScript type in one class, and reach that class through a method marked `NoInlining`, only when the assembly is loaded:
+
+```csharp
+[BepInDependency("cwan.wobblyscript", BepInDependency.DependencyFlags.SoftDependency)]
+public class MyPlugin : BaseUnityPlugin
+{
+    void Awake()
+    {
+        if (AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == "WobblyScript")) OfferScripts();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    void OfferScripts() => MyScriptModules.Register(this);
+}
 ```
 
 `Register` never throws; check `Registered` and `Problem`. A function's arguments and results are copies, and it runs on the game's main thread: a call over 50 ms is reported, and ten in a minute fault the pack. `call.Require(capability)` is false, and the script gets "not allowed", when it acts for a player who doesn't have the capability: return then. Never offer file, network or process access, reflection, running code or granting permissions. The XML docs cover handles (`ScriptHandles.Kind`), script functions, undo (`OnEnd`, `Quota`) and per-pack state.

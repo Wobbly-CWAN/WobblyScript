@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MoonSharp.Interpreter;
+using MoonSharp.Interpreter.Interop;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// A library as a pack of 1.2 sees it: core's or a mod's functions and facts. It is strict: a name it doesn't have is a
+    /// script error, and nothing in it can be set.
+    /// </summary>
+    internal sealed class LibraryRef
+    {
+        public readonly string Name;
+        public readonly PackRuntime Pack;
+        /// <summary>Made once, so that world.spawn == world.spawn.</summary>
+        public readonly Dictionary<string, DynValue> Functions = new Dictionary<string, DynValue>(StringComparer.Ordinal);
+        /// <summary>Read on every access.</summary>
+        public readonly Dictionary<string, Func<DynValue>> Facts = new Dictionary<string, Func<DynValue>>(StringComparer.Ordinal);
+        /// <summary>Every member, for suggestions, sorted.</summary>
+        public string[] Names;
+
+        public LibraryRef(string name, PackRuntime pack)
+        {
+            Name = name;
+            Pack = pack;
+        }
+
+        public static DynValue Make(PackRuntime pack, ModuleDef def)
+        {
+            var lib = new LibraryRef(def.Name, pack);
+            foreach (var pair in def.Functions)
+            {
+                var f = pair.Value;
+                if (def.Owner == ModuleRegistry.CoreOwner && CoreApi.New.TryGetValue(def.Name + "." + pair.Key, out var newer)) f = newer;
+                var function = CoreApi.Boundary(pack, def, pair.Key, f, lib);
+                pack.Charged.Add(function.Callback);
+                lib.Functions.Add(pair.Key, function);
+            }
+            lib.Names = lib.Functions.Keys.Concat(lib.Facts.Keys).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            return UserData.Create(lib, LibraryDescriptor.Instance);
+        }
+    }
+
+    internal sealed class LibraryDescriptor : IUserDataDescriptor
+    {
+        public static readonly LibraryDescriptor Instance = new LibraryDescriptor();
+
+        public string Name => "library";
+        public Type Type => typeof(LibraryRef);
+
+        public DynValue Index(Script script, object obj, DynValue index, bool isDirectIndexing)
+        {
+            var lib = (LibraryRef)obj;
+            lib.Pack.Charge();
+            if (index.Type == DataType.String)
+            {
+                if (lib.Functions.TryGetValue(index.String, out var function)) return function;
+                if (lib.Facts.TryGetValue(index.String, out var fact)) return fact();
+            }
+            throw Members.Unknown(lib.Name, index, lib.Names);
+        }
+
+        public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)
+        {
+            var lib = (LibraryRef)obj;
+            lib.Pack.Charge();
+            throw new ScriptRuntimeException(lib.Name + " can't be changed");
+        }
+
+        public string AsString(object obj) => ((LibraryRef)obj).Name;
+
+        public DynValue MetaIndex(Script script, object obj, string metaname)
+        {
+            var lib = (LibraryRef)obj;
+            if (metaname == "__tostring")
+                return DynValue.NewCallback((c, a) =>
+                {
+                    lib.Pack.Charge();
+                    return DynValue.NewString(lib.Name);
+                }, "library.__tostring");
+            return null;
+        }
+
+        public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
+    }
+}

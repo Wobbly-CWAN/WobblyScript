@@ -209,6 +209,7 @@ namespace WobblyScript.Core
         {
             if (!moduleTables.TryGetValue(def, out var v))
             {
+                if (!Old) return moduleTables[def] = LibraryRef.Make(this, def);
                 var t = new Table(s);
                 foreach (var pair in def.Functions) t.Set(pair.Key, CoreApi.Boundary(this, def, pair.Key, pair.Value));
                 moduleTables[def] = v = DynValue.NewTable(t);

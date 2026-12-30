@@ -4,14 +4,16 @@ using MoonSharp.Interpreter;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// The strict side of the objects new in 1.1.0 (<c>area</c>, <c>object</c>): a name they don't have is a script error
-    /// rather than nil, and their methods are called with <c>:</c>.
+    /// The strict side of the objects new in 1.1.0 (<c>area</c>, <c>object</c>) and of 1.2's libraries: a name they don't
+    /// have is a script error rather than nil, and the objects' methods are called with <c>:</c>.
     /// </summary>
     internal static class Members
     {
         public static ScriptRuntimeException Unknown(string type, DynValue index, string[] names)
         {
             var asked = index.Type == DataType.String ? index.String : index.ToPrintString();
+            var old = OldNames.Text(type, asked);
+            if (old != null) return new ScriptRuntimeException(old);
             string near = null;
             int best = 3;       // a suggestion is at most two edits away; the first of equals wins
             if (asked.Length <= Limits.TraceNameChars)

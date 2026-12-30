@@ -60,7 +60,7 @@ namespace WobblyScriptSelfTest
             if (!Asked(id)) { Info("SECTION " + id + " not asked"); yield break; }
             ran.Add(id);
             stopSeen = stopSeen || File.Exists(DriverStop);
-            if (stopSeen) { Check("SECTION " + id + " ran", false, "the driver's stop file"); yield break; }
+            if (stopSeen && id != "Z") { Check("SECTION " + id + " ran", false, "the driver's stop file"); yield break; }
             int pass = Passed, fail = Failed, skip = Skipped;
             float began = Time.realtimeSinceStartup;
             Info("SECTION " + id + " start utc=" + DateTime.UtcNow.ToString("HHmmss.fff", CultureInfo.InvariantCulture));

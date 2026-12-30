@@ -57,6 +57,9 @@ namespace WobblyScriptSelfTest
                 yield return Guard("T1 leave the offline world", Tier1Leave(), 200f);
             }
             if (OnMainMenu) yield return Stage15Hosted();
+#if !NET6_0_OR_GREATER
+            if (tripped) yield break;       // the tripwire has finished the run
+#endif
             AskedRan();
             Finish();
         }
@@ -81,12 +84,14 @@ namespace WobblyScriptSelfTest
             yield return Wait(3f);
         }
 
-        // Slice B4 replaces this with the hosted and joined sections.
+#if NET6_0_OR_GREATER
+        // The hosted part is Joined.cs, Steam only; Game Pass has its own stage.
         private IEnumerator Stage15Hosted()
         {
             yield return null;
-            Check("stage 15 has its hosted part", false, "not built yet (slice B4)");
+            Check("stage 15's hosted part is for Steam", false, "this is the Game Pass build");
         }
+#endif
 
         // ---------------------------------------------------------------- helpers
 
@@ -189,9 +194,11 @@ namespace WobblyScriptSelfTest
             Check("T1-6 free_spots answers again after its gap", a[0] == "1 nil", a[0] ?? "(nothing)");
         }
 
-        private IEnumerator OneArea(ModPlayer p1, string name, string make, Vector3 inside, Vector3 outside)
+        // reached is run where the player has been put: "outside", "inside" (after the event) and "out".
+        private IEnumerator OneArea(ModPlayer p1, string name, string make, Vector3 inside, Vector3 outside, string tag = "T1-6",
+            Func<string, IEnumerator> reached = null)
         {
-            string at = "T1-6 area " + name, entered = "entered " + name + " " + Id(p1), left = "left " + name + " " + Id(p1);
+            string at = tag + " area " + name, entered = "entered " + name + " " + Id(p1), left = "left " + name + " " + Id(p1);
             var o = new Outcome();
             yield return Place(p1, outside, o);
             Check(at + ": player 1 is put outside", o.Ok, F(Feet(p1)));
@@ -201,6 +208,7 @@ namespace WobblyScriptSelfTest
             yield return Ask("area " + make, "area " + name, a);
             Check(at + " is made", a[0] == "true", a[0] ?? "(nothing)");
             if (a[0] != "true") yield break;
+            if (reached != null) yield return reached("outside");
             yield return Wait(3f);
             yield return Ask("inside " + name, "inside " + name, a);
             Check(at + ": outside for 3 s: no event, nobody inside", a[0] == "0" && Events(from, entered) == 0 && Events(from, left) == 0,
@@ -211,6 +219,7 @@ namespace WobblyScriptSelfTest
             yield return Ask("inside " + name, "inside " + name, a);
             Check(at + ": in: entered once, one inside", a[0] == "1" && Events(from, entered) == 1 && Events(from, left) == 0,
                 "inside " + a[0] + ", " + Events(from, entered) + " entered, " + Events(from, left) + " left, at " + F(Feet(p1)));
+            if (reached != null) yield return reached("inside");
             yield return Place(p1, outside);
             yield return Until(() => Events(from, left) > 0, 10f, o);
             yield return Wait(2f);
@@ -543,12 +552,15 @@ namespace WobblyScriptSelfTest
             }
             else if (heading == "areas.circle")
             {
-                yield return Until(() => said("players inside: 0"), 15f, o);
-                Check(check + ": the circle is made with nobody inside", o.Ok && !said("ex entered"));
-                yield return Place(p1, at);
-                yield return Until(() => said("ex entered"), 10f, o);
-                Check(check + ": area_entered after a step in", o.Ok, F(Feet(p1)) + ", circle at " + F(at));
-                yield return Place(p1, Ground(at + Right * 15f));
+                Func<int> entered = () => log.Since(from).Count(l => l.Contains("[" + TestPacks.Example + "]") && l.Contains("ex entered"));
+                yield return Until(() => said("players inside: 1") && entered() == 1, 15f, o);
+                Check(check + ": the circle is made round player 1, who has entered", o.Ok, entered() + " entered");
+                var centre = Feet(p1);
+                yield return Place(p1, Ground(centre + Right * 15f));
+                yield return Wait(3f);
+                yield return Place(p1, centre);
+                yield return Until(() => entered() == 2, 10f, o);
+                Check(check + ": area_entered again after a step out and back", o.Ok, entered() + " entered, at " + F(Feet(p1)));
             }
             else if (heading == "player:respawn")
             {

@@ -183,11 +183,17 @@ namespace WobblyScriptSelfTest
             if (height > 0.1f && height < 2f) bodyHeight = height.Value;
             home = far = Feet(P(0));
             Info("2P2 body height " + F(bodyHeight) + " m, player 1 at " + F(home) + ", clothes " + Clothes(Look(P(0))));
+            yield return TagOn(set);
+        }
+
+        private IEnumerator TagOn(Outcome set)
+        {
             startSpots = Spots();
             Info("2P2 free spots: " + startSpots.Count);
             savedOne = Saved(P(0));
             savedTwo = Saved(P(1));
             outfitMark = log.Count;
+            var o = new Outcome();
             yield return TagStarts("2P2", o);
             set.Ok = o.Ok;
         }
@@ -212,8 +218,9 @@ namespace WobblyScriptSelfTest
             var o = new Outcome();
             float t0 = Time.realtimeSinceStartup;
             int wait = NetWaitSeconds.Value;
-            yield return Until(() => File.Exists(StopFile) || RemotePlayer != null, wait, o);
-            guest = RemotePlayer;
+            Func<ModPlayer> joiner = () => stage == 15 ? Client() : RemotePlayer;
+            yield return Until(() => File.Exists(StopFile) || joiner() != null, wait, o);
+            guest = joiner();
             if (!o.Ok || guest == null || File.Exists(StopFile))
             {
                 Check("2P3 the other PC's player joins", false, F(o.Seconds) + " s" + (File.Exists(StopFile) ? ", its runner ended" : ""));
@@ -371,27 +378,36 @@ namespace WobblyScriptSelfTest
 
         // ================================================================== launch A
 
+        // In stage 15 nothing ends the run when the client leaves: launch A stops there with a FAIL.
+        private bool PartAStops()
+        {
+            if (tripped) return true;
+            if (stage != 15 || (guest != null && guest.IsValid)) return false;
+            Check("J0 the client stays through launch A's checks", false, "its player left");
+            return true;
+        }
+
         private IEnumerator PartA()
         {
             string clothes = null;
             yield return Guard("A1 a late joiner sees the colour", LateJoiner(c => clothes = c), 240f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             yield return Guard("A3o the host dresses the client", DressGuest(), 60f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             yield return Guard("A3 the client is tagged", ClientTagged(), 180f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             yield return Guard("A4a the client dies while it", ClientDies(), 180f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             yield return Guard("A5 mode off", ModeOffA(clothes), 120f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             // The play area ends here: the nearest car can be outside it, and Tag sends back who stays out for 8 s.
             Store(TestPacks.TagTest + "/area", "off");
             yield return Guard("A2 the client is gathered", Gathered(), 180f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             yield return Guard("A4b a seated client is tagged", ClientSeated(), 300f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             yield return Guard("A6 the client leaves as it", LeavesAsIt(), 240f);
-            if (tripped) yield break;
+            if (PartAStops()) yield break;
             Check("Ao saved outfits of the host's players are unchanged", Saved(P(0)) == savedOne && Saved(P(1)) == savedTwo,
                 "player 1 " + savedOne + " -> " + Saved(P(0)) + "; player 2 " + savedTwo + " -> " + Saved(P(1)));
             Check("Ao no outfit call failed", OutfitLog());
@@ -595,6 +611,11 @@ namespace WobblyScriptSelfTest
             yield return ParkHosts();
             yield return Hold("A6 the client is it", 8f);
             expectGuest = false;
+            if (stage == 15)
+            {
+                if (!Allowed(guest)) { Check("A6 the player to send out is the test client", false); yield break; }
+                Step("J0", "sentout");
+            }
             Mark("A6 the client is sent out");
             var result = guest.Disconnect(this, null, false);
             yield return Until(() => RemotePlayer == null, 30f, o);

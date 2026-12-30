@@ -74,14 +74,19 @@ namespace WobblyScript.Core
             return null;
         }
 
+        /// <summary>What can be spawned here, a row per id, sorted; only ids that contain <paramref name="filter"/>.</summary>
+        public List<SpawnRow> Listed(string filter)
+        {
+            var part = filter.ToLowerInvariant();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            return Rows.Where(r => r.Id.IndexOf(part, StringComparison.Ordinal) >= 0 && Known(r))
+                .Where(r => seen.Add(r.Id)).OrderBy(r => r.Id, StringComparer.Ordinal).ToList();
+        }
+
         public DynValue Spawnables(CallCtx c)
         {
-            var filter = c.OptString(0, "").ToLowerInvariant();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
             var list = new Table(c.Exec.GetScript());
-            var rows = Rows.Where(r => r.Id.IndexOf(filter, StringComparison.Ordinal) >= 0 && Known(r))
-                .Where(r => seen.Add(r.Id)).OrderBy(r => r.Id, StringComparer.Ordinal);
-            foreach (var row in rows)
+            foreach (var row in Listed(c.OptString(0, "")))
             {
                 var entry = new Table(c.Exec.GetScript());
                 entry["id"] = row.Id;

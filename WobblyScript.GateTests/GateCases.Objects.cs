@@ -392,6 +392,9 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, Ids + "()", "apple taxi");
                 In(rig, pack, scope, "assert(world.spawn('apple', 0, 0, 0))");
                 Check.Equal("a2", rig.Host.Objects.Values.Single().Row.Prefab, "the known row");
+                Check.Equal("apple (prop, food) Apple\ntaxi (vehicle, land vehicles) Taxi", Ws(rig, "ws spawnables", false), "ws spawnables");
+                Check.Equal("taxi (vehicle, land vehicles) Taxi", Ws(rig, "ws spawnables TAX", false), "ws spawnables, filtered");
+                Check.Equal("nothing to spawn matches", Ws(rig, "ws spawnables zzz", false), "ws spawnables, nothing");
                 return "";
             });
         }

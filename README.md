@@ -312,6 +312,7 @@ These work without dev mode, for the host:
 | `ws errors [pack]` | the last 20 errors of each pack, with the time |
 | `ws budget <pack>` | what the pack cost in the last frame, and its peak since it loaded; the peak in ms is usually its first start, when .NET compiles |
 | `ws modules` | the installed modules and the permission each needs |
+| `ws spawnables [filter]` | the ids `world.spawn` takes on this game version, with their kind, group and name |
 
 ## Building
 

@@ -5,10 +5,10 @@ using System.Linq;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What <c>ws</c> does besides listing the packs: errors, budget and modules; reload and run in dev mode.</summary>
+    /// <summary>What <c>ws</c> does besides listing the packs: errors, budget, modules and spawnables; reload and run in dev mode.</summary>
     internal static class WsCommands
     {
-        public const string Usage = "usage: ws list | errors [pack] | budget <pack> | modules | reload | run <pack> <lua>";
+        public const string Usage = "usage: ws list | errors [pack] | budget <pack> | modules | spawnables [filter] | reload | run <pack> <lua>";
         private const string NeedsDev = " needs dev mode: set DevMode = true under [Dev] in WobblyScript's config";
         private const string RunScope = "dev:run";
         private static int runs;
@@ -24,6 +24,7 @@ namespace WobblyScript.Core
             if (what == "errors" && words.Count <= 2) Errors(scheduler, words.Count == 2 ? words[1] : null, reply);
             else if (what == "budget" && words.Count == 2) Budget(scheduler, words[1], reply, error);
             else if (what == "modules" && words.Count == 1) Modules(scheduler, reply);
+            else if (what == "spawnables" && words.Count <= 2) Spawnables(scheduler, words.Count == 2 ? words[1] : "", reply);
             else if (what == "reload" && words.Count == 1)
             {
                 if (!devMode) error("ws reload" + NeedsDev);
@@ -73,6 +74,17 @@ namespace WobblyScript.Core
         {
             foreach (var m in scheduler.Modules.All.OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.Major))
                 reply(m.Name + " " + m.Major + "." + m.Minor + ", " + m.Owner + (m.Grant == null ? "" : ", grant " + m.Grant));
+        }
+
+        private static void Spawnables(Scheduler scheduler, string filter, Action<string> reply)
+        {
+            bool any = false;
+            foreach (var row in scheduler.Objects.Listed(filter))
+            {
+                any = true;
+                reply(row.Id + " (" + row.Kind + ", " + row.Group + ") " + row.Label);
+            }
+            if (!any) reply("nothing to spawn matches");
         }
 
         /// <summary>Everything after the line's third word: <c>ws run &lt;pack&gt; &lt;lua&gt;</c>.</summary>

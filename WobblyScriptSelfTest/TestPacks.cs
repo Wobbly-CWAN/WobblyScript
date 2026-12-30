@@ -147,6 +147,9 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
   elseif what == ""loosen"" then say(""loosen"", name, made[name]:loosen())
   elseif what == ""remove"" then say(""remove"", name, made[name]:remove())
   elseif what == ""count"" then say(""count"", #world.objects(), #world.spawnables())
+  elseif what == ""at_once"" then
+    local o = spawn(name, args[3], n(4), n(5), n(6))
+    say(""at_once"", name, o and o:remove())
   elseif what == ""fault"" then timer.every(0.1, function() error(""t1 fault"") end)
   end
 end }

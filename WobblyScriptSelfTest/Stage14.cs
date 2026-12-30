@@ -28,6 +28,7 @@ namespace WobblyScriptSelfTest
             "ActionInteractLocalReward", "ActionInteractMissionDialogReward", "MissionCommonComponentReward", "Present",
             "CrabIslandCrab", "GardenGnomeReal", "LabGlobe", "SwordStonePlatform", "PuzzleTempleGoldenBanana", "QuizMasterPrize",
             "RespawnRewardTrigger", "Chicken",
+            "FishingRod", "Wardrobe",
         };
 
         private readonly Dictionary<string, bool> tier1Approvals = new Dictionary<string, bool>();
@@ -65,6 +66,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("T1-1 the table", Sync(Tier1Table));
             yield return Guard("T1-2 every id", Tier1Sweep(), 1500f);
             yield return Guard("T1-3 the calls from Lua", Tier1Lua(), 180f);
+            yield return Guard("T1-3b refused and cancelled", Tier1Refused(), 120f);
             yield return Guard("T1-4 lost", Tier1Lost(), 180f);
             yield return Guard("T1-5 a mode stop and a reload", Tier1Stops(), 180f);
             yield return Guard("T1-9 the world loaded again", Tier1Saves(), 300f);
@@ -155,7 +157,8 @@ namespace WobblyScriptSelfTest
                 {
                     if (attempt > 0) yield return Wait(2f);
                     why = null;
-                    long key = Ws.Host.SpawnObject(row, spot.x, spot.y, spot.z, 0f, false, w => why = w ?? "ok");
+                    var place = attempt == 0 ? spot : Ground(start + ahead * (6f + 12f * attempt));
+                    long key = Ws.Host.SpawnObject(row, place.x, place.y, place.z, 0f, false, w => why = w ?? "ok");
                     var o = new Outcome();
                     yield return Until(() => why != null, 30f, o);
                     if (!o.Ok) why = "timeout";
@@ -164,6 +167,8 @@ namespace WobblyScriptSelfTest
                         yield return null;
                         var at = Ws.Host.ObjectPosition(key);
                         if (!at.HasValue) why = "gone at once";
+                        else if (Flat(new Vector3((float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z), place) > 8f)
+                            why = "arrived at " + F(new Vector3((float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z));
                         else if (Unlisted.Contains(row.Id)) ListScripts(row.Id);
                     }
                     var gone = new Outcome();
@@ -182,6 +187,7 @@ namespace WobblyScriptSelfTest
             Info("T1-2 failed (" + failed.Count + "): " + string.Join(", ", failed));
             Check("T1-2 nothing failed but the two unverified ids", failed.All(f => Unlisted.Any(id => f.StartsWith(id + " ", StringComparison.Ordinal))),
                 ok + " of " + ids.Count + " ok, " + blocked.Count + " blocked; failed: " + string.Join(", ", failed));
+            Check("T1-2 nothing stayed blocked", blocked.Count == 0, string.Join(" ", blocked));
             Check("T1-2 nothing is left to delete", Ws.Host.Objects.DoomedCount == 0 && Ws.Host.Objects.Count == 0,
                 Ws.Host.Objects.DoomedCount + " doomed, " + Ws.Host.Objects.Count + " entries");
         }
@@ -286,7 +292,7 @@ namespace WobblyScriptSelfTest
                 from = log.Count;
                 yield return T("remove " + name);
                 yield return Expect(from, "remove " + name, "true", "T1-3 the " + name + " is removed");
-                Check("T1-3 object_gone for the " + name, Said(from, "gone")?.EndsWith(" removed") == true, Said(from, "gone"));
+                yield return Expect(from, "gone", (name == "ball" ? "beach_ball" : name == "cart" ? "golf_cart" : "flag") + " removed", "T1-3 object_gone for the " + name);
             }
 
             // Eight vehicles at once: the ninth is one too many. Eight props at once: the ninth is too soon.
@@ -295,15 +301,47 @@ namespace WobblyScriptSelfTest
             yield return T("many golf_cart 9 " + N(Beside(-16f, 8f)));
             yield return Expect(from, "many golf_cart", "8 too many", "T1-3 the ninth vehicle is refused");
             yield return Wait(10f);
+            var carts = Kept();
             yield return T("clear");
+            yield return NothingLeft("T1-3 the golf carts of the cap test are gone", carts);
             yield return Wait(5f);
             from = log.Count;
             yield return T("many beach_ball 9 " + N(Beside(-16f, 4f)));
             yield return Expect(from, "many beach_ball", "8 too fast", "T1-3 the ninth spawn at once is refused");
             yield return Wait(5f);
+            var balls = Kept();
             from = log.Count;
             yield return T("clear");
             yield return Expect(from, "cleared", "0", "T1-3 all are cleared");
+            yield return NothingLeft("T1-3 the balls of the rate test are gone", balls);
+        }
+
+        // done says failed without a loaded square and blocked on a player; a spawn removed on its way never shows up.
+        private IEnumerator Tier1Refused()
+        {
+            var away = new Vector3(-start.x, 0f, -start.z);
+            away = away.magnitude < 1f ? Vector3.right : away.normalized;
+            int from = log.Count;
+            yield return T("spawn nowhere beach_ball " + N(start + away * 600f));
+            yield return Expect(from, "done nowhere", "false failed", "T1-3b no loaded square: done says failed");
+
+            from = log.Count;
+            yield return T("spawn onme golf_cart " + N(Feet(Net.LocalPlayers[0])));
+            yield return Expect(from, "done onme", "false blocked", "T1-3b on a player: done says blocked");
+
+            foreach (var id in new[] { "beach_ball", "golf_cart" })
+            {
+                int near = NamesNear(spot).Count;
+                from = log.Count;
+                yield return T("at_once x " + id + " " + N(Beside(-3f)));
+                yield return Expect(from, "at_once x", "true", "T1-3b a " + id + " removed in the call that spawned it");
+                yield return Wait(5f);
+                Check("T1-3b the removed " + id + " never arrives", Said(from, "done x") == null && NamesNear(spot).Count == near,
+                    "done: " + (Said(from, "done x") ?? "none") + "; near " + NamesNear(spot).Count + ", was " + near);
+            }
+            var game = Ws.Host.Objects;
+            Check("T1-3b nothing is left", game.Count == 0 && game.DoomedCount == 0 && Ws.Scheduler.Objects.Count == 0 && Ws.Scheduler.Objects.LeavingCount == 0,
+                game.Count + " entries, " + game.DoomedCount + " doomed, " + Ws.Scheduler.Objects.Count + " live, " + Ws.Scheduler.Objects.LeavingCount + " leaving");
         }
 
         private IEnumerator Tier1Lost()
@@ -312,11 +350,17 @@ namespace WobblyScriptSelfTest
             yield return Put("far", "beach_ball", Beside(0f), false, "T1-4 a ball to leave behind");
             var away = new Vector3(-start.x, 0f, -start.z);
             away = away.magnitude < 1f ? Vector3.right : away.normalized;
+            yield return Put("farflag", "flag", Beside(2f), true, "T1-4 a fixed flag to leave behind");
             int from = log.Count;
+            yield return T("state far");
+            yield return Until(() => Said(from, "state far") != null, 15f, new Outcome());
+            Check("T1-4 the ball is still there before the player leaves", Where(from, "far").HasValue, Said(from, "state far"));
+            bool Lost(string id) => log.Since(from).Any(l => l.Contains("] t1 gone " + id + " lost"));
             yield return Place(p1, start + away * 600f + Vector3.up * 5f);
             var o = new Outcome();
-            yield return Until(() => Said(from, "gone") != null, 30f, o);
-            Check("T1-4 the ball left 600 m behind is lost", Said(from, "gone") == "beach_ball lost", Said(from, "gone") ?? "nothing in 30 s");
+            yield return Until(() => Lost("beach_ball") && Lost("flag"), 30f, o);
+            Check("T1-4 the loose ball left 600 m behind is lost", Lost("beach_ball"), Said(from, "gone") ?? "nothing in 30 s");
+            Check("T1-4 the fixed flag left 600 m behind is lost", Lost("flag"), Said(from, "gone") ?? "nothing in 30 s");
             yield return Place(p1, start);
             yield return Wait(5f);
         }
@@ -331,9 +375,9 @@ namespace WobblyScriptSelfTest
             var objects = Ws.Scheduler.Objects;
             var game = Ws.Host.Objects;
             int alive = kept.Count(k => k.IsValid);
-            Check(check, kept.Count > 0 && alive == 0 && objects.Count == 0 && objects.LeavingCount == 0 && game.DoomedCount == 0,
+            Check(check, kept.Count > 0 && alive == 0 && objects.Count == 0 && objects.LeavingCount == 0 && game.Count == 0 && game.DoomedCount == 0,
                 kept.Count + " were there, " + alive + " still valid, " + objects.Count + " live, " + objects.LeavingCount + " leaving, "
-                + game.DoomedCount + " doomed");
+                + game.Count + " entries, " + game.DoomedCount + " doomed");
         }
 
         private IEnumerator TwoThings(string prefix, string check)
@@ -375,18 +419,21 @@ namespace WobblyScriptSelfTest
             yield return TwoThings("s", "T1-9 before the reload");
             var kept = Kept();
             var names = kept.Where(k => k.IsValid).Select(k => k.GameObject.name).ToList();
+            var during = NamesNear(spot);
             var o = new Outcome();
             yield return ReloadWorld(o);
             if (o.Ok) yield return Until(() => Pack(TestPacks.Tier1)?.Info.State == PackState.Running, 30f, o);
             Check("T1-9 the world is loaded again", o.Ok, State(TestPacks.Tier1));
             if (!o.Ok) yield break;
+            yield return Place(Net.LocalPlayers[0], start);
             yield return Wait(10f);
             yield return NothingLeft("T1-9 no handle is left after the reload", kept);
             Check("T1-9 no entry is left", Ws.Host.Objects.Count == 0, Ws.Host.Objects.Count.ToString());
             var after = NamesNear(spot);
             var more = names.Distinct().Where(n => after.Count(a => a == n) > before.Count(b => b == n)).ToList();
-            Check("T1-9 nothing spawned is back in the world", names.Count == 2 && more.Count == 0,
-                "spawned " + string.Join(", ", names) + "; more than before: " + string.Join(", ", more));
+            Check("T1-9 nothing spawned is back in the world",
+                names.Count == 2 && names.All(n => during.Count(d => d == n) > before.Count(b => b == n)) && more.Count == 0,
+                "spawned " + string.Join(", ", names) + "; seen while there: " + string.Join(", ", during) + "; more than before: " + string.Join(", ", more));
         }
 
         private IEnumerator Tier1Fault()

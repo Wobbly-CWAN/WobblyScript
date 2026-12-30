@@ -324,8 +324,12 @@ namespace WobblyScript.Core
             }
         }
 
-        private void Raise(ObjectRef o, string why) =>
-            scheduler.RaiseCore("object_gone", null, null, o.Pack, null, pack => new[] { o.Handle, DynValue.NewString(why) }, true);
+        private void Raise(ObjectRef o, string why)
+        {
+            scheduler.RaiseCore("object_gone", o, null, o.Pack, pack => new[] { DynValue.NewString(why) },
+                pack => new[] { o.Handle, DynValue.NewString(why) }, true);
+            o.Pack.Listeners.EndTarget(o);
+        }
 
         public void Tick()
         {

@@ -54,6 +54,9 @@ namespace WobblyScript.Core
         private readonly Dictionary<object, List<ScriptHandler>> byTarget = new Dictionary<object, List<ScriptHandler>>();
 
         public int Count { get; private set; }
+        /// <summary>How many events, and how many targets, have a connection: an empty list is taken out.</summary>
+        public int Keys => byKey.Count;
+        public int Targets => byTarget.Count;
 
         public void Add(ScriptHandler h)
         {
@@ -122,8 +125,8 @@ namespace WobblyScript.Core
         public string Name => "event";
         public Type Type => typeof(EventRef);
 
-        public static DynValue Make(PackRuntime pack, string name, string text) =>
-            UserData.Create(new EventRef { Pack = pack, Key = new EventKey(name), Text = text }, Instance);
+        public static DynValue Make(PackRuntime pack, string name, string text, object target = null) =>
+            UserData.Create(new EventRef { Pack = pack, Key = new EventKey(name, target), Text = text }, Instance);
 
         public DynValue Index(Script script, object obj, DynValue index, bool isDirectIndexing)
         {
@@ -155,6 +158,16 @@ namespace WobblyScript.Core
             if (fn.Type != DataType.Function && fn.Type != DataType.ClrFunction)
                 throw new ScriptRuntimeException(c.Name + " takes a function, got " + fn.Type.ToLuaTypeString() +
                     "; pass the function itself, without ()");
+            var gone = GoneWhy(e.Pack, e.Key.Target);
+            if (gone != null)
+            {
+                if (e.Pack.Scheduler.Options.DevMode())
+                {
+                    var line = "[" + e.Pack.Info.Id + "] " + e.Text + ": " + gone + ", so nothing will be heard";
+                    e.Pack.Scheduler.Once.Log(LogLevel.Info, e.Pack.Info.Id + " gone", e.Text, line);
+                }
+                return UserData.Create(new ConnectionRef { Pack = e.Pack }, ConnectionDescriptor.Instance);
+            }
             var h = CoreApi.Connect(c, e.Key, fn, e.Text);
             h.Once = once;
             if (!c.Scope.Ended)
@@ -163,6 +176,26 @@ namespace WobblyScript.Core
                 if (e.Key.Name == "player_joined" && e.Key.Target == null) e.Pack.Scheduler.JoinedAlready(e.Pack, h);
             }
             return UserData.Create(new ConnectionRef { Pack = e.Pack, Handler = c.Scope.Ended ? null : h }, ConnectionDescriptor.Instance);
+        }
+
+        // Why nothing will ever be heard about this player or thing, or null.
+        private static string GoneWhy(PackRuntime pack, object target)
+        {
+            if (target is AreaRef area) return area.Removed ? "this area is gone" : null;
+            if (target is ObjectRef o) return o.State == ObjectRef.Life.Gone ? "this object is gone" : null;
+            if (!(target is uint id)) return null;
+            var diff = pack.Scheduler.Diff;
+            // One who isn't on the host but was at the last look still gets their left.
+            if (diff == null || !diff.HasLeft(id))
+            {
+                if (diff?.Known?.ContainsKey(id) == true) return null;
+                try
+                {
+                    if (pack.Host.PlayerById(id).HasValue) return null;
+                }
+                catch (Exception) { return null; }      // not known: connect
+            }
+            return "this player has left";
         }
 
         public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)

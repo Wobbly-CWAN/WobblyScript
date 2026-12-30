@@ -13,7 +13,7 @@ namespace WobblyScript.Core
     {
         public static readonly AreaDescriptor Instance = new AreaDescriptor();
 
-        private static readonly string[] Names = { "contains", "is_valid", "players", "remove" };
+        private static readonly string[] Names = { "contains", "entered", "is_valid", "left", "players", "remove" };
 
         public string Name => "area";
         public Type Type => typeof(AreaRef);
@@ -25,6 +25,8 @@ namespace WobblyScript.Core
             switch (index.Type == DataType.String ? index.String : null)
             {
                 case "is_valid": return DynValue.NewBoolean(!area.Removed);
+                case "entered": return EventDescriptor.Make(area.Pack, "area_entered", "area.entered", area);
+                case "left": return EventDescriptor.Make(area.Pack, "area_left", "area.left", area);
                 case "contains": return Method(area, "area.contains", "area:contains(p)", 1, ContainsPlace);
                 case "players": return Method(area, "area.players", "area:players()", 0, Players);
                 case "remove": return Method(area, "area.remove", "area:remove()", 0, Remove);

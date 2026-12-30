@@ -117,7 +117,10 @@ namespace WobblyScript
             def.Functions[name] = new ModuleFn(c => Invoke(c, name, run));
         }
 
-        /// <summary>An event scripts can listen to, as <c>events.on("name.event", fn)</c>.</summary>
+        /// <summary>
+        /// An event scripts can listen to, as <c>use("name", 1).event:connect(fn)</c>; a script written for 1.1 writes
+        /// <c>events.on("name.event", fn)</c>.
+        /// </summary>
         public void Event(string name)
         {
             if (CanAdd(name)) def.Events.Add(name);
@@ -126,6 +129,7 @@ namespace WobblyScript
         /// <summary>
         /// Calls the listeners of an event in every running pack that lists this module and major. They run later, never
         /// inside this method. A pack with too much waiting misses it.
+        /// <para>Pass the player who caused it: five errors in a row in a handler then stop it for that player only.</para>
         /// </summary>
         public void Raise(string name, params ScriptValue[] args)
         {

@@ -61,6 +61,14 @@ namespace WobblyScript.Core
                     return CoreApi.ModuleCode(def, pack, name, () => Values.One(pack, name, get(null)));
                 });
             }
+            // Another mod's events, for mod.event:connect(fn). A function or a fact of the name wins.
+            if (def.Owner != ModuleRegistry.CoreOwner)
+                foreach (var name in def.Events)
+                {
+                    if (lib.Functions.ContainsKey(name) || lib.Facts.ContainsKey(name)) continue;
+                    var full = def.Name + "." + name;
+                    lib.Facts.Add(name, () => EventDescriptor.Make(pack, full, full));
+                }
             lib.Names = lib.Functions.Keys.Concat(lib.Facts.Keys).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             return UserData.Create(lib, LibraryDescriptor.Instance);
         }

@@ -15,8 +15,9 @@ namespace WobblyScript.Core
 
         private static readonly string[] Names =
         {
-            "distance_to", "free_spots", "has_perm", "id", "is_dead", "is_host", "is_in_water", "is_knocked_out", "is_local", "is_seated",
-            "is_valid", "name", "outfit", "position", "respawn", "shake", "teleport", "tint",
+            "died", "distance_to", "free_spots", "has_perm", "id", "is_dead", "is_host", "is_in_water", "is_knocked_out", "is_local",
+            "is_seated", "is_valid", "left", "name", "outfit", "position", "respawn", "respawned", "seated", "shake", "teleport", "tint",
+            "unseated",
         };
 
         public string Name => "player";
@@ -37,6 +38,11 @@ namespace WobblyScript.Core
                 case "is_knocked_out": return State(p, PlayerState.KnockedOut);
                 case "is_seated": return State(p, PlayerState.Seated);
                 case "is_in_water": return State(p, PlayerState.InWater);
+                case "died": return EventDescriptor.Make(p.Pack, "player_died", "player.died", p.Id);
+                case "respawned": return EventDescriptor.Make(p.Pack, "player_respawned", "player.respawned", p.Id);
+                case "seated": return EventDescriptor.Make(p.Pack, "player_seated", "player.seated", p.Id);
+                case "unseated": return EventDescriptor.Make(p.Pack, "player_unseated", "player.unseated", p.Id);
+                case "left": return EventDescriptor.Make(p.Pack, "player_left", "player.left", p.Id);
                 case "position":
                     var at = Places.Feet(p.Pack, p.Id);
                     return at.HasValue ? PositionRef.Make(p.Pack, at.Value, "player") : DynValue.Nil;

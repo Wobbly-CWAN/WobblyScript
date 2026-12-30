@@ -14,7 +14,7 @@ namespace WobblyScript.Core
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
 
         private static readonly string[] Names =
-            { "distance_to", "fix", "is_valid", "is_vehicle", "kind", "loosen", "position", "remove", "teleport" };
+            { "distance_to", "fix", "gone", "is_valid", "is_vehicle", "kind", "loosen", "position", "remove", "teleport" };
 
         public string Name => "object";
         public Type Type => typeof(ObjectRef);
@@ -28,6 +28,7 @@ namespace WobblyScript.Core
                 case "kind": return DynValue.NewString(o.Row.Id);
                 case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
                 case "is_valid": return DynValue.NewBoolean(o.State == ObjectRef.Life.Live);
+                case "gone": return EventDescriptor.Make(o.Pack, "object_gone", "object.gone", o);
                 case "position":
                     var at = o.Pack.Scheduler.Objects.Place(o);
                     return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;

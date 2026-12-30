@@ -111,7 +111,11 @@ namespace WobblyScript.Core
         private void Drop(Scope scope)
         {
             foreach (var a in areas)
-                if (a.Scope == scope) a.Removed = true;
+            {
+                if (a.Scope != scope) continue;
+                a.Removed = true;
+                a.Pack.Listeners.EndTarget(a);
+            }
             areas.RemoveAll(a => a.Scope == scope);
         }
 
@@ -119,6 +123,7 @@ namespace WobblyScript.Core
         {
             area.Removed = true;
             areas.Remove(area);
+            area.Pack.Listeners.EndTarget(area);
         }
 
         public void Clear()
@@ -203,6 +208,7 @@ namespace WobblyScript.Core
         }
 
         private void Raise(string name, AreaRef area, uint id, PlayerInfo? info) =>
-            scheduler.RaiseCore(name, null, id, area.Pack, null, pack => new[] { area.Handle, pack.Handles.Get(id, info) }, true);
+            scheduler.RaiseCore(name, area, id, area.Pack, pack => new[] { pack.Handles.Get(id, info) },
+                pack => new[] { area.Handle, pack.Handles.Get(id, info) }, true);
     }
 }

@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MoonSharp.Interpreter;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // The events of a player, an area, an object and another mod's module, and letting go of a mod's thing.
+    internal static partial class GateCases
+    {
+        private const string Near = "areas.circle(position.new(100, 2, 3), 1)";
+
+        // The player's dead, seated and body as read at a first look, so that a change is an event.
+        private static void Watch(Rig rig, uint id)
+        {
+            rig.Host.States[(id, PlayerState.Dead)] = false;
+            rig.Host.States[(id, PlayerState.Seated)] = false;
+            rig.Host.BodyIds[id] = 1;
+            rig.Run(2);
+        }
+
+        private static void Events12b(List<GateCase> list)
+        {
+            Add(list, "EC1", () =>
+            {
+                var rig = With(2);
+                Watch(rig, 2);
+                rig.Approved.Add("case/spawn");
+                var pack = Loaded12(rig, "case", SpawnGrant);
+                // The library's first, so that the order of connecting isn't the order of running.
+                Keep(rig, pack, "local function say(t) return function(a) log.info(t, a and a.name or '-') end end " +
+                    "b = players.find('2') for _, e in ipairs{'died', 'respawned', 'seated', 'unseated', 'left'} do " +
+                    "players[e]:connect(say('all.' .. e)) " +
+                    "b[e]:connect(function(...) log.info('one.' .. e, tostring((...))) end) end " +
+                    "a = " + Near + " " +
+                    "a.entered:connect(function(...) log.info('area.entered', select('#', ...), (...).name) end) " +
+                    "a.left:connect(function(...) log.info('area.left', select('#', ...), (...).name) end) " +
+                    "o = world.spawn('flag', position.new(0, 0, 0)) " +
+                    "o.gone:connect(function(...) log.info('object.gone', select('#', ...), (...)) end)");
+                int from = rig.Host.Logs.Count;
+                void Step(string what, Action change, string said)
+                {
+                    change();
+                    Play(rig, 1);
+                    Check.Equal(said, Marks(rig, from), what + "; " + rig.LastErrors());
+                    from = rig.Host.Logs.Count;
+                }
+                Step("died", () => rig.Host.States[(2, PlayerState.Dead)] = true, "one.died nil all.died P2");
+                rig.Host.States[(2, PlayerState.Dead)] = false;
+                Step("respawned", () => rig.Host.BodyIds[2] = 2, "one.respawned nil all.respawned P2");
+                Step("seated", () => rig.Host.States[(2, PlayerState.Seated)] = true, "one.seated nil all.seated P2");
+                Step("unseated", () => rig.Host.States[(2, PlayerState.Seated)] = false, "one.unseated nil all.unseated P2");
+                Step("entered", () => rig.Host.Place(2, 100, 2, 3), "area.entered 1 P2");
+                Step("area left", () => rig.Host.Place(2, 2, 2, 3), "area.left 1 P2");
+                Step("left", () => rig.Host.RemovePlayer(2), "one.left nil all.left P2");
+                Keep(rig, pack, "o:remove()");
+                Check.Equal("object.gone 1 removed", Marks(rig, from), "gone; " + rig.LastErrors());
+                Says(rig, pack, "return tostring(o.gone) .. ' ' .. tostring(a.entered) .. ' ' .. tostring(a.left)",
+                    "event object.gone event area.entered event area.left", "as text");
+                Says(rig, pack, "return tostring(a.left == a.left) .. tostring(a.left == a.entered) .. tostring(b.died == b.died) " +
+                    ".. tostring(b.died == players.died) .. tostring(b.died == players.find('1').died)",
+                    "truefalsetruefalsefalse", "equal");
+                return "";
+            });
+
+            Add(list, "EC2", () =>
+            {
+                var rig = With(2, 3);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "players.find('2').died:connect(function() log.info('ann') end)");
+                Happens(rig, "player_died", 3);
+                rig.Idle();
+                Check.Equal("", Marks(rig), "Ben's death");
+                Happens(rig, "player_died", 2);
+                rig.Idle();
+                Check.Equal("ann", Marks(rig), "her own; " + rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "EC3", () =>
+            {
+                var rig = With(2);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "b = players.find('2') a = " + Near + " " +
+                    "players.left:connect(function() log.info('players.left') end) " +
+                    "b.left:connect(function() log.info('player.left') end) " +
+                    "a.left:connect(function() log.info('area.left') end)");
+                rig.Host.Place(2, 100, 2, 3);
+                Play(rig, 1);
+                rig.Host.RemovePlayer(2);
+                Play(rig, 1);
+                Check.Equal("area.left player.left players.left", Marks(rig), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "EC4", () =>
+            {
+                var rig = new Rig();
+                rig.Host.RemovePlayer(1);
+                rig.Run(1);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "heard = 0 players.joined:connect(function(p) p.died:connect(function() end) " +
+                    "p.left:connect(function() heard = heard + 1 end) end)");
+                for (uint id = 100; id < 2100; id++)
+                {
+                    rig.Host.AddPlayer(id, "P" + id, false);
+                    rig.Idle();
+                    rig.Host.RemovePlayer(id);
+                    rig.Idle();
+                }
+                Check.Equal(2000.0, LuaNumber(pack, "heard"), "player.left; " + rig.LastErrors());
+                Check.That(!rig.Host.Logged("too many"), rig.LastErrors());
+                Check.Equal("1 1 0", pack.Listeners.Count + " " + pack.Listeners.Keys + " " + pack.Listeners.Targets,
+                    "connections, events and targets left");
+                return "";
+            });
+
+            Add(list, "EC5", () =>
+            {
+                var rig = new Rig(options: new Options { DevMode = () => true });
+                rig.Host.AddPlayer(2, "Bob", false);
+                rig.Run(1);
+                rig.Approved.Add("case/spawn");
+                var pack = Loaded12(rig, "case", SpawnGrant);
+                Keep(rig, pack, "local b = players.find('2') local function f() log.info('heard') end " +
+                    "task.delay(0, function() task.wait(1) " +
+                    "for i = 1, 2 do c = b.died:connect(f) b.left:once(f) end c:disconnect() done = 1 end) " +
+                    "local a = " + Near + " a:remove() for i = 1, 2 do a.entered:connect(f) a.left:connect(f) end " +
+                    "local o = world.spawn('flag', position.new(0, 0, 0)) o:remove() for i = 1, 2 do o.gone:connect(f) end");
+                Check.Equal(0, pack.Listeners.Count, "a removed area and a gone object");
+                rig.Host.RemovePlayer(2);
+                Play(rig, 2);
+                Check.Equal(1.0, LuaNumber(pack, "done"), "ran; " + rig.LastErrors());
+                Check.Equal(0, pack.Listeners.Count, "a player who left");
+                Check.That(!rig.Host.Logged("[case] heard"), "heard");
+                Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error", StringComparison.Ordinal)), rig.LastErrors());
+                foreach (var line in new[]
+                {
+                    "player.died: this player has left", "player.left: this player has left", "area.entered: this area is gone",
+                    "area.left: this area is gone", "object.gone: this object is gone",
+                })
+                    Check.Equal(1, rig.Host.Logs.Count(l => l.Contains("[case] " + line + ", so nothing will be heard")), line);
+                return "";
+            });
+
+            Add(list, "EC6", () =>
+            {
+                foreach (var after in new[] { "the area is removed", "the player leaves", "the mode ends" })
+                {
+                    var rig = With(2);
+                    var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() a = " + Near + " " +
+                        "a.entered:connect(function(p) task.wait(2) log.info('on', p.name) end) end }");
+                    SwitchTo(rig, "case:m");
+                    rig.Host.Place(2, 100, 2, 3);
+                    Play(rig, 0.5);
+                    Check.Equal(1, Sleepers(pack), after + ": waiting; " + rig.LastErrors());
+                    if (after == "the area is removed") Keep(rig, pack, "a:remove()");
+                    else if (after == "the player leaves") rig.Host.RemovePlayer(2);
+                    else SwitchTo(rig, "none");
+                    Play(rig, 3);
+                    Check.Equal(after == "the mode ends" ? "" : "on P2", Marks(rig), after + "; " + rig.LastErrors());
+                }
+                return "";
+            });
+
+            Add(list, "EC7", () =>
+            {
+                var rig = With(2);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "starts = 0 local busy players.died:connect(function() starts = starts + 1 " +
+                    "if busy then return end busy = true log.info('body') task.wait(5) busy = false end)");
+                Happens(rig, "player_died", 2);
+                Play(rig, 0.1);
+                Happens(rig, "player_died", 2);
+                Play(rig, 0.1);
+                Check.Equal(2.0, LuaNumber(pack, "starts"), "started; " + rig.LastErrors());
+                Check.Equal("body", Marks(rig), "the body");
+                return "";
+            });
+
+            Add(list, "EC8", () =>
+            {
+                foreach (var about in new uint?[] { 2, null })
+                {
+                    var rig = With(2);
+                    var pack = Loaded12(rig, "case");
+                    Keep(rig, pack, "n = 0 players.died:connect(function() error('x') end) " +
+                        "players.died:connect(function() n = n + 1 end)");
+                    for (int i = 0; i < 7; i++)
+                    {
+                        rig.S.RaiseCore("player_died", null, about, null, null, p => new DynValue[0], true);
+                        rig.Idle();
+                    }
+                    Check.Equal(7.0, LuaNumber(pack, "n"), "the other one; " + rig.LastErrors());
+                    Check.Equal(1, rig.Host.Logs.Count(l => l.Contains("stopped after 5 errors in a row")), "stopped");
+                    // For one player the failing one stays connected; for nobody it goes.
+                    Check.Equal(about.HasValue ? 2 : 1, pack.Listeners.Count, "connections");
+                }
+                return "";
+            });
+
+            Add(list, "EC9", () =>
+            {
+                var rig = new Rig();
+                rig.Approved.Add("case/spawn");
+                var pack = rig.Start(Rig.Dir12("case",
+                    "task.every(0.1, function() if o and not watched then watched = true " +
+                    "o.gone:connect(function(why) log.info('pack', why) end) end end) " +
+                    "modes.register{ id = 'm', on_start = function() o = world.spawn('flag', position.new(0, 0, 0)) " +
+                    "o.gone:connect(function(why) log.info('mode', why) end) end }", SpawnGrant));
+                rig.Idle();
+                SwitchTo(rig, "case:m");
+                Play(rig, 1);
+                SwitchTo(rig, "none");
+                Play(rig, 1);
+                Check.Equal("pack stopped", Marks(rig), rig.LastErrors());
+                Check.Equal(0, pack.Listeners.Count, "connections");
+                return "";
+            });
+
+            Add(list, "EC10", () =>
+            {
+                var rig = With(2);
+                rig.Approved.Add("case/spawn");
+                var pack = rig.Start(Rig.Dir12("case", "commands.register{ name = 'rm', who = 'everyone', run = function() first:remove() end } " +
+                    "task.delay(1, function() second:remove() end)", SpawnGrant));
+                rig.Idle();
+                Keep(rig, pack, "first = world.spawn('flag', position.new(0, 0, 0)) second = world.spawn('flag', position.new(1, 0, 0)) " +
+                    "first.gone:connect(function() task.wait(10) end) second.gone:connect(function() task.wait(10) end)");
+                List<uint?> Abouts() => pack.Scopes.SelectMany(s => s.Sleepers).Concat(pack.Queue)
+                    .Where(w => w.Handler != null).Select(w => w.About).ToList();
+                Check.Equal("sent to case", Cmd(rig, 2, "rm", true), "the command");
+                Check.Equal("2", string.Join(",", Abouts().Select(a => a.ToString())), "after the command; " + rig.LastErrors());
+                Play(rig, 2);
+                Check.Equal(",2", string.Join(",", Abouts().Select(a => a.ToString()).OrderBy(a => a)), "after the timer; " + rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "EC11", () =>
+            {
+                var rig = new Rig();
+                var module = rig.Module("t.ev");
+                module.Event("hit");
+                module.Function("go", c => { });
+                module.Def.Events.Add("go");     // the facade refuses a function and an event of one name
+                var pack = rig.Load12("case", "local m = use('t.ev', 1) m.hit:connect(function(n) log.info('hit', n) end) " +
+                    "log.info(tostring(m.hit), type(m.go), tostring(m.hit == m.hit))", Uses(("t.ev", 1)));
+                var other = rig.Load12("other", "local m, why = use('t.ev', 1) log.info(tostring(m), why) " +
+                    "local e = use('events', 1) log.info(tostring(pcall(function() return e.player_died end)))");
+                rig.Host.Logs.RemoveAll(l => l.Contains("compiled"));
+                module.Raise("hit", ScriptValue.Of(3));
+                rig.Idle();
+                Check.Equal(1, rig.Host.LogCount("[case] hit 3"), "heard; " + rig.LastErrors());
+                Check.Equal(1, rig.Host.LogCount("[case] event t.ev.hit function true"), "as text; " + rig.LastErrors());
+                Check.Equal(1, rig.Host.LogCount("[other] nil t.ev 1 isn't in this pack's uses"), "the other pack; " + rig.LastErrors());
+                Check.Equal(1, rig.Host.LogCount("[other] false"), "core's own events");
+                Check.Equal(0, rig.Host.LogCount("[other] hit"), "not listed");
+                return "";
+            });
+        }
+    }
+}

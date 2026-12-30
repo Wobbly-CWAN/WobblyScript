@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
@@ -82,7 +83,7 @@ namespace WobblyScript.Core
                 {
                     var info = pair.Value;
                     void Raise(string name) =>
-                        scheduler.RaiseCore(name, null, id, null, null, pack => new[] { pack.Handles.Get(id, info) }, true);
+                        scheduler.RaiseCore(name, (object)id, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, true);
                     if (was.Dead == false && read.Dead == true) Raise("player_died");
                     if (was.Body.HasValue && read.Body.HasValue && was.Body != read.Body) Raise("player_respawned");
                     if (was.Seated == false && read.Seated == true) Raise("player_seated");

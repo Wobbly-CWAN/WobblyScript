@@ -55,6 +55,7 @@ namespace WobblyScript.GateTests
             Tasks12(list);
             Errors12(list);
             Events12(list);
+            Events12b(list);
             Main12(list);
             Modes12(list);
             Remote12(list);

@@ -207,6 +207,36 @@ namespace WobblyScript.GateTests
                 }
                 return "";
             });
+
+            Add(list, "MA10", () =>
+            {
+                var rig = new Rig();
+                rig.Host.Place(1, 0, 0, 0);
+                var pack = Started12(rig, "case",
+                    "local a = areas.circle(position.new(0, 0, 0), 5) log.info('here') " +
+                    "log.info('holds', a:contains(position.new(1, 0, 1)), #a:players()) a:remove() log.info('left', a.is_valid)");
+                Play(rig, 1);
+                Says(rig, "[case] here");
+                Says(rig, "[case] holds true 1");
+                Says(rig, "[case] left false");
+                Running(rig, pack);
+                return "";
+            });
+
+            Add(list, "MA11", () =>
+            {
+                var rig = new Rig();
+                rig.Approved.Add("case/spawn");
+                var pack = Started12(rig, "case",
+                    "local o = world.spawn('flag', position.new(0, 0, 0)) log.info('here') " +
+                    "log.info('moved', o:teleport(position.new(1, 2, 3)), o:distance_to(position.new(1, 2, 3)))", Asks("spawn"));
+                Play(rig, 1);
+                Says(rig, "[case] here");
+                Says(rig, "[case] moved true 0");
+                Check.Equal(1, rig.Host.ObjectMoves.Count, "moves");
+                Running(rig, pack);
+                return "";
+            });
         }
     }
 }

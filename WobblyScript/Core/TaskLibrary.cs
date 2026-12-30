@@ -122,7 +122,7 @@ namespace WobblyScript.Core
             double seconds = c.Args[0].IsNil() ? 0 : c.ArgNumber(0);
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
             var item = pack.CurrentItem;
-            if (item == null) throw new ScriptRuntimeException(c.Name + " doesn't work in on_stop: the mode is ending");
+            if (item == null) throw new ScriptRuntimeException(c.Name + " doesn't work here: the mode or the world is ending");
             if (c.Exec.GetCallingCoroutine() != item.Co.Coroutine)
                 throw new ScriptRuntimeException(c.Name + (pack.Requiring.Count > 0
                     ? " doesn't work at the top of a required file; put it in a function and call that from main.lua"

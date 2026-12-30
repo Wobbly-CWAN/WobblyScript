@@ -121,7 +121,7 @@ namespace WobblyScript.GateTests
                 rig.Idle();
                 rig.S.RequestMode("none");
                 rig.Idle();
-                Check.That(rig.Host.Logs.Any(l => l.Contains("[case] stop false") && l.EndsWith("task.wait doesn't work in on_stop: the mode is ending")),
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[case] stop false") && l.EndsWith("task.wait doesn't work here: the mode or the world is ending")),
                     "on_stop: " + string.Join(" | ", rig.Host.Logs));
                 Keep(rig, pack, "require('shared/top')");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] top false") && l.EndsWith(top)), "required: " + rig.LastErrors());

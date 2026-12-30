@@ -76,7 +76,8 @@ namespace WobblyScript
             if (!call.Usable()) return default;
             var v = At(i);
             if (v.Type == ScriptValueType.Nil) throw call.Refuse("no position");
-            var at = v.AsPosition ?? throw Bad(i, "a position like player.position or position.new(x, y, z)");
+            var at = v.AsPosition ?? throw Bad(i, v.Type == ScriptValueType.Player ? "a position, not a player: use player.position"
+                : "a position like player.position or position.new(x, y, z)");
             return at.InRange ? at : throw call.Refuse("position out of range");
         }
 
@@ -90,8 +91,8 @@ namespace WobblyScript
             {
                 case ScriptValueType.Nil: return "nil";
                 case ScriptValueType.Text: return "a string";
-                case ScriptValueType.Handle: return "a " + v.AsHandle.Kind.Name;
-                default: return "a " + v.Type.ToString().ToLowerInvariant();
+                case ScriptValueType.Handle: return Core.Texts.A(v.AsHandle.Kind.Name);
+                default: return Core.Texts.A(v.Type.ToString().ToLowerInvariant());
             }
         }
 

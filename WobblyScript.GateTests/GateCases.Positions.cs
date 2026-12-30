@@ -96,6 +96,32 @@ namespace WobblyScript.GateTests
                 return Takers.Length + " calls";
             });
 
+            // The three refusals whose words 1.2 changed, each beside what a 1.1 pack goes on getting.
+            Add(list, "PO14", () =>
+            {
+                var rig = new Rig();
+                rig.Approved.Add("newer/spawn");
+                rig.Approved.Add("older/spawn");
+                var newer = rig.Load12("newer", "", Asks("spawn"));
+                var older = rig.Start(Rig.Dir12("older", "", Asks("spawn"), runtime: "1.1"));
+                Check.That(older != null, "1.1 didn't load: " + rig.Last.Reason);
+                void Both(string what, string spawn12, string word12, string spawn11, string word11)
+                {
+                    const string answer = " return tostring(r) .. ' ' .. tostring(why)";
+                    Says(rig, newer, "local r, why = " + spawn12 + answer, "nil " + word12, what);
+                    Says(rig, older, "local r, why = " + spawn11 + answer, "nil " + word11, what + ", 1.1");
+                }
+                Both("far", "world.spawn('flag', position.new(0, 1e9, 0))", "position out of range",
+                    "world.spawn('flag', 0, 1e9, 0)", "bad position");
+                Both("anchored vehicle", "world.spawn('golf_cart', position.new(0, 0, 0), { anchored = true })", "vehicles can't be anchored",
+                    "world.spawn('golf_cart', 0, 0, 0, { fixed = true })", "vehicles can't be fixed");
+                string Until(string spawn) => "for i = 1, 100 do local o, why = " + spawn +
+                    " if not o then return why end o:remove() end return 'never refused'";
+                Says(rig, newer, Until("world.spawn('flag', position.new(0, 0, 0))"), "too soon", "spawns");
+                Says(rig, older, Until("world.spawn('flag', 0, 0, 0)"), "too fast", "spawns, 1.1");
+                return "";
+            });
+
             Add(list, "PO4", () =>
             {
                 var rig = new Rig();

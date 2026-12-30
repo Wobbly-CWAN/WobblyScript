@@ -105,6 +105,8 @@ namespace WobblyScript.GateTests
                     catch (Exception) { }
                     c.Return(ScriptValue.Of(true));
                 });
+                var lift = Rig.Kind<string>("elevator", _ => true);
+                m.Function("lift", c => c.Return(ScriptValue.Of(lift, "one")));
                 m.Function("opt", c => c.Return(
                     ScriptValue.Of(c.Args.OptColor(0, new ScriptColor(9, 9, 9))),
                     ScriptValue.Of(c.Args.OptPosition(1, new ScriptPosition(9, 9, 9)))));
@@ -266,6 +268,7 @@ namespace WobblyScript.GateTests
                     Check.Equal("#ff88001.5", r[7].String, "a number");
                     Check.That(r[8].Boolean, "another colour found the entry");
                     t.Fails("local x = v.color() .. {}", "can't join a color and a table");
+                    t.Fails("local x = v.color() .. areas.circle(0, 0, 5)", "can't join a color and an area");
                     t.Fails("local x = nil .. v.color()", "can't join a color and nil");
                     return "==, '..' and one table key";
                 }
@@ -299,6 +302,8 @@ namespace WobblyScript.GateTests
                 t.Fails("v.paint(5)", "bad argument #1 to 'paint' (a color like color.red, not a number)");
                 t.Fails("v.paint(nil)", "bad argument #1 to 'paint' (a color like color.red, not nil)");
                 t.Fails("v.paint(v.position())", "bad argument #1 to 'paint' (a color like color.red, not a position)");
+                t.Fails("v.paint(v.lift())", "bad argument #1 to 'paint' (a color like color.red, not an elevator)");
+                t.Fails("v.near(players.all()[1])", "bad argument #1 to 'near' (a position, not a player: use player.position)");
                 const string Wanted = "bad argument #1 to 'near' (a position like player.position or position.new(x, y, z))";
                 t.Fails("v.near({ x = 1, y = 2, z = 3 })", Wanted);
                 t.Fails("v.near(5)", Wanted);
@@ -308,7 +313,8 @@ namespace WobblyScript.GateTests
                 foreach (var (code, reason) in new[]
                 {
                     ("nil", "no position"), ("v.position(1991, 0, 0, 0)", "position out of range"),
-                    ("v.position(0, -1e9, 0, 0)", "position out of range"),
+                    ("v.position(0, -1e9, 0, 0)", "position out of range"), ("v.position(0, 1e9, 0, 0)", "position out of range"),
+                    ("v.position(0, 0, 1e9, 0)", "position out of range"),
                     ("v.position(0, 0, 0, 1e300)", "position out of range"),
                 })
                 {
@@ -337,6 +343,80 @@ namespace WobblyScript.GateTests
                     string.Join(" ", o.Select(x => x.String)), "the Opt forms");
                 return "exact texts, and nil, reason without the function going on";
             });
+            // Every read and call of the value types and of a thing is charged, so that a loop of them ends.
+            Add(list, "VA8", () =>
+            {
+                var (rig, pack) = Kept12();
+                long Charged(PackRuntime of, int times, Action act)
+                {
+                    of.Guard.Arm(1000, 10_000, long.MaxValue, long.MaxValue);
+                    for (int i = 0; i < times; i++) act();
+                    long used = of.Guard.Used;
+                    of.Guard.Disarm();
+                    return used;
+                }
+                DynValue Value(Rig r, PackRuntime of, string code)
+                {
+                    var v = r.Eval(of, "return " + code);
+                    Check.That(v != null, code + ": " + r.LastErrors());
+                    return v;
+                }
+                DynValue Read(PackRuntime of, DynValue on, string key) =>
+                    on.UserData.Descriptor.Index(of.Script, on.UserData.Object, DynValue.NewString(key), false);
+                // A method or a part to use later; reading it is charged too, so the guard has to be armed for it.
+                DynValue Got(PackRuntime of, DynValue on, string key)
+                {
+                    DynValue got = null;
+                    Charged(of, 1, () => got = Read(of, on, key));
+                    return got;
+                }
+                DynValue Call(DynValue f, params DynValue[] args) =>
+                    f.Callback.ClrCallback(null, new CallbackArguments(args, false));
+                DynValue Meta(PackRuntime of, DynValue on, string name) =>
+                    on.UserData.Descriptor.MetaIndex(of.Script, on.UserData.Object, name);
+
+                DynValue p = Value(rig, pack, "p"), a = Value(rig, pack, "a"), o = Value(rig, pack, "o"),
+                    at = Value(rig, pack, "position.new(1, 2, 3)"), red = Value(rig, pack, "color.red");
+                foreach (var (name, on, key) in new[]
+                {
+                    ("p.id", p, "id"), ("a.is_valid", a, "is_valid"), ("o.kind", o, "kind"),
+                    ("pos.x", at, "x"), ("color.r", red, "r"),
+                })
+                    Check.Equal(10L, Charged(pack, 10, () => Read(pack, on, key)), name + ", ten reads");
+
+                foreach (var (name, on, meta, args) in new[]
+                {
+                    ("color ==", red, "__eq", new[] { red, red }), ("color tostring", red, "__tostring", new[] { red }),
+                    ("color ..", red, "__concat", new[] { DynValue.NewString("x"), red }),
+                    ("position ==", at, "__eq", new[] { at, at }), ("position tostring", at, "__tostring", new[] { at }),
+                })
+                {
+                    var f = Meta(pack, on, meta);
+                    Check.Equal(1L, Charged(pack, 1, () => Call(f, args)), name);
+                }
+
+                var one = DynValue.NewNumber(1);
+                foreach (var (name, on, method, args) in new[]
+                {
+                    ("pos:offset", at, "offset", new[] { at, one, one, one }), ("pos:facing", at, "facing", new[] { at, one }),
+                    ("pos:distance_to", at, "distance_to", new[] { at, at }), ("p:distance_to", p, "distance_to", new[] { p, at }),
+                    ("a:contains", a, "contains", new[] { a, p }), ("o:distance_to", o, "distance_to", new[] { o, at }),
+                })
+                {
+                    var f = Got(pack, on, method);
+                    Check.Equal(1L, Charged(pack, 1, () => Call(f, args)), name);
+                }
+
+                var (w, holding, _, _) = ChairAndLamp();
+                var lamp = Value(w.Rig, holding, "lamp");
+                var light = Got(holding, lamp, "light");
+                Check.Equal(10L, Charged(holding, 10, () => Read(holding, lamp, "is_valid")), "thing.is_valid, ten reads");
+                Check.Equal(10L, Charged(holding, 10, () => Read(holding, light, "thing")), "part.thing, ten reads");
+                var same = Meta(holding, light, "__eq");
+                Check.Equal(1L, Charged(holding, 1, () => Call(same, light, light)), "part ==");
+                return "";
+            });
+
             Add(list, "VA7", () =>
             {
                 var t = new ValueRig();

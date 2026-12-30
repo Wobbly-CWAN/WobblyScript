@@ -8,6 +8,9 @@ namespace WobblyScript.Core
         public static string Cut(string s, int max) =>
             s == null || s.Length <= max ? s : s.Substring(0, max - 1) + "\u2026";
 
+        /// <summary>The noun with "a" or "an" before it.</summary>
+        public static string A(string noun) => (noun.Length > 0 && "aeiou".IndexOf(noun[0]) >= 0 ? "an " : "a ") + noun;
+
         private static readonly Regex ColorTag = new Regex("\\G(?:<color=[^<>]{1,16}>|</color>)");
 
         /// <summary>

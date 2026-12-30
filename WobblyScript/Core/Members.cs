@@ -25,7 +25,8 @@ namespace WobblyScript.Core
                 foreach (var name in names)
                 {
                     int edits = Edits(asked, name);
-                    if (edits >= best) continue;
+                    // Sharing no letter it is no suggestion: color.red.a would be sent to 'b'.
+                    if (edits >= best || asked.IndexOfAny(name.ToCharArray()) < 0) continue;
                     best = edits;
                     near = name;
                 }

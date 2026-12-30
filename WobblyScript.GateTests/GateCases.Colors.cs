@@ -137,6 +137,7 @@ namespace WobblyScript.GateTests
                 {
                     ("false", "player:tint takes a color like color.red, not a boolean"),
                     ("'red'", "player:tint takes a color like color.red, not a string"),
+                    ("areas.circle(position.new(0, 0, 0), 5)", "player:tint takes a color like color.red, not an area"),
                     ("1, 0.8, 0", "use player:tint(color.rgb(1, 0.8, 0))"),
                     ("1", "use player:tint(color.rgb(r, g, b))"),
                     ("255, 0, 0", "use player:tint(color.rgb(r, g, b))"),

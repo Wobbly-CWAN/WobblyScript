@@ -30,6 +30,7 @@ namespace WobblyScript.GateTests
 
         private static List<ModuleDef> CoreLibraries(Rig rig) => rig.S.Modules.All
             .Where(d => d.Owner == ModuleRegistry.CoreOwner && !d.Functions.ContainsKey(d.Name) && d.Fits(Side.Server, rig.Host.Session))
+            .Concat(CoreApi.NewLibraries)
             .ToList();
 
         private static void LibraryCases(List<GateCase> list)
@@ -47,10 +48,11 @@ namespace WobblyScript.GateTests
                     Refuses(rig, pack, "local _ = " + def.Name + "." + near,
                         def.Name + " has no member '" + near + "', did you mean '" + first + "'?");
                     Refuses(rig, pack, "local _ = " + def.Name + ".zzzzzzzz", def.Name + " has no member 'zzzzzzzz'");
-                    // "on" is within two edits of any one character.
-                    Refuses(rig, pack, "local _ = " + def.Name + "[1]",
-                        def.Name + " has no member '1'" + (def.Name == "events" ? ", did you mean 'on'?" : ""));
+                    Refuses(rig, pack, "local _ = " + def.Name + "[1]", def.Name + " has no member '1'");
                 }
+                // A name that shares no letter is no suggestion.
+                Refuses(rig, pack, "local _ = color.red.a", "color has no member 'a'");
+                Refuses(rig, pack, "local _ = position.new(0, 0, 0).w", "position has no member 'w', did you mean 'yaw'?");
                 return libraries.Count + " libraries";
             });
 
@@ -91,6 +93,8 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("strict", "", Uses(("test.lib", 1)));
                 Refuses(rig, pack, "local _ = use('test.lib', 1).og", "test.lib has no member 'og', did you mean 'go'?");
                 Refuses(rig, pack, "use('test.lib', 1).x = 1", "test.lib can't be changed");
+                foreach (var name in new[] { "world", "color", "position" })
+                    Refuses(rig, pack, "use('test.lib', 1).go(" + name + ")", "the library " + name + " can't be passed");
                 Says(rig, pack, "local a, b = use('test.lib', 1), use('test.lib', 1) " +
                     "return tostring(a == b) .. ' ' .. tostring(use('world', 1) == world) .. ' ' .. tostring(a)", "true true test.lib", "twice");
                 return "";

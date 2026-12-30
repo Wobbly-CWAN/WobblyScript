@@ -79,7 +79,7 @@ namespace WobblyScript.Core
 
         /// <summary>The value as an error names it.</summary>
         internal static string What(DynValue v) => v.Type == DataType.Nil || v.Type == DataType.Void ? "nil"
-            : "a " + (v.UserData?.Descriptor.Name ?? v.Type.ToLuaTypeString());
+            : Texts.A(v.UserData?.Descriptor.Name ?? v.Type.ToLuaTypeString());
 
         // A number is written with a point, whatever the PC's culture.
         private static string Part(DynValue v)

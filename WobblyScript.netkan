@@ -25,6 +25,9 @@ depends:
   - name: BepInEx
   - name: ModdingToolkit
     min_version: 0.7.0
+# Optional: Host Tools offers script calls to packs. Neither needs the other.
+suggests:
+  - name: HostTools
 install:
   - find: WobblyScript
     install_to: BepInEx/plugins

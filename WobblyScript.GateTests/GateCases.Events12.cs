@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
             rig.S.RaiseCore(name, (object)id, id, null, p => new DynValue[0], p => new[] { p.Handles.Get(id, rig.Host.PlayerById(id)) }, true);
 
         private static string Marks(Rig rig, int from = 0) =>
-            string.Join(" ", rig.Host.Logs.Skip(from).Where(l => l.Contains("[case] ") && !l.Contains("[case] compiled ")).Select(l => l.Substring(l.IndexOf("[case] ") + 7)));
+            string.Join(" ", rig.Host.Logs.Skip(from).Where(l => l.Contains("[case] ") && !l.Contains("[case] compiled ") && !l.Contains("manifest's modes")).Select(l => l.Substring(l.IndexOf("[case] ") + 7)));
 
         // A pack whose main chunk connects, then computes over several frames; the events are raised meanwhile.
         private static (Rig, PackRuntime, ScriptModule, PackDir) Sliced(string end, string runtime = "1.2")
@@ -37,8 +37,141 @@ namespace WobblyScript.GateTests
             return (rig, pack, events, dir);
         }
 
+        // Host (number 1, Alice), and these after it.
+        private static Rig With(params uint[] others)
+        {
+            var rig = new Rig();
+            foreach (var id in others) rig.Host.AddPlayer(id, "P" + id, false);
+            rig.Run(1);
+            return rig;
+        }
+
+        private const string JoinedSays = "players.joined:connect(function(p) log.info('joined', p.name) end) ";
+
         private static void Events12(List<GateCase> list)
         {
+            Add(list, "JO1", () =>
+            {
+                var rig = With(0, 3);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "players.joined:connect(function(p) log.info('a', p.name) end) " +
+                    "players.joined:connect(function(p) log.info('b', p.name) end)");
+                Play(rig, 1);
+                Check.Equal("a Alice a P0 a P3 b Alice b P0 b P3", Marks(rig), "each once, the host first; " + rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "JO2", () =>
+            {
+                foreach (var when in new[] { "before the connect", "after the connect" })
+                {
+                    var rig = new Rig { PollEvery = 1000 };
+                    var pack = Loaded12(rig, "case");
+                    if (when == "before the connect") rig.Host.AddPlayer(2, "Bob", false);
+                    Keep(rig, pack, JoinedSays);
+                    if (when == "after the connect") rig.Host.AddPlayer(2, "Bob", false);
+                    rig.PollEvery = 1;
+                    Play(rig, 1);
+                    Check.Equal("joined Alice joined Bob", Marks(rig), when + "; " + rig.LastErrors());
+                }
+
+                var first = With(2);
+                first.PollEvery = 1000;
+                first.Diff.Reset();
+                var mine = Loaded12(first, "case");
+                Keep(first, mine, JoinedSays);
+                Check.Equal("", Marks(first), "before the first look");
+                first.PollEvery = 1;
+                Play(first, 1);
+                Check.Equal("joined Alice joined P2", Marks(first), "at the first look; " + first.LastErrors());
+
+                var switching = new Rig { PollEvery = 1000 };
+                switching.S.BeforeModeSwitch = () => switching.Diff.Poll(switching.S, switching.Host);
+                switching.Load12("case", "modes.register{ id = 'm', on_start = function() " + JoinedSays + "end }");
+                switching.Host.AddPlayer(2, "Bob", false);
+                SwitchTo(switching, "case:m");
+                switching.PollEvery = 1;
+                Play(switching, 1);
+                Check.Equal("joined Alice joined Bob", Marks(switching), "a mode switch; " + switching.LastErrors());
+                return "";
+            });
+
+            Add(list, "JO3", () =>
+            {
+                var rig = With(2);
+                rig.Load12("case", "modes.register{ id = 'm', on_start = function() " + JoinedSays + "end }");
+                SwitchTo(rig, "case:m");
+                SwitchTo(rig, "none");
+                SwitchTo(rig, "case:m");
+                Play(rig, 1);
+                Check.Equal("joined Alice joined P2 joined Alice joined P2", Marks(rig), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "JO4", () =>
+            {
+                foreach (var others in new[] { 0, 1, 3 })
+                {
+                    var rig = new Rig();
+                    if (others == 0) rig.Host.RemovePlayer(1);
+                    if (others == 3)
+                    {
+                        rig.Host.AddPlayer(2, "Bob", false);
+                        rig.Host.AddPlayer(3, "Cat", false);
+                    }
+                    rig.Run(1);
+                    var pack = Loaded12(rig, "case");
+                    Keep(rig, pack, "players.joined:once(function(p) log.info('joined', p.name) end)");
+                    Play(rig, 1);
+                    Check.Equal(others == 0 ? "" : "joined Alice", Marks(rig), others + " others; " + rig.LastErrors());
+                    rig.Host.AddPlayer(8, "Dan", false);
+                    rig.Host.AddPlayer(9, "Eve", false);
+                    Play(rig, 1);
+                    Check.Equal(others == 0 ? "joined Dan" : "joined Alice", Marks(rig), others + " others, then more");
+                    Check.Equal(0, pack.Listeners.Count, "connections");
+                }
+                return "";
+            });
+
+            Add(list, "JO5", () =>
+            {
+                var rig = With(2);
+                var pack = Loaded12(rig, "case");
+                rig.PollEvery = 1000;
+                rig.Host.RemovePlayer(2);
+                Keep(rig, pack, "players.joined:connect(function(p) log.info('joined', p.name, tostring(p.is_valid)) end) " +
+                    "players.left:connect(function(p) log.info('left', p.name) end)");
+                rig.PollEvery = 1;
+                Play(rig, 1);
+                Check.Equal("joined Alice true joined P2 false left P2", Marks(rig), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "JO6", () =>
+            {
+                var rig = With(2);
+                rig.PollEvery = 1000;
+                rig.Diff.Reset();
+                var pack = rig.Start(Rig.Dir12("case", Rig.AddOn("events.on('player_joined', function(p) log.info('joined') end)"), runtime: "1.1"));
+                rig.Idle();
+                Check.Equal(1, pack.HandlerCount, "connected; " + rig.LastErrors());
+                rig.PollEvery = 1;
+                Play(rig, 1);
+                Check.That(rig.Diff.Known != null, "no look");
+                Check.Equal("", Marks(rig), "a 1.1 pack");
+                return "";
+            });
+
+            Add(list, "JO7", () =>
+            {
+                var rig = With(2, 3, 4, 5);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "players.joined:connect(function(p) task.wait(1) log.info(p.name) end)");
+                Play(rig, 2);
+                Check.Equal("Alice P2 P3 P4 P5", Marks(rig), rig.LastErrors());
+                return "";
+            });
+
             Add(list, "EV1", () =>
             {
                 var rig = new Rig();
@@ -143,7 +276,7 @@ namespace WobblyScript.GateTests
                 }
                 rig.Idle();
                 Check.Equal(256.0, LuaNumber(pack, "died"), "runs; " + rig.LastErrors());
-                Check.Equal(5.0, LuaNumber(pack, "joined"), "joined");
+                Check.Equal(6.0, LuaNumber(pack, "joined"), "joined, with who was there at the connect");
                 Check.Equal(5.0, LuaNumber(pack, "gone"), "left");
                 Check.Equal(0.0, LuaNumber(pack, "once"), "once, its event dropped");
                 Once(rig, dropped);

@@ -384,11 +384,12 @@ namespace WobblyScript.Core
         }
 
         // The host's players first, then by id. 0 is an id like any other: the host's player 1 has it in the first world after the game starts.
-        internal static List<PlayerInfo> Sorted(CallCtx c)
+        internal static List<PlayerInfo> Sorted(CallCtx c) => Sorted(c.Pack.Host, c.Pack.Host.Players());
+
+        internal static List<PlayerInfo> Sorted(IHost host, IEnumerable<PlayerInfo> players)
         {
-            bool authority = c.Pack.Host.IsAuthority;
-            return c.Pack.Host.Players()
-                .OrderByDescending(p => authority && p.IsLocal).ThenBy(p => p.Id).ToList();
+            bool authority = host.IsAuthority;
+            return players.OrderByDescending(p => authority && p.IsLocal).ThenBy(p => p.Id).ToList();
         }
 
         private static DynValue PlayersAll(CallCtx c)

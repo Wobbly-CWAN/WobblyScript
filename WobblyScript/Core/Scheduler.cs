@@ -195,6 +195,8 @@ namespace WobblyScript.Core
 
         /// <summary>The mode to switch on once every started pack has loaded.</summary>
         public string StartingMode;
+        /// <summary>What knows who is there; null: nobody is known.</summary>
+        public PlayerDiff Diff;
         /// <summary>Runs before a mode switch changes anything.</summary>
         public Action BeforeModeSwitch;
         /// <summary>Pack id to why it faulted: it stays dropped until the session ends.</summary>
@@ -512,6 +514,21 @@ namespace WobblyScript.Core
                 Queue1(pack, h, args(pack), about);
             }
             return true;
+        }
+
+        /// <summary>
+        /// A connection to players.joined gets one run for each player who is there already, the host's first. These are never
+        /// dropped, and a "once" takes only the first.
+        /// </summary>
+        public void JoinedAlready(PackRuntime pack, ScriptHandler h)
+        {
+            var known = Diff?.Known;
+            if (known == null) return;
+            foreach (var p in CoreApi.Sorted(Host, known.Values))
+            {
+                Queue1(pack, h, new[] { pack.Handles.Get(p.Id, p) }, p.Id);
+                if (h.Once) break;
+            }
         }
 
         // One run of a connection. A "once" leaves the table only here, so an event dropped before leaves it connected.

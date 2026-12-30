@@ -85,6 +85,7 @@ namespace WobblyScript
                 Spawnables = () => SpawnTable.All,
             });
             Scheduler.Init();
+            Scheduler.Diff = diff;
             Scheduler.BeforeModeSwitch = () => diff.Poll(Scheduler, Host);
             Flow.SessionEnded = () => Scheduler.SessionFaults.Clear();
             devMode = Config.Bind("Dev", "DevMode", false, "For script authors: also load packs from CWAN/scripts-dev/, " +

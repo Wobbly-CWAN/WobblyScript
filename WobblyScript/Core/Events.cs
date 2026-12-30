@@ -157,7 +157,11 @@ namespace WobblyScript.Core
                     "; pass the function itself, without ()");
             var h = CoreApi.Connect(c, e.Key, fn, e.Text);
             h.Once = once;
-            if (!c.Scope.Ended) e.Pack.Listeners.Add(h);
+            if (!c.Scope.Ended)
+            {
+                e.Pack.Listeners.Add(h);
+                if (e.Key.Name == "player_joined" && e.Key.Target == null) e.Pack.Scheduler.JoinedAlready(e.Pack, h);
+            }
             return UserData.Create(new ConnectionRef { Pack = e.Pack, Handler = c.Scope.Ended ? null : h }, ConnectionDescriptor.Instance);
         }
 

@@ -56,6 +56,7 @@ namespace WobblyScript.GateTests
             S = new Scheduler(Host, Clock, options);
             Modules = TestModules.Register(S.Modules);
             S.Init();
+            S.Diff = Diff;
             Diff.Poll(S, Host);
         }
 

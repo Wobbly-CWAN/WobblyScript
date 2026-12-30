@@ -264,7 +264,7 @@ namespace WobblyScript.Core
         }
 
         internal static string Where(CallCtx c) =>
-            c.Exec.CallingLocation == null ? "" : " " + c.Exec.CallingLocation.FormatLocation(c.Exec.GetScript(), true);
+            c.Exec?.CallingLocation == null ? "" : " " + c.Exec.CallingLocation.FormatLocation(c.Exec.GetScript(), true);
 
         /// <summary>A call that gave <c>nil, reason</c> where the script's line is worth telling, once per line.</summary>
         internal static void LogRefusal(CallCtx c, string reason)

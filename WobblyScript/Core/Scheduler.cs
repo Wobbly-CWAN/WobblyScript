@@ -176,6 +176,7 @@ namespace WobblyScript.Core
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
         public readonly WorldChanges World;
+        public readonly PropertyHolds Holds = new PropertyHolds();
         public readonly LogOnce Once;
         public readonly PackCommands Commands;
         public readonly Func<long> Meter;
@@ -313,6 +314,7 @@ namespace WobblyScript.Core
             Areas.Clear();
             Objects.Clear();
             World.Clear();
+            Holds.Clear();
             pendingMode = null;
             StartingMode = null;
             ModeNotes.Clear();

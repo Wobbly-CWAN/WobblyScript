@@ -64,10 +64,14 @@ namespace WobblyScript.Core
             var p = (PartRef)obj;
             p.Thing.Pack.Charge();
             var at = new ThingAccess(p.Thing);
-            Object(at, p);
+            var on = Object(at, p);
             var name = index.Type == DataType.String ? index.String : null;
             var member = p.Part.Find(name);
-            if (member != null) throw ThingAccess.Refuse(member);
+            if (member != null)
+            {
+                at.Write(member, on, value);
+                return true;
+            }
             if (name == "thing" || name == "is_valid") throw new ScriptRuntimeException(p.Part.Name + "." + name + " can't be set");
             throw at.UnknownOnPart(p.Part, index);
         }

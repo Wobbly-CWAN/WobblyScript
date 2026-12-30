@@ -147,6 +147,8 @@ namespace WobblyScript.Core
         public const int HandleSweepSeconds = 1;
         /// <summary>Parts of one module, and members of one thing or part.</summary>
         public const int MaxParts = 64, MaxMembers = 256;
+        /// <summary>Changed properties one pack holds, to put them back.</summary>
+        public const int MaxHolds = 16_384;
         /// <summary>Queued work per pack, timer callbacks aside, beyond which script callbacks and module events aren't queued.</summary>
         public const int MaxQueue = 256;
         public const int MaxScopeUndos = 1_024;

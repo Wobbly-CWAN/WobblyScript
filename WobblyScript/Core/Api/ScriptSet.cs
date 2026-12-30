@@ -1,3 +1,7 @@
+using System;
+using System.Globalization;
+using WobblyScript.Core;
+
 namespace WobblyScript
 {
     /// <summary>
@@ -6,47 +10,130 @@ namespace WobblyScript
     /// </summary>
     public sealed class ScriptSet
     {
-        internal ScriptSet() { }
+        private readonly ScriptModule module;
+        private readonly PackRuntime pack;
+        private readonly string name;       // "part.member"
+        private readonly ScriptValue value;
+        private readonly uint? actor;
+        internal string Problem;
+        internal bool Ended;
+
+        // actor: the player the script acts for; null also when core puts a value back.
+        internal ScriptSet(ScriptModule module, PackRuntime pack, string name, ScriptValue value, uint? actor)
+        {
+            this.module = module;
+            this.pack = pack;
+            this.name = name;
+            this.value = value;
+            this.actor = actor;
+            Script = pack.ContextFor(module.Def);
+        }
 
         /// <summary>As on <see cref="ScriptCall"/>.</summary>
-        public ScriptContext Script => null;
-        public bool ForPlayer => false;
-        public bool Require(string capability) => false;
+        public ScriptContext Script { get; }
+        public bool ForPlayer => actor.HasValue;
+
+        /// <summary>As on <see cref="ScriptCall"/>.</summary>
+        public bool Require(string capability)
+        {
+            if (!module.OnMainThread()) return false;
+            bool allowed = !actor.HasValue || pack.Host.PlayerById(actor.Value).HasValue && pack.Host.HasPermission(actor.Value, capability);
+            if (!allowed && !Ended) Fail(name + ": not allowed");
+            return allowed;
+        }
+
         public void Warn(string text) { }
 
         /// <summary>The value as it is; never nil when a script sets it.</summary>
-        public ScriptValue Value => ScriptValue.Nil;
+        public ScriptValue Value => Usable() ? value : ScriptValue.Nil;
 
         public bool Color(out ScriptColor c)
         {
             c = default;
+            if (!Usable()) return false;
+            if (value.AsColor.HasValue)
+            {
+                c = value.AsColor.Value;
+                return true;
+            }
+            Fail(name + ": a color like color.red, not " + ScriptArgs.A(value));
             return false;
         }
 
         public bool Number(double min, double max, out double n)
         {
             n = 0;
+            if (!Usable()) return false;
+            bool number = value.Type == ScriptValueType.Number;
+            if (number && value.AsNumber >= min && value.AsNumber <= max)      // never true for NaN
+            {
+                n = value.AsNumber;
+                return true;
+            }
+            Fail(name + ": " + Invariant(min) + " to " + Invariant(max) + ", got " + (number ? Invariant(value.AsNumber) : ScriptArgs.A(value)));
             return false;
         }
 
         public bool Flag(out bool on)
         {
             on = false;
+            if (!Usable()) return false;
+            if (value.Type == ScriptValueType.Boolean)
+            {
+                on = value.AsBool;
+                return true;
+            }
+            Fail(name + ": true or false, got " + ScriptArgs.A(value));
             return false;
         }
 
         public bool Text(int max, out string text)
         {
             text = null;
+            if (!Usable()) return false;
+            if (value.Type != ScriptValueType.Text) Fail(name + ": a string, got " + ScriptArgs.A(value));
+            else if (value.AsText.Length > max) Fail(name + ": at most " + max.ToString(CultureInfo.InvariantCulture) + " characters");
+            else
+            {
+                text = value.AsText;
+                return true;
+            }
             return false;
         }
 
         public bool OneOf(out string text, params string[] words)
         {
             text = null;
+            if (!Usable()) return false;
+            if (value.Type == ScriptValueType.Text && Array.IndexOf(words, value.AsText) >= 0)
+            {
+                text = value.AsText;
+                return true;
+            }
+            Fail(name + ": one of " + string.Join(", ", words));
             return false;
         }
 
-        public void Error(string text) { }
+        /// <summary>The script gets this error once the setter returns. The first one wins.</summary>
+        public void Error(string text)
+        {
+            if (Usable()) Fail(text ?? name + " failed");
+        }
+
+        private static string Invariant(double n) => n.ToString(CultureInfo.InvariantCulture);
+
+        // The first problem wins.
+        private void Fail(string text)
+        {
+            if (Problem == null) Problem = Texts.Cut(text, Limits.ReasonChars);
+        }
+
+        private bool Usable()
+        {
+            if (!module.OnMainThread()) return false;
+            if (!Ended) return true;
+            module.Complain(name + " used after it returned", "keep the values, not the set");
+            return false;
+        }
     }
 }

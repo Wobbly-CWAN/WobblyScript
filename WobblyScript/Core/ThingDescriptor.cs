@@ -57,7 +57,11 @@ namespace WobblyScript.Core
                 throw new ScriptRuntimeException(name + " is a part and can't be set; set something on it");
             if (!at.Valid()) throw at.Gone();
             var member = at.Thing.Find(name);
-            if (member != null) throw ThingAccess.Refuse(member);
+            if (member != null)
+            {
+                at.Write(member, h.Value.Item, value);
+                return true;
+            }
             if (name == "is_valid" || name == "gone" || name == "position" && at.Thing.Position != null)
                 throw new ScriptRuntimeException(at.Thing.Name + "." + name + " can't be set");
             throw at.Unknown(index);
@@ -148,12 +152,46 @@ namespace WobblyScript.Core
         public static ScriptRuntimeException NotYet(MemberSet set, string name) =>
             new ScriptRuntimeException(set.Name + "." + name + " can't be used yet");
 
-        /// <summary>What setting a member says.</summary>
-        public static ScriptRuntimeException Refuse(ThingMember m)
+        // ---- setting
+
+        /// <summary>A write to a member of the thing or of one of its parts; on: the thing's object, or the part's.</summary>
+        public void Write(ThingMember member, object on, DynValue value)
         {
-            var name = m.Owner.Name + "." + m.Name;
-            if (m.CanSet) return new ScriptRuntimeException(name + " can't be set yet");
-            return new ScriptRuntimeException(name + " can't be set" + (m.Hint == null || m.IsMethod ? "" : ", " + m.Hint));
+            var name = member.Owner.Name + "." + member.Name;
+            if (!member.CanSet)
+                throw new ScriptRuntimeException(name + " can't be set" + (member.Hint == null || member.IsMethod ? "" : ", " + member.Hint));
+            Permitted(name);
+            var pack = Pack;
+            var holds = pack.Scheduler.Holds;
+            var scope = pack.CurrentScope;
+            var item = Ref.Value;
+            if (value.IsNil())
+            {
+                holds.TakeBack(scope, item, member);        // the setter never sees nil
+                pack.Charge();
+                return;
+            }
+            var v = Values.Arguments(new CallCtx
+            {
+                Pack = pack, Def = module.Def, Scope = scope, Name = name, Args = new CallbackArguments(new[] { value }, false),
+            })[0];
+            holds.Room(scope, item, member);
+            var before = ScriptValue.Nil;
+            if (member.Reset == null && !holds.Has(item, member))
+            {
+                var get = member.Get;
+                before = Code(name, () => get(on));
+            }
+            var set = new ScriptSet(module, pack, name, v, pack.CurrentActor);
+            // Held inside: the check after the mod's code may stop the script, and the change is made by then.
+            Code(name, () =>
+            {
+                try { member.Set(on, set); }
+                finally { set.Ended = true; }
+                if (set.Problem == null) holds.Set(scope, item, member, on, before, v);
+                return true;
+            });
+            if (set.Problem != null) throw new ScriptRuntimeException(set.Problem);
         }
 
         // ---- reading
@@ -201,6 +239,7 @@ namespace WobblyScript.Core
             if (member.IsMethod) return Method(member, self, name);
             var pack = Pack;
             var get = member.Get;
+            pack.Scheduler.Holds.Saw(Ref.Value, member, on);
             return Code(name, () => Values.One(pack, name, get(on)));
         }
 

@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// Who has set which property of a mod's thing. Each scope has at most one value per thing and property and the newest
+    /// shows; when a scope ends its value goes: the next newest shows, or what was there before any script.
+    /// </summary>
+    internal sealed class PropertyHolds
+    {
+        private sealed class Entry { public Scope Scope; public ScriptValue Value; public Action Hook; }
+
+        private sealed class Hold
+        {
+            /// <summary>What the getter gave before the first write; nil for a property with a reset.</summary>
+            public ScriptValue Before;
+            /// <summary>The part's object at the last write or read; for a thing's own property the item.</summary>
+            public object Part;
+            public readonly List<Entry> Entries = new List<Entry>();      // the newest last
+        }
+
+        // A ThingMember belongs to one part or thing, so the part is in the key by itself.
+        private readonly Dictionary<(HandleValue Item, ThingMember Member), Hold> holds =
+            new Dictionary<(HandleValue, ThingMember), Hold>();
+        private readonly Dictionary<PackRuntime, int> counts = new Dictionary<PackRuntime, int>();
+
+        public bool Has(HandleValue item, ThingMember member) => holds.ContainsKey((item, member));
+
+        /// <summary>A script read the property from this object.</summary>
+        public void Saw(HandleValue item, ThingMember member, object on)
+        {
+            if (holds.Count > 0 && member.CanSet && holds.TryGetValue((item, member), out var hold)) hold.Part = on;
+        }
+
+        /// <summary>Before a write: stops the script when its pack can't hold one more.</summary>
+        public void Room(Scope scope, HandleValue item, ThingMember member)
+        {
+            if (holds.TryGetValue((item, member), out var hold) && hold.Entries.Any(e => e.Scope == scope)) return;
+            var pack = scope.Pack;
+            if (Count(pack) < Limits.MaxHolds) return;
+            DropGone();
+            if (Count(pack) >= Limits.MaxHolds)
+                throw new ScriptRuntimeException("too many changed things (max " + Limits.MaxHolds + ")");
+        }
+
+        /// <summary>The setter took the value. <paramref name="before"/> counts for the first write only.</summary>
+        public void Set(Scope scope, HandleValue item, ThingMember member, object part, ScriptValue before, ScriptValue value)
+        {
+            if (!holds.TryGetValue((item, member), out var hold)) holds[(item, member)] = hold = new Hold { Before = before };
+            hold.Part = part;
+            int i = hold.Entries.FindIndex(e => e.Scope == scope);
+            if (i >= 0)
+            {
+                var moved = hold.Entries[i];
+                hold.Entries.RemoveAt(i);
+                moved.Value = value;
+                hold.Entries.Add(moved);
+                return;
+            }
+            var entry = new Entry { Scope = scope, Value = value, Hook = () => TakeBack(scope, item, member) };
+            hold.Entries.Add(entry);
+            counts[scope.Pack] = Count(scope.Pack) + 1;
+            scope.OnEnd(entry.Hook);        // on an ended scope it takes the value back at once
+        }
+
+        /// <summary>The scope's value goes. Nothing happens when it has none.</summary>
+        public void TakeBack(Scope scope, HandleValue item, ThingMember member)
+        {
+            if (!holds.TryGetValue((item, member), out var hold)) return;
+            int i = hold.Entries.FindIndex(e => e.Scope == scope);
+            if (i < 0) return;
+            bool newest = i == hold.Entries.Count - 1;
+            Drop(hold, i);
+            if (hold.Entries.Count == 0) holds.Remove((item, member));
+            if (newest) Show(scope.Pack, item, member, hold);
+        }
+
+        private int Count(PackRuntime pack) => counts.TryGetValue(pack, out int n) ? n : 0;
+
+        // A scope that is ending walks its list: the hook stays there and finds nothing to do.
+        private void Drop(Hold hold, int i)
+        {
+            var entry = hold.Entries[i];
+            hold.Entries.RemoveAt(i);
+            counts[entry.Scope.Pack]--;
+            if (!entry.Scope.Ended) entry.Scope.Ends.Remove(entry.Hook);
+        }
+
+        private void DropGone()
+        {
+            foreach (var key in holds.Keys.ToList())
+            {
+                if (key.Item.Kind.IsValid(key.Item.Item)) continue;
+                var hold = holds[key];
+                while (hold.Entries.Count > 0) Drop(hold, hold.Entries.Count - 1);
+                holds.Remove(key);
+            }
+        }
+
+        // pack: whose mode or code ended. What goes wrong here is the mod's, and the other undos go on.
+        private static void Show(PackRuntime pack, HandleValue item, ThingMember member, Hold hold)
+        {
+            var kind = (IThingKind)item.Kind;
+            var module = kind.Module;
+            var what = member.Owner.Name + "." + member.Name;
+            long began = pack.Clock.Ticks();
+            try
+            {
+                // Null: the thing isn't valid or hasn't the part now.
+                object on = null;
+                if (kind.IsValid(item.Item))
+                {
+                    try { on = member.Owner is PartDef part ? kind.Thing.Part(part.Name).Get(item.Item) : item.Item; }
+                    catch (Exception e) { module.Report(what + " put back", e); }
+                }
+                if (on != null) hold.Part = on;
+                bool empty = hold.Entries.Count == 0;
+                if (on != null && (!empty || member.Reset == null))
+                {
+                    var value = empty ? hold.Before : hold.Entries[hold.Entries.Count - 1].Value;
+                    var set = new ScriptSet(module, pack, what, value, null);
+                    try { member.Set(on, set); }
+                    finally { set.Ended = true; }
+                    if (set.Problem != null) module.Report(what + " put back", new InvalidOperationException(set.Problem));
+                }
+                else member.Reset?.Invoke(on ?? hold.Part);      // away, it can come back and must not bring the ended value
+            }
+            catch (Exception e) { module.Report(what + " put back", e); }
+            finally { PlayerActions.Excuse(pack, began); }
+        }
+
+        public void Clear()
+        {
+            holds.Clear();
+            counts.Clear();
+        }
+    }
+}

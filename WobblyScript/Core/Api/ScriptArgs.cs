@@ -85,7 +85,7 @@ namespace WobblyScript
             call.Usable() && !Missing(i) ? Position(i) : fallback;
 
         // The value's type as an error names it.
-        private static string A(ScriptValue v)
+        internal static string A(ScriptValue v)
         {
             switch (v.Type)
             {

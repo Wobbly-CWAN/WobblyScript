@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using MoonSharp.Interpreter;
 using WobblyScript.Core;
@@ -13,6 +14,9 @@ namespace WobblyScript.GateTests
         {
             public ScriptColor Color = new ScriptColor(255, 0, 0);
             public double Brightness = 1;
+            public string Label = "a", Size = "small", Hue = "map", Trap = "safe";
+            /// <summary>Which object it is, for the log.</summary>
+            public int Number;
         }
 
         private sealed class Gate
@@ -22,7 +26,7 @@ namespace WobblyScript.GateTests
 
         private sealed class Switch
         {
-            public bool On;
+            public bool On, Locked;
         }
 
         private sealed class Button { }
@@ -113,6 +117,126 @@ namespace WobblyScript.GateTests
                 Module.Function("get_cart", c => c.Return(ScriptValue.Of(Cart, Items[c.Args.Text(0)])));
                 return this;
             }
+        }
+
+        /// <summary>
+        /// Settable properties on every part; a cart has a switch only. <see cref="ThingWorld.Calls"/> has each getter, setter
+        /// and reset call.
+        /// </summary>
+        private static ThingWorld Settable(ThingWorld w)
+        {
+            var m = w.Module;
+            var calls = w.Calls;
+            w.Thing = m.Thing<Item>("thing", i => i.Alive);
+            w.Cart = m.Thing<Item>("cart", i => i.Alive);
+            w.Light = m.Part<Lamp>("light");
+            w.Switch = m.Part<Switch>("switch");
+            w.Door = m.Part<Gate>("door");
+            w.Thing.Print(i => "\"" + i.Label + "\"");
+            w.Thing.Property("name", i => ScriptValue.Of(i.Label));
+
+            w.Light.Property("color", l => { calls.Add("get color"); return ScriptValue.Of(l.Color); }, (l, set) =>
+            {
+                if (!set.Color(out var c)) return;
+                l.Color = c;
+                calls.Add("set color " + c);
+            });
+            w.Light.Property("brightness", l => ScriptValue.Of(l.Brightness), (l, set) =>
+            {
+                if (!set.Number(0, 2, out var n)) return;
+                l.Brightness = n;
+                calls.Add("set brightness " + n.ToString(CultureInfo.InvariantCulture));
+            });
+            w.Light.Property("label", l => { calls.Add("get label"); return ScriptValue.Of(l.Label); }, (l, set) =>
+            {
+                if (!set.Text(40, out var text)) return;
+                l.Label = text;
+                calls.Add("set label " + text);
+            });
+            w.Light.Property("size", l => ScriptValue.Of(l.Size), (l, set) =>
+            {
+                if (!set.OneOf(out var word, "small", "big")) return;
+                l.Size = word;
+                calls.Add("set size " + word);
+            });
+            w.Light.Property("hue", l => { calls.Add("get hue"); return ScriptValue.Of(l.Hue); }, (l, set) =>
+            {
+                if (!set.Text(40, out var text)) return;
+                l.Hue = text;
+                calls.Add("set hue " + text);
+            }, l =>
+            {
+                l.Hue = "map";
+                calls.Add("reset hue " + l.Number);
+            });
+            // Its setter throws when asked for what is there at the start.
+            w.Light.Property("trap", l => ScriptValue.Of(l.Trap), (l, set) =>
+            {
+                if (!set.Text(40, out var text)) return;
+                if (text == "safe") throw new InvalidOperationException("trapped");
+                l.Trap = text;
+                calls.Add("set trap " + text);
+            });
+            w.Light.Property("kind", l => ScriptValue.Of("lamp")).Hint("use thing.light:fade()");
+            w.Light.Method("fade", (l, call) => calls.Add("fade")).Hint("use nothing");
+            w.Switch.Property("is_on", s => ScriptValue.Of(s.On), (s, set) =>
+            {
+                if (!set.Flag(out var on)) return;
+                if (s.Locked)
+                {
+                    set.Error("this one is locked");
+                    return;
+                }
+                s.On = on;
+                calls.Add("set is_on " + (on ? "true" : "false"));
+            });
+            w.Door.Property("is_open", d => ScriptValue.Of(d.Open), (d, set) =>
+            {
+                if (set.Flag(out var on)) d.Open = on;
+            });
+            w.Door.Method("open", (d, call) =>
+            {
+                bool was = d.Open;
+                call.OnEnd(() => d.Open = was);
+                d.Open = true;
+            });
+
+            w.Thing.Add(w.Light, i => i.Lamp);
+            w.Thing.Add(w.Switch, i => i.Switch);
+            w.Thing.Add(w.Door, i => i.Gate);
+            w.Cart.Add(w.Switch, i => i.Switch);
+
+            m.Function("get", c => c.Return(ScriptValue.Of(w.Thing, w.Items[c.Args.Text(0)])));
+            m.Function("get_cart", c => c.Return(ScriptValue.Of(w.Cart, w.Items[c.Args.Text(0)])));
+            m.Function("rgb", c => c.Return(ScriptValue.Of(new ScriptColor((byte)c.Args.Number(0), (byte)c.Args.Number(1),
+                (byte)c.Args.Number(2)))));
+            return w;
+        }
+
+        // A settable world with one item, held by a pack as a.
+        private static (ThingWorld, PackRuntime, Item) OneSettable(params string[] grants)
+        {
+            var w = Settable(new ThingWorld());
+            var item = w.Put("a", "Stage lamp");
+            return (w, Holding(w, "a"), item);
+        }
+
+        private static int Made(ThingWorld w, string prefix) => w.Calls.Count(c => c.StartsWith(prefix, StringComparison.Ordinal));
+
+        // Ends a scope and gives the calls that made.
+        private static string Ended(ThingWorld w, PackRuntime pack, Scope scope)
+        {
+            int before = w.Calls.Count;
+            pack.EndScope(scope, "end", false);
+            return string.Join(",", w.Calls.Skip(before));
+        }
+
+        // Runs code in a scope that stays and gives the calls that made.
+        private static string Ran(ThingWorld w, PackRuntime pack, Scope scope, string code)
+        {
+            int before = w.Calls.Count;
+            In(w.Rig, pack, scope, code);
+            return string.Join(",", w.Calls.Skip(before));
         }
 
         private const string UsesThings = ", \"uses\": { \"test.things\": 1 }";
@@ -269,7 +393,6 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "lamp.name = 'x'", "thing.name can't be set");
                 Refuses(rig, pack, "lamp.door.is_open = true", "door.is_open can't be set, use gate.door:open()");
                 Refuses(rig, pack, "lamp.door.open = 1", "door.open can't be set");
-                Refuses(rig, pack, "lamp.light.color = 1", "light.color can't be set yet");
                 Refuses(rig, pack, "local x = lamp.button.pressed", "button.pressed can't be used yet");
                 Refuses(rig, pack, "local x = lamp.door.opened", "door.opened can't be used yet");
                 Refuses(rig, pack, "local x = lamp.gone", "thing.gone can't be used yet");
@@ -388,6 +511,7 @@ namespace WobblyScript.GateTests
                 w.Thing.Add(w.Light, i => { Run("add"); return i.Lamp; });
                 w.Light.Property("brightness", l => { Run("brightness"); return ScriptValue.Of(l.Brightness); });
                 w.Light.Method("fade", (l, call) => { Run("fade"); call.Return(ScriptValue.Of(true)); });
+                w.Light.Property("level", l => ScriptValue.Of(1.0), (l, set) => Run("level"));
                 m.Function("get", c => c.Return(ScriptValue.Of(w.Thing, w.Items[c.Args.Text(0)])));
                 w.Put("a", "Lamp");
                 var pack = rig.Load12("things", "", UsesThings + Asks("test.things"));
@@ -400,6 +524,7 @@ namespace WobblyScript.GateTests
                     ("position", "return a.position", "thing.position failed (see log)", "thing.position"),
                     ("brightness", "return light.brightness", "light.brightness failed (see log)", "light.brightness"),
                     ("fade", "return light:fade()", "light.fade failed (see log)", "light.fade"),
+                    ("level", "light.level = 2", "light.level failed (see log)", "light.level"),
                     ("add", "return tostring(a.light)", null, "thing.light"),
                     ("print", "return tostring(lib.get('a'))", null, "thing.print"),
                 };
@@ -430,6 +555,7 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "local x = a.light", "thing.light: the host took back the permission");
                 Refuses(rig, pack, "local x = a.position", "thing.position: the host took back the permission");
                 Refuses(rig, pack, "local x = light.brightness", "light.brightness: the host took back the permission");
+                Refuses(rig, pack, "light.level = 2", "light.level: the host took back the permission");
                 return "";
             });
 
@@ -516,6 +642,358 @@ namespace WobblyScript.GateTests
                 Check.Equal(1, taken, "took the thing");
                 Says(rig, pack, "local l = lib.echo(lamp.light) return tostring(l == lamp.light) .. ' ' .. tostring(l.color)",
                     "true #ff0000", "a part through a module");
+                return "";
+            });
+
+            Add(list, "SE1", () =>
+            {
+                var (w, pack, item) = OneSettable();
+                var rig = w.Rig;
+                var lamp = item.Lamp;
+                var who = new List<string>();
+                ScriptSet kept = null;
+                w.Light.Property("who", l => ScriptValue.Of("x"), (l, set) =>
+                {
+                    kept = set;
+                    bool allowed = set.Require("kick");
+                    who.Add(set.Script.PackId + " " + set.ForPlayer + " " + allowed + " " + set.Value.AsText);
+                });
+
+                // A good value reaches the mod once.
+                foreach (var (code, call) in new[]
+                {
+                    ("a.light.color = lib.rgb(0, 0, 255)", "get color,set color #0000ff"),
+                    ("a.light.brightness = 0", "set brightness 0"),
+                    ("a.light.brightness = 2", "set brightness 2"),
+                    ("a.light.label = string.rep('x', 40)", "get label,set label " + new string('x', 40)),
+                    ("a.light.size = 'big'", "set size big"),
+                    ("a.switch.is_on = true", "set is_on true"),
+                })
+                {
+                    w.Calls.Clear();
+                    var scope = Open(pack, "good" + rig.Frames);
+                    Check.Equal(call, Ran(w, pack, scope, code), code);
+                    pack.EndScope(scope, "end", false);
+                }
+
+                w.Calls.Clear();
+                foreach (var (code, text) in new[]
+                {
+                    ("a.light.color = 'red'", "light.color: a color like color.red, not a string"),
+                    ("a.light.color = 3", "light.color: a color like color.red, not a number"),
+                    ("a.light.brightness = 5", "light.brightness: 0 to 2, got 5"),
+                    ("a.light.brightness = -0.5", "light.brightness: 0 to 2, got -0.5"),
+                    ("a.light.brightness = 0/0", "light.brightness: 0 to 2, got NaN"),
+                    ("a.light.brightness = '1'", "light.brightness: 0 to 2, got a string"),
+                    ("a.switch.is_on = 1", "switch.is_on: true or false, got a number"),
+                    ("a.light.label = string.rep('x', 41)", "light.label: at most 40 characters"),
+                    ("a.light.label = 1", "light.label: a string, got a number"),
+                    ("a.light.size = 'huge'", "light.size: one of small, big"),
+                    ("a.light.size = true", "light.size: one of small, big"),
+                    ("a.light.label = coroutine.create(function() end)", "light.label: a thread can't be passed"),
+                })
+                {
+                    Refuses(rig, pack, code, text);
+                    Says(rig, pack, "local ok, e = pcall(function()\n" + code + "\nend) return tostring(e)", "eval:2: " + text, code);
+                }
+                Check.Equal(0, Made(w, "set "), "a bad value got through");
+
+                Says(rig, pack, "a.light.who = 'own' return 'ok'", "ok", "for no player");
+                Check.That(rig.Eval(pack, "function write() a.light.who = 'cmd' end") != null, rig.LastErrors());
+                Act(rig, pack, "write", 1);
+                rig.Expect("light.who: not allowed");
+                rig.Host.Permissions.Add("1 kick");
+                Act(rig, pack, "write", 1);
+                // "x" is core putting back what was there: for no player, so Require says yes.
+                Check.Equal("things False True own|things False True x|things True False cmd|things True True cmd", string.Join("|", who), "who");
+                // The set is over once the setter has returned.
+                int reports = rig.Reports.Count;
+                Check.That(!kept.Flag(out _) && kept.Value.Type == ScriptValueType.Nil, "a kept set answers");
+                Check.That(rig.Reports.Count > reports && rig.Reports.Last().What == "light.who used after it returned",
+                    "not reported");
+                return "";
+            });
+
+            Add(list, "SE2", () =>
+            {
+                var (w, pack, item) = OneSettable();
+                var rig = w.Rig;
+                foreach (var value in new[] { "'x'", "nil" })
+                {
+                    Refuses(rig, pack, "a.name = " + value, "thing.name can't be set");
+                    Refuses(rig, pack, "a.light.kind = " + value, "light.kind can't be set, use thing.light:fade()");
+                    Refuses(rig, pack, "a.light.fade = " + value, "light.fade can't be set");
+                }
+                Says(rig, pack, "return a.name .. ' ' .. a.light.kind", "Stage lamp lamp", "as before");
+                Check.Equal(0, w.Calls.Count, "calls");
+                return "";
+            });
+
+            Add(list, "SE3", () =>
+            {
+                var w = Settable(new ThingWorld());
+                var rig = w.Rig;
+                var item = w.Put("a", "Stage lamp");
+                var pack = rig.Load12("things", "lib = use('test.things', 1) modes.register{ id = 'm', name = 'M', on_start = function() " +
+                    "local a = lib.get('a') for i = 1, 3000 do a.light.label = 'v' .. i end log.info('done') end }", UsesThings);
+                rig.S.RequestMode("things:m");
+                rig.Idle();
+                Check.That(rig.Host.Logged("[things] done"), "didn't finish: " + rig.LastErrors());
+                Check.Equal(1, Made(w, "get label"), "getter calls");
+                Check.Equal(3000, Made(w, "set label"), "setter calls");
+                Check.Equal("v3000", item.Lamp.Label, "while the mode runs");
+                rig.S.RequestMode("none");
+                rig.Idle();
+                Check.Equal(1, Made(w, "get label"), "getter calls at the end");
+                Check.Equal(3001, Made(w, "set label"), "setter calls at the end");
+                Check.Equal("a", item.Lamp.Label, "after the mode");
+                Check.Equal("set label a", w.Calls.Last(), "the last call");
+                rig.NextCallWorks(pack);
+                return "";
+            });
+
+            Add(list, "SE4", () =>
+            {
+                const string blue = "a.light.color = lib.rgb(0, 0, 255)", green = "a.light.color = lib.rgb(0, 255, 0)";
+                foreach (var two in new[] { false, true })
+                {
+                    var (w, pack, item) = OneSettable();
+                    var rig = w.Rig;
+                    var other = pack;
+                    if (two)
+                    {
+                        other = rig.Load12("other", "", UsesThings);
+                        Check.That(rig.Eval(other, "lib = use('test.things', 1) a = lib.get('a')") != null, rig.LastErrors());
+                    }
+                    var how = two ? "two packs: " : "one pack: ";
+                    var own = Open(pack, "own");
+                    var mode = Open(other, "mode");
+
+                    Ran(w, pack, own, blue);
+                    Ran(w, other, mode, green);
+                    Check.Equal("set color #0000ff", Ended(w, other, mode), how + "the newer ends");
+                    Check.Equal("set color #ff0000", Ended(w, pack, own), how + "the older ends");
+
+                    own = Open(pack, "own2");
+                    mode = Open(other, "mode2");
+                    Ran(w, other, mode, green);
+                    Ran(w, pack, own, blue);
+                    Check.Equal("", Ended(w, other, mode), how + "the older ends first");
+                    Check.Equal("#0000ff", item.Lamp.Color.ToString(), how + "blue stays");
+                    Check.Equal("set color #ff0000", Ended(w, pack, own), how + "the newer ends last");
+
+                    // Written again, a value is the newest.
+                    own = Open(pack, "own3");
+                    mode = Open(other, "mode3");
+                    Ran(w, pack, own, blue);
+                    Ran(w, other, mode, green);
+                    Ran(w, pack, own, blue);
+                    Check.Equal("set color #00ff00", Ended(w, pack, own), how + "written again");
+                    Check.Equal("set color #ff0000", Ended(w, other, mode), how + "the last one");
+                }
+                return "";
+            });
+
+            Add(list, "SE5", () =>
+            {
+                var (w, pack, item) = OneSettable();
+                var rig = w.Rig;
+                var own = Open(pack, "own");
+                var mode = Open(pack, "mode");
+                Ran(w, pack, own, "a.light.label = 'p'");
+                Ran(w, pack, mode, "a.light.label = 'm'");
+                Check.Equal("set label p", Ran(w, pack, mode, "a.light.label = nil"), "the mode takes its value back");
+                Check.Equal("", Ran(w, pack, mode, "a.light.label = nil"), "without one");
+                Check.Equal("", Ended(w, pack, mode), "the mode ends");
+                Check.Equal("set label a", Ran(w, pack, own, "a.light.label = nil"), "the last value goes");
+                item.Lamp.Label = "host";
+                mode = Open(pack, "mode2");
+                Check.Equal("get label,set label x", Ran(w, pack, mode, "a.light.label = 'x'"), "read anew");
+                Check.Equal("set label host", Ended(w, pack, mode), "put back");
+                Check.Equal("", Ended(w, pack, own), "once");
+
+                mode = Open(pack, "mode3");
+                Check.Equal("set hue s", Ran(w, pack, mode, "a.light.hue = 's'"), "with reset the getter isn't asked");
+                Check.Equal("reset hue 0", Ended(w, pack, mode), "reset, not the setter");
+                Check.Equal("map", item.Lamp.Hue, "hue");
+                mode = Open(pack, "mode4");
+                Ran(w, pack, mode, "a.light.hue = 't'");
+                Check.Equal("reset hue 0", Ran(w, pack, mode, "a.light.hue = nil"), "nil with reset");
+                Check.Equal("", Ran(w, pack, mode, "a.light.hue = nil"), "nil again");
+                Check.Equal("", Ended(w, pack, mode), "nothing left");
+                return "";
+            });
+
+            Add(list, "SE6", () =>
+            {
+                var (w, pack, item) = OneSettable();
+                var rig = w.Rig;
+                var first = item.Lamp;
+                const string both = "a.light.label = 'm' a.light.hue = 'm'";
+
+                // The thing isn't valid, or hasn't the part: only a reset runs, with the object last seen.
+                foreach (var away in new[] { "thing", "part" })
+                {
+                    var mode = Open(pack, away);
+                    Ran(w, pack, mode, both);
+                    if (away == "thing") item.Alive = false;
+                    else item.Lamp = null;
+                    Check.Equal("reset hue 0", Ended(w, pack, mode), "without the " + away);
+                    item.Alive = true;
+                    item.Lamp = first;
+                    Check.Equal("map m", first.Hue + " " + first.Label, "after, " + away);
+                    first.Label = "a";
+
+                    var own = Open(pack, away + "own");
+                    mode = Open(pack, away + "mode");
+                    Ran(w, pack, own, "a.light.label = 'p' a.light.hue = 'p'");
+                    Ran(w, pack, mode, both);
+                    if (away == "thing") item.Alive = false;
+                    else item.Lamp = null;
+                    Check.Equal("reset hue 0", Ended(w, pack, mode), "without the " + away + ", another scope holds one");
+                    item.Alive = true;
+                    item.Lamp = first;
+                    Check.Equal("reset hue 0,set label a", Ended(w, pack, own), "back again, " + away);
+                }
+
+                // A part rebuilt as a new object.
+                var scope = Open(pack, "rebuilt");
+                Ran(w, pack, scope, "a.light.label = 'm'");
+                var second = item.Lamp = new Lamp { Number = 2, Label = "new" };
+                Check.Equal("set label a", Ended(w, pack, scope), "the new one");
+                Check.Equal("a m", second.Label + " " + first.Label, "which one the setter got");
+
+                // What core last saw is what a reset gets: at the write, or at a read after it.
+                item.Lamp = first;
+                scope = Open(pack, "written");
+                Ran(w, pack, scope, "a.light.hue = 'm'");
+                item.Lamp = second;
+                item.Alive = false;
+                Check.Equal("reset hue 0", Ended(w, pack, scope), "seen at the write");
+                item.Alive = true;
+                item.Lamp = first;
+                scope = Open(pack, "read");
+                Ran(w, pack, scope, "a.light.hue = 'm'");
+                item.Lamp = second;
+                Ran(w, pack, scope, "local x = a.light.hue");
+                item.Alive = false;
+                Check.Equal("reset hue 2", Ended(w, pack, scope), "seen at a read");
+                item.Alive = true;
+                item.Lamp = first;
+
+                // Writes to a gone thing or a lost part don't run the setter.
+                scope = Open(pack, "kept");
+                Ran(w, pack, scope, "kept = a.light");
+                w.Calls.Clear();
+                item.Alive = false;
+                Refuses(rig, pack, "kept.label = 'x'", "\"Stage lamp\" is gone");
+                Refuses(rig, pack, "kept.label = nil", "\"Stage lamp\" is gone");
+                item.Alive = true;
+                item.Lamp = null;
+                Refuses(rig, pack, "kept.label = 'x'", "\"Stage lamp\" has no light any more");
+                item.Lamp = first;
+                Check.Equal(0, w.Calls.Count, "calls for a gone thing");
+
+                // A setter that fails at putting back is reported, and the next property still goes back.
+                first.Label = "a";
+                first.Brightness = 1;
+                scope = Open(pack, "fails");
+                Ran(w, pack, scope, "a.light.label = 'y' a.light.trap = 'x'");
+                rig.Reports.Clear();
+                Check.Equal("set label a", Ended(w, pack, scope), "after the trap");
+                Check.Equal("light.trap put back: trapped", string.Join("|", rig.Reports.Select(r => r.What + ": " + r.Error.Message)),
+                    "reports");
+                // And one whose reader refuses what the getter gave.
+                first.Brightness = 7;
+                scope = Open(pack, "refused");
+                Ran(w, pack, scope, "a.light.label = 'y' a.light.brightness = 1");
+                rig.Reports.Clear();
+                Check.Equal("set label a", Ended(w, pack, scope), "after the refused one");
+                Check.Equal("light.brightness put back: light.brightness: 0 to 2, got 7",
+                    string.Join("|", rig.Reports.Select(r => r.What + ": " + r.Error.Message)), "reports");
+
+                // A write that was refused or failed holds nothing.
+                first.Brightness = 1;
+                scope = Open(pack, "nothing");
+                int ends = scope.Ends.Count;
+                w.Calls.Clear();
+                Ran(w, pack, scope, "local ok = pcall(function() a.light.brightness = 5 end) assert(not ok) " +
+                    "ok = pcall(function() a.light.trap = 'safe' end) assert(not ok) ok = pcall(function() a.light.hue = 1 end) assert(not ok)");
+                Check.Equal(ends, scope.Ends.Count, "hooks");
+                Check.Equal("", Ended(w, pack, scope), "put back after a refused write");
+                return "";
+            });
+
+            Add(list, "SE7", () =>
+            {
+                var (w, pack, item) = OneSettable();
+                foreach (var code in new[]
+                {
+                    "a.door:open() a.door.is_open = false",
+                    "a.door.is_open = true a.door:open()",
+                    "a.door.is_open = true a.door.is_open = nil a.door:open() a.door.is_open = false",
+                    "a.light.label = 'x' a.door:open() a.door.is_open = false",
+                })
+                {
+                    item.Gate.Open = false;
+                    var mode = Open(pack, "mode" + w.Rig.Frames);
+                    Ran(w, pack, mode, code);
+                    Ended(w, pack, mode);
+                    Check.That(!item.Gate.Open, "still open after: " + code);
+                }
+                return "";
+            });
+
+            Add(list, "SE9", () =>
+            {
+                var (w, pack, item) = OneSettable();
+                var rig = w.Rig;
+                var other = w.Put("c", "Old cart");
+                other.Switch.Locked = true;
+                Check.That(rig.Eval(pack, "c = lib.get_cart('c')") != null, rig.LastErrors());
+                var mode = Open(pack, "mode");
+                Check.Equal("set is_on true", Ran(w, pack, mode, "a.switch.is_on = true"), "before");
+                int ends = mode.Ends.Count;
+                Check.Equal("", Ran(w, pack, mode,
+                    "local ok, e = pcall(function() c.switch.is_on = true end) assert(not ok and e == 'eval:1: this one is locked', e)"),
+                    "the locked one");
+                Check.Equal(ends, mode.Ends.Count, "hooks");
+                Check.That(!other.Switch.On, "the locked one is on");
+                Check.Equal("set is_on false", Ran(w, pack, mode, "a.switch.is_on = false"), "after");
+                Check.Equal("set is_on false", Ended(w, pack, mode), "at the end");
+                return "";
+            });
+
+            Add(list, "SE10", () =>
+            {
+                var w = Settable(new ThingWorld());
+                var rig = w.Rig;
+                var items = Enumerable.Range(0, Limits.MaxHolds + 2).Select(i => w.Put("i" + i, "Item " + i)).ToArray();
+                w.Module.Function("nth", c => c.Return(ScriptValue.Of(w.Thing, items[(int)c.Args.Number(0)])));
+                var pack = Holding(w);
+                const string over = "too many changed things (max 16384)";
+                var mode = Open(pack, "mode");
+                // In parts: one run may not take that long.
+                for (int from = 0; from < Limits.MaxHolds; from += 4096)
+                    In(rig, pack, mode, "for i = " + from + ", " + (from + 4095) + " do lib.nth(i).switch.is_on = true end");
+                Refuses(rig, pack, "lib.nth(16384).switch.is_on = true", over);
+                Check.That(!items[16384].Switch.On, "the setter ran");
+                In(rig, pack, mode, "lib.nth(0).switch.is_on = false");      // held already
+
+                // Another pack has its own.
+                var other = rig.Load12("other", "", UsesThings);
+                Check.That(rig.Eval(other, "lib = use('test.things', 1) lib.nth(16385).switch.is_on = true") != null, rig.LastErrors());
+
+                // A thing that isn't valid makes room.
+                items[0].Alive = false;
+                int ends = mode.Ends.Count;
+                In(rig, pack, mode, "lib.nth(16384).switch.is_on = true");
+                Check.Equal(ends, mode.Ends.Count, "one hook gone, one new");
+                Refuses(rig, pack, "lib.nth(16385).switch.is_on = true", over);
+                pack.EndScope(mode, "end", false);
+                Check.That(!items[1].Switch.On && !items[16384].Switch.On && items[0].Switch.On == false, "put back");
+                mode = Open(pack, "mode2");
+                In(rig, pack, mode, "for i = 1, 100 do lib.nth(i).switch.is_on = true end");
                 return "";
             });
 

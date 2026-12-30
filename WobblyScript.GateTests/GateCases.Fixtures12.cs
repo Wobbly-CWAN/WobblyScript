@@ -51,9 +51,37 @@ namespace WobblyScript.GateTests
                 foreach (var row in rows)
                     Check.That(row.Length == 4 && (row[1] == "accept" || row[1] == "reject") &&
                         (row[2] == "accept" || row[2] == "reject"), row[0] + ": gate and site are accept or reject");
-                Check.Equal(11, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
-                Check.Equal(19, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
+                Check.Equal(15, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
+                Check.Equal(20, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
                 return rows.Count + " rows";
+            });
+            Add(list, "FX3", () =>
+            {
+                var files = Fixtures12Files().Where(n => n.EndsWith(".md", StringComparison.Ordinal)).ToList();
+                foreach (var name in files)
+                {
+                    var lines = System.Text.Encoding.UTF8.GetString(Fixture12(name)).Split('\n');
+                    if (name == "bad-format-missing.md")
+                        Check.That(!lines.Any(l => l.StartsWith("Format:", StringComparison.Ordinal)),
+                            name + " has a format line");
+                    else
+                        Check.Equal(name == "bad-format-other.md" ? "Format: 3" : "Format: 2",
+                            lines.Length > 2 ? lines[2] : "", name + ": line 3");
+                }
+                return files.Count + " files state their format";
+            });
+            Add(list, "FX4", () =>
+            {
+                var rows = System.Text.Encoding.UTF8.GetString(Fixture12("old-names.tsv"))
+                    .Split('\n').Where(l => l.Length > 0).Select(l => l.Split('\t')).ToList();
+                Check.Equal("old,new", string.Join(",", rows[0]), "the columns");
+                rows.RemoveAt(0);
+                foreach (var row in rows)
+                    Check.That(row.Length == 2 && row[0].Length > 0 && row[1].Length > 0,
+                        string.Join(" ", row) + ": an old name, a tab and the new form");
+                var twice = rows.GroupBy(r => r[0]).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+                Check.That(twice.Count == 0, "old names twice: " + string.Join(", ", twice));
+                return rows.Count + " old names";
             });
         }
 

@@ -1,13 +1,15 @@
 # Script calls: Test Mod 1.2.0
 
+Format: 2
+
 ## test.thing 1
 
-### class test.thing.lamp
+### class test.thing.light
 - since: 1.2.0
 
-A lamp.
+A light.
 
-### test.thing.lamp.color -> color
+### test.thing.light.color -> color
 - since: 1.2.0
 - works for: everyone
 - set: yes

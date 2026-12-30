@@ -1,0 +1,6 @@
+old	new
+log.info	print(...)
+timer.after	task.delay(seconds, fn)
+player:position	player.position
+event player_died	players.died, or player.died for one player
+time.game	gone: use time.now()

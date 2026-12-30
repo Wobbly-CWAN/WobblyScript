@@ -72,7 +72,9 @@ end)
 - since: 1.0.0
 - works for: host
 
-Seconds of the game's own time. It runs on while the pause menu is open, and differs from `time.real()` only when a mod slows time or a frame takes very long.
+Seconds of the game's own time, which runs on while the pause menu is open.
+
+It differs from `time.real()` only when a mod slows time or a frame takes very long.
 
 Works while the pack loads.
 

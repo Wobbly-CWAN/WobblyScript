@@ -17,7 +17,9 @@ namespace WobblyScriptSelfTest
 {
     public partial class SelfTest
     {
-        private bool Tier1 => stage == 14;
+        private bool Tier1 => stage == 14 || stage == 15;
+
+        protected override float WorldLimit => Tier1 ? 3600f : base.WorldLimit;
 
         // Their scripts couldn't be listed from the game's files: the sweep lists them from the spawned object.
         private static readonly string[] Unlisted = { "chess_board", "king_of_the_jungle" };
@@ -32,8 +34,10 @@ namespace WobblyScriptSelfTest
             "FishingRod", "Wardrobe",
         };
 
-        private readonly Dictionary<string, bool> tier1Approvals = new Dictionary<string, bool>();
-        private bool tier1On;
+        private readonly Dictionary<(string Pack, string Grant), bool> tier1Approvals = new Dictionary<(string Pack, string Grant), bool>();
+        private readonly List<string> tier1On = new List<string>();
+        // True once start, ahead and spot are set.
+        private bool placed;
         // Where player 1 stood at the start (feet), which way it looked, and the spot 6 m in front.
         private Vector3 start, ahead, spot;
 
@@ -44,6 +48,9 @@ namespace WobblyScriptSelfTest
             createdScripts = !System.IO.Directory.Exists(ScriptsRoot);
             wrotePacks = true;
             TestPacks.WriteTier1(ScriptsRoot);
+            strictMain = TestPacks.WriteStrict(ScriptsRoot);
+            var at = Vector3.zero;
+            TestPacks.WriteExample(ScriptsRoot, "", ref at);
             NoteDev();
             Ws.Rescan();
             var info = Ws.Registry.Get(TestPacks.Tier1);
@@ -55,24 +62,41 @@ namespace WobblyScriptSelfTest
             var ready = new Outcome();
             yield return Guard("T1 switch on", Tier1SwitchOn(ready));
             if (!ready.Ok) yield break;
-            yield return Guard("T1-0 the body's identity", Tier1Body());
-            var p1 = Net.LocalPlayers[0];
             TrafficOff();
+            yield return Run("T1-0", "T1-0 the body's identity", Tier1Body(), 45f);
+            yield return Guard("T1 where player 1 stands", Tier1Places(), 60f);
+            yield return Run("T1-0c", "T1-0c clothes and the body", Tier1Clothes(), 60f);
+            yield return Run("T1-1", "T1-1 the table", Sync(Tier1Table), 10f);
+            yield return Run("T1-3", "T1-3 the calls from Lua", Tier1Lua(), 240f);
+            yield return Run("T1-3b", "T1-3b refused and cancelled", Tier1Refused(), 120f);
+            yield return Run("T1-4", "T1-4 lost", Tier1Lost(), 180f);
+            yield return Run("T1-5", "T1-5 a mode stop and a reload", Tier1Stops(), 180f);
+            yield return Run("T1-6", "T1-6 areas", Tier1Areas(), 150f);
+            yield return Run("T1-7", "T1-7 player events", Tier1Events(), 240f);
+            yield return Run("T1-10", "T1-10 shake", Tier1Shake(), 60f);
+            yield return Run("T1-11", "T1-11 errors", Tier1Strict(), 90f);
+            yield return Run("T1-12", "T1-12 permissions", Tier1Grants(), 90f);
+            yield return Run("T1-13", "T1-13 the manual's examples", Tier1Examples(), 300f);
+            yield return Run("T1-8", "T1-8 hour and weather", Tier1Sky(), 180f);
+            yield return Run("T1-2", "T1-2 every id", Tier1Sweep(), 900f);
+            yield return Run("T1-9", "T1-9 the world loaded again", Tier1Saves(), 300f);
+            yield return Run("T1-5f", "T1-5 a fault", Tier1Fault(), 120f);
+        }
+
+        // Where the sections put things: from where player 1 stands once it has come to rest.
+        private IEnumerator Tier1Places()
+        {
+            var p1 = Net.LocalPlayers[0];
+            var ready = new Outcome();
+            yield return Ready(p1, ready);
+            if (!ready.Ok) Info("T1 player 1 isn't at rest: " + ready.Detail);
             var height = HeightAboveGround(p1);
-            if (height.HasValue) bodyHeight = height.Value;
+            if (height > 0.1f && height < 2f) bodyHeight = height.Value;
             start = Feet(p1);
             ahead = Quaternion.Euler(0f, p1.Yaw ?? 0f, 0f) * Vector3.forward;
             spot = Ground(start + ahead * 6f);
+            placed = true;
             Info("T1 player at " + F(start) + ", spot " + F(spot));
-            yield return Guard("T1-1 the table", Sync(Tier1Table));
-            yield return Guard("T1-2 every id", Tier1Sweep(), 1500f);
-            yield return Guard("T1-3 the calls from Lua", Tier1Lua(), 180f);
-            yield return Guard("T1-3b refused and cancelled", Tier1Refused(), 120f);
-            yield return Guard("T1-4 lost", Tier1Lost(), 180f);
-            yield return Guard("T1-5 a mode stop and a reload", Tier1Stops(), 180f);
-            yield return Guard("T1-8 hour and weather", Tier1Sky(), 540f);
-            yield return Guard("T1-9 the world loaded again", Tier1Saves(), 300f);
-            yield return Guard("T1-5 a fault", Tier1Fault(), 120f);
         }
 
         private IEnumerator Tier1SwitchOn(Outcome result)
@@ -81,28 +105,36 @@ namespace WobblyScriptSelfTest
             yield return Until(() => Ws.World.CanEdit, 30f, o);
             Check("T1 the world settings can be edited", o.Ok);
             if (!o.Ok) yield break;
-            foreach (var grant in TestPacks.Tier1Grants)
-            {
-                var approval = Ws.Approval(TestPacks.Tier1, grant);
-                tier1Approvals[grant] = approval.Value;
-                approval.Value = true;
-            }
+            SwitchTier1On(TestPacks.Tier1, TestPacks.Tier1Grants);
+            SwitchTier1On(TestPacks.Strict, new[] { "spawn" });
+            SwitchTier1On(TestPacks.Example, TestPacks.Tier1Grants);
             DevEntry().Value = true;
-            tier1On = true;
-            Ws.PackSettings[TestPacks.Tier1].Value = true;
             yield return Frames(3);
             yield return ReloadWorld(result);
             if (result.Ok) yield return Until(() => Pack(TestPacks.Tier1)?.Info.State == PackState.Running, 30f, result);
             Check("T1 the world reloads with the tier1 pack running", result.Ok, State(TestPacks.Tier1));
         }
 
+        private void SwitchTier1On(string pack, string[] grants)
+        {
+            if (!Ws.PackSettings.ContainsKey(pack)) { Info("T1 " + pack + " isn't there to switch on"); return; }
+            foreach (var grant in grants)
+            {
+                var approval = Ws.Approval(pack, grant);
+                tier1Approvals[(pack, grant)] = approval.Value;
+                approval.Value = true;
+            }
+            tier1On.Add(pack);
+            Ws.PackSettings[pack].Value = true;
+        }
+
         private void RestoreTier1()
         {
             if (Ws == null) return;
-            foreach (var kv in tier1Approvals) Ws.Approval(TestPacks.Tier1, kv.Key).Value = kv.Value;
+            foreach (var kv in tier1Approvals) Ws.Approval(kv.Key.Pack, kv.Key.Grant).Value = kv.Value;
             tier1Approvals.Clear();
-            if (tier1On && Ws.World.CanEdit) Ws.PackSettings[TestPacks.Tier1].Value = false;
-            tier1On = false;
+            foreach (var pack in tier1On) Ws.PackSettings[pack].Value = false;
+            tier1On.Clear();
         }
 
         // The first thing below a point 30 m above it that isn't a player; the point itself when there's none.
@@ -136,62 +168,125 @@ namespace WobblyScriptSelfTest
             Check("T1-1 212 rows: 131 props and 81 vehicles",
                 rows.Count == 212 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 131 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 81,
                 rows.Count + " rows, " + rows.Count(r => r.Kind == SpawnRow.PropKind) + " props");
+            // Only listed here: T1-2 judges them.
             var unknown = rows.GroupBy(r => r.Id).Where(g => !g.Any(r => Ws.Host.PrefabKnown(r.Prefab))).Select(g => g.Key).ToList();
             Info("T1-1 ids this game version lacks (" + unknown.Count + "): " + string.Join(" ", unknown));
-            Check("T1-1 every id but the two unverified is known", unknown.All(id => Unlisted.Contains(id)), string.Join(" ", unknown));
             Num("t1_known_ids", rows.Select(r => r.Id).Distinct().Count() - unknown.Count);
         }
 
-        // Straight through the game side, so no permission or cap is in the way. A blocked one is tried again: traffic or the
-        // thing before may still be there.
+        private sealed class Spawned
+        {
+            public SpawnRow Row;
+            public Vector3 Place;
+            public string Why;
+            public float Ms;
+        }
+
+        // Straight through the game side, so no permission or rate is in the way: props in sixes, vehicles in pairs. What isn't
+        // ok in a batch is tried again alone, and only that counts, so a crowded batch can't blame a kind.
         private IEnumerator Tier1Sweep()
         {
-            var failed = new List<string>();
-            var blocked = new List<string>();
-            int ok = 0;
-            var ids = SpawnTable.All.GroupBy(r => r.Id).Select(g => g.FirstOrDefault(r => Ws.Host.PrefabKnown(r.Prefab)))
-                .Where(r => r.Id != null).ToList();
-            foreach (var row in ids)
+            var p1 = Net.LocalPlayers[0];
+            var ready = new Outcome();
+            yield return Ready(p1, ready);
+            if (!ready.Ok) { Skip("T1-2 every id", "player 1 isn't ready: " + ready.Detail); yield break; }
+            var all = new List<Spawned>();
+            var noPrefab = new List<Spawned>();
+            foreach (var group in SpawnTable.All.GroupBy(r => r.Id))
             {
-                string why = null;
-                float began = Time.realtimeSinceStartup;
-                for (int attempt = 0; attempt < 4; attempt++)
+                var row = group.FirstOrDefault(r => Ws.Host.PrefabKnown(r.Prefab));
+                if (row.Id == null) noPrefab.Add(new Spawned { Row = group.First(), Why = "no prefab" });
+                else all.Add(new Spawned { Row = row });
+            }
+            foreach (bool vehicles in new[] { false, true })
+            {
+                var kinds = all.Where(k => (k.Row.Kind == SpawnRow.VehicleKind) == vehicles && !Unlisted.Contains(k.Row.Id)).ToList();
+                int size = vehicles ? 2 : 6;
+                for (int from = 0; from < kinds.Count; from += size)
+                {
+                    var batch = kinds.Skip(from).Take(size).ToList();
+                    for (int i = 0; i < batch.Count; i++)
+                        batch[i].Place = vehicles ? Beside(i == 0 ? -7f : 7f, 6f) : Beside(5f * (i % 3 - 1), 5f * (i / 3));
+                    yield return Batch(batch);
+                }
+            }
+            // ListScripts reads the only object there is: the unverified two were never in a batch.
+            foreach (var kind in all.Where(k => k.Why != "ok"))
+            {
+                for (int attempt = 0; attempt < 3 && kind.Why != "ok"; attempt++)
                 {
                     if (attempt > 0) yield return Wait(2f);
-                    why = null;
-                    var place = attempt == 0 ? spot : Ground(start + ahead * (6f + 12f * attempt));
-                    long key = Ws.Host.SpawnObject(row, place.x, place.y, place.z, 0f, false, w => why = w ?? "ok");
-                    var o = new Outcome();
-                    yield return Until(() => why != null, 30f, o);
-                    if (!o.Ok) why = "timeout";
-                    if (why == "ok")
-                    {
-                        yield return null;
-                        var at = Ws.Host.ObjectPosition(key);
-                        if (!at.HasValue) why = "gone at once";
-                        else if (Flat(new Vector3((float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z), place) > 8f)
-                            why = "arrived at " + F(new Vector3((float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z));
-                        else if (Unlisted.Contains(row.Id)) ListScripts(row.Id);
-                    }
-                    var gone = new Outcome();
-                    yield return Until(() => Ws.Host.RemoveObject(key), 10f, gone);
-                    if (!gone.Ok) why = "not removed";
-                    if (why != "blocked") break;
+                    kind.Place = attempt == 0 ? spot : Ground(start + ahead * (6f + 12f * attempt));
+                    yield return Batch(new List<Spawned> { kind });
                 }
-                Info("T1-2 " + row.Id + " " + why + " " + F((Time.realtimeSinceStartup - began) * 1000f) + " ms");
-                if (why == "ok") ok++;
-                else if (why == "blocked") blocked.Add(row.Id);
-                else failed.Add(row.Id + " (" + why + ")");
             }
             yield return Wait(2f);
-            Num("t1_sweep_ok", ok);
-            Info("T1-2 blocked (" + blocked.Count + "): " + string.Join(" ", blocked));
-            Info("T1-2 failed (" + failed.Count + "): " + string.Join(", ", failed));
-            Check("T1-2 nothing failed but the two unverified ids", failed.All(f => Unlisted.Any(id => f.StartsWith(id + " ", StringComparison.Ordinal))),
-                ok + " of " + ids.Count + " ok, " + blocked.Count + " blocked; failed: " + string.Join(", ", failed));
-            Check("T1-2 nothing stayed blocked", blocked.Count == 0, string.Join(" ", blocked));
+
+            var every = all.Concat(noPrefab).ToList();
+            foreach (var k in every)
+                Info("T1-2 KIND " + k.Row.Id + " " + (k.Row.Kind == SpawnRow.VehicleKind ? "vehicle" : "prop") + " " + k.Why + " "
+                    + F(k.Ms) + " loaded");
+            var bad = every.Where(k => k.Why != "ok").ToList();
+            Info("T1-2 BAD (" + bad.Count + "): " + string.Join(" ", bad.Select(k => k.Row.Id + "=" + k.Why)));
+            Num("t1_sweep_ok", every.Count - bad.Count);
+            foreach (var id in Unlisted)
+            {
+                var kind = every.FirstOrDefault(k => k.Row.Id == id);
+                if (kind?.Why == "ok") Check("T1-2 " + id + " spawns", true);
+                else Skip("T1-2 " + id, "REMOVE BEFORE THE TAG: " + (kind?.Why ?? "not in the table"));
+            }
+            var known = bad.Where(k => !Unlisted.Contains(k.Row.Id)).ToList();
+            Check("T1-2 every kind but the two unverified is ok", every.Count > Unlisted.Length && known.Count == 0,
+                (every.Count - bad.Count) + " of " + every.Count + " ok; " + string.Join(", ", known.Select(k => k.Row.Id + " (" + k.Why + ")")));
             Check("T1-2 nothing is left to delete", Ws.Host.Objects.DoomedCount == 0 && Ws.Host.Objects.Count == 0,
                 Ws.Host.Objects.DoomedCount + " doomed, " + Ws.Host.Objects.Count + " entries");
+        }
+
+        // Spawns them in one frame, looks at each, removes them all.
+        private IEnumerator Batch(List<Spawned> batch)
+        {
+            Info("T1-2 BATCH " + string.Join(" ", batch.Select(k => k.Row.Id)));       // before: a crash names its suspects
+            float began = Time.realtimeSinceStartup;
+            var keys = new long[batch.Count];
+            for (int i = 0; i < batch.Count; i++)
+            {
+                var kind = batch[i];
+                kind.Why = null;
+                kind.Ms = 0f;
+                keys[i] = Ws.Host.SpawnObject(kind.Row, kind.Place.x, kind.Place.y, kind.Place.z, 0f, false, w =>
+                {
+                    kind.Why = w ?? "ok";
+                    kind.Ms = (Time.realtimeSinceStartup - began) * 1000f;
+                });
+            }
+            yield return Until(() => batch.All(k => k.Why != null), 30f);
+            yield return null;
+            for (int i = 0; i < batch.Count; i++)
+            {
+                var kind = batch[i];
+                if (kind.Why == null) kind.Why = "timeout";
+                if (kind.Why != "ok") continue;
+                var at = Ws.Host.ObjectPosition(keys[i]);
+                if (!at.HasValue) { kind.Why = "gone at once"; continue; }
+                var where = new Vector3((float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z);
+                if (Flat(where, kind.Place) > 8f)
+                {
+                    Info("T1-2 " + kind.Row.Id + " arrived at " + F(where) + ", wanted " + F(kind.Place));
+                    kind.Why = "failed";
+                }
+                else if (Unlisted.Contains(kind.Row.Id)) ListScripts(kind.Row.Id);
+            }
+            var removed = new bool[batch.Count];
+            yield return Until(() =>
+            {
+                for (int i = 0; i < batch.Count; i++) removed[i] = removed[i] || Ws.Host.RemoveObject(keys[i]);
+                return removed.All(r => r);
+            }, 10f);
+            var empty = new Outcome();
+            yield return Until(() => Ws.Host.Objects.Count == 0, 10f, empty);
+            for (int i = 0; i < batch.Count; i++)
+                if (!removed[i] || !empty.Ok) batch[i].Why = "not removed";
+            foreach (var kind in batch.Where(k => k.Why != "ok")) Info("T1-2 " + kind.Row.Id + " in a batch of " + batch.Count + ": " + kind.Why);
         }
 
         // The object in the hand of the sweep is the only one there is.
@@ -261,6 +356,8 @@ namespace WobblyScriptSelfTest
             yield return Put("flag", "flag", Beside(0f), true, "T1-3 a fixed flag is put down");
             yield return Put("cart", "golf_cart", Beside(5f), false, "T1-3 a golf cart is put down");
 
+            yield return Shot("t1-three-things");
+
             var to = Beside(0f, 10f);
             int from = log.Count;
             yield return T("move flag " + N(to));
@@ -297,19 +394,23 @@ namespace WobblyScriptSelfTest
                 yield return Expect(from, "gone", (name == "ball" ? "beach_ball" : name == "cart" ? "golf_cart" : "flag") + " removed", "T1-3 object_gone for the " + name);
             }
 
-            // Eight vehicles at once: the ninth is one too many. Eight props at once: the ninth is too soon.
-            yield return Wait(5f);
+            // Caps and rates, as the loaded mod has them. The bucket is full again before each.
+            double vehicles = Limit("MaxVehicles"), burst = Limit("SpawnBurst"), rate = Limit("SpawnsPerSecond");
+            if (double.IsNaN(vehicles) || double.IsNaN(burst) || double.IsNaN(rate)) yield break;
+            float refill = (float)(burst / rate) + 1f;
+            yield return Wait(refill);
             from = log.Count;
-            yield return T("many golf_cart 9 " + N(Beside(-16f, 8f)));
-            yield return Expect(from, "many golf_cart", "8 too many", "T1-3 the ninth vehicle is refused");
+            yield return T("many golf_cart " + F(vehicles + 1) + " " + N(Beside(-16f, 8f)));
+            yield return Expect(from, "many golf_cart", burst < vehicles ? F(burst) + " too fast" : F(vehicles) + " too many",
+                "T1-3 one vehicle over the cap is refused");
             yield return Wait(10f);
             var carts = Kept();
             yield return T("clear");
             yield return NothingLeft("T1-3 the golf carts of the cap test are gone", carts);
-            yield return Wait(5f);
+            yield return Wait(refill);
             from = log.Count;
-            yield return T("many beach_ball 9 " + N(Beside(-16f, 4f)));
-            yield return Expect(from, "many beach_ball", "8 too fast", "T1-3 the ninth spawn at once is refused");
+            yield return T("many beach_ball " + F(burst + 1) + " " + N(Beside(-16f, 4f)));
+            yield return Expect(from, "many beach_ball", F(burst) + " too fast", "T1-3 one spawn over the burst is refused");
             yield return Wait(5f);
             var balls = Kept();
             from = log.Count;
@@ -430,9 +531,35 @@ namespace WobblyScriptSelfTest
         private static bool Near(double? a, double? b) =>
             a.HasValue && b.HasValue && Math.Min(Math.Abs(a.Value - b.Value), 24 - Math.Abs(a.Value - b.Value)) <= 0.25;
 
-        // The game's own clock and weather through the calls: read, set, read back, the limit on new days (the day number is read
-        // from the game), every weather, and both put back when a mode that asked for it ends. The pack may change each once in
-        // 10 s. The world is left two days on.
+        private static int Today() => DayNightCycle.Instance.GetDayNum();
+
+        // The day number is wanted for three seconds, and never passes it.
+        private IEnumerator DayStays(int wanted, string check)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            int most = Today();
+            while (Time.realtimeSinceStartup - t0 < 3f)
+            {
+                yield return null;
+                most = Math.Max(most, Today());
+            }
+            Check(check, Today() == wanted && most == wanted, "wanted day " + wanted + ", now " + Today() + ", most " + most);
+        }
+
+        private void DayNote(string after) => Info("T1-8 day " + Today() + ", hour " + Ws.Host.Hour() + " after " + after);
+
+        private IEnumerator SetHour(string hour, float pause)
+        {
+            yield return Wait(pause);
+            var a = new List<string>();
+            yield return Ask("set_hour " + hour, "set_hour", a);
+            Check("T1-8 set_hour " + hour + " is taken", a[0] == "true", a[0] ?? "(nothing)");
+            DayNote("set_hour " + hour);
+        }
+
+        // The game's own clock and weather through the calls (D158: no limit on new days; one pack's changes are
+        // Limits.WorldGapSeconds apart). The clock moved back starts no day, past midnight exactly one. The world is left three
+        // days on.
         private IEnumerator Tier1Sky()
         {
             var a = new List<string>();
@@ -446,58 +573,47 @@ namespace WobblyScriptSelfTest
             yield return Ask("weather", "weather", a);
             var weather = a[0];
             Check("T1-8 the weather reads", ids.Contains(weather), weather ?? "(nothing)");
-            if (!before.HasValue || ids.Length < 2) yield break;
+            double gap = Limit("WorldGapSeconds");
+            if (!before.HasValue || ids.Length < 2 || double.IsNaN(gap)) yield break;
+            float pause = (float)gap + 0.5f;
 
-            int Today() => DayNightCycle.Instance.GetDayNum();
-            var world = Ws.Scheduler.World;
-            world.DayAt = double.NegativeInfinity;
-            int day0 = Today();
-            yield return Ask("set_hour 11", "set_hour", a);
-            Check("T1-8 the hour is set", a[0] == "true", a[0] ?? "(nothing)");
+            // 1: both in one call of the pack.
+            int day = Today();
+            yield return Wait(pause);
+            yield return Ask("hourtwice 11 12", "hourtwice", a);
+            Check("T1-8 a second change in the same call is too soon", a[0] == "true nil false too soon", a[0] ?? "(nothing)");
+            yield return Ask("hour", "hour", a);
+            Check("T1-8 the hour reads the first of the two", Near(Number(a[0]), 11), a[0] ?? "(nothing)");
+            yield return SetHour("12", pause);
 
-            yield return Wait(10.5f);
-            yield return Ask("set_hour 10", "set_hour", a);
-            Check("T1-8 the hour is turned back", a[0] == "true", a[0] ?? "(nothing)");
+            // 2 to 5: back starts no day, past midnight exactly one, twice in a row too.
+            yield return SetHour("10", pause);
             yield return Ask("hour", "hour", a);
             Check("T1-8 the hour reads back", Near(Number(a[0]), 10), a[0] ?? "(nothing)");
-            yield return Wait(1f);
-            Check("T1-8 turning the clock back starts no day", Today() == day0, "day " + day0 + ", now " + Today());
+            yield return DayStays(day, "T1-8 turning the clock back starts no day");
+            yield return SetHour("1", pause);
+            yield return DayStays(day + 1, "T1-8 past midnight is one day, not two");
+            yield return SetHour("23", pause);
+            yield return DayStays(day + 1, "T1-8 back to the evening starts no day");
+            yield return SetHour("1", pause);
+            yield return DayStays(day + 2, "T1-8 past midnight again is one more day");
 
-            yield return Wait(10.5f);
-            yield return Ask("set_hour 1", "set_hour", a);
-            Check("T1-8 the hour is set past midnight", a[0] == "true", a[0] ?? "(nothing)");
-            yield return Wait(1f);
-            Check("T1-8 past midnight is one day, not two", Today() == day0 + 1, "day " + day0 + ", now " + Today());
+            // 6: the game's own midnight.
+            yield return SetHour("23.97", pause);
+            Check("T1-8 just before midnight is still the same day", Today() == day + 2, "day " + Today() + ", wanted " + (day + 2));
+            var o = new Outcome();
+            yield return Until(() => Today() > day + 2, 10f, o);
+            DayNote("the game's midnight");
+            yield return DayStays(day + 3, "T1-8 the game's own midnight starts one day");
 
-            yield return Wait(10.5f);
-            yield return Ask("set_hour 23.9", "set_hour", a);
-            var late = a[0];
-            yield return Ask("set_hour 13", "set_hour", a);
-            var noon = a[0];
-            yield return Ask("set_hour 7", "set_hour", a);
-            Check("T1-8 no way back to the evening inside the 10 minutes", late == "false too soon" && noon == "false too soon",
-                (late ?? "(nothing)") + ", " + (noon ?? "(nothing)"));
-            Check("T1-8 the morning is still allowed", a[0] == "true", a[0] ?? "(nothing)");
-            yield return Wait(1f);
-            Check("T1-8 the refused calls started no day", Today() == day0 + 1, "day " + day0 + ", now " + Today());
+            yield return NightRace(pause);
+            Check("T1-8 the night mode and its restores started no day", Today() == day + 3, "day " + Today() + ", wanted " + (day + 3));
 
-            world.DayAt = double.NegativeInfinity;
-            yield return Wait(10.5f);
-            yield return Ask("set_hour 23.97", "set_hour", a);
-            Check("T1-8 the hour is set just before midnight", a[0] == "true", a[0] ?? "(nothing)");
-            yield return Wait(6f);
-            double seen = Time.unscaledTimeAsDouble - world.DayAt;
-            Check("T1-8 the game's own midnight is seen", Today() == day0 + 2 && seen < 7,
-                "day " + day0 + ", now " + Today() + ", seen " + seen + " s ago");
-            yield return Wait(5f);
-            yield return Ask("set_hour 23.9", "set_hour", a);
-            Check("T1-8 the evening is refused after that midnight", a[0] == "false too soon", a[0] ?? "(nothing)");
-            yield return Ask("set_hour 0.5", "set_hour", a);
-            Check("T1-8 an hour past midnight is allowed", a[0] == "true", a[0] ?? "(nothing)");
-
-            yield return Wait(10.5f);
+            // 8: a mode that asks for both back.
+            yield return Wait(pause);
             yield return Ask("hour", "hour", a);
             var kept = Number(a[0]);
+            Check("T1-8 the hour reads before the sky mode", kept.HasValue, a[0] ?? "(nothing)");
             if (!kept.HasValue) yield break;
             var other = ids.First(i => i != weather);
             yield return Ask("sky " + ((kept.Value + 1) % 24).ToString("0.###", CultureInfo.InvariantCulture) + " " + other, "sky", a);
@@ -506,25 +622,75 @@ namespace WobblyScriptSelfTest
             yield return Expect(from, "skyhour", "true", "T1-8 the mode sets the hour");
             yield return Expect(from, "skyweather", "true", "T1-8 the mode sets the weather");
             yield return Wait(2f);
-            from = log.Count;
             Ws.ModeSetting.Value = "none";
             yield return Wait(3f);
             yield return Ask("hour", "hour", a);
-            var after = Number(a[0]);
-            Check("T1-8 the mode's end puts the hour back", Near(after, kept), "was " + kept + ", now " + a[0]);
+            Check("T1-8 the mode's end puts the hour back", Near(Number(a[0]), kept), "was " + kept + ", now " + a[0]);
             yield return Ask("weather", "weather", a);
             Check("T1-8 the mode's end puts the weather back", a[0] == weather, "was " + weather + ", now " + a[0]);
-            Check("T1-8 the restore started no day", Today() == day0 + 2, "day " + day0 + ", now " + Today());
+            DayNote("the sky mode");
+            Check("T1-8 the sky mode's restore started no day", Today() == day + 3, "day " + Today() + ", wanted " + (day + 3));
 
             foreach (var id in ids)
             {
-                yield return Wait(10.5f);
+                yield return Wait(pause);
                 yield return Ask("set_weather " + id, "set_weather", a);
                 var set = a[0];
                 yield return Wait(1f);
                 yield return Ask("weather", "weather", a);
                 Check("T1-8 weather " + id, set == "true" && a[0] == id, "set " + set + ", reads " + a[0]);
             }
+        }
+
+        // The night mode sets 23:00 and asks for the hour back; the owner's case is off and on again at once.
+        private IEnumerator NightOn(Outcome o, string check)
+        {
+            int from = log.Count;
+            Ws.ModeSetting.Value = TestPacks.Tier1 + ":night";
+            yield return Expect(from, "night", "true", check + " is taken");
+            yield return Wait(1f);
+            o.Ok = Said(from, "night") == "true";
+            Check(check + ": 23:00 reads", Near(Ws.Host.Hour(), 23), "hour " + Ws.Host.Hour());
+        }
+
+        private IEnumerator NightOff(Outcome o, string check)
+        {
+            Ws.ModeSetting.Value = "none";
+            yield return Until(() => Near(Ws.Host.Hour(), 12), 10f, o);
+            Check(check + ": 12:00 is back", o.Ok, "hour " + Ws.Host.Hour());
+        }
+
+        private IEnumerator NightRace(float pause)
+        {
+            yield return SetHour("12", pause);
+            var o = new Outcome();
+            float took = -1f;
+            for (int round = 0; round < 2 && (took < 0f || took > 3f); round++)
+            {
+                yield return Wait(pause);
+                yield return NightOn(o, "T1-8 the night mode");
+                float off = Time.realtimeSinceStartup;
+                yield return NightOff(o, "T1-8 the night mode off");
+                if (!o.Ok) yield break;
+                took = Time.realtimeSinceStartup - off;
+                Info("T1-8 night on again " + F(took * 1000f) + " ms after off");
+                if (took > 3f) continue;
+                yield return NightOn(o, "T1-8 the night mode again at once");
+                DayNote("the night race");
+                yield return NightOff(o, "T1-8 the night mode off again");
+            }
+            if (took > 3f) Skip("T1-8 the night race", "off took " + F(took) + " s twice");
+            yield return Wait(pause);
+            yield return NightOn(o, "T1-8 the night mode, a third time");
+            Ws.ModeSetting.Value = "none";
+            yield return null;
+            int from = log.Count;
+            Ws.ModeSetting.Value = TestPacks.Tier1 + ":night";
+            yield return Until(() => Said(from, "night") != null, 10f);
+            Info("T1-8 off and on in consecutive frames: " + (Said(from, "night") ?? "(nothing)") + ", hour " + Ws.Host.Hour());
+            yield return Wait(1f);
+            Ws.ModeSetting.Value = "none";
+            yield return Wait(2f);
         }
 
         // Nothing spawned is in a save: the world loaded again has only what it had before.
@@ -546,6 +712,7 @@ namespace WobblyScriptSelfTest
             if (o.Ok) yield return Until(() => Pack(TestPacks.Tier1)?.Info.State == PackState.Running, 30f, o);
             Check("T1-9 the world is loaded again", o.Ok, State(TestPacks.Tier1));
             if (!o.Ok) yield break;
+            TrafficOff();
             yield return Place(Net.LocalPlayers[0], start);
             yield return Wait(10f);
             // The game saves both in the world's slot itself; the clock has run on since.

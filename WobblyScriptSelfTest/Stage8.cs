@@ -24,7 +24,7 @@ namespace WobblyScriptSelfTest
         private bool Tagged => stage == 9 || TagOnly || Short || TwoPc;
 
         // Stages 12 and 13: the two-PC run, parts A and B (TwoPc.cs). Steam only.
-        private bool TwoPc => stage == 12 || stage == 13;
+        private bool TwoPc => stage == 12 || stage == 13 || stage == 15;
 
         // Stage 10: the window, one hosted game with Tag's section, and the offline look afterwards.
         private bool TagOnly => stage == 10;

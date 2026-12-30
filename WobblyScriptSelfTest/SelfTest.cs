@@ -41,7 +41,7 @@ namespace WobblyScriptSelfTest
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
 
-        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8, 11 is 9 without what passed on Game Pass, 14 the spawned things (Stage14.cs); 0, the default, is the offline run.</summary>
+        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8, 11 is 9 without what passed on Game Pass, 14 the spawned things (Stage14.cs); 15: the launch session's host run (Stage15.cs); 0, the default, is the offline run.</summary>
         private int stage;
 
         // What Update and LateUpdate watch.
@@ -51,7 +51,10 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 12 and 13: the two-PC run, parts A and B; 14: spawned things, offline; 0: the offline run.").Value;
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 12 and 13: the two-PC run, parts A and B; 14: spawned things, offline; 15: those, then the hosted part; 0: the offline run.").Value;
+            var onlyText = Config.Bind("Test", "Only", "", "Comma list of section ids to run (stages 14 and 15); empty runs all.").Value;
+            BindOnly(onlyText);
+            Info("CONFIG auto=" + Auto.Value + " stage=" + stage + " only=" + onlyText);
             // The two-PC client joins: the hosting patches would bind its socket to this PC only.
             if (Hosts && !IsNetClient && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
@@ -209,7 +212,7 @@ namespace WobblyScriptSelfTest
             var cwan = Path.GetDirectoryName(ScriptsRoot);
             bool existed = Directory.Exists(ScriptsRoot);
             Info("CWAN/scripts " + (existed ? "existed" : "didn't exist") + " before the test (CWAN " + (Directory.Exists(cwan) ? "existed" : "didn't") + ")");
-            createdScripts = !existed;
+            createdScripts |= !existed;
             wrotePacks = true;
             TestPacks.Write(ScriptsRoot);
             if (Full || Tagged) NoteDev();
@@ -280,7 +283,7 @@ namespace WobblyScriptSelfTest
         protected override IEnumerator WorldChecks()
         {
             log = new LogCapture(true);
-            if (Tier1) { yield return Tier1Checks(); yield break; }
+            if (Tier1) { yield return Tier1Checks(); AskedRan(); yield break; }
             var loaded = new Outcome();
             yield return Guard("W0 switch on", SwitchOn(loaded));
             if (!loaded.Ok) yield break;

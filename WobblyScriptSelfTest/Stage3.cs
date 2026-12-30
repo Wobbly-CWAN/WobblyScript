@@ -21,6 +21,11 @@ namespace WobblyScriptSelfTest
     {
         protected override IEnumerator Run()
         {
+            Info("RUN stage=" + stage);
+            if (!OnlyIsKnown()) { Finish(); yield break; }
+            // One left by an earlier run would stop every section.
+            if (Tier1 && File.Exists(DriverStop)) File.Delete(DriverStop);
+            if (stage == 15) { yield return Stage15(); yield break; }
 #if !NET6_0_OR_GREATER
             // Both machines of a two-PC run have NetRole set; neither takes the kit's network flow, which can't host a custom game.
             if (TwoPc) { yield return IsNetClient ? TwoPcClient() : TwoPcHost(); yield break; }
@@ -113,6 +118,8 @@ namespace WobblyScriptSelfTest
             yield return Guard("back to the main menu after H9", BackToMenu("H9"), 180f);
             if (tripped) yield break;
             yield return Guard("H10 offline world", OfflineWorld(), 900f);
+            if (tripped) yield break;
+            if (stage == 9) yield return Guard("1.10 without Host Tools", NoHostTools(), 400f);
             if (tripped) yield break;
             Finish();
         }

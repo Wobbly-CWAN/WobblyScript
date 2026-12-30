@@ -204,6 +204,68 @@ namespace WobblyScriptSelfTest
             if (!tripped) yield return Guard("T12 put back", TagPutBack(), 240f);
         }
 
+        // 1.10, at the end of stage 9, which has no Host Tools: Vote Kick is listed nowhere the host picks packs, the line says why,
+        // ws list gives the reason, and no feed line comes of it.
+        private IEnumerator NoHostTools()
+        {
+            const string vote = "votekick", note = "Vote Kick needs Host Tools.";
+            if (Ws.Scheduler.Modules.Named("hosttools.kick").Any()) { Skip("1.10 Vote Kick without Host Tools", "Host Tools is loaded"); yield break; }
+            var info = Ws.Registry.Get(vote);
+            Check("1.10 the mod has Vote Kick", info != null && Ws.PackSettings.ContainsKey(vote));
+            if (info == null || !Ws.PackSettings.ContainsKey(vote)) yield break;
+            var o = new Outcome();
+            if (OnMainMenu)
+            {
+                yield return EnterWorld(SaveSlot.Value, o);
+                Check("1.10 an offline world loads", o.Ok);
+                if (!o.Ok) yield break;
+            }
+            // Switched on as a player who had Host Tools may have left it: only a pack that was tried has a reason.
+            bool was = Ws.PackSettings[vote].Value;
+            int from = log.Count;
+            Ws.PackSettings[vote].Value = true;
+            try
+            {
+                yield return ReloadWorld(o);
+                Check("1.10 the world reloads", o.Ok);
+                if (!o.Ok) yield break;
+                yield return Until(() => Ws.Registry.Get(vote).State == PackState.NotLoaded, 30f, o);
+                Check("1.10 Vote Kick is not loaded, for want of Host Tools", o.Ok && Ws.Registry.Get(vote).Reason.StartsWith("needs hosttools.", StringComparison.Ordinal)
+                    && LoggedSince(from, "[" + vote + "] not loaded: needs hosttools."), State(vote));
+                var replies = new List<string>();
+                yield return Typed("ws list", replies);
+                Check("1.10 ws list gives the reason", replies.Any(r => r.StartsWith(vote + " NotLoaded: needs hosttools.", StringComparison.Ordinal)), Joined(replies));
+                const string control = "selftest feed control";
+                Ws.Host.Feed(control);
+                yield return Until(() => FeedTexts().Any(t => t.Contains(control)), 10f, o);
+                Check("1.10 no feed line names Vote Kick", o.Ok && !FeedTexts().Any(t => t.Contains(vote) || t.Contains("Vote Kick")),
+                    string.Join(" | ", FeedTexts()));
+                yield return WorldPageNote("Packs switched on here load when this world starts offline", "r9-no-hosttools-mods", (w, texts) =>
+                {
+                    Check("1.10 the Mods page has Tag's switch and none for Vote Kick",
+                        PageRow(w, RowLabel(Ws.Registry.Get(TestPacks.TagPack))) && !PageRow(w, RowLabel(info)),
+                        string.Join(" | ", PageRows(w).Select(r => r.name)));
+                    Check("1.10 the Mods page says why", texts.Any(t => t.Contains(note)), string.Join(" | ", texts));
+                });
+            }
+            finally { Ws.PackSettings[vote].Value = was; }
+            LeaveToMainMenu();
+            yield return Until(() => OnMainMenu, 120f, o);
+            Check("1.10 the main menu loads", o.Ok);
+            if (!o.Ok) yield break;
+            yield return Wait(3f);
+            yield return OpenHostWindow(o);
+            Check("1.10 the host window opens", o.Ok);
+            if (!o.Ok) yield break;
+            var rows = KitProbe.Rows(null);
+            Check("1.10 the window has Tag's box and none for Vote Kick", Box(rows, TestPacks.TagPack) != null && Box(rows, vote) == null,
+                string.Join(" | ", rows.Select(r => r.ToString())));
+            Check("1.10 the window says why", rows.Any(r => r.Kind == "note" && r.Label.Contains(note)));
+            yield return Shot("r9-no-hosttools");
+            KitProbe.ClickClose(null);
+            yield return Until(() => KitProbe.Window(null) == null, 5f, o);
+        }
+
         private IEnumerator TagSetUp()
         {
             var joined = new Outcome();

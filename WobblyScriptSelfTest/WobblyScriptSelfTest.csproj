@@ -29,6 +29,13 @@
     <Compile Include="../WobblyScript.GateTests/Rig.cs" />
     <Compile Include="../WobblyScript.GateTests/TestHost.cs" />
     <Compile Include="../WobblyScript.GateTests/FakeHostTools.cs" />
+    <!-- The example packs of the manual, for EX1. -->
+    <EmbeddedResource Include="../docs/examples/checkpoint-dash/wobblyscript.json" LogicalName="examples/checkpoint-dash/wobblyscript.json" />
+    <EmbeddedResource Include="../docs/examples/checkpoint-dash/server/main.lua" LogicalName="examples/checkpoint-dash/server/main.lua" />
+    <EmbeddedResource Include="../docs/examples/king-of-the-hill/wobblyscript.json" LogicalName="examples/king-of-the-hill/wobblyscript.json" />
+    <EmbeddedResource Include="../docs/examples/king-of-the-hill/server/main.lua" LogicalName="examples/king-of-the-hill/server/main.lua" />
+    <EmbeddedResource Include="../docs/examples/prop-storm/wobblyscript.json" LogicalName="examples/prop-storm/wobblyscript.json" />
+    <EmbeddedResource Include="../docs/examples/prop-storm/server/main.lua" LogicalName="examples/prop-storm/server/main.lua" />
     <EmbeddedResource Include="../Packs/votekick/hosttools-contract.txt" LogicalName="hosttools-contract.txt" />
   </ItemGroup>
 

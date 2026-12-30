@@ -46,6 +46,7 @@ namespace WobblyScript.GateTests
             PlayerEvents(list);
             AreaCases(list);
             WorldCases(list);
+            Examples(list);
             return list;
         }
 

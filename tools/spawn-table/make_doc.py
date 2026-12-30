@@ -11,6 +11,7 @@ out = ['# Spawn ids', '',
        "- `taxi` lets its driver start the game's taxi job from the seat.",
        '- `garbage_truck` may be picked up by a running garbage job.',
        '- `ice_cream_truck` sells ice creams: a player who buys one pays for it.',
+       '- What a spawned thing makes by itself isn\'t your pack\'s: spells from `spell_book` and ice creams from `ice_cream_truck` aren\'t counted and aren\'t removed with it.',
        '- Money, things that unlock something or write to a player\'s save, and things a mission or a job asks for are left out.']
 for group in sorted({r[2] for r in rows}):
     out += ['', '## ' + group.capitalize(), '', '| Kind | Prop or vehicle | Group | Label |', '|---|---|---|---|']

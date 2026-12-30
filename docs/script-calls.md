@@ -2,7 +2,7 @@
 
 ## core 1
 
-What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`, and reading a name an area doesn't have is an error. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`, and reading a name an object doesn't have is an error.
+What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call fails with `not allowed` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`, and reading a name an area doesn't have is an error. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`, and reading a name an object doesn't have is an error.
 
 ### log.info(...: any)
 - since: 1.0.0
@@ -135,11 +135,13 @@ Puts a prop or a vehicle into the world and returns its handle at once, or nil a
 
 `kind` is one of the kinds on the Spawn ids page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
 
-Spawning only works where a map square is loaded, which means near some player. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
+Spawning only works where a map square is loaded, which means near some player. On the island, a place outside the grid of map squares always counts as loaded, and a thing put there never goes with a square. In a world that isn't the island and has no such grid, every spawn answers `failed` (read from the code, not run in a game). A loose prop spawned in water answers ok and is `lost` a moment later; a fixed one stays. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
-A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. Not during load.
+A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. The game's own spawn pools aren't used, so the Sandbox's limit doesn't apply and these are the only limits. Not during load.
 
-Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown thing`, `not in this game version`, `bad position`, `vehicles can't be fixed`, `too many`, `busy` (with `done`, while too much of yours is waiting), `too fast`. `done` says `blocked` (something is in the way; the thing is removed) or `failed`. `done` isn't called when the call returned nil, when you removed the thing before it arrived, or after your mode or add-on ended.
+Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown thing`, `not in this game version`, `bad position`, `vehicles can't be fixed`, `too many`, `busy` (with `done`, while too much of yours is waiting), `too fast`. `done` says `blocked` (a player or a vehicle is in the way, or loose things there have no room above; the thing is removed) or `failed`. Walls, ground and fixed things never block: a spawn inside a wall or under the ground answers ok, a loose prop is pushed out or falls and is `lost`, a fixed one stays inside it. A spawn that `done` reports as `blocked` or `failed` raises no `object_gone`; one you remove before it arrived raises `removed`.
+
+What a spawned thing makes by itself isn't your pack's: spells from a `spell_book` and ice creams from an `ice_cream_truck` aren't counted and aren't removed with it. `done` isn't called when the call returned nil, when you removed the thing before it arrived, or after your mode or add-on ended.
 
 ### world.spawnables(filter?: string) -> table
 - since: 1.1.0
@@ -297,7 +299,7 @@ The host looks about four times a second at 60 frames a second, so a death and a
 
 A player has a new body, after a death or a `player:respawn`.
 
-A player seen for the first time raises none. A pack with too much waiting misses it.
+A player seen for the first time raises none. `player:teleport` doesn't raise it (the body stays the same). A pack with too much waiting misses it.
 
 ### event player_seated(player: player)
 - since: 1.1.0
@@ -460,7 +462,7 @@ The end of your mode or add-on also gives their saved outfit back. The saved out
 
 Respawns the player, at the game's own spot or at `x`, `y`, `z`; returns true, or false and why.
 
-Give all of `x`, `y` and `z` or none of them; `yaw`, in degrees, only counts with them. `done` is called when the game has answered; it isn't called when the call itself returned false, or after your mode or add-on ended. One move at a time per player, teleports included, 16 per pack, and one respawn a second per player. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `bad position`, `busy`, `too soon`, `unavailable`. What `done` can report: `respawn not allowed` (a job, a mission, sleep, or a mode without respawns), `no character`, `dead`, `in a cutscene`, `still seated`, `busy`, `player left`, `not in a world`, `not arrived`, `unavailable`, `failed`.
+Give all of `x`, `y` and `z` or none of them; `yaw`, in degrees, only counts with them. `done` is called when the game has answered; it isn't called when the call itself returned false, or after your mode or add-on ended. One move at a time per player, teleports included, 16 per pack, and one respawn a second per player per pack. Not during load. A dead player can't be respawned this way (`done` says `dead`); wait for `player_respawned`. A seated player is taken out of the seat first. Why it can fail: `not allowed`, `not the host`, `player left`, `bad position`, `busy`, `too soon`, `unavailable`. What `done` can report: `respawn not allowed` (a job, a mission, sleep, or a mode without respawns), `no character`, `dead`, `in a cutscene`, `still seated`, `busy`, `player left`, `not in a world`, `not arrived`, `unavailable`, `failed`.
 
 ### player:shake(seconds: number, strength: number) -> boolean, string?
 - since: 1.1.0
@@ -493,7 +495,7 @@ It is worked out when you call it, not taken from the last look. A removed area 
 
 Removes the area, without any events.
 
-Calling it again does nothing. Not during load.
+Calling it again does nothing. Events already waiting when you remove it still arrive. Not during load.
 
 ### area:valid() -> boolean
 - since: 1.1.0
@@ -533,7 +535,7 @@ False until `done` reported ok, and after it's gone. Two handles of one thing ar
 
 Where the thing is now, or nil when it isn't valid.
 
-Not during load.
+For up to a tenth of a second after the game took a thing it answers nil while `valid()` still says true. Not during load.
 
 ### object:yaw() -> number?
 - since: 1.1.0
@@ -541,7 +543,7 @@ Not during load.
 
 The thing's turn about the vertical in degrees, or nil when it isn't valid.
 
-Not during load.
+The answer is from 0 up to 360. A prop that has tumbled gives its heading only. For up to a tenth of a second after the game took a thing it answers nil while `valid()` still says true. Not during load.
 
 ### object:move(x: number, y: number, z: number, options?: {yaw?: number}) -> boolean, string?
 - since: 1.1.0

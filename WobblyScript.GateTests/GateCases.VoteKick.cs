@@ -177,6 +177,9 @@ namespace WobblyScript.GateTests
                 Refused("P1", "You can't vote out the host's players.");
                 Refused("P2", "You can't vote out the host's players.");
                 Refused("P3", "P3 is already leaving.");
+                g.Ht.Rated = true;
+                Refused("P5", "Too many kicks lately. Try again in a few minutes.");
+                g.Ht.Rated = false;
                 Refused("P4", "You can't vote yourself out.");
                 Refused("Nobody", "There is no player called Nobody.");
                 g.Host.PlayerList[5] = Named(g.Host.PlayerList[5], "P4");
@@ -457,8 +460,13 @@ namespace WobblyScript.GateTests
                 g.Cmd(0, "votecancel");
                 Check.Equal("The host cancelled the vote.", g.Last(), "cancel");
                 g.Run(31);
-                g.Cmd(2, "votekick P1");
-                Check.That(g.Heard.Last().StartsWith("Vote: kick P1?"), "cancel left a cooldown: " + g.Told(2).LastOrDefault());
+                g.Cmd(2, "votekick P3");
+                Check.That(g.LastTold(2).StartsWith("Your last vote failed. Wait "), "the starter's wait after a cancel: " + g.Told(2).LastOrDefault());
+                g.Cmd(3, "votekick P1");
+                Check.That(g.LastTold(3).StartsWith("A vote against P1 failed not long ago. Wait "), "the PC's wait after a cancel: " + g.Told(3).LastOrDefault());
+                g.Cmd(3, "votekick P4");
+                Check.That(g.Heard.Last().StartsWith("Vote: kick P4?"), "another starter and target after a cancel: " + g.Heard.Last());
+                g.Cmd(0, "votecancel");
                 Check.Equal(0, g.Ht.Kicks.Count, "kicks");
                 g.Clean();
                 var off = new VoteGame(5);

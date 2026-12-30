@@ -45,7 +45,7 @@ local function refusal(word, name)
   if word == "host" or word == "staff" then return "You can't vote out the host's players." end
   if word == "leaving" then return name .. " is already leaving." end
   if word == "not_host" or word == "not_custom_game" then return "Vote kicks work only in a hosted custom game." end
-  if word == "rate" then return "Too soon after the last kick. Try again in a moment." end
+  if word == "rate" then return "Too many kicks lately. Try again in a few minutes." end
   return name .. " can't be voted out right now."
 end
 
@@ -161,10 +161,15 @@ local function over(text)
   everyone_hears(text)
 end
 
-local function failed(V, yes, need)
+-- After a vote that didn't pass: the starter and the PC voted on are left alone for a while.
+local function waits(V)
   local now = time.real()
   S.starter_until[V.starter_id] = now + STARTER_WAIT
   if V.number then S.pc_until[V.number] = now + TARGET_WAIT end
+end
+
+local function failed(V, yes, need)
+  waits(V)
   over(rules.failed_line(yes, need))
 end
 
@@ -303,7 +308,10 @@ commands.register{
   help = "Ends the running vote (host)",
   who = "host",
   run = function(player)
-    if S and S.vote then return over("The host cancelled the vote.") end
+    if S and S.vote then
+      waits(S.vote)       -- or starting and cancelling would fill the screen with banners
+      return over("The host cancelled the vote.")
+    end
     tell(player, "No vote is running.")
   end,
 }

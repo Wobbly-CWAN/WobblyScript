@@ -32,6 +32,8 @@ namespace WobblyScript.GateTests
         public string Up = "Thumbs Up", Down = "Thumbs Down";
         /// <summary>A failure word kick.kick answers with, though can says yes.</summary>
         public string KickFails;
+        /// <summary>Too many kicks by scripts lately.</summary>
+        public bool Rated;
         public readonly List<ScriptModule> Modules = new List<ScriptModule>();
         private ScriptModule emotes;
 
@@ -112,6 +114,7 @@ namespace WobblyScript.GateTests
             if (leaving.Any(q => PcOf(q) == 0)) return "host";
             if (leaving.Any(q => Staff.Contains(q))) return "staff";
             if (leaving.Any(q => Leaving.Contains(q))) return "leaving";
+            if (Rated) return "rate";
             return null;
         }
     }

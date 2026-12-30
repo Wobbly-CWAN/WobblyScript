@@ -123,7 +123,8 @@ namespace WobblyScript.Core
         /// <summary>The wire clamps positions at 2000 on each axis.</summary>
         public const int MaxCoordinate = 1990;
         public const int MaxSpots = 16;
-        public const int SpotsGapSeconds = 1;
+        /// <summary>Free-place searches of one pack: this many at once, then so many a second.</summary>
+        public const int SpotsBurst = 4, SpotsPerSecond = 1;
         public const double TintCheckSeconds = 0.5;
         public const double TintGapSeconds = 0.25;
         public const int TintTries = 5;
@@ -131,26 +132,18 @@ namespace WobblyScript.Core
         public const double OutfitGapSeconds = 0.5;
         public const int OutfitTries = 5;
         /// <summary>Spawned things alive or on the way, per pack and over all packs; vehicles have their own.</summary>
-        public const int MaxObjects = 48, MaxObjectsAll = 96, MaxVehicles = 8, MaxVehiclesAll = 16;
+        public const int MaxObjects = 150, MaxObjectsAll = 300, MaxVehicles = 32, MaxVehiclesAll = 48;
         /// <summary>Live objects one joined player's cmd may have made, per pack.</summary>
         public const int RemoteObjects = 8;
-        public const int SpawnBurst = 8, SpawnsPerSecond = 2, MovesPerSecond = 16;
-        public const int MaxAreas = 32;
+        public const int SpawnBurst = 32, SpawnsPerSecond = 10, MovesPerSecond = 16;
+        public const int MaxAreas = 128;
         /// <summary>How often objects and areas are looked at.</summary>
         public const double LookSeconds = 0.1;
         public const double LeavingRetrySeconds = 1;
         public const double RespawnGapSeconds = 1;
-        public const double ShakeGapSeconds = 2;
         public const float MinShakeSeconds = 0.1f, MaxShakeSeconds = 5f, MaxShakeStrength = 0.5f;
-        /// <summary>One change of the hour, and one of the weather, per pack.</summary>
-        public const double WorldGapSeconds = 10;
-        /// <summary>
-        /// After a new day, however it started, the hour can't be changed in a way that lets the next one start sooner than this:
-        /// a new day resets daily missions and completes "come back tomorrow" steps.
-        /// </summary>
-        public const double DayGapSeconds = 600;
-        /// <summary>In hours since 6:00: when the game lets players sleep (18:00), and midnight.</summary>
-        public const double EveningAt = 12, MidnightAt = 18;
+        /// <summary>One change of the hour, and one of the weather, per pack: only against a script stuck in a loop.</summary>
+        public const double WorldGapSeconds = 1;
         /// <summary>How far, in hours, the clock may be from the hour asked for before the change counts as refused.</summary>
         public const double HourTolerance = 0.25;
         public const double MinAreaSize = 0.5, MaxAreaRadius = 2000, MaxAreaSize = 4000, DefaultAreaHeight = 4;

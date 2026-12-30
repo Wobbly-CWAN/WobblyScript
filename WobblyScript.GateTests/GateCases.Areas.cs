@@ -115,11 +115,15 @@ namespace WobblyScript.GateTests
                 In(rig, pack, scope, "kept:remove() kept:remove()");
                 Says(rig, pack, "kept:valid()", "false");
                 In(rig, pack, scope, "again = areas.circle(0, 0, 1)");
-                Says(rig, pack, "again:valid(), tostring(again), again == again, again == kept", "true area#33 true false");
+                Says(rig, pack, "again:valid(), tostring(again), again == again, again == kept", "true area#" + (Limits.MaxAreas + 1) + " true false");
                 In(rig, pack, scope, "again:remove()");
 
+                // Counted by a handler: the log takes only so many lines at once.
+                In(rig, pack, scope, "n = 0 events.on('area_entered', function() n = n + 1 end)");
                 var entered = Looks(rig, () => rig.Host.Place(1, 0, 2, 0));
-                Check.Equal(Limits.MaxAreas - 1, entered.Split(',').Length, "events, to the owning pack only");
+                Check.Equal(Math.Min(Limits.MaxAreas - 1, Limits.LogBurstLines), entered.Split(',').Length, "lines, the owning pack's only");
+                rig.Run(600);
+                Says(rig, pack, "n", (Limits.MaxAreas - 1).ToString());
                 Says(rig, pack, "#players.all()", "2");
                 Check.Equal("", Looks(rig, () => pack.EndScope(mine, "over", false)), "a scope's end raises nothing");
                 Check.Equal("", Looks(rig, () => rig.Host.Place(1, 500, 2, 500)), "its areas are gone");

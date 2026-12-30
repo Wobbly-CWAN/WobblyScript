@@ -135,7 +135,6 @@ namespace WobblyScript
         public double? Hour() => World("reading the hour", WorldClock.Hour, null);
         public bool SetHour(double hour) => World("setting the hour", () => WorldClock.SetHour(hour), false);
         public int? Day() => World("reading the day", WorldClock.Day, null);
-        public double? ClockRate() => World("reading the clock's speed", WorldClock.ClockRate, null);
         public IReadOnlyList<string> Weathers() => World("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
         public int Weather() => World("reading the weather", WorldClock.Weather, -1);
         public bool SetWeather(int index) => World("setting the weather", () => WorldClock.SetWeather(index), false);

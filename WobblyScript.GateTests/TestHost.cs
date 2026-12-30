@@ -136,16 +136,9 @@ namespace WobblyScript.GateTests
         public bool HourFails, WeatherFails;
         // The game's day: one more when the clock passes midnight, or is put past it from before. A day is 2400 s.
         public int DayNow;
-        public bool DayReads = true, DayUnseen;
-        private int dayShown;
+        public bool DayReads = true;
         public double ClockRateNow = 0.01;
-        public int? Day()
-        {
-            if (!HourNow.HasValue || !DayReads) return null;
-            if (!DayUnseen) dayShown = DayNow;
-            return dayShown;
-        }
-        public double? ClockRate() => HourNow.HasValue ? ClockRateNow : (double?)null;
+        public int? Day() => HourNow.HasValue && DayReads ? DayNow : (int?)null;
         private static bool Late(double hour) => (hour + 18) % 24 >= 18;
         public bool SetHour(double hour)
         {

@@ -46,11 +46,6 @@ namespace WobblyScript
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static int? Day() => DayNightCycle.InstanceExists ? DayNightCycle.Instance.GetDayNum() : (int?)null;
 
-        // The game adds speed * 0.1 to its tick counter a second, and 60 ticks are 6 hours.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static double? ClockRate() =>
-            DayNightCycle.InstanceExists ? DayNightCycle.Instance.GetSpeed() * 0.01 : (double?)null;
-
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static IReadOnlyList<string> Weathers()
         {

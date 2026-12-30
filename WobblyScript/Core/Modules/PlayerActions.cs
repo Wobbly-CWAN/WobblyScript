@@ -189,8 +189,6 @@ namespace WobblyScript.Core
             if (denied != null) return No(denied);
             if (!p.Host.IsAuthority) return No("not the host");
             if (p.Host.PlayerById(p.Id) == null) return No("player left");
-            double now = p.Host.RealTime;
-            if (pack.ShakeAt.TryGetValue(p.Id, out var last) && now - last < Limits.ShakeGapSeconds) return No("too soon");
             long began = pack.Clock.Ticks();
             try
             {
@@ -202,7 +200,6 @@ namespace WobblyScript.Core
                 return No("unavailable");
             }
             finally { Excuse(pack, began); }
-            pack.ShakeAt[p.Id] = now;
             return DynValue.True;
         }
 
@@ -221,9 +218,7 @@ namespace WobblyScript.Core
             if (!info.Value.HasPosition) return None("no position");
             if (p.Host.State(p.Id, PlayerState.Seated) == true) return None("seated");
             if (p.Host.State(p.Id, PlayerState.InWater) == true) return None("in water");
-            double now = p.Host.RealTime;
-            if (now - pack.SpotsAt < Limits.SpotsGapSeconds) return None("too soon");
-            pack.SpotsAt = now;
+            if (!pack.SpotsBucket.Take(p.Host.RealTime)) return None("too soon");
             var list = new Table(c.Exec.GetScript());
             long began = pack.Clock.Ticks();
             try

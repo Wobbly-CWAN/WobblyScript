@@ -4,7 +4,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // The clock and the weather: WH1 the hour, WD1 the limit on new days, WW1 the weathers, their ids and putting both back.
+    // The clock and the weather: WH1 the hour, WD1 new days, WW1 the weathers, their ids and putting both back.
     internal static partial class GateCases
     {
         private const string WorldGrant = ", \"grants\": [\"world.weather\"]";
@@ -15,89 +15,59 @@ namespace WobblyScript.GateTests
             return rig.Load(id, main, WorldGrant);
         }
 
-        // Lines 1 to 20 of the new-day rule; C is pack "case", O is "other".
+        // No limit on new days: past midnight is one day however often, back is none, and only the short gap holds.
         private static string NewDays()
         {
             var rig = new Rig();
             var c = Sky(rig, "case");
-            var o = Sky(rig, "other");
             var h = rig.Host;
-            var world = rig.S.World;
-            void Tick() => rig.Run(1);
-            void Line() { h.Time += 10; Tick(); }
-            void Clear() => world.DayAt = double.NegativeInfinity;
-            void Day() => world.DayAt = h.Time;
-            void Set(PackRuntime p, string hour, string answer) => Says(rig, p, "world.set_hour(" + hour + ")", answer);
-            void Yes(PackRuntime p, string hour) => Set(p, hour, "true");
-            void No(PackRuntime p, string hour) => Set(p, hour, "false too soon");
-            void Days(int expected, string line) => Check.Equal(expected, h.DayNow, "days after line " + line);
-            // A scope of C that sets an hour and asks for it back.
-            Scope Asks(string hour)
-            {
-                var scope = Open(c, "restore" + hour);
-                In(rig, c, scope, "world.set_hour(" + hour + ", {restore = true})");
-                return scope;
-            }
-            void End(Scope scope) => c.EndScope(scope, "test", false);
-            void NoDay(string line) => Check.That(double.IsNegativeInfinity(world.DayAt), "line " + line + ": a day was seen");
+            void Gap() => h.Time += Limits.WorldGapSeconds;
+            void Set(string hour, string answer) => Says(rig, c, "world.set_hour(" + hour + ")", answer);
+            void Days(int expected, string what) => Check.Equal(expected, h.DayNow, "days " + what);
 
-            Line(); h.HourNow = 12; h.DayNow = 0; Tick(); Clear();
-            Yes(c, "8"); Days(0, "1");
-            Line(); Yes(c, "1"); Days(1, "2");
-            Line(); Yes(c, "3"); Days(1, "3");
-            Line(); No(c, "23.9"); No(o, "23.9"); No(c, "18"); Yes(c, "0.5");
-            Check.Equal(0.5, h.HourNow.Value, "line 4 hour"); Days(1, "4");
-            Line(); h.HourNow = 0.5; Day();
-            No(c, "12.5"); Yes(c, "12");
-            Line(); h.HourNow = 7; Day(); h.Time += 300;
-            No(c, "15.5"); Yes(o, "15");
-            Line(); h.HourNow = 7; Day(); h.Time += 600;
-            Yes(c, "23");
-            Line(); h.HourNow = 20; Day();
+            Check.That(Limits.WorldGapSeconds <= 1, "the gap is only against a loop: " + Limits.WorldGapSeconds);
+            h.HourNow = 12;
+            h.DayNow = 0;
+            Set("23", "true");
+            Gap(); Set("1", "true"); Days(1, "past midnight");
+            Gap(); Set("23", "true"); Days(1, "back to the evening");
+            Gap(); Set("1", "true"); Days(2, "past midnight again");
+            Set("23", "false too soon");
+            Gap(); Set("0.5", "true"); Days(2, "turned back");
+
+            // A mode that sets night, ended and started again within 3 s, gets night both times; so does its end.
+            var night = rig.Load("night",
+                "modes.register{ id = 'round', name = 'Round', on_start = function() " +
+                "log.info('night', world.set_hour(23, { restore = true })) end }",
+                WorldGrant + ", \"modes\": [ { \"id\": \"round\", \"name\": \"Round\" } ]");
+            rig.Approved.Add("night/world.weather");
+            h.HourNow = 12;
+            h.Time += 100;
+            double began = h.Time;
+            for (int round = 1; round <= 2; round++)
+            {
+                rig.S.RequestMode("night:round");
+                rig.Run(2);
+                Check.Equal(23.0, h.HourNow.Value, "night, round " + round);
+                rig.S.RequestMode("none");
+                rig.Run(2);
+                Check.Equal(12.0, h.HourNow.Value, "put back inside the gap, round " + round);
+                Gap();
+            }
+            Check.That(h.Time - began <= 3, "both rounds within 3 s: " + (h.Time - began));
+            Check.Equal(2, h.LogCount("night true"), "both starts");
+
+            // What is put back uses no gap up, and may go past midnight: the day starts.
+            h.HourNow = 1;
+            var scope = Open(c, "round");
+            Gap();
+            In(rig, c, scope, "world.set_hour(10, { restore = true })");
+            Gap();
             int days = h.DayNow;
-            Yes(c, "23"); Yes(o, "19"); Days(days, "8");
-            Line(); h.HourNow = 20; Day();
-            Yes(c, "10"); No(o, "21");
-            Line(); h.HourNow = 23; Day();
-            No(c, "0"); Yes(c, "22");
-            Line(); h.HourNow = 23.9; Clear(); days = h.DayNow; h.Pass(20); Tick();
-            Days(days + 1, "11");
-            Check.That(Math.Abs(h.HourNow.Value - 0.1) < 0.01 && h.Time - world.DayAt <= 20, "line 11: " + h.HourNow);
-            No(c, "23.9"); Yes(c, "0.5");
-            Line(); h.HourNow = 6; Clear(); h.DayNow++; Tick();
-            No(c, "18"); Yes(c, "9");
-            Line(); h.HourNow = 7; Day(); h.ClockRateNow = 0;
-            Yes(c, "17");
-            h.ClockRateNow = 0.01;
-            Line(); h.HourNow = 12; Clear(); h.DayUnseen = true;
-            Yes(c, "1"); No(o, "23");
-            h.DayUnseen = false;
-            Line(); h.HourNow = 12; h.DayReads = false;
-            Set(c, "13", "false unavailable");
-            Says(rig, c, "world.hour()", "12");
-            h.DayReads = true;
-            Line(); h.DayNow = 5; Tick(); Clear(); h.HourNow = null; Tick(); h.HourNow = 12; h.DayNow = 9; Tick();
-            NoDay("16");
-            Line(); h.HourNow = 20; Clear();
-            var back = Asks("9");
-            Day();
-            int logged = h.LogCount("[case] the hour isn't put back");
-            End(back);
-            Check.Equal(9.0, h.HourNow.Value, "line 17 hour");
-            Check.Equal(logged + 1, h.LogCount("[case] the hour isn't put back"), "line 17 log");
-            Line(); h.HourNow = 9; Clear();
-            back = Asks("11");
-            Day(); days = h.DayNow;
-            End(back);
-            Check.Equal(9.0, h.HourNow.Value, "line 18 hour"); Days(days, "18");
-            Line(); h.HourNow = 1; Clear();
-            back = Asks("10");
-            days = h.DayNow;
-            End(back);
-            Check.Equal(1.0, h.HourNow.Value, "line 19 hour"); Days(days + 1, "19");
-            Check.Equal(h.Time, world.DayAt, "line 19 day seen");
-            Line(); h.DayNow = 5; Tick(); Clear(); rig.S.StopAll("world unloading", true); h.DayNow = 9; Tick();
-            NoDay("20");
+            c.EndScope(scope, "test", false);
+            Check.Equal(1.0, h.HourNow.Value, "put back past midnight");
+            Days(days + 1, "of putting back");
+            Set("2", "true");
             return "";
         }
 
@@ -108,11 +78,12 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Sky(rig, "case");
                 var other = Sky(rig, "other");
+                Check.That(CorePermissions.Label(CorePermissions.WorldWeather).Contains("start new days"), "the label");
                 Says(rig, pack, "world.hour()", "12");
                 Says(rig, pack, "world.set_hour(22.5)", "true");
                 Says(rig, pack, "world.hour()", "22.5");
                 Says(rig, pack, "world.set_hour(23)", "false too soon");
-                Says(rig, other, "world.set_hour(23)", "true");        // the 10 s are each pack's own
+                Says(rig, other, "world.set_hour(23)", "true");        // the gap is each pack's own
                 rig.Host.Time += 10;
                 foreach (var bad in new[] { "24", "-1", "0/0" }) Says(rig, pack, "world.set_hour(" + bad + ")", "false bad hour");
                 Errors(rig, pack, "world.set_hour(1, {restor = true})", "unknown option restor");
@@ -173,7 +144,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "world.set_weather('rain')", "true");
                 Says(rig, pack, "world.weather()", "rain");
                 Says(rig, pack, "world.set_weather('storm')", "false too soon");
-                Says(rig, pack, "world.set_hour(13)", "true");         // the hour has its own 10 s
+                Says(rig, pack, "world.set_hour(13)", "true");         // the hour has its own gap
                 rig.Host.Time += 10;
                 Says(rig, pack, "world.set_weather('snow')", "false unknown weather");
                 rig.Host.WeatherLocked = true;
@@ -215,7 +186,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("15 1", rig.Host.HourNow + " " + rig.Host.WeatherNow, "put back");
                 Check.Equal(sets + 1, rig.Host.HourSets.Count, "set once");
 
-                // A fault ends the scopes too. 16 to 12 would start a day: inside the gap the hour stays.
+                // A fault ends the scopes too.
                 rig.Host.Time += 1000;
                 rig.Host.HourNow = 12;
                 rig.Host.WeatherNow = 0;

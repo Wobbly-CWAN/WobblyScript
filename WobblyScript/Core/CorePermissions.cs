@@ -13,7 +13,7 @@ namespace WobblyScript.Core
         {
             (Spawn, "spawn props and vehicles (some, like potions, affect players)"),
             (PlayersControl, "respawn players and shake their cameras"),
-            (WorldWeather, "change the time of day and the weather"),
+            (WorldWeather, "change the time of day and the weather, and start new days"),
             (PlayersRename, "change players' name tags"),
         };
 

@@ -251,25 +251,21 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/players.control");
                 var pack = rig.Load("case", "", ", \"grants\": [\"players.control\"]");
                 In(rig, pack, Open(pack, "a"), "p = players.find('1') q = players.find('2')");
-                void Next() => rig.Host.Time += 2.01;
                 foreach (var (call, seconds, strength) in new[] { ("0.05, 2", 0.1f, 0.5f), ("9, -1", 5f, 0f), ("1.5, 0.25", 1.5f, 0.25f) })
                 {
-                    Next();
                     Says(rig, pack, "p:shake(" + call + ")", "true");
                     var last = rig.Host.Shakes[rig.Host.Shakes.Count - 1];
                     Check.That(last.Id == 1 && last.Seconds == seconds && last.Strength == strength, "clamps " + call);
                 }
-                Says(rig, pack, "p:shake(1, 0.1)", "false too soon");
+                Says(rig, pack, "p:shake(1, 0.1)", "true");     // one player again at once
                 Says(rig, pack, "q.shake(1, 0.1)", "true");
                 Errors(rig, pack, "p:shake(0/0, 0.1)", "bad argument #1");
                 Errors(rig, pack, "p:shake(1, 0/0)", "bad argument #2");
                 Errors(rig, pack, "p:shake(1)", "bad argument #2");
-                Next();
                 rig.Host.ShakeOk = false;
                 Says(rig, pack, "p:shake(1, 0.1)", "false unavailable");
                 rig.Host.ShakeOk = true;
-                Says(rig, pack, "p:shake(1, 0.1)", "true");     // a shake that didn't happen doesn't count
-                Next();
+                Says(rig, pack, "p:shake(1, 0.1)", "true");
                 rig.Host.IsAuthority = false;
                 Says(rig, pack, "p:shake(1, 0.1)", "false not the host");
                 rig.Host.IsAuthority = true;

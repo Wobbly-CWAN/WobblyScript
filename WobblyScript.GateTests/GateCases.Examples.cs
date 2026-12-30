@@ -190,8 +190,7 @@ namespace WobblyScript.GateTests
             host.WeatherNow = host.WeatherList.IndexOf("storm");
             Seconds(rig, 5);
             var balls = Alive(rig, "beach_ball");
-            // 16 players, 8 spawns at once: the other 8 are refused and the pack goes on.
-            Check.Equal(Limits.SpawnBurst, balls.Count, "balls of the first fall");
+            Check.Equal(System.Math.Min(16, Limits.SpawnBurst), balls.Count, "balls of the first fall");
             Check.That(balls.All(b => b.Y == 13 && System.Math.Abs(b.X % 100 > 50 ? b.X % 100 - 100 : b.X % 100) <= 6),
                 "balls above the players");
             Check.That(host.Shakes.Count >= 16, "cameras shaken: " + host.Shakes.Count);

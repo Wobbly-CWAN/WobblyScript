@@ -160,7 +160,7 @@ namespace WobblyScript.GateTests
                     "why = select(2, world.spawn('flag', 0, 0, 0))");
                 Says(rig, pack, "n, why", Limits.SpawnBurst + " too fast");
                 rig.Host.Time += 1;
-                In(rig, pack, scope, "n = 0 for i = 1, 4 do if world.spawn('flag', 0, 0, 0) then n = n + 1 end end");
+                In(rig, pack, scope, "n = 0 for i = 1, " + (Limits.SpawnsPerSecond + 2) + " do if world.spawn('flag', 0, 0, 0) then n = n + 1 end end");
                 Says(rig, pack, "n", Limits.SpawnsPerSecond.ToString());
                 rig.Host.Time += 0.6;
                 In(rig, pack, scope, "one = select(2, world.spawn('nope', 0, 0, 0)) two = world.spawn('flag', 0, 0, 0)");
@@ -367,12 +367,13 @@ namespace WobblyScript.GateTests
                 Check.That(again == 3, "asked again " + again + " times in 3.5 s");
 
                 // They count over all packs, not for the pack that left them.
-                Fill(rig, pack, scope, "taxi", Limits.MaxVehicles);
+                int more = Limits.MaxVehiclesAll - Limits.MaxVehicles;
+                Fill(rig, pack, scope, "taxi", more);
                 rig.Host.Time += 10;
                 Says(rig, other, Spawn("taxi"), "too many");
                 foreach (var o in rig.Host.Objects.Values) o.InUse = false;
                 rig.Run((int)(1.5 * Limits.LeavingRetrySeconds / Rig.FrameSeconds));
-                Check.Equal("0 " + Limits.MaxVehicles, rig.S.Objects.LeavingCount + " " + rig.Host.AliveObjects, "dropped");
+                Check.Equal("0 " + more, rig.S.Objects.LeavingCount + " " + rig.Host.AliveObjects, "dropped");
                 rig.Host.Time += 10;
                 In(rig, other, Open(other, "o"), "assert(world.spawn('taxi', 0, 0, 0))");
 
@@ -380,7 +381,7 @@ namespace WobblyScript.GateTests
                 In(rig, pack, scope, "seated = all[#all]");
                 rig.Host.Objects.Values.Last(o => o.Alive && o.Row.Id == "taxi").InUse = true;
                 foreach (var o in rig.Host.Objects.Values) if (o.Alive) o.InUse = true;
-                Check.Equal("gone object#" + 2 * Limits.MaxVehicles + " removed", Looks(rig, () => In(rig, pack, scope, "r = seated:remove()")), "removed");
+                Check.Equal("gone object#" + Limits.MaxVehiclesAll + " removed", Looks(rig, () => In(rig, pack, scope, "r = seated:remove()")), "removed");
                 Says(rig, pack, "r, seated:valid()", "true false");
                 Check.Equal(1, rig.S.Objects.LeavingCount, "leaving");
                 return "";
@@ -462,6 +463,25 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "o.kind, a:valid(), p.id", "flag true 0");
                 Says(rig, pack, "p.extra", "nil");     // player stays as 1.0 had it
                 return "";
+            });
+
+            Add(list, "OB15", () =>
+            {
+                // As many things as a pack may have, every answer held and then given at once: no done is lost.
+                var (rig, pack, scope) = Yard();
+                rig.Host.HoldSpawns = true;
+                In(rig, pack, scope, "seen, fine = {}, 0 function done(o, ok) if not seen[tostring(o)] and ok then " +
+                    "seen[tostring(o)] = true fine = fine + 1 end end");
+                for (int left = Limits.MaxObjects; left > 0; left -= Limits.SpawnBurst)
+                {
+                    rig.Host.Time += 10;
+                    In(rig, pack, scope, "for i = 1, " + Math.Min(left, Limits.SpawnBurst) +
+                        " do assert(world.spawn('flag', 0, 0, 0, { done = done })) end");
+                }
+                rig.Host.AnswerSpawns();
+                rig.Run(600);
+                Says(rig, pack, "fine, #world.objects()", Limits.MaxObjects + " " + Limits.MaxObjects);
+                return Limits.MaxObjects + " done calls";
             });
         }
     }

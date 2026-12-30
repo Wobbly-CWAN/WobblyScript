@@ -60,7 +60,7 @@ namespace WobblyScript.Core
         /// <summary>The players this pack is teleporting.</summary>
         public readonly HashSet<uint> PendingMoves = new HashSet<uint>();
         /// <summary>When the pack last respawned each player, and last shook their camera.</summary>
-        public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>(), ShakeAt = new Dictionary<uint, double>();
+        public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>();
         /// <summary>When the pack last changed the hour, and the weather.</summary>
         public double HourAt = double.NegativeInfinity, WeatherAt = double.NegativeInfinity;
         /// <summary>Areas made so far: the next one is area#(AreaNumber + 1).</summary>
@@ -70,7 +70,7 @@ namespace WobblyScript.Core
         public readonly Bucket SpawnBucket = new Bucket(Limits.SpawnBurst, Limits.SpawnsPerSecond),
             MoveBucket = new Bucket(Limits.MovesPerSecond, Limits.MovesPerSecond);
         /// <summary>When the pack last looked for free spots.</summary>
-        public double SpotsAt = double.NegativeInfinity;
+        public readonly Bucket SpotsBucket = new Bucket(Limits.SpotsBurst, Limits.SpotsPerSecond);
         /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>
         public WorkItem CurrentItem;
         /// <summary>The joined player whose cmd the running item comes from, or 0.</summary>

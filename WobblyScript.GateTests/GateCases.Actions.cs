@@ -700,11 +700,13 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, rig.Host.SpotCalls, "looked for a refused count");
                 Says(rig, pack, "spots(z, 2)", "2 1,2.5,0 2,2.5,-1");
                 Check.Equal(2, rig.Host.SpotsAsked, "count");
+                for (int i = 1; i < Limits.SpotsBurst; i++) Says(rig, pack, "spots(z, 1)", "1 1,2.5,0");
                 Says(rig, pack, "spots(z, 16)", "nil too soon");
                 Says(rig, pack, "spots(q, 16)", "nil too soon");
-                Check.Equal(1, rig.Host.SpotCalls, "calls");
-                rig.Run(70);
+                Check.Equal(Limits.SpotsBurst, rig.Host.SpotCalls, "calls");
+                rig.Run(70);        // one more second's worth, one search
                 Says(rig, pack, "spots(q, 16)", "3 1,2.5,0 2,2.5,-1 3,2.5,-2");
+                Says(rig, pack, "spots(q, 16)", "nil too soon");
 
                 // another pack has its own second
                 var other = rig.Load("other", "");

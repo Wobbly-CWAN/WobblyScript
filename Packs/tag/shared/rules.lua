@@ -9,9 +9,10 @@ function rules.it_count(n)
   return 1
 end
 
--- Whether a and b ({x, y, z}: centres) are close enough to tag. Two players pushed together are 0.44 to 0.67 m apart, and
--- everyone's screen shows both equally late, so a longer reach would only show as tags from thin air. A seated runner's body
--- sits inside the vehicle: 1.6 m from its own side of a delivery truck, about 2.3 m from the middle of one.
+-- Whether a and b ({x, y, z}: centres) are close enough to tag. Two players pushed together come to rest 0.26 to 1.34 m
+-- apart, mostly under 0.7 m, and everyone's screen shows both equally late, so a longer reach would only show as tags
+-- from thin air. A seated runner's body sits inside the vehicle: 1.6 m from its own side of a delivery truck, about
+-- 2.3 m from the middle of one.
 function rules.touches(a, b, seated)
   local dx, dz = a.x - b.x, a.z - b.z
   local reach = seated and 3.0 or 1.2

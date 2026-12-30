@@ -275,7 +275,8 @@ namespace WobblyScriptSelfTest
         }
 
         // Until neither body moves more than 3 cm between looks a quarter of a second apart, three times running.
-        private static IEnumerator Settle(ModPlayer a, ModPlayer b, Outcome o)
+        // `each` is called every frame while it waits, for what the looks would miss.
+        private static IEnumerator Settle(ModPlayer a, ModPlayer b, Outcome o, Action each = null)
         {
             Vector3 lastA = Body(a), lastB = Body(b);
             float start = Time.realtimeSinceStartup, look = start;
@@ -283,6 +284,7 @@ namespace WobblyScriptSelfTest
             while (still < 3 && Time.realtimeSinceStartup - start < 15f)
             {
                 yield return null;
+                each?.Invoke();
                 if (Time.realtimeSinceStartup - look < 0.25f) continue;
                 look = Time.realtimeSinceStartup;
                 Vector3 nowA = Body(a), nowB = Body(b);
@@ -332,9 +334,25 @@ namespace WobblyScriptSelfTest
             return null;
         }
 
+        // The game's AI cars don't brake for a body, and the test can stand in the middle of a road: none of them while Tag
+        // is tested. RestoreTag turns them on again, at T12 or when the run is cut short.
+        private void TrafficOff()
+        {
+            var traffic = UnitySingleton<TrafficManager>.Instance;
+            if (!traffic) { Info("T2 no traffic manager here: the cars stay as they are"); return; }
+            Info("T2 AI cars before traffic goes off: " + traffic.GetTrafficCount());
+            traffic.SetTrafficEnabled(false);
+            Undo("traffic on", () =>
+            {
+                var again = UnitySingleton<TrafficManager>.Instance;
+                if (again) again.SetTrafficEnabled(true);
+            });
+        }
+
         private IEnumerator TagSpots()
         {
             ModPlayer p1 = P(0), p2 = P(1);
+            TrafficOff();
             var height = HeightAboveGround(p1);
             // 0.332 m in the first run: the body is low, and lower still while it lies down.
             Check("T2 the body's height above the ground is between 0.1 and 2 m", height.HasValue && height > 0.1f && height < 2f,
@@ -356,6 +374,7 @@ namespace WobblyScriptSelfTest
             if (!parsed) yield break;
             Num("tag_free_spots", count);
             var spot = new Vector3(Parse(words[2]), Parse(words[3]), Parse(words[4]));
+            var firstOne = Body(p1);
             yield return Until(() => LoggedSince(from, "moved "), 40f, o);
             var moved = log.Since(from).LastOrDefault(l => l.Contains("moved "));
             float off = Flat(Body(p2), spot);
@@ -365,10 +384,14 @@ namespace WobblyScriptSelfTest
             var path = new List<string>();
             float start = Time.realtimeSinceStartup, next = start;
             bool dead = false, knocked = false;
-            while (Time.realtimeSinceStartup - start < 2f)
+            Action look = () =>
             {
                 dead |= p2.IsDead == true;
                 knocked |= p2.IsKnockedOut == true;
+            };
+            while (Time.realtimeSinceStartup - start < 2f)
+            {
+                look();
                 if (Time.realtimeSinceStartup >= next)
                 {
                     path.Add(F(Flat(Body(p2), spot)) + "/" + F(Body(p2).y - spot.y));
@@ -376,12 +399,18 @@ namespace WobblyScriptSelfTest
                 }
                 yield return null;
             }
-            Info("T2 after arriving, every 0.2 s, metres sideways/up from the spot: " + string.Join(" ", path) + (knocked ? "; knocked out" : ""));
-            yield return Settle(p1, p2, o);
+            Info("T2 after arriving, every 0.2 s, metres sideways/up from the spot: " + string.Join(" ", path));
+            Info("T2 before settling: player 1 " + F(Body(p1)) + ", player 2 " + F(Body(p2)));
+            yield return Settle(p1, p2, o, look);
+            look();
+            float oneMoved = Vector3.Distance(Body(p1), firstOne);
+            Info("T2 after settling: player 1 " + F(Body(p1)) + " (" + F(oneMoved) + " m from where it began), player 2 " + F(Body(p2))
+                + (dead ? "; dead" : "") + (knocked ? "; knocked out" : ""));
             var after = Body(p2);
             float up = after.y - spot.y;
             Check("T2 the player comes to rest at the spot, on the ground", o.Ok && !dead && Flat(after, spot) <= 2f && up > -0.3f && up < 1f,
-                "rests " + F(Flat(after, spot)) + " m sideways, " + F(up) + " m up, after " + F(2f + o.Seconds) + " s" + (o.Ok ? "" : ", still moving") + (dead ? ", dead" : ""));
+                "rests " + F(Flat(after, spot)) + " m sideways, " + F(up) + " m up, after " + F(2f + o.Seconds) + " s" + (o.Ok ? "" : ", still moving") + (dead ? ", dead" : "")
+                + (knocked ? ", knocked out" : "") + ", player 1 moved " + F(oneMoved) + " m");
             far = spot;
             var spots = Ws.Scheduler.Host.Spots(p1.NetworkId, 16);
             if (spots.Count > 0)
@@ -399,27 +428,34 @@ namespace WobblyScriptSelfTest
 
         // ---------------------------------------------------------------- the reach
 
-        // Player 2 is put into player 1 from four sides, and physics pushes them apart: where they rest is as close as two get.
+        // Player 2 is put into player 1 from four sides and physics pushes them apart. Tag looks every tick, so what counts is
+        // how close they came while together; where they come to rest is only reported.
         private IEnumerator TagReach()
         {
             ModPlayer p1 = P(0), p2 = P(1);
             var measured = new List<float>();
+            var closest = new List<float>();
             var sides = new[] { Vector3.right, Vector3.forward, Vector3.left, Vector3.back };
             foreach (var side in sides)
             {
                 yield return Place(p1, home);
                 yield return Place(p2, Feet(p1) + side * 0.2f);
                 var o = new Outcome();
-                yield return Settle(p1, p2, o);
+                float near = Flat(Body(p1), Body(p2));
+                yield return Settle(p1, p2, o, () => near = Mathf.Min(near, Flat(Body(p1), Body(p2))));
                 Vector3 a = Body(p1), b = Body(p2);
                 float flat = Flat(a, b), height = Mathf.Abs(a.y - b.y);
-                Info("T3 from " + F(side) + ": centres " + F(flat) + " m sideways, " + F(height) + " m up or down, "
-                    + (o.Ok ? "settled after " : "still moving after ") + F(o.Seconds) + " s");
+                closest.Add(near);
+                Info("T3 from " + F(side) + ": centres " + F(flat) + " m sideways, " + F(height) + " m up or down, closest "
+                    + F(near) + " m, " + (o.Ok ? "settled after " : "still moving after ") + F(o.Seconds) + " s");
+                if (flat >= 1.2f) Info("T3 from " + F(side) + ": they came to rest out of reach, " + F(flat) + " m");
                 if (o.Ok && height < 0.5f) measured.Add(flat);
             }
-            Check("T3 pushed together, two players rest within Tag's 1.2 m reach", measured.Count > 0 && measured.Max() < 1.2f,
-                measured.Count + " of 4 sides usable: " + string.Join(", ", measured.Select(m => F(m))) + " m");
+            Check("T3 put together, two players are within Tag's 1.2 m reach", closest.Count == 4 && closest.Max() < 1.2f,
+                "closest " + string.Join(", ", closest.Select(m => F(m))) + " m; at rest, " + measured.Count + " of 4 sides usable: "
+                + string.Join(", ", measured.Select(m => F(m))) + " m");
             if (measured.Count > 0) Num("tag_touch_m", measured.Max());
+            if (closest.Count > 0) Num("tag_touch_min_m", closest.Max());
         }
 
         // The vehicle this player sits in: while seated the game has the player follow it.

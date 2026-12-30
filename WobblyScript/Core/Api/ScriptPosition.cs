@@ -18,7 +18,8 @@ namespace WobblyScript
         }
 
         /// <summary>No NaN or infinity, and x, y and z no further out than the world goes.</summary>
-        public bool InRange => Near(X) && Near(Y) && Near(Z) && !double.IsNaN(Yaw) && !double.IsInfinity(Yaw);
+        // A yaw beyond float would reach the game as infinity; NaN fails the comparison too.
+        public bool InRange => Near(X) && Near(Y) && Near(Z) && Math.Abs(Yaw) <= float.MaxValue;
 
         // NaN and infinity fail the comparison.
         private static bool Near(double v) => Math.Abs(v) <= Limits.MaxCoordinate;
@@ -32,6 +33,9 @@ namespace WobblyScript
         /// <summary>"(100.0, 20.0, -50.0)".</summary>
         public override string ToString() => "(" + One(X) + ", " + One(Y) + ", " + One(Z) + ")";
 
-        private static string One(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+        // Rounded here, as Mono and .NET round "F1" differently; + 0.0 turns -0.0 into 0.0.
+        private static string One(double v) => Math.Abs(v) < 1e9
+            ? (Math.Round(v, 1, MidpointRounding.AwayFromZero) + 0.0).ToString("F1", CultureInfo.InvariantCulture)
+            : v.ToString("0.###E+0", CultureInfo.InvariantCulture);
     }
 }

@@ -56,8 +56,9 @@ namespace WobblyScript.Core
                     {
                         p.Pack.Charge();
                         Members.Colon(a, p, "pos:offset(x, y, z)");
-                        double x = Number(a, 1, "position.offset"), y = Number(a, 2, "position.offset"),
-                            z = Number(a, 3, "position.offset");
+                        var args = new CallbackArguments(a.GetArray(1), false);
+                        double x = Number(args, 0, "position.offset"), y = Number(args, 1, "position.offset"),
+                            z = Number(args, 2, "position.offset");
                         return Make(p.Pack, new ScriptPosition(p.At.X + x, p.At.Y + y, p.At.Z + z, p.At.Yaw));
                     }, "position.offset");
                 case "facing":
@@ -65,7 +66,8 @@ namespace WobblyScript.Core
                     {
                         p.Pack.Charge();
                         Members.Colon(a, p, "pos:facing(yaw)");
-                        return Make(p.Pack, new ScriptPosition(p.At.X, p.At.Y, p.At.Z, Number(a, 1, "position.facing")));
+                        var args = new CallbackArguments(a.GetArray(1), false);
+                        return Make(p.Pack, new ScriptPosition(p.At.X, p.At.Y, p.At.Z, Number(args, 0, "position.facing")));
                     }, "position.facing");
                 case "distance_to":
                     return DynValue.NewCallback((c, a) =>

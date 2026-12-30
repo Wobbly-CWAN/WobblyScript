@@ -80,6 +80,7 @@ namespace WobblyScript.GateTests
                     {
                         ("nil", "no position"), ("position.new(0/0, 0, 0)", "position out of range"),
                         ("position.new(0, 1e9, 0)", "position out of range"), ("position.new(0, 0, 0, 1/0)", "position out of range"),
+                        ("position.new(0, 0, 0, 1e300)", "position out of range"),
                     })
                         Says(rig, pack, "local r, why = " + call.Replace("@", value) + " return tostring(r) .. ' ' .. tostring(why)",
                             answer + " " + why, name + " " + value);

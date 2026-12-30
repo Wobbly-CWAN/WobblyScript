@@ -211,48 +211,65 @@ namespace WobblyScript.GateTests
             {
                 var comma = (CultureInfo)CultureInfo.InvariantCulture.Clone();
                 comma.NumberFormat.NumberDecimalSeparator = ",";
-                Thread.CurrentThread.CurrentCulture = comma;
-                var t = new ValueRig();
-                var r = t.Run("local a, b, turned = v.position(), v.position(), v.position(100, 20, -50, 91) " +
-                    "local t = {} t[a] = 'first' " +
-                    "return a == b, a ~= turned, a == v.color(), a == 5, tostring(a), t[a], t[b] == nil").Tuple;
-                Check.That(r[0].Boolean, "two equal positions aren't ==");
-                Check.That(r[1].Boolean, "positions that differ by yaw are ==");
-                Check.That(!r[2].Boolean && !r[3].Boolean, "a position is == a colour or a number");
-                Check.Equal("(100.0, 20.0, -50.0)", r[4].String, "as text");
-                Check.Equal("first", r[5].String, "one userdata is one key");
-                Check.That(r[6].Boolean, "two equal positions are one table key");
-                r = t.Run("local a = v.position(1.5, 2, 3, 30) local b, f = a:offset(1, -1, 0.5), a:facing(180) " +
-                    "return tostring(b), b.yaw, tostring(f), f.yaw, a.x").Tuple;
-                Check.Equal("(2.5, 1.0, 3.5)", r[0].String, "offset");
-                Check.Equal(30d, r[1].Number, "offset keeps yaw");
-                Check.Equal("(1.5, 2.0, 3.0)", r[2].String, "facing");
-                Check.Equal(180d, r[3].Number, "facing sets yaw");
-                Check.Equal(1.5, r[4].Number, "the first position is as it was");
-                t.Rig.Host.Logs.Clear();
-                t.Run("log.info(v.position())");
-                Logged(t.Rig, "(100.0, 20.0, -50.0)");
-                return "== by value, two table keys, printed with a point";
+                var before = Thread.CurrentThread.CurrentCulture;
+                try
+                {
+                    Thread.CurrentThread.CurrentCulture = comma;
+                    var t = new ValueRig();
+                    var r = t.Run("local a, b, turned = v.position(), v.position(), v.position(100, 20, -50, 91) " +
+                        "local t = {} t[a] = 'first' " +
+                        "return a == b, a ~= turned, a == v.color(), a == 5, tostring(a), t[a], t[b] == nil").Tuple;
+                    Check.That(r[0].Boolean, "two equal positions aren't ==");
+                    Check.That(r[1].Boolean, "positions that differ by yaw are ==");
+                    Check.That(!r[2].Boolean && !r[3].Boolean, "a position is == a colour or a number");
+                    Check.Equal("(100.0, 20.0, -50.0)", r[4].String, "as text");
+                    Check.Equal("first", r[5].String, "one userdata is one key");
+                    Check.That(r[6].Boolean, "two equal positions are one table key");
+                    r = t.Run("local a = v.position(1.5, 2, 3, 30) local b, f = a:offset(1, -1, 0.5), a:facing(180) " +
+                        "return tostring(b), b.yaw, tostring(f), f.yaw, a.x").Tuple;
+                    Check.Equal("(2.5, 1.0, 3.5)", r[0].String, "offset");
+                    Check.Equal(30d, r[1].Number, "offset keeps yaw");
+                    Check.Equal("(1.5, 2.0, 3.0)", r[2].String, "facing");
+                    Check.Equal(180d, r[3].Number, "facing sets yaw");
+                    Check.Equal(1.5, r[4].Number, "the first position is as it was");
+                    t.Rig.Host.Logs.Clear();
+                    t.Run("log.info(v.position())");
+                    Logged(t.Rig, "(100.0, 20.0, -50.0)");
+                    // The same text on Mono and .NET 6, and no "-0.0".
+                    foreach (var (code, text) in new[]
+                    {
+                        ("v.position(-0.04, 0.05, 0.25)", "(0.0, 0.1, 0.3)"), ("v.position(0.15, 2.5, -0.35)", "(0.2, 2.5, -0.4)"),
+                        ("v.position(1e300, -1e300, 0)", "(1E+300, -1E+300, 0.0)"),
+                    })
+                        Check.Equal(text, t.Run("return tostring(" + code + ")").String, code);
+                    return "== by value, two table keys, printed with a point";
+                }
+                finally { Thread.CurrentThread.CurrentCulture = before; }
             });
             Add(list, "VA4", () =>
             {
                 var comma = (CultureInfo)CultureInfo.InvariantCulture.Clone();
                 comma.NumberFormat.NumberDecimalSeparator = ",";
-                Thread.CurrentThread.CurrentCulture = comma;
-                var t = new ValueRig();
-                var r = t.Run("local a, b, other = v.color(), v.color(), v.color(1, 2, 3) " +
-                    "local t = {} t[a] = 'red team' " +
-                    "return a == b, a == other, a == 'x', t[b], 'is ' .. a, a .. '!', a .. other, a .. 1.5, t[other] == nil").Tuple;
-                Check.That(r[0].Boolean && !r[1].Boolean && !r[2].Boolean, "==");
-                Check.Equal("red team", r[3].String, "equal colours are one table key");
-                Check.Equal("is #ff8800", r[4].String, "text on the left");
-                Check.Equal("#ff8800!", r[5].String, "text on the right");
-                Check.Equal("#ff8800#010203", r[6].String, "two colours");
-                Check.Equal("#ff88001.5", r[7].String, "a number");
-                Check.That(r[8].Boolean, "another colour found the entry");
-                t.Fails("local x = v.color() .. {}", "can't join a color and a table");
-                t.Fails("local x = nil .. v.color()", "can't join a color and nil");
-                return "==, '..' and one table key";
+                var before = Thread.CurrentThread.CurrentCulture;
+                try
+                {
+                    Thread.CurrentThread.CurrentCulture = comma;
+                    var t = new ValueRig();
+                    var r = t.Run("local a, b, other = v.color(), v.color(), v.color(1, 2, 3) " +
+                        "local t = {} t[a] = 'red team' " +
+                        "return a == b, a == other, a == 'x', t[b], 'is ' .. a, a .. '!', a .. other, a .. 1.5, t[other] == nil").Tuple;
+                    Check.That(r[0].Boolean && !r[1].Boolean && !r[2].Boolean, "==");
+                    Check.Equal("red team", r[3].String, "equal colours are one table key");
+                    Check.Equal("is #ff8800", r[4].String, "text on the left");
+                    Check.Equal("#ff8800!", r[5].String, "text on the right");
+                    Check.Equal("#ff8800#010203", r[6].String, "two colours");
+                    Check.Equal("#ff88001.5", r[7].String, "a number");
+                    Check.That(r[8].Boolean, "another colour found the entry");
+                    t.Fails("local x = v.color() .. {}", "can't join a color and a table");
+                    t.Fails("local x = nil .. v.color()", "can't join a color and nil");
+                    return "==, '..' and one table key";
+                }
+                finally { Thread.CurrentThread.CurrentCulture = before; }
             });
             Add(list, "VA5", () =>
             {
@@ -292,6 +309,7 @@ namespace WobblyScript.GateTests
                 {
                     ("nil", "no position"), ("v.position(1991, 0, 0, 0)", "position out of range"),
                     ("v.position(0, -1e9, 0, 0)", "position out of range"),
+                    ("v.position(0, 0, 0, 1e300)", "position out of range"),
                 })
                 {
                     t.Rig.Host.Logs.Clear();
@@ -327,6 +345,9 @@ namespace WobblyScript.GateTests
                 t.Fails("v.position().x = 1", Pos);
                 t.Fails("v.position().extra = 1", Pos);
                 t.Fails("rawset(v.position(), 'x', 1)", "");
+                // The object doesn't count, as in every method.
+                t.Fails("v.position():offset(1)", "bad argument #2 to 'position.offset' (number expected, got no value)");
+                t.Fails("v.position():facing()", "bad argument #1 to 'position.facing' (number expected, got no value)");
                 t.Fails("v.color().r = 1", Col);
                 t.Fails("local a = v.position().yew", "position has no member 'yew', did you mean 'yaw'?");
                 t.Fails("local a = v.position().altitude", "position has no member 'altitude'");

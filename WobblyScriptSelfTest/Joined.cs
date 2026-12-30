@@ -32,6 +32,9 @@ namespace WobblyScriptSelfTest
 
         // The test client's address. Kept in memory only, never logged.
         private IPAddress testAddress;
+        private IPAddress clientIp;             // [SelfTest] NetClientIp: the only address taken as the test client's
+        private bool clientGone;                // it left and didn't come back: later rows don't wait for it again
+        private HashSet<(string Platform, string Id)> bansBefore;
         private bool readySaid, waitedForFirst, hostTried, hostedOk;
         private int bannerSeq;
         private readonly Dictionary<uint, float> turnedAway = new Dictionary<uint, float>();
@@ -77,6 +80,11 @@ namespace WobblyScriptSelfTest
             var w = new[] { "W1", "W2", "W3" }.Where(Asked).ToList();
             if (want.Count == 0 && w.Count == 0 && !Asked("Z")) yield break;
 
+            var wantedIp = Config.Bind("SelfTest", "NetClientIp", "", "The other PC's address: only a connection from it is taken as the test client. Empty: the first one after TWOPC READY.").Value.Trim();
+            bool badIp = wantedIp != "" && !IPAddress.TryParse(wantedIp, out clientIp);
+            if (badIp) Check("W [SelfTest] NetClientIp is one address", false, "nobody is taken as the test client");
+            else if (clientIp == null) Logger.LogWarning("[selftest] WARNING [SelfTest] NetClientIp is empty: the first connection after TWOPC READY is taken as the test client, whoever it is");
+            bansBefore = ReadBans();
             yield return Guard("W packs on disk", Sync(HostedPacks));
             IPAddress lan;
             bool twoPc = IPAddress.TryParse(NetHostIp.Value.Trim(), out lan) && !IPAddress.IsLoopback(lan) && !lan.Equals(IPAddress.Any);
@@ -103,7 +111,8 @@ namespace WobblyScriptSelfTest
 
             if (want.Count > 0)
             {
-                string why = !hostedOk ? "the game isn't hosted" : !twoPc ? "[SelfTest] NetHostIp is no address of this PC" : null;
+                string why = !hostedOk ? "the game isn't hosted" : !twoPc ? "[SelfTest] NetHostIp is no address of this PC"
+                    : badIp ? "[SelfTest] NetClientIp isn't an address" : null;
                 bool skip = false;
                 if (why == null)
                 {
@@ -175,11 +184,13 @@ namespace WobblyScriptSelfTest
             TestPacks.WriteBridge(ScriptsRoot);
             var why = TestPacks.WriteVote(ScriptsRoot);
             Check("W the Vote Kick test copy is written", why == null, why ?? "");
+            WriteLoadPack();
             Ws.Rescan();
         }
 
-        private static readonly string[] HostedIds =
-            { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict };
+        private string[] HostedIds =>
+            new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict }
+                .Concat(loadWritten ? new[] { TestPacks.LoadPack } : new string[0]).ToArray();
 
         private void Approve(string pack, params string[] grants)
         {
@@ -203,6 +214,7 @@ namespace WobblyScriptSelfTest
             Approve(TestPacks.Strict, "spawn");
             Approve("votekick", "hosttools.kick");
             Approve(TestPacks.Vote, "hosttools.kick");
+            if (loadWritten) Approve(TestPacks.LoadPack, "spawn");
             // The test copy of Vote Kick has the shipped pack's name, so its row can't be told from the other by its label:
             // the picks are loaded, not pressed, and the copy joins them after the window has been looked at.
             Ws.Draft.Load(string.Join(",", HostedIds.Where(id => id != TestPacks.Vote)), "none");
@@ -398,8 +410,10 @@ namespace WobblyScriptSelfTest
         /// <summary>The client's first player, null while it isn't in.</summary>
         private ModPlayer Client() => Net.Players.Where(Allowed).OrderBy(p => p.NetworkId).FirstOrDefault();
 
-        // Before TWOPC READY nobody was asked to join. After it the first to come is the test client; from then on any
-        // connection from another address is sent out. Nobody's name is logged.
+        private static IPAddress Plain(IPAddress a) => a.IsIPv4MappedToIPv6 ? a.MapToIPv4() : a;
+
+        // Before TWOPC READY nobody was asked to join. After it the test client is the first to come from NetClientIp (the
+        // first at all when that is empty); any connection from another address is sent out. No name or address is logged.
         private IEnumerator WatchStrangers()
         {
             while (!tripped)
@@ -407,7 +421,8 @@ namespace WobblyScriptSelfTest
                 foreach (var p in Net.Players.Where(p => !p.IsLocal && p.IsValid).ToList())
                 {
                     var address = AddressOf(p);
-                    if (readySaid && testAddress == null && address != null) testAddress = address;
+                    if (readySaid && testAddress == null && address != null && (clientIp == null || Plain(clientIp).Equals(Plain(address))))
+                        testAddress = address;
                     if (readySaid && (address == null || address.Equals(testAddress))) continue;
                     if (turnedAway.TryGetValue(p.ConnectionId, out var when) && Time.realtimeSinceStartup - when < 10f) continue;
                     turnedAway[p.ConnectionId] = Time.realtimeSinceStartup;
@@ -423,11 +438,12 @@ namespace WobblyScriptSelfTest
         private IEnumerator NeedClient(string id, Outcome o)
         {
             bool before = testAddress != null;
-            float limit = before ? BackWait : waitedForFirst ? 5f : NetWaitSeconds.Value;
+            float limit = clientGone ? 5f : before ? BackWait : waitedForFirst ? 5f : NetWaitSeconds.Value;
             yield return Until(() => File.Exists(StopFile) || (Client() is ModPlayer c && Look(c)), limit, o);
             waitedForFirst = true;
             var client = Client();
             o.Ok = !File.Exists(StopFile) && client != null && Look(client);
+            clientGone = before && client == null;
             if (o.Ok)
             {
                 var still = new Outcome();

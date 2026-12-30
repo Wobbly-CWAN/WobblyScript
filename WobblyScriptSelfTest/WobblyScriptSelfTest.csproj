@@ -25,7 +25,7 @@
 
   <ItemGroup>
     <!-- The offline gate cases and their harness. -->
-    <Compile Include="../WobblyScript.GateTests/GateCases*.cs" />
+    <Compile Include="../WobblyScript.GateTests/GateCases*.cs" Exclude="../WobblyScript.GateTests/GateCases.Fixtures12.cs" />
     <Compile Include="../WobblyScript.GateTests/Rig.cs" />
     <Compile Include="../WobblyScript.GateTests/TestHost.cs" />
     <Compile Include="../WobblyScript.GateTests/FakeHostTools.cs" />

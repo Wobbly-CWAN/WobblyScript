@@ -1,0 +1,31 @@
+file	gate	site	entries
+good-class.md	accept	accept	class=test.thing.door,field=test.thing.door.is_open,call=test.thing.door:open,event=event test.thing.door.opened
+good-class-parents.md	accept	accept	class=test.thing.item,field=test.thing.item.name,class=test.thing.button,class=test.thing.lever,field=test.thing.lever.is_on
+good-class-core.md	accept	accept	class=player,field=player.name,call=player:teleport
+good-class-core-event.md	accept	accept	class=player,event=event player.died
+good-library-event.md	accept	accept	event=event players.died
+good-module-event.md	accept	accept	event=event test.thing.pressed
+good-set.md	accept	accept	class=test.thing.lamp,field=test.thing.lamp.color
+good-cheats.md	accept	accept	call=test.thing.give
+good-library-field.md	accept	accept	field=world.hour
+good-module-field.md	accept	accept	field=test.thing.max_players
+good-types.md	accept	accept	class=test.thing.door,call=test.thing.find
+bad-class-heading.md	reject	reject	
+bad-class-mark.md	reject	reject	
+bad-class-parent-missing.md	reject	reject	
+bad-class-parent-outside.md	reject	accept	
+bad-class-loop.md	reject	reject	
+bad-class-is-module.md	reject	reject	
+bad-class-reserved.md	reject	reject	
+bad-member-dot-call.md	reject	reject	
+bad-method-no-class.md	reject	reject	
+bad-field-and-method.md	reject	reject	
+bad-property-and-event.md	reject	reject	
+bad-event-and-field.md	reject	reject	
+bad-event-no-owner.md	reject	reject	
+bad-set-on-call.md	reject	reject	
+bad-set-mark.md	reject	reject	
+bad-cheats-value.md	reject	reject	
+bad-list-order-2.md	reject	reject	
+bad-type.md	reject	accept	
+bad-type-quoted.md	reject	accept	

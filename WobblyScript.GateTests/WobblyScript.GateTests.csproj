@@ -32,6 +32,7 @@
     <EmbeddedResource Include="baseline/script-calls.md" LogicalName="baseline/script-calls.md" />
     <EmbeddedResource Include="baseline/lua-names.txt" LogicalName="baseline/lua-names.txt" />
     <EmbeddedResource Include="fixtures/calls/*.md;fixtures/calls/expect.tsv" LogicalName="fixtures/calls/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="fixtures/calls/v2/*" LogicalName="fixtures/calls/v2/%(Filename)%(Extension)" />
     <!-- The website's own fixtures, byte for byte, with its SHA-256 list. -->
     <EmbeddedResource Include="fixtures/calls/site/*" LogicalName="fixtures/calls/site/%(Filename)%(Extension)" />
     <!-- Stage 9's copy of Tag and the lines it types: TG11 runs them here first. -->

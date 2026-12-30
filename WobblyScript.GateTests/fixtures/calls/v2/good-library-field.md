@@ -1,0 +1,9 @@
+# Script calls: WobblyScript 1.2.0
+
+## core 1
+
+### world.hour -> number?
+- since: 1.2.0
+- works for: everyone
+
+The hour.

@@ -45,6 +45,9 @@ namespace WobblyScript.Core
         private double next;
         // Who the packs were told about: PlayerDiff's last look. Null until it has looked (then everyone counts).
         private HashSet<uint> announced;
+        // Each look's working lists, kept so that looking allocates nothing per area.
+        private readonly HashSet<uint> dead = new HashSet<uint>(), here = new HashSet<uint>();
+        private readonly List<uint> gone = new List<uint>();
 
         public AreaTable(Scheduler scheduler) { this.scheduler = scheduler; }
 
@@ -190,12 +193,14 @@ namespace WobblyScript.Core
             if (now < next) return;
             next = now + Limits.LookSeconds;
             var players = Host.Players();
-            var dead = new HashSet<uint>(players.Where(p => Dead(p.Id)).Select(p => p.Id));
+            dead.Clear();
+            foreach (var p in players)
+                if (Dead(p.Id)) dead.Add(p.Id);
             foreach (var area in areas)
             {
                 var pack = area.Pack;
                 if (!pack.Live || pack.Info.State != PackState.Running) continue;
-                var here = new HashSet<uint>();
+                here.Clear();
                 foreach (var player in players)
                 {
                     var p = player;
@@ -203,10 +208,16 @@ namespace WobblyScript.Core
                     here.Add(p.Id);
                     if (area.Inside.Add(p.Id)) Raise("area_entered", area, p.Id, p);
                 }
-                foreach (var id in area.Inside.Where(id => !here.Contains(id)).OrderBy(id => id).ToList())
+                gone.Clear();
+                foreach (var id in area.Inside)
+                    if (!here.Contains(id)) gone.Add(id);
+                gone.Sort();
+                foreach (var id in gone)
                 {
                     area.Inside.Remove(id);
-                    var info = players.Where(p => p.Id == id).Select(p => (PlayerInfo?)p).FirstOrDefault();
+                    PlayerInfo? info = null;
+                    foreach (var p in players)
+                        if (p.Id == id) { info = p; break; }
                     Raise("area_left", area, id, info);        // a player who left keeps what the handle last saw
                 }
             }

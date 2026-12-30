@@ -37,6 +37,7 @@ namespace WobblyScript.GateTests
             Lifecycle(list);
             Session(list);
             Docs(list);
+            SpawnDocs(list);
             Actions(list);
             Tag(list);
             Permissions(list);
@@ -48,6 +49,9 @@ namespace WobblyScript.GateTests
 
         // In DocExamples.cs, which only the offline suite compiles.
         static partial void Docs(List<GateCase> list);
+
+        // In DocSpawns.cs, likewise.
+        static partial void SpawnDocs(List<GateCase> list);
 
         private static void Add(List<GateCase> list, string name, System.Func<string> run) =>
             list.Add(new GateCase { Name = name, Run = run });

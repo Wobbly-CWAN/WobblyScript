@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // Group ST: the spawn table as committed, against the catalog it was made from, the docs page and the last copy kept.
+    // Not named GateCases*, as DocCalls: the in-game self-test has none of these files.
+    internal static partial class GateCases
+    {
+        // Scripts that give money or an unlock: a thing with one of them, on the root or a child, is left out of the table.
+        private static readonly string[] RewardScripts =
+        {
+            "MoneyBag", "RocketCar", "IceCreamScoop", "UnlockWhenEnterActionEnterExitInteract", "UnlockClothesActionInteract",
+            "ActionInteractLocalReward", "ActionInteractMissionDialogReward", "MissionCommonComponentReward", "Present",
+            "CrabIslandCrab", "GardenGnomeReal", "LabGlobe", "SwordStonePlatform", "PuzzleTempleGoldenBanana", "QuizMasterPrize",
+            "RespawnRewardTrigger", "Chicken",
+        };
+
+        /// <summary>The table's rows as id, kind, group, prefab, label, and its "left out" lines as id, prefab, why.</summary>
+        private static (List<string[]> Rows, List<string[]> Left) SpawnTsv(string resource)
+        {
+            var lines = Embedded(resource).Replace("\r", "").Split('\n').Where(l => l.Length > 0).ToList();
+            var rows = lines.Where(l => !l.StartsWith("#", StringComparison.Ordinal)).Select(l => l.Split('\t')).ToList();
+            Check.That(rows.All(r => r.Length == 5), resource + ": a row without five columns");
+            var left = lines.Where(l => l.StartsWith("# left out: ", StringComparison.Ordinal)).Select(l => l.Split('\t')).ToList();
+            return (rows, left);
+        }
+
+        static partial void SpawnDocs(List<GateCase> list)
+        {
+            Add(list, "ST1", () =>
+            {
+                var (rows, left) = SpawnTsv("spawnables.tsv");
+                Check.Equal(240, rows.Count, "rows");
+                Check.Equal(156, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
+                Check.Equal(84, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
+                Check.Equal(59, left.Count, "left out");
+                var bad = rows.Where(r => !Regex.IsMatch(r[0], "^[a-z][a-z0-9_]{0,39}$") || !Regex.IsMatch(r[3], "^[0-9a-f]{32}$")).ToList();
+                Check.That(bad.Count == 0, "a bad id or prefab: " + string.Join(", ", bad.Select(r => r[0])));
+                Check.Equal(rows.Count, rows.Select(r => r[3]).Distinct().Count(), "prefabs, none twice");
+                Check.That(rows.Any(r => r[0] == "beach_ball") && rows.Any(r => r[0] == "flag"), "beach_ball or flag is missing");
+                // A second asset of a listed prefab is left out as such (jungle_cog is cog); no other left out prefab is listed.
+                var both = rows.Where(r => left.Any(l => l[1] == r[3] && l[2] != "the same prefab as " + r[0])).Select(r => r[0]).ToList();
+                Check.That(both.Count == 0, "left out and listed: " + string.Join(", ", both));
+
+                var page = Regex.Matches(Embedded("docs/spawn-ids.md").Replace("\r", ""), "^\\| `([^`]+)` \\|", RegexOptions.Multiline)
+                    .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToList();
+                Check.Equal(string.Join(" ", rows.Select(r => r[0]).OrderBy(i => i, StringComparer.Ordinal)),
+                    string.Join(" ", page.OrderBy(i => i, StringComparer.Ordinal)), "docs/spawn-ids.md lists the ids");
+
+                var catalog = ((List<object>)MiniJson.Parse(Embedded("catalog-steam-1.2.json"))).Cast<Dictionary<string, object>>()
+                    .ToDictionary(r => (string)r["guid"] + " " + (string)r["asset"]);
+                var unread = new List<string>();
+                var rewards = new List<string>();
+                foreach (var row in rows)
+                {
+                    var found = catalog.Values.Where(r => (string)r["guid"] == row[3]).ToList();
+                    Check.That(found.Count > 0, row[0] + " isn't in the catalog");
+                    foreach (var thing in found)
+                        if (!thing.TryGetValue("all_scripts", out var scripts)) unread.Add(row[0]);
+                        else rewards.AddRange(((List<object>)scripts).Cast<string>().Where(s => RewardScripts.Contains(s)).Select(s => row[0] + " " + s));
+                }
+                Check.That(rewards.Count == 0, "gives money or an unlock: " + string.Join(", ", rewards));
+                // Their scripts couldn't be listed (the bundle index lacks them); no other row may be like that.
+                Check.Equal("chess_board king_of_the_jungle", string.Join(" ", unread.OrderBy(i => i, StringComparer.Ordinal)), "rows with no script list");
+                return rows.Count + " rows, " + left.Count + " left out, as docs/spawn-ids.md lists them";
+            });
+
+            Add(list, "ST2", () =>
+            {
+                var rows = SpawnTsv("spawnables.tsv").Rows;
+                var before = SpawnTsv("baseline/spawnables.tsv").Rows;
+                var gone = before.Where(b => !rows.Any(r => r[0] == b[0] && r[1] == b[1])).Select(b => b[0] + " (" + b[1] + ")").ToList();
+                Check.That(gone.Count == 0, "no longer there with its kind: " + string.Join(", ", gone));
+                var moved = before.Where(b => !rows.Any(r => r[3] == b[3] && r[0] == b[0])).Select(b => b[0]).ToList();
+                Check.That(moved.Count == 0, "the prefab no longer has its id: " + string.Join(", ", moved));
+                return before.Count + " ids of the baseline, all as they were";
+            });
+        }
+    }
+}

@@ -1,0 +1,301 @@
+# id	kind	group	prefab	label
+# Made by tools/spawn-table/make_table.py from the Sandbox catalog of Steam 1.2. An id never changes; a row is never removed.
+alien_proof	prop	household items	3f3d08e3430e6974996ef97dc1ae76f3	Alien Proof
+ambulance	vehicle	land vehicles	058355013f92ab744a6a4f65afe4e10a	Ambulance
+anchor	prop	tv studio	09a84295a41a12d40a30b6cb1a8140bd	Anchor
+apple	prop	food	990fbad45e3b7ff4a9b0cec49c2fc896	Apple
+baguette	prop	food	b2fc0ad931e4da6418131a5669b007d9	Baguette
+balloon_dog	prop	toys	2c3679b0bb1c4774ca9eb5afa881f3cb	Baloon Dog
+balloon_giraffe	prop	toys	63a85504201ec2a4384ff9a1b7dd77d1	Baloon Giraffe
+balloon_snake	prop	toys	00a2dc741b1351a49bd5d409b38d78ba	Baloon Snake
+balloon_sword	prop	toys	19c1aaf3e0a5d444ca2ee5faae93ff52	Baloon Sword
+banana	prop	food	edb27e4e4fb199644ac674dfc1498cb1	Banana
+banana_to_peel	prop	jungle	30727c3ad47c4474ba30c10cc52de3cc	Banana To Peel
+beach_ball	prop	sports	699aa1bdd52eb604c8d90e10550c36ec	BeachBall
+beach_ball_large	prop	sports	da9ef52a6c70efc4294dab6a08f956af	BeachBall Large
+bean	prop	food	1389bdaddef7be4418387ecac6ab03cc	Bean
+bee_keeper_net	prop	tools	33e5cfa46cb1aa94ea34da991dafa361	BeeKeeper Net
+blue_piece	prop	board games	f40616168e1090a4fb53b89a3a6b4a70	Blue Piece
+blue_wand	prop	wizard	dad2bba651013ec4e98fcb8dde96f363	Blue Wand
+bottled_water	prop	food	f8d2e5a6eb787674fac568e9c0718281	Bottled Water
+bouncy_ball_with_face	prop	toys	6867e64fb8a8fd44c9acd7494ae800bf	Bouncy Ball With Face
+bouncy_castle	prop	toys	47fecd2f235b49e4a9eafdadb734fb25	Bouncy Castle
+bowling_aid	prop	sports	dfb140c63bc082142ad8d466183569ae	Bowling Aid
+bowling_ball	prop	sports	69991e08243e93f47be0016526d08882	Bowling Ball
+bowling_pin	prop	sports	6a7edf2d8c92a5d42a73a709c353c97a	Bowling Pin
+bowling_pin_set	prop	sports	e138cded6df459c4fbf9f90b2c0c18bc	Bowling Pin Set
+bread	prop	food	ddadf63de2146f4449f01b135f7b935a	Bread
+breakable_crate	prop	jungle	a6384f8447cbfc142a51e5f9000410e7	Breakable crate
+breakable_vase_1	prop	jungle	63914810dcaee0f4cb951a0aade4a144	Breakable Vase 1
+breakable_vase_2	prop	jungle	8798c2ed5a383f34bab3ef56ef8a79e4	Breakable Vase 2
+brick_stack	prop	construction	60368c8419e50b442a24695d6d5491a7	Brick Stack
+bumper_boat_1	vehicle	sea vehicles	e9d628db5edcb5e42b2807c58491a3d1	BumberBoat1
+bumper_boat_2	vehicle	sea vehicles	e17c936158f5534408f997dc480dc595	BumberBoat2
+bumper_boat_3	vehicle	sea vehicles	f240b65675e9dff4bb30e305c114ae07	BumberBoat3
+burger	prop	food	403a4cc2f72723245b991ebe47452e65	Burger
+burrito	prop	food	6c98bc1a5b3a7a14eabaa6bf33fc9c49	Barrito
+bus	vehicle	land vehicles	f18c13037ca8ab844a86d0fb5b82f6c2	Bus
+cactus	prop	tv studio	c3b7eb7e63f4e1e43bb5821fc968b908	Cactus
+cactus_2	prop	tv studio	da7574e2249df8b4fa8a6d117f4a1fab	Cactus2
+cake_slice	prop	food	13af62143c51ebd4eb185e8e0048204a	Cake slice
+camper_van	vehicle	land vehicles	a61243eb5bae55c4e8c0ae1fa1e60e1c	CamperVan
+campfire	prop	tv studio	0ef1121ddbeab224b881858643e1dc21	Campfire
+carrot	prop	food	86cc0db6c7680b84791ac8741323313e	Carrot
+cat_food	prop	food	2ade65f406f5a3c4aa3224ce9771dc30	CatFood
+cauliflower	prop	food	c9110f1cdecc0e143aba7708096ef704	Cauliflower
+cauliflower_2	prop	food	868f276fc8f91e0489f7d03575303b85	Cauiflower
+caveman_car	vehicle	land vehicles	8915b31fbf1317741924c82e13e2a0a7	CavemanCar
+cereal	prop	food	19886309c81568d4dbc92e31e06f5d66	Cereal
+checker_red	prop	board games	a7a30fdc2e6213d46aa57ccaaa71f478	Checker Red
+checker_white	prop	board games	c8ad469972b0c3b4d9ee2cd005aba026	Checker White
+cheese	prop	food	af9d139562e33ed4c8ba96c3b49c505d	Cheese
+chess_bishop_black	prop	board games	c85b404782deb0f4aa04137b54fe2252	Chess Bishop Black
+chess_bishop_white	prop	board games	001ea52918bd79a47bacf04eb156a465	Chess Bishop White
+chess_board	prop	board games	9dc99e502b589cc489909b30029d01a8	Chess Board
+chess_king_black	prop	board games	b97b6bc2c11fa2345ae0547d258c5adf	Chess King Black
+chess_king_white	prop	board games	410a8ceb96ef5294e8f930a8162cc98f	Chess King White
+chess_knight_black	prop	board games	252605c21189e7b4fa952009c3aafeb1	Chess Knight Black
+chess_knight_white	prop	board games	c542f61cbe81bee47a800efc72d87594	Chess Knight White
+chess_pawn_black	prop	board games	2aa271ce59bce274598fe370b1de953f	Chess Pawn Black
+chess_pawn_white	prop	board games	fc52c7bdd1b2c3647904add089c2ce7a	Chess Pawn White
+chess_queen_black	prop	board games	30df4788ca0b5fe48a75a769fa1f40c9	Chess Queen Black
+chess_queen_white	prop	board games	b11a12104c5259e4a9561428902226c9	Chess Queen White
+chess_rook_black	prop	board games	d2e322f5478e7964ea4cd6d6a464b89d	Chess Rook Black
+chess_rook_white	prop	board games	b73f7adecdd0a1a4c9cb6a82f51cd706	Chess Rook White
+chicken	prop	food	3e24da4b67d114b478f5aacc99dab81f	Chicken
+chocolate	prop	food	f1c6ebc68fb6b2b468ceae4efffaeb2a	Chocolate
+chocolate_icecream	prop	food	a3c6a71d54dbac0488c73464354f30ea	Chocolate icecream
+clap_board	prop	tv studio	8899c238d23935b4cb974d57c8761e78	Clap Board
+claw_hammer	prop	construction	bda9a0f681cb13a45914ff1e5749c85c	Claw Hammer
+clown_car	vehicle	land vehicles	746f09d92686f5d4ba0cb5cf9a89588f	ClownCar
+coffee	prop	food	75a95539b08a8af498aa4835f1a66690	Coffee
+cog	prop	jungle	1656faabe03805d46a0b6f13a2b86356	Cog
+combine_harvester	vehicle	land vehicles	557ca0af793efae4ab0e0ccc569fe52d	Combine Harvester
+convertible	vehicle	land vehicles	1d9adae2d47ad15479f0020a9e13e7fc	Convertable
+corn	prop	food	a37a6c17325fd094c952cb1b9cc4d11b	Corn
+cow_skull	prop	tv studio	e305718d11add0243a353877e29f8b65	CowSkull
+crab	prop	tv studio	2cf81c97938ff0449b3520bfd3a548e6	Crab Prop
+crisps	prop	food	d437a38a5fc2297488eea763cea32bb5	Crisps
+croissant	prop	food	e4ab1b3548d0abc4ba4b61da10a90336	Croissant
+delivery_truck	vehicle	land vehicles	16db6530e11ccc746a6fa378814b9445	Delivery Truck
+destroyed_car	vehicle	land vehicles	023af0f7775137c4eae6b06ffafe4c11	Destroyed Car
+dice	prop	board games	d3018a6919b6b3049aa1647efe97e4f2	Dice
+donut	prop	food	a957af5d79eabcc49bdb94f0d682414d	Donut
+dump_truck	vehicle	land vehicles	d5025416733eb7148944db2ab6f2370e	DumpTruck
+eclair	prop	food	55912a7f2e6621c40a21b512eb5e2544	Eclair
+estate	vehicle	land vehicles	79ae79f1a0f48db409d05d0eda854cf1	Estate
+fbi	vehicle	land vehicles	814182ece1f384b4a9e035374805c0a8	FBI
+fighter_jet	vehicle	air vehicles	63924788145dd4640a4afdaf6197df56	Fighter jet
+fighter_plane	vehicle	air vehicles	5c31396d91474b943990ea4298192db5	Fighter Plane
+fire_truck	vehicle	land vehicles	c5c0efc7cfbdb8445bec8e1c3195b4a7	FireTruck
+fishing_boat	vehicle	sea vehicles	72dfd91423fb6a649a97ebef218253c9	Fishing Boat
+flag	prop	tv studio	24120db022d720948a0feb1e501c09b1	Flag Prop
+flat_bed	vehicle	land vehicles	e69b3299e81e4c942b5838f99bcffe71	FlatBed
+flat_bed_2	vehicle	land vehicles	c8f2414058264354f94ad5acacc1bdbb	FlatBed 2
+floor_torch	prop	jungle	7ebd4d001de6e3b439808063ea03a428	Floor Torch
+flying_car	vehicle	land vehicles	5626212383465a2499354ae142d24506	Flying Car
+foam_block_bridge	prop	building blocks	344bcf8fa3f35fd4abcf1c316210a07c	Foam Block Bridge
+foam_cube	prop	building blocks	abb4546e6ddf58b42b2baa645538c573	Foam Cube
+foam_cylinder	prop	building blocks	d4b358fba2886e342bb15a070281e967	Foam Cylinder
+foam_cylinder_small	prop	building blocks	5ec8cddaabc3d59409d03ca17b1e2f58	Foam Cylinder Small
+foam_flat	prop	building blocks	a97205ed99831864fa717edbd18e9e2d	Foam Flat
+foam_half_cylinder	prop	building blocks	5a9ded8910b000f49832905082ed9ec7	Foam half Cylinder
+foam_half_oblong	prop	building blocks	c5396f2042b132d44ac857ccf3154d39	Foam half Oblong
+foam_half_wedge	prop	building blocks	5c83abada5483074bb0fddeda7aa792c	Foam half Wedge
+foam_half_wedge_tall	prop	building blocks	30272e62d2701ca4e8f63a953ed4f7be	Foam half WedgeTall
+football_large	prop	sports	9d84aa6c43c2a9443ad6c9e2bd39906b	Football Large
+forklift	vehicle	land vehicles	f1286a6fa14e67242b3201cd4c7c80d1	Forklift
+formula_wobbly	vehicle	land vehicles	a5012231fba844f499001795e8c532ca	FormularWobbly
+fries	prop	food	8f9cf1741639184429dce81d15c747ea	Fries
+garbage_truck	vehicle	land vehicles	3176cf2bf045fa64d9c103f09291b064	Garbage Truck
+glider	vehicle	air vehicles	878e41754e976b848953448e1e067604	Glider
+go_kart	vehicle	land vehicles	ac6bc635abd4d8840ba7f27a6b434964	Go Kart
+golden_bowling_ball	prop	sports	8884efe197542894082f383881a85827	Golden Bowling ball
+golf_bag	prop	sports	8811986aa690bcf439f4b1e23cff102c	Golf Bag
+golf_ball_green	prop	sports	3732faf645cf8e44ba035dedc13336b7	Golf Ball Green
+golf_ball_orange	prop	sports	1ec8ffafb80cdc441ab74afe27ba80c4	Golf Ball Orange
+golf_ball_white	prop	sports	4bef11561118bdc41bf53cb7717f2b71	Golf Ball White
+golf_ball_yellow	prop	sports	80dffdd6c163c6e4eac2a8c35425ea3c	Golf Ball Yellow
+golf_cart	vehicle	land vehicles	851983948f303334abbb2e15d3fd6673	GolfCart
+golf_club	prop	sports	97f192f150efb1f4c81710c35f79a17f	Golf Club
+golf_club_driver	prop	sports	572516ad4e9dd59499d59d7ba078680a	Golf Club Driver
+golf_club_iron	prop	sports	b82c76f57f3075e458afe7d34f3399f4	Golf Club Iron
+gong_hammer	prop	tools	b984a53b368c1a64aafc13ee118c13d6	Gong Hammer
+green_piece	prop	board games	18cedca74298ca246a14deb51613e9a4	Green Piece
+green_wand	prop	wizard	34fad834b9705264ba1b2c753ebd4df1	Green Wand
+ham	prop	food	b925b1b4506ebc14bad9148d437f7c0f	Ham
+hamster_ball	vehicle	land vehicles	50d5c6293948c5340ba5c22d10a48824	Hamster Ball
+hatch_back	vehicle	land vehicles	bc198c83894aae641944afcfa1591689	HatchBack
+helicopter	vehicle	air vehicles	5e01106df3769934ba715415e8810470	Helicopter
+helicopter_big	vehicle	air vehicles	ae8a7b6e72b63c748b8e68156665bfb8	Helicopter Big
+helicopter_police	vehicle	air vehicles	ef0e45e93e58a5d478d04761f48cbc9e	Helicopter Police
+horse_on_stick	prop	toys	ef0c9dba11f2702438414876a1515ba2	Horse on Stick
+hot_air_balloon_1	vehicle	air vehicles	8125f2f78e505b643a48acf95d7e1fef	HotAir Baloon1
+hot_air_balloon_2	vehicle	air vehicles	c0a76b5efdc7d1d498170928accd5394	HotAir Baloon2
+hotdog	prop	food	6cdbe48fb8b7a974a974ebb2f3e19f01	Hotdog
+hover_board	vehicle	land vehicles	6c76fd7ca95577942b8fc2daa9c469b9	HoverBoard
+hover_craft	vehicle	land vehicles	d16406f938106ad43b5aec57e0ecd54a	HoverCraft
+ice_chisel	prop	tools	a2adbf712023fd94c8f2c000c6490233	IceChisel
+ice_cream_truck	vehicle	land vehicles	c77e1c4a35fc6bb4d8200d8157287f13	IceCreamTruck
+ice_pick	prop	tools	bcd5c3fb4bb73784e860b96f0c84642c	IcePick
+ice_slice	prop	food	33b1e6ec724117f4a8ffba1c668748be	IceSlice
+icecream_cone	prop	food	f39c505593e722542a65b23ad837f917	Icecream Cone
+icecream_scoop_cone	prop	food	50ef74345cc49c04498f9f226199b2c3	Icecream Scoop Cone
+icecream_tub	prop	food	25e80ad8526924d4dbaaa6ee81c90690	IcecreamTub
+icelolly	prop	food	9bf6324dea511c444af1bef87c3878bc	Icelolly
+jackhammer	prop	tools	769e586d29cd8a046b352dab90cde86c	Jackhammer
+jeep	vehicle	land vehicles	5b207c266f587e947bd78d9adcb72a9c	Jeep
+jelly_car	vehicle	land vehicles	bc0d9f83fda514d4eab09363662514b7	JellyCar
+jet_ski	vehicle	sea vehicles	39108366795faf54dbd88f73d2025db6	JetSki
+king_of_the_jungle	prop	caves	89ba6265aaf34454e950d0f141a218ec	King Of The Jungle
+lab_race_car	vehicle	land vehicles	4f87b32d262ef9e428214f8a35c0def9	Lab Race Car
+lab_water_bottle	vehicle	land vehicles	6c279e26c51c84843b0374b32454121e	Lab Water Bottle
+large_cake	prop	food	7b65398db8a8f0f41a481f3800d0b065	Large Cake
+large_plane	vehicle	air vehicles	93a6343ca380f324ba25bdf35e863ebc	Large Plane
+lettuce	prop	food	4375f6d29d2eb5043b573f86ece7c238	Lettuce
+limo	vehicle	land vehicles	81fdb9d8b5bd96c42bf588d18824a1c4	Limo
+lump_hammer	prop	construction	af024deb51d9e004a80fcc34636329b0	Lump Hammer
+message_bottle	prop	tv studio	3bc9f68d487c9eb4098190ef6e14e6c8	MessageBottle
+milk	prop	food	be6b282da4b122849a84469064f021dc	Milk
+monster_truck	vehicle	land vehicles	15832aaf2d2a25d48b3de825b5dc9fa2	MonsterTruck
+moon_buggy	prop	tv studio	429a822bebdf7234b89f24fb15857286	Moon Buggy
+moon_rock	prop	tv studio	c1ad263c3930b1340b4635dd598f1fce	Moon Rock
+moon_rock_2	prop	tv studio	5e67bd18f87dfc641a23bf1c985d7b36	Moon Rock2
+moon_rover	prop	tv studio	bd136593fb7b8a84aa763262ef3626c2	Moon Rover Prop
+motor_boat	vehicle	sea vehicles	9d3f45f1f8b9aec43a575d90f1eb7603	MotorBoat
+motor_chopper	vehicle	land vehicles	317cb4724d32f0640a0c95bbbaa759c3	MotorChopper
+muscle_car	vehicle	land vehicles	839ef1a56acd82e4f90dd744a484d5da	Muscle Car
+old_car	vehicle	land vehicles	4d7ec393f4f50364aa424536c758a8f9	Old Car
+pick_axe	prop	tools	8ad7950f6fc33e745a4b4078df15ed09	PickAxe
+pickup	vehicle	land vehicles	cc786c5dc515a1a4e84722ab89573617	Pickup
+pizza	prop	food	c52b6629a7164b443bafe00f6f8d330a	Pizza
+pizza_delivery	vehicle	land vehicles	26e171dc74b1c664f88e00cd82742f2a	Pizza Delivery
+police_car	vehicle	land vehicles	4837ac9ef1b5adc4ea4295a18d3328cd	Police Car
+police_super_car	vehicle	land vehicles	aa2ab64959fbfdf4d82beddd6cb13930	PoliceSuperCar
+popcorn	prop	food	5eb0ecbca89f74a4b87742102b1a5b70	Popcorn
+potion_big_head	prop	wizard	5ce966f8f5228eb4aaeb5751c586d609	Potion BigHead
+potion_big_nose	prop	wizard	3a134fb55a0d06f4e818ec37e6492d06	Potion BigNose
+potion_fart	prop	wizard	9754df4939e2ee54b8f163a35d9c43c6	Potion Fart
+potion_fly_away	prop	wizard	0bcb1d364fd03d9458e646dfb1de0e6d	Potion FlyAway
+potion_jump	prop	wizard	4147500e47cd6504c81f419b00e037ad	Potion Jump
+potion_long_arms	prop	wizard	46d9c2c2c171217479e5ae6f9970fce5	Potion LongArms
+potion_rainbow	prop	wizard	52008567d3759cc41ac3bb181b242a97	Potion Rainbow
+potion_sack	prop	wizard	3b68f5163d9fe374eb80d69419f0da8d	PotionSack
+potion_sleep	prop	wizard	29603400fb9391d41ba4d46b243de927	Potion Sleep
+potion_small_head	prop	wizard	dbcc85e1c8d64854485de2ab68b3a2f9	Potion SmallHead
+potion_speed	prop	wizard	7031ab95630176448860f227a804544d	Potion Speed
+quad_bike	vehicle	land vehicles	0529d52d672f15041832f2953d2887ca	QuadBike
+red_piece	prop	board games	852b2de9055c87a448f6ced2cfb63c65	Red Piece
+rescue_helicopter	vehicle	air vehicles	9ba48143666672a4398fcdfbdffa5aa7	Rescue Helicopter
+resource_sack	prop	construction	ef521df7089e00749b0b8c2609fa8ed8	Resource Sack
+road_roller	vehicle	land vehicles	c77b36fd23e7e104988feb04e048a0f4	Road Roller
+robot	prop	tv studio	cd892db90e185014ebbd6bf7486c1ccb	Robot Prop
+rocket_bike	vehicle	land vehicles	c88b6fbb4fa297d4ea77e18f258d9c95	Rocket Bike
+rocket_cutout	prop	tv studio	1999d68b2a6a13c458e329129624b01c	Rocket Cutout
+rocking_horse	prop	toys	0cc446dde67e5aa40b148d76b174bb8c	Rocking Horse
+saloon	vehicle	land vehicles	8b1589068157ac447bef5a0dd145aeff	Saloon
+sandwich	prop	food	19fd6e6466fe5744a95ba39087483c99	Sandwitch
+science_box	prop	tv studio	2221488550049254fbb62c2499e4eb87	Science box
+scooter	vehicle	land vehicles	e77169113a117d14cb94ebf522c9e82b	Scooter
+sea_plane	vehicle	air vehicles	9092e80e2b44687468c21f951bf321cc	Sea Plane
+sewer_bike	vehicle	land vehicles	9594dd40086e328428933f9433f4fd9a	SewerBike
+shipwreck	prop	tv studio	fc77681f172bf474c9e29c92004cb22a	Shipreck Prop
+shopping_trolley	prop	fish	599af0c348bfe1d4aa74c374f5fdf42e	Shopping Trolly
+small_fishing_boat	vehicle	sea vehicles	5c249a081a2d1214bb397963825193ad	Small Fishing Boat
+soda	prop	food	a2726e7241fa282448904f201bae268d	Soda
+space_hopper	vehicle	land vehicles	b5fec07ab66bb1f4cbdc103443d32f4e	Space Hopper
+speed_boat	vehicle	sea vehicles	1a1103b468753534ca67f6899933f15d	Speed Boat
+spell_book	prop	wizard	04f0b033c7cd1874dbb834135bbdac13	SpellBook
+sports_car	vehicle	land vehicles	f74dc388a74792c438b9b71dcfe06d69	Sports Car
+steak	prop	food	67609c5f04aefc240a9427af1f51db0f	Steak
+stone_o	prop	jungle	36d9c7060e195a54684002546d23199e	Stone O
+stone_x	prop	jungle	d594bc901b3b143448711f25a34e846d	Stone X
+super_yacht	vehicle	sea vehicles	5377d26d8744207468fb0d6d31b82697	Super yaght
+talking_sofa	vehicle	land vehicles	82c617f00f0b1b24e9f79dfc960c1453	TalkingSofa
+taxi	vehicle	land vehicles	6634b964e3194184f866e2263c8c3d10	Taxi
+temple_segway	vehicle	land vehicles	c6e1de8663691024eb15a23449d1a2fa	TempleSegway
+three_wheeler	vehicle	land vehicles	648347b4dca7c234798140534a0d5e21	Three Wheeler
+tomatoes	prop	food	9692ffce74fc9ea42851b995ae71d926	Tomatos
+toxic_waste_truck	vehicle	land vehicles	3ef3daedcff43c748b94d21c1e000d94	Toxic Waste truck
+toy_car	vehicle	land vehicles	557ca130638690b4695dda8ea770f199	Toy Car
+toy_helicopter	prop	toys	0444036b39c68ad49a4308e5c289847e	Toy Helicopter
+tractor	vehicle	land vehicles	834823469e869184fb3cb408b6d30351	Tractor
+trampoline	prop	sports	893f5b8191ae64345ac00c51c65f7e76	trampoline
+transport_boat	vehicle	sea vehicles	795057d1ec4794245bad8e7689a5be19	Transport Boat
+treasure_chest	prop	tv studio	d8aa25404e882e64ea1cce09e89afc92	treasure Chest Prop
+tree_cutter	vehicle	land vehicles	fc59ed63ae106044ea50e184628cde69	Tree Cutter
+trial_hat	prop	jungle	618ec9f638655024f95c21ae7d15bae0	Trial Hat Prop
+tug_boat	vehicle	sea vehicles	6e6698f991345d9458e9dc07f935211f	TugBoat
+tumble_weed	prop	tv studio	22e431c1e2cfa654b802251cf7fdfc39	Tumble Weed prop
+two_sided_lolly	prop	food	a21eb4a3bee1290468970eecc3c6b923	Two Sided lolly
+ufo	vehicle	air vehicles	c2d3391a281439741815d01bfe9b30f3	UFO
+veggie_sausage	prop	food	1f7d7604f08bd7340b459ef776e74c1c	Veggie Sausage
+wagon	prop	tv studio	a7b7b24a4fe7575488d44adb2ea28d97	Wagon Prop
+water_melon	prop	food	67289e6a44c2a8a48974fa3abbaeab18	WaterMelon
+water_tank	vehicle	land vehicles	12312f0cfe9cdb5448cb73e7dfa3d38a	Water Tank
+weather_drone	vehicle	air vehicles	5a7dec94a78f39c43beb67b496ab27db	WeatherDrone
+wobbly_plane	vehicle	air vehicles	7dc63b790d3b5af4eb67234f28cd77ed	WobblyPlane
+wood_stack	prop	construction	172c3bb8d75e6e94c893a042ca8afedf	Wood Stack
+wrecking_ball	vehicle	land vehicles	39723f60d621c3243931b63f8f5109b8	Wrecking Ball
+yacht	vehicle	sea vehicles	4f2e53d663a0bb14e86a0014fe35c15c	Yacht
+yellow_piece	prop	board games	463d1183223073d4d8dfcfd3c73a3480	Yellow Piece
+yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
+# left out: angel_fish	a2b6e523fc9d0c4449fd9ba7ce629b1f	money bag
+# left out: angler_fish	b1e98bcda24a2874e987382440ff530d	money bag
+# left out: arctic_cod	61cfa9519675fe94d84f4e5f98099fd4	money bag
+# left out: blue_dragon	0585d2bf9a35ff44787b92a180e6983e	money bag
+# left out: boot	a25eb06e236874f40b50b5f89d7d6f16	money bag
+# left out: bream	2becff455a5b20c45829763763320084	money bag
+# left out: carp	5354c0ee9ce113e4784156a06cfeba4f	money bag
+# left out: cat_fish	8fec6b8a86f4d5a4c89455b1d5a4c94f	money bag
+# left out: char	fd67279d92af2c541995534fcf441470	money bag
+# left out: clown_fish	46ff1b4231d9c2f4cb1d1c33fbc8b8b3	money bag
+# left out: cockle	02df7bfd8105a6442a18349933f3166b	money bag
+# left out: cod	385814bea1092f747b7599f029e7f874	money bag
+# left out: eel	8baf3f2d70122854885c3ba2914bc5fc	money bag
+# left out: falling_platform	639655ffc7256284ca170593d533289e	no DynamicObject: the toolkit answers Failed
+# left out: flounder	2542eb3a17fa42b4ca186ebbfaa51333	money bag
+# left out: flying_fish	c29703c684b1cf746b9c7f145f7accc5	money bag
+# left out: frozen_boot	b50ff3ab07c785d488582f1c1df8eea9	money bag
+# left out: giant_crab	b67ec628ecba7e341a9eff3316c42dfc	money bag
+# left out: grouper	cb6415ad1ed430a4f8cad03640d5e1bc	money bag
+# left out: haddock	4929f58ade4901747bb303bc5e69add2	money bag
+# left out: herring	b0e3fd480ade3de48b8d5de5105cbcba	money bag
+# left out: ice_cream_scoop	d558205a1c1cbd54387c83925704a558	gives an unlock
+# left out: ice_cube	8826542506bd934469ae1d2580c371fd	money bag
+# left out: ice_cube_fish	fce29454b230fc64cb6bd9351f675563	money bag
+# left out: ice_fish	f32d1fdcb21575b48a822af0b90f9d82	money bag
+# left out: jelly_fish	e392628cbe102b042ad3fd7dd49520a9	money bag
+# left out: jungle_cog	1656faabe03805d46a0b6f13a2b86356	the same prefab as cog
+# left out: lion_fish	2b529b70f1bbe1246aa14b3b98820c48	money bag
+# left out: lobster	622f60fd697646f4ca1d2e98cb5a0bc6	money bag
+# left out: marlin	4808f9681e160524ba9393130be895af	money bag
+# left out: oyster	d9cb4ee854d226d4d99b70693065cf37	money bag
+# left out: parrot_fish	ade14212463e78e48b605c1cd46a2c1e	money bag
+# left out: pike	f9ec9258f996d2f4da1425b3eb88f6c9	money bag
+# left out: prawn	a278fc57a71931e429e2c9a116fff5d8	money bag
+# left out: pufferfish	73a5f4cb83fc67e4ea751d6135e53ee5	money bag
+# left out: pufferfish	febfbba4410104740bae8a1e536e15ae	money bag
+# left out: rainbow_trout	9a25c054c2bd4814c8c7b31d5d44987e	money bag
+# left out: rocket_car	097ace9d039072741b667583d49e4b8c	gives an unlock
+# left out: salmon	c16798c4e69bdd04ea2f2ab5aab79d67	money bag
+# left out: salmon_pink	2203820b5f3092e4b946565b313eb623	money bag
+# left out: sardine	44e7d626286156e42b969c5bf96e162f	money bag
+# left out: sawfish	745e5caed88fe4e408cafbaeab1ae2a9	money bag
+# left out: sea_cucumber	c9971e10770d4ee4b9faffc3589f5d5e	money bag
+# left out: sea_horse_green	ea609ca5a254bbb469aaee8da02a76e2	money bag
+# left out: sea_horse_yellow	b2e4a6a1721fe494d938cb88ef0d2761	money bag
+# left out: sea_spider	99413064c7d810045bfc68c875a78fa0	money bag
+# left out: sea_urchin	147015b197de5f346a30bc7d4739a290	money bag
+# left out: seaweed_ball	310c87933f096064a99d380ecacd7721	money bag
+# left out: snail_fish	f665c7485d3a5a6479a3ab3445fb6b00	money bag
+# left out: spidercrab	00627f4532164c24e94c988f949967b2	money bag
+# left out: squid	5afdc25830f37a24cb3d698302045eaa	money bag
+# left out: starfish	0c99cbdf01497cf43998a05362a63302	money bag
+# left out: stingray	62d659b423e19c743acbbfc8a854aeee	money bag
+# left out: sunfish	c3b84feda12cdfd499ee46102c2de2e1	money bag
+# left out: tnt_machine	b67f9f29bab4c5d45a6154371bc59558	spawns bombs and has no body the toolkit can hold
+# left out: trout	4c9897bf19ff172409dfaddacfa5c72f	money bag
+# left out: tuna	a575510c5212b4f449fc91a47d7ce5c4	money bag
+# left out: wobbly_fish	c01c389155edda5478b8e85223d30172	money bag
+# left out: worm	70414e6478db30e42891662095cc848a	money bag

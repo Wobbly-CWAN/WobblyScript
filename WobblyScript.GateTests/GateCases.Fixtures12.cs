@@ -51,8 +51,8 @@ namespace WobblyScript.GateTests
                 foreach (var row in rows)
                     Check.That(row.Length == 4 && (row[1] == "accept" || row[1] == "reject") &&
                         (row[2] == "accept" || row[2] == "reject"), row[0] + ": gate and site are accept or reject");
-                Check.Equal(15, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
-                Check.Equal(20, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
+                Check.Equal(20, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
+                Check.Equal(34, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
                 return rows.Count + " rows";
             });
             Add(list, "FX3", () =>
@@ -61,12 +61,18 @@ namespace WobblyScript.GateTests
                 foreach (var name in files)
                 {
                     var lines = System.Text.Encoding.UTF8.GetString(Fixture12(name)).Split('\n');
-                    if (name == "bad-format-missing.md")
-                        Check.That(!lines.Any(l => l.StartsWith("Format:", StringComparison.Ordinal)),
+                    if (name == "bad-format-missing.md" || name == "bad-format-old.md")
+                        Check.That(!lines.Any(l => l.StartsWith("format", StringComparison.OrdinalIgnoreCase)),
                             name + " has a format line");
                     else
-                        Check.Equal(name == "bad-format-other.md" ? "Format: 3" : "Format: 2",
-                            lines.Length > 2 ? lines[2] : "", name + ": line 3");
+                    {
+                        var third = name == "bad-format-other.md" ? "Format: 3"
+                            : name == "bad-format-no-colon.md" ? "Format 2"
+                            : name == "bad-format-case.md" ? "format: 2"
+                            : name == "bad-format-late.md" ? "What Test Mod offers." : "Format: 2";
+                        Check.Equal(third, lines.Length > 2 ? lines[2] : "", name + ": line 3");
+                        if (name == "bad-format-late.md") Check.Equal("Format: 2", lines[4], name + ": line 5");
+                    }
                 }
                 return files.Count + " files state their format";
             });
@@ -82,6 +88,38 @@ namespace WobblyScript.GateTests
                 var twice = rows.GroupBy(r => r[0]).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
                 Check.That(twice.Count == 0, "old names twice: " + string.Join(", ", twice));
                 return rows.Count + " old names";
+            });
+            Add(list, "FX5", () =>
+            {
+                var rows = System.Text.Encoding.UTF8.GetString(Fixture12("parts.tsv"))
+                    .Split('\n').Where(l => l.Length > 0).Select(l => l.Split('\t')).ToList();
+                Check.Equal("file,parts", string.Join(",", rows[0]), "the columns");
+                rows.RemoveAt(0);
+                var named = rows.Select(r => r[0]).ToList();
+                var good = Fixtures12Files().Where(n => n.StartsWith("good-", StringComparison.Ordinal) &&
+                    n.EndsWith(".md", StringComparison.Ordinal)).ToList();
+                Check.That(named.Count == named.Distinct().Count(), "parts.tsv names a file twice");
+                Check.That(good.Count == named.Count && !good.Except(named).Any(),
+                    "parts.tsv and the good fixtures differ");
+                var entries = System.Text.Encoding.UTF8.GetString(Fixture12("expect.tsv"))
+                    .Split('\n').Where(l => l.Length > 0).Select(l => l.Split('\t'))
+                    .ToDictionary(r => r[0], r => r[3].Split(','));
+                var listed = 0;
+                foreach (var row in rows)
+                {
+                    Check.Equal(2, row.Length, row[0] + ": columns");
+                    foreach (var part in row[1].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var names = part.Split('.');
+                        Check.That(names.Length >= 3, row[0] + ": " + part + " isn't <module>.<class>.<name>");
+                        var cls = string.Join(".", names.Take(names.Length - 2)) + "." + names[names.Length - 1];
+                        Check.That(entries[row[0]].Contains("field=" + part), row[0] + ": no field " + part);
+                        Check.That(entries[row[0]].Contains("class=" + cls), row[0] + ": no class " + cls);
+                        listed++;
+                    }
+                }
+                Check.That(listed >= 3, "only " + listed + " parts listed");
+                return rows.Count + " files, " + listed + " parts";
             });
         }
 

@@ -34,3 +34,22 @@ bad-list-order-2.md	reject	reject
 bad-type.md	reject	accept	
 bad-type-quoted.md	reject	accept	
 bad-type-part.md	reject	accept	
+good-class-after.md	accept	accept	field=test.thing.light.color,class=test.thing.light
+good-class-core-field.md	accept	accept	class=player,field=player.object,class=object,field=object.kind
+good-field-needs.md	accept	accept	class=test.thing.light,field=test.thing.light.is_on,field=test.thing.light.color
+good-thing-fields.md	accept	accept	class=test.thing.item,field=test.thing.item.light,field=test.thing.item.partner,class=test.thing.light,field=test.thing.light.last
+good-thing-position.md	accept	accept	class=test.thing.item,field=test.thing.item.position
+bad-format-no-colon.md	reject	reject	
+bad-format-case.md	reject	reject	
+bad-format-late.md	reject	reject	
+bad-format-old.md	reject	accept	
+bad-field-no-class.md	reject	reject	
+bad-call-no-class.md	reject	reject	
+bad-cheats-read-only.md	reject	reject	
+bad-class-twice.md	reject	reject	
+bad-class-and-call.md	reject	reject	
+bad-class-and-field.md	reject	reject	
+bad-class-and-event.md	reject	reject	
+bad-class-reserved-names.md	reject	reject	
+bad-event-core-no-dot.md	reject	reject	
+bad-type-class-nil.md	reject	accept	

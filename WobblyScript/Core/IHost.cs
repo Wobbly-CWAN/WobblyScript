@@ -118,6 +118,10 @@ namespace WobblyScript.Core
         double? Hour();
         /// <returns>False when the game couldn't set it.</returns>
         bool SetHour(double hour);
+        /// <summary>The game's day number, which goes up at every new day; null where there's no clock.</summary>
+        int? Day();
+        /// <summary>Game hours the clock moves in a real second, 0 when it stands; null where there's no clock.</summary>
+        double? ClockRate();
         /// <summary>The game's weathers in its order, as ids (<see cref="WorldChanges.Ids"/>); empty where there are none.</summary>
         IReadOnlyList<string> Weathers();
         /// <summary>Index into <see cref="Weathers"/>, or -1.</summary>

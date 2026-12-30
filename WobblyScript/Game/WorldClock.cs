@@ -30,9 +30,26 @@ namespace WobblyScript
         internal static bool SetHour(double hour)
         {
             if (!DayNightCycle.InstanceExists) return false;
-            DayNightCycle.Instance.SetTimeOfDay((float)(((hour - 6) % 24 + 24) % 24 * 15));
+            var d = DayNightCycle.Instance;
+            float degrees = (float)(((hour - 6) % 24 + 24) % 24 * 15);
+            // SetTimeOfDay starts a new day when the new time is behind the clock or past midnight. Shown the new time first, it
+            // finds neither, so the only new day left is the game's own when the clock is past midnight (its Update).
+            d.UpdateTimeOfDay(degrees, true);
+            d.SetTimeOfDay(degrees);
+            // Another mod may have stopped SetTimeOfDay (HostTools' time lock). The game's tick counter then still holds the old
+            // time and the clock would show it again a frame later: show it now, so the caller reads what holds.
+            float holds = d.GetTickTimestamp() / 60f * 90f;
+            if (Math.Abs(holds - degrees) > 0.01f) d.UpdateTimeOfDay(holds, true);
             return true;
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static int? Day() => DayNightCycle.InstanceExists ? DayNightCycle.Instance.GetDayNum() : (int?)null;
+
+        // The game adds speed * 0.1 to its tick counter a second, and 60 ticks are 6 hours.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static double? ClockRate() =>
+            DayNightCycle.InstanceExists ? DayNightCycle.Instance.GetSpeed() * 0.01 : (double?)null;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static IReadOnlyList<string> Weathers()

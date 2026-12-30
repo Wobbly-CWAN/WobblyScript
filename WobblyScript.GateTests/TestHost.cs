@@ -133,17 +133,43 @@ namespace WobblyScript.GateTests
         public readonly List<double> HourSets = new List<double>();
         public readonly List<int> WeatherSets = new List<int>();
         public double? Hour() => HourNow;
+        public bool HourFails, WeatherFails;
+        // The game's day: one more when the clock passes midnight, or is put past it from before. A day is 2400 s.
+        public int DayNow;
+        public bool DayReads = true, DayUnseen;
+        private int dayShown;
+        public double ClockRateNow = 0.01;
+        public int? Day()
+        {
+            if (!HourNow.HasValue || !DayReads) return null;
+            if (!DayUnseen) dayShown = DayNow;
+            return dayShown;
+        }
+        public double? ClockRate() => HourNow.HasValue ? ClockRateNow : (double?)null;
+        private static bool Late(double hour) => (hour + 18) % 24 >= 18;
         public bool SetHour(double hour)
         {
-            if (!HourNow.HasValue) return false;
+            if (!HourNow.HasValue || HourFails) return false;
             HourSets.Add(hour);
-            if (!HourLocked) HourNow = hour;
+            if (HourLocked) return true;
+            if (Late(hour) && !Late(HourNow.Value)) DayNow++;
+            HourNow = hour;
             return true;
+        }
+        /// <summary>Real time passes and the clock runs, for less than a day.</summary>
+        public void Pass(double seconds)
+        {
+            Time += seconds;
+            if (!HourNow.HasValue) return;
+            double hour = HourNow.Value + seconds * ClockRateNow;
+            if (!Late(HourNow.Value) && hour >= 24) DayNow++;
+            HourNow = hour % 24;
         }
         public IReadOnlyList<string> Weathers() => WeatherList;
         public int Weather() => WeatherNow;
         public bool SetWeather(int index)
         {
+            if (WeatherFails) return false;
             WeatherSets.Add(index);
             if (!WeatherLocked) WeatherNow = index;
             return true;

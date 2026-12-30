@@ -145,10 +145,12 @@ namespace WobblyScript.Core
         /// <summary>One change of the hour, and one of the weather, per pack.</summary>
         public const double WorldGapSeconds = 10;
         /// <summary>
-        /// The least time between two hour changes that start a new day, over all packs: a new day resets daily missions and
-        /// completes "come back tomorrow" steps.
+        /// After a new day, however it started, the hour can't be changed in a way that lets the next one start sooner than this:
+        /// a new day resets daily missions and completes "come back tomorrow" steps.
         /// </summary>
         public const double DayGapSeconds = 600;
+        /// <summary>In hours since 6:00: when the game lets players sleep (18:00), and midnight.</summary>
+        public const double EveningAt = 12, MidnightAt = 18;
         /// <summary>How far, in hours, the clock may be from the hour asked for before the change counts as refused.</summary>
         public const double HourTolerance = 0.25;
         public const double MinAreaSize = 0.5, MaxAreaRadius = 2000, MaxAreaSize = 4000, DefaultAreaHeight = 4;

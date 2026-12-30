@@ -209,6 +209,7 @@ namespace WobblyScript.Core
 
         public void Tick()
         {
+            World.Tick();
             if (StartingMode != null && !Packs.Any(p => p.Live && p.Info.State == PackState.Loading))
             {
                 var key = StartingMode;

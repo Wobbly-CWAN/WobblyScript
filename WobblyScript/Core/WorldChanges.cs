@@ -20,14 +20,44 @@ namespace WobblyScript.Core
 
         private readonly Scheduler scheduler;
         private readonly Dictionary<Scope, Saved> saved = new Dictionary<Scope, Saved>();
-        // When a change last started a new day, over all packs. Not cleared with a world: it counts real time.
+        // When the game last started a new day, whoever did it. Not cleared with a world: it counts real time.
         private double dayAt = double.NegativeInfinity;
+        private int? dayWas;
 
         public WorldChanges(Scheduler scheduler) { this.scheduler = scheduler; }
 
         private IHost Host => scheduler.Host;
 
-        public void Clear() => saved.Clear();
+        /// <summary>For the tests: when the last new day was seen.</summary>
+        internal double DayAt { get => dayAt; set => dayAt = value; }
+
+        public void Clear() { saved.Clear(); dayWas = null; }
+
+        /// <summary>Every tick, before any pack runs: a day number that went up is a new day.</summary>
+        public void Tick()
+        {
+            var day = Host.Day();
+            if (day.HasValue && dayWas.HasValue && day.Value > dayWas.Value) dayAt = Host.RealTime;
+            dayWas = day;
+        }
+
+        private static bool PastMidnight(double hour) => (hour + 18) % 24 >= Limits.MidnightAt;
+
+        /// <summary>
+        /// Whether moving the clock from one hour to another could let a new day start sooner than
+        /// <see cref="Limits.DayGapSeconds"/> after the last one. The move itself starts a day only by going past midnight from
+        /// before it (WorldClock.SetHour). Otherwise a day needs the evening: players can sleep from 18:00, and midnight follows.
+        /// </summary>
+        internal bool TooSoon(double from, double to, double now)
+        {
+            double left = dayAt + Limits.DayGapSeconds - now;
+            if (left <= 0) return false;
+            double was = (from + 18) % 24, goes = (to + 18) % 24;       // hours since 6:00
+            if (goes >= Limits.MidnightAt) return was < Limits.MidnightAt;
+            if (goes >= Limits.EveningAt) return was < Limits.EveningAt || was >= Limits.MidnightAt;
+            var rate = Host.ClockRate();
+            return rate.HasValue && rate.Value > 0 && (Limits.EveningAt - goes) / rate.Value < left;
+        }
 
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 
@@ -62,24 +92,25 @@ namespace WobblyScript.Core
             if (c.Scope.Ended) return No("stopped");
             if (!(hour >= 0 && hour < 24)) return No("bad hour");
             var before = Host.Hour();
-            if (!before.HasValue) return No("unavailable");
+            if (!before.HasValue || !Host.Day().HasValue) return No("unavailable");
             double now = Host.RealTime;
             if (now - pack.HourAt < Limits.WorldGapSeconds) return No("too soon");
-            bool day = StartsDay(before.Value, hour);
-            if (day && now - dayAt < Limits.DayGapSeconds) return No("too soon");
-            if (restore)
-            {
-                var kept = For(c.Scope);
-                if (!kept.Hour.HasValue) kept.Hour = before;
-            }
+            if (TooSoon(before.Value, hour, now)) return No("too soon");
             long began = pack.Clock.Ticks();
             try
             {
                 if (!Host.SetHour(hour)) return No("unavailable");
                 pack.HourAt = now;
-                if (day) dayAt = now;
                 var after = Host.Hour();
-                return after.HasValue && Apart(after.Value, hour) <= Limits.HourTolerance ? DynValue.True : No("refused");
+                if (!after.HasValue || Apart(after.Value, hour) > Limits.HourTolerance) return No("refused");
+                // Past midnight from before it: the game starts the day at its next look. Counted now, for a call in the same frame.
+                if (PastMidnight(hour) && !PastMidnight(before.Value)) dayAt = now;
+                if (restore)
+                {
+                    var kept = For(c.Scope);
+                    if (!kept.Hour.HasValue) kept.Hour = before;
+                }
+                return DynValue.True;
             }
             finally { PlayerActions.Excuse(pack, began); }
         }
@@ -101,18 +132,19 @@ namespace WobblyScript.Core
             if (index < 0) return No("unknown weather");
             double now = Host.RealTime;
             if (now - pack.WeatherAt < Limits.WorldGapSeconds) return No("too soon");
-            if (restore)
-            {
-                var kept = For(c.Scope);
-                int current = Host.Weather();
-                if (!kept.Weather.HasValue && current >= 0) kept.Weather = current;
-            }
+            int current = Host.Weather();
             long began = pack.Clock.Ticks();
             try
             {
                 if (!Host.SetWeather(index)) return No("unavailable");
                 pack.WeatherAt = now;
-                return Host.Weather() == index ? DynValue.True : No("refused");
+                if (Host.Weather() != index) return No("refused");
+                if (restore)
+                {
+                    var kept = For(c.Scope);
+                    if (!kept.Weather.HasValue && current >= 0) kept.Weather = current;
+                }
+                return DynValue.True;
             }
             finally { PlayerActions.Excuse(pack, began); }
         }
@@ -155,24 +187,13 @@ namespace WobblyScript.Core
             var current = Host.Hour();
             if (!current.HasValue) return;
             double now = Host.RealTime;
-            bool day = StartsDay(current.Value, hour);
-            if (day && now - dayAt < Limits.DayGapSeconds)
+            if (TooSoon(current.Value, hour, now))
             {
-                Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] the hour isn't put back: that would start a new day less than " +
+                Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] the hour isn't put back: a new day could then start less than " +
                     Limits.DayGapSeconds / 60 + " minutes after the last one");
                 return;
             }
-            if (Host.SetHour(hour) && day) dayAt = now;
-        }
-
-        /// <summary>
-        /// Whether going from one hour to another starts the next day, as the game's <c>SetTimeOfDay</c> does it: its day runs
-        /// from 6 to 6, and a change made before midnight that ends at or past midnight, or earlier than it began, does.
-        /// </summary>
-        internal static bool StartsDay(double from, double to)
-        {
-            double was = (from + 18) % 24, goes = (to + 18) % 24;      // hours since 6:00
-            return was < 18 && (goes >= 18 || goes < was);
+            if (Host.SetHour(hour) && PastMidnight(hour) && !PastMidnight(current.Value)) dayAt = now;
         }
 
         // Between two hours, round the clock: 23.9 and 0.1 are 0.2 apart.

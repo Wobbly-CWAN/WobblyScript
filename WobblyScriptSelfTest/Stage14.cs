@@ -70,7 +70,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("T1-3b refused and cancelled", Tier1Refused(), 120f);
             yield return Guard("T1-4 lost", Tier1Lost(), 180f);
             yield return Guard("T1-5 a mode stop and a reload", Tier1Stops(), 180f);
-            yield return Guard("T1-8 hour and weather", Tier1Sky(), 420f);
+            yield return Guard("T1-8 hour and weather", Tier1Sky(), 540f);
             yield return Guard("T1-9 the world loaded again", Tier1Saves(), 300f);
             yield return Guard("T1-5 a fault", Tier1Fault(), 120f);
         }
@@ -430,8 +430,9 @@ namespace WobblyScriptSelfTest
         private static bool Near(double? a, double? b) =>
             a.HasValue && b.HasValue && Math.Min(Math.Abs(a.Value - b.Value), 24 - Math.Abs(a.Value - b.Value)) <= 0.25;
 
-        // The game's own clock and weather through the calls: read, set, read back, every weather, and both put back when a mode
-        // that asked for it ends. The pack may change each once in 10 s.
+        // The game's own clock and weather through the calls: read, set, read back, the limit on new days (the day number is read
+        // from the game), every weather, and both put back when a mode that asked for it ends. The pack may change each once in
+        // 10 s. The world is left two days on.
         private IEnumerator Tier1Sky()
         {
             var a = new List<string>();
@@ -447,19 +448,59 @@ namespace WobblyScriptSelfTest
             Check("T1-8 the weather reads", ids.Contains(weather), weather ?? "(nothing)");
             if (!before.HasValue || ids.Length < 2) yield break;
 
-            // Whether this first change starts a day decides whether the restore below may start one.
-            bool day = WorldChanges.StartsDay(before.Value, 22.5);
-            yield return Ask("set_hour 22.5", "set_hour", a);
+            int Today() => DayNightCycle.Instance.GetDayNum();
+            var world = Ws.Scheduler.World;
+            world.DayAt = double.NegativeInfinity;
+            int day0 = Today();
+            yield return Ask("set_hour 11", "set_hour", a);
             Check("T1-8 the hour is set", a[0] == "true", a[0] ?? "(nothing)");
+
+            yield return Wait(10.5f);
+            yield return Ask("set_hour 10", "set_hour", a);
+            Check("T1-8 the hour is turned back", a[0] == "true", a[0] ?? "(nothing)");
             yield return Ask("hour", "hour", a);
-            Check("T1-8 the hour reads back", Near(Number(a[0]), 22.5), a[0] ?? "(nothing)");
+            Check("T1-8 the hour reads back", Near(Number(a[0]), 10), a[0] ?? "(nothing)");
+            yield return Wait(1f);
+            Check("T1-8 turning the clock back starts no day", Today() == day0, "day " + day0 + ", now " + Today());
+
+            yield return Wait(10.5f);
+            yield return Ask("set_hour 1", "set_hour", a);
+            Check("T1-8 the hour is set past midnight", a[0] == "true", a[0] ?? "(nothing)");
+            yield return Wait(1f);
+            Check("T1-8 past midnight is one day, not two", Today() == day0 + 1, "day " + day0 + ", now " + Today());
+
+            yield return Wait(10.5f);
+            yield return Ask("set_hour 23.9", "set_hour", a);
+            var late = a[0];
+            yield return Ask("set_hour 13", "set_hour", a);
+            var noon = a[0];
+            yield return Ask("set_hour 7", "set_hour", a);
+            Check("T1-8 no way back to the evening inside the 10 minutes", late == "false too soon" && noon == "false too soon",
+                (late ?? "(nothing)") + ", " + (noon ?? "(nothing)"));
+            Check("T1-8 the morning is still allowed", a[0] == "true", a[0] ?? "(nothing)");
+            yield return Wait(1f);
+            Check("T1-8 the refused calls started no day", Today() == day0 + 1, "day " + day0 + ", now " + Today());
+
+            world.DayAt = double.NegativeInfinity;
+            yield return Wait(10.5f);
+            yield return Ask("set_hour 23.97", "set_hour", a);
+            Check("T1-8 the hour is set just before midnight", a[0] == "true", a[0] ?? "(nothing)");
+            yield return Wait(6f);
+            double seen = Time.unscaledTimeAsDouble - world.DayAt;
+            Check("T1-8 the game's own midnight is seen", Today() == day0 + 2 && seen < 7,
+                "day " + day0 + ", now " + Today() + ", seen " + seen + " s ago");
+            yield return Wait(5f);
+            yield return Ask("set_hour 23.9", "set_hour", a);
+            Check("T1-8 the evening is refused after that midnight", a[0] == "false too soon", a[0] ?? "(nothing)");
+            yield return Ask("set_hour 0.5", "set_hour", a);
+            Check("T1-8 an hour past midnight is allowed", a[0] == "true", a[0] ?? "(nothing)");
 
             yield return Wait(10.5f);
             yield return Ask("hour", "hour", a);
             var kept = Number(a[0]);
             if (!kept.HasValue) yield break;
             var other = ids.First(i => i != weather);
-            yield return Ask("sky " + ((kept.Value + 0.25) % 24).ToString("0.###", CultureInfo.InvariantCulture) + " " + other, "sky", a);
+            yield return Ask("sky " + ((kept.Value + 1) % 24).ToString("0.###", CultureInfo.InvariantCulture) + " " + other, "sky", a);
             int from = log.Count;
             Ws.ModeSetting.Value = TestPacks.Tier1 + ":sky";
             yield return Expect(from, "skyhour", "true", "T1-8 the mode sets the hour");
@@ -470,14 +511,10 @@ namespace WobblyScriptSelfTest
             yield return Wait(3f);
             yield return Ask("hour", "hour", a);
             var after = Number(a[0]);
-            if (day)
-                Check("T1-8 the restore inside the 10 minutes leaves the hour, and says so",
-                    Near(after, kept + 0.25) && log.Since(from).Any(l => l.Contains("the hour isn't put back")), a[0] ?? "(nothing)");
-            else Check("T1-8 the mode's end puts the hour back", Near(after, kept), "was " + kept + ", now " + a[0]);
+            Check("T1-8 the mode's end puts the hour back", Near(after, kept), "was " + kept + ", now " + a[0]);
             yield return Ask("weather", "weather", a);
             Check("T1-8 the mode's end puts the weather back", a[0] == weather, "was " + weather + ", now " + a[0]);
-            yield return Ask("set_hour 12", "set_hour", a);
-            Check("T1-8 a second new day within 10 minutes is refused", a[0] == "false too soon", a[0] ?? "(nothing)");
+            Check("T1-8 the restore started no day", Today() == day0 + 2, "day " + day0 + ", now " + Today());
 
             foreach (var id in ids)
             {

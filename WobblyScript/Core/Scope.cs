@@ -116,6 +116,8 @@ namespace WobblyScript.Core
         /// <summary>The module undos registered under a key: module, major, thing, part and the module's key.</summary>
         public readonly Dictionary<(string, int, HandleValue, PartDef, string), ScriptUndo> Keyed =
             new Dictionary<(string, int, HandleValue, PartDef, string), ScriptUndo>();
+        /// <summary>Those of <see cref="Keyed"/> that are about a thing, by the thing.</summary>
+        public readonly Dictionary<HandleValue, List<ScriptUndo>> KeyedThings = new Dictionary<HandleValue, List<ScriptUndo>>();
         /// <summary>One of <see cref="Ends"/> takes back this scope's tints.</summary>
         public bool TintUndo;
         /// <summary>One of <see cref="Ends"/> gives back the outfits this scope holds off.</summary>
@@ -155,6 +157,13 @@ namespace WobblyScript.Core
                 Pack.Scheduler.Once.Log(LogLevel.Error, "cleanup " + Pack.Info.Id + " " + Id, e.GetType().Name + ": " + e.Message,
                     "[" + Pack.Info.Id + "] cleanup of " + Id + " failed: " + e);
             }
+        }
+
+        /// <summary>The thing is gone: its keyed undos are cancelled, not run.</summary>
+        public void DropKeyed(HandleValue item)
+        {
+            if (!KeyedThings.TryGetValue(item, out var undos)) return;
+            foreach (var undo in undos.ToArray()) undo.Cancel();        // each takes itself out of the list
         }
 
         public void AddCoroutine(Coroutine c)

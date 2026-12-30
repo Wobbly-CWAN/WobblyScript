@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using MoonSharp.Interpreter;
 using WobblyScript.Core;
@@ -98,7 +99,8 @@ namespace WobblyScript
 
         /// <summary>
         /// Runs <paramref name="undo"/> when the calling add-on or game mode ends, newest first; at once when it has ended.
-        /// An add-on can run for hours and may hold 1,024 of these: when the thing is gone earlier, use what this returns.
+        /// An add-on can run for hours and may hold 1,024 of these.
+        /// When the thing is gone before that, <see cref="ScriptUndo.Cancel"/> or <see cref="ScriptUndo.Run"/> what this returned.
         /// Never null.
         /// </summary>
         public ScriptUndo OnEnd(Action undo)
@@ -112,6 +114,10 @@ namespace WobblyScript
         /// <summary>
         /// Like <see cref="OnEnd(Action)"/>, once per mode or pack, thing, part and <paramref name="key"/>; the first one
         /// counts. Never null.
+        /// <para>For what this method made or switched on. When two packs or modes can want the same state (a door that is open,
+        /// a lamp that is on), declare a settable property instead: it keeps one value for each and shows the newest.</para>
+        /// <para>When the thing is gone before that, <see cref="ScriptUndo.Cancel"/> or <see cref="ScriptUndo.Run"/> what this
+        /// returned.</para>
         /// </summary>
         public ScriptUndo OnEnd(string key, Action undo)
         {
@@ -128,7 +134,21 @@ namespace WobblyScript
             if (made == null) return ScriptUndo.Nothing;
             if (scope.Ended) return made;
             scope.Keyed.Add(id, made);
-            made.Forget = () => scope.Keyed.Remove(id);
+            var item = thing;
+            var into = scope;
+            List<ScriptUndo> ofItem = null;
+            if (item != null)
+            {
+                if (!into.KeyedThings.TryGetValue(item, out ofItem)) into.KeyedThings.Add(item, ofItem = new List<ScriptUndo>());
+                ofItem.Add(made);
+            }
+            made.Forget = () =>
+            {
+                into.Keyed.Remove(id);
+                if (ofItem == null) return;
+                ofItem.Remove(made);
+                if (ofItem.Count == 0) into.KeyedThings.Remove(item);
+            };
             return made;
         }
 
@@ -138,7 +158,10 @@ namespace WobblyScript
         /// </summary>
         public bool Quota(string name, int max) => Quota(name, max, out _);
 
-        /// <summary>The same; <c>slot.Run()</c> gives it back earlier, when the thing it counts is gone. Never null.</summary>
+        /// <summary>
+        /// The same. When the thing it counts is gone before the add-on or mode ends, <c>slot.Run()</c> gives it back at once.
+        /// (<c>slot.Cancel()</c> would forget the give-back, and it stays counted.) Never null.
+        /// </summary>
         public bool Quota(string name, int max, out ScriptUndo slot)
         {
             slot = ScriptUndo.Nothing;

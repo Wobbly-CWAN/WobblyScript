@@ -89,6 +89,27 @@ namespace WobblyScript.Core
             if (newest) Show(scope.Pack, member, hold);
         }
 
+        /// <summary>
+        /// The thing is gone: every value set on it or on a part of it is forgotten. No setter and no reset runs.
+        /// </summary>
+        public void Forget(HandleValue item)
+        {
+            if (holds.Count == 0 || !(item.Kind is IThingKind kind)) return;
+            // By what is declared, not by going through all holds: a map can lose thousands of things at once.
+            Forget(item, kind.Thing);
+            foreach (var part in kind.Thing.Parts) Forget(item, part.Part);
+        }
+
+        private void Forget(HandleValue item, MemberSet set)
+        {
+            foreach (var member in set.Members)
+            {
+                if (!member.CanSet || !holds.TryGetValue((item, member), out var hold)) continue;
+                while (hold.Entries.Count > 0) Drop(hold, hold.Entries.Count - 1);
+                holds.Remove((item, member));
+            }
+        }
+
         private int Count(PackRuntime pack) => counts.TryGetValue(pack, out int n) ? n : 0;
 
         // A scope that is ending walks its list: the hook stays there and finds nothing to do.

@@ -540,6 +540,19 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
+        /// A mod's thing is gone. In every pack: its connections end, what scripts had set on it is forgotten and the undos
+        /// kept by key for it are cancelled. No setter, reset or undo runs.
+        /// </summary>
+        public void Forget(HandleValue item)
+        {
+            var live = Packs.Where(p => p.Live).ToList();
+            foreach (var pack in live) pack.Listeners.EndTarget(item);
+            Holds.Forget(item);
+            foreach (var pack in live)
+                foreach (var scope in pack.Scopes.ToList()) scope.DropKeyed(item);
+        }
+
+        /// <summary>
         /// A connection to players.joined gets one run for each player who is there already, the host's first. These are never
         /// dropped, and a "once" takes only the first.
         /// </summary>

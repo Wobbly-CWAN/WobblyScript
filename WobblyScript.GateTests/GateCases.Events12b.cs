@@ -259,5 +259,144 @@ namespace WobblyScript.GateTests
                 return "";
             });
         }
+
+        // A connection to a mod's thing; scripts can't make one until a thing's events are there.
+        private static void Listen(PackRuntime pack, HandleValue target) => pack.Listeners.Add(new ScriptHandler
+        {
+            Token = pack.Scheduler.NextToken(), Scope = pack.LoadScope, Key = new EventKey("test.things/gone", target),
+            Fn = pack.Script.LoadString("", null, "listen"), What = "listen", Where = "",
+        });
+
+        // Things that are equal by their number, lib.nth(n), and a method and a function that keep an undo by key.
+        private sealed class Marked
+        {
+            public readonly ThingWorld W = new ThingWorld().Declare();
+            public readonly ById[] Items;
+            public int Undone, Plain;
+
+            public Marked(int count)
+            {
+                Items = Enumerable.Range(0, count).Select(Make).ToArray();
+                W.Light.Method("mark", (l, call) => call.OnEnd("k", () => Undone++));
+                W.Module.Function("nth", c => c.Return(ScriptValue.Of(W.Thing, Items[(int)c.Args.Number(0)])));
+                W.Module.Function("keep", c => c.OnEnd("k", () => Plain++));
+                W.Module.Function("drop", c => W.Rig.S.Forget(Handle((int)c.Args.Number(0))));
+            }
+
+            public static ById Make(int n) => new ById { Id = n, Label = "Item " + n, Lamp = new Lamp() };
+
+            public HandleValue Handle(int n) => new HandleValue(W.Thing, Items[n]);
+        }
+
+        private static void LettingGo(List<GateCase> list)
+        {
+            Add(list, "GO1", () =>
+            {
+                var w = new Marked(3000);
+                var pack = Holding(w.W);
+                var scope = Open(pack, "go");
+                In(w.W.Rig, pack, scope, "for i = 0, 2999 do lib.nth(i).light:mark() lib.drop(i) end");
+                Check.Equal("0 0 0 0", w.Undone + " " + scope.Keyed.Count + " " + scope.KeyedThings.Count + " " + scope.ModuleUndos,
+                    "undos run, kept by key, kept by thing and held; " + w.W.Rig.LastErrors());
+                pack.EndScope(scope, "end", false);
+                Check.Equal(0, w.Undone, "when it ends");
+
+                scope = Open(pack, "full");
+                In(w.W.Rig, pack, scope, "for i = 0, 1023 do lib.nth(i).light:mark() end " +
+                    "local ok, e = pcall(function() lib.nth(1024).light:mark() end) " +
+                    "log.info('full', ok, string.find(e, 'too many things to undo (max 1024)', 1, true) ~= nil)");
+                Check.That(w.W.Rig.Host.Logged("full false true"), "without Forget: " + w.W.Rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "GO2", () =>
+            {
+                var w = Settable(new ThingWorld());
+                var rig = w.Rig;
+                var a = w.Put("a", "Lamp a");
+                var b = w.Put("b", "Lamp b");
+                var one = Holding(w, "a", "b");
+                var two = rig.Load12("two", "", UsesThings);
+                const string set = "local lib = use('test.things', 1) for _, k in ipairs{'a', 'b'} do " +
+                    "local l = lib.get(k).light l.color = lib.rgb(1, 2, 3) l.hue = 'mine' end";
+                var mine = rig.Load12("modes", "modes.register{ id = 'm', on_start = function() " + set + " end }", UsesThings);
+                var first = Open(one, "set");
+                var second = Open(two, "set");
+                var was = b.Lamp.Color;
+                In(rig, one, first, set);
+                In(rig, two, second, set);
+                SwitchTo(rig, "modes:m");
+                Play(rig, 1);
+                HandleValue Of(Item item) => new HandleValue(w.Thing, item);
+                foreach (var pack in new[] { one, two, mine })
+                {
+                    Listen(pack, Of(a));
+                    Listen(pack, Of(b));
+                }
+                int before = w.Calls.Count;
+                rig.S.Forget(Of(a));
+                Check.Equal(before, w.Calls.Count, "calls by Forget: " + string.Join(",", w.Calls.Skip(before)));
+                Check.Equal("1 1 1", one.Listeners.Count + " " + two.Listeners.Count + " " + mine.Listeners.Count, "connections");
+                Check.That(!rig.S.Holds.Before(Of(a), w.Light.Def.Find("color"), out _), "a is still held");
+                SwitchTo(rig, "none");
+                one.EndScope(first, "end", false);
+                two.EndScope(second, "end", false);
+                var after = w.Calls.Skip(before).ToList();
+                Check.Equal(1, after.Count(c => c.StartsWith("set color", StringComparison.Ordinal) && c.EndsWith(was.ToString(), StringComparison.Ordinal)),
+                    "b back: " + string.Join(",", after));
+                Check.Equal(1, after.Count(c => c.StartsWith("reset hue", StringComparison.Ordinal)), "resets: " + string.Join(",", after));
+                Check.Equal("map " + was, b.Lamp.Hue + " " + b.Lamp.Color, "b");
+                Check.Equal("mine", a.Lamp.Hue, "a stays");
+                return "";
+            });
+
+            Add(list, "GO3", () =>
+            {
+                var w = new Marked(1);
+                var pack = Holding(w.W);
+                var scope = Open(pack, "go");
+                In(w.W.Rig, pack, scope, "local a = lib.nth(0) a.light:mark() a.light.color = color.red lib.keep()");
+                Listen(pack, w.Handle(0));
+                var color = w.W.Light.Def.Find("color");
+                Check.That(w.W.Rig.S.Holds.Before(w.Handle(0), color, out _), "not held; " + w.W.Rig.LastErrors());
+                // The mod makes it anew: an equal object, not the same.
+                w.Items[0] = Marked.Make(0);
+                w.W.Rig.S.Forget(w.Handle(0));
+                Check.That(!w.W.Rig.S.Holds.Before(w.Handle(0), color, out _), "still held");
+                Check.Equal("0 1", pack.Listeners.Count + " " + scope.Keyed.Count, "connections, and undos kept by key");
+                pack.EndScope(scope, "end", false);
+                Check.Equal("0 1", w.Undone + " " + w.Plain, "the thing's undo and the module's");
+                return "";
+            });
+
+            Add(list, "GO4", () =>
+            {
+                var w = new Marked(1);
+                var pack = Holding(w.W);
+                var scope = Open(pack, "go");
+                In(w.W.Rig, pack, scope, "lib.nth(0).light:mark() lib.drop(0)");
+                w.Items[0] = Marked.Make(0);
+                In(w.W.Rig, pack, scope, "lib.nth(0).light:mark()");
+                pack.EndScope(scope, "end", false);
+                Check.Equal(1, w.Undone, "the new one's; " + w.W.Rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "GO5", () =>
+            {
+                // At the limit, the connections to things that aren't valid any more make room.
+                var w = new Marked(1);
+                var pack = Holding(w.W);
+                for (int i = 0; i < Limits.MaxConnections; i++) Listen(pack, w.Handle(0));
+                const string connect = "players.died:connect(function() end)";
+                Refuses(w.W.Rig, pack, connect, "players.died:connect: too many connections (max 1024)");
+                Check.Equal(Limits.MaxConnections, pack.Listeners.Count, "while it is valid");
+                w.Items[0].Alive = false;
+                Keep(w.W.Rig, pack, connect);
+                Check.Equal("1 1 0", pack.Listeners.Count + " " + pack.Listeners.Keys + " " + pack.Listeners.Targets,
+                    "connections, events and targets; " + w.W.Rig.LastErrors());
+                return "";
+            });
+        }
     }
 }

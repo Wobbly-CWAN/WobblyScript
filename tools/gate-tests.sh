@@ -55,6 +55,17 @@ run_suite() {   # name, command...
 
 run_suite net6.0 dotnet "$bin/net6.0/WobblyScript.GateTests.dll"
 run_suite net48 mono "$bin/net48/WobblyScript.GateTests.exe"
+# The checks on the built DLL itself (WobblyScript.ApiCheck): it takes both editions, which this script doesn't build.
+api=WobblyScript.ApiCheck/bin/Release
+if [ -f WobblyScript/bin/Release/net472/WobblyScript.dll ] && [ -f WobblyScript/bin/Release/net6.0/WobblyScript.dll ]; then
+    dotnet build WobblyScript.ApiCheck -c Release -m:2 || exit 2
+    dotnet "$api/net6.0/WobblyScript.ApiCheck.dll" | tee "$out/apicheck-net6.0.txt"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+    mono "$api/net48/WobblyScript.ApiCheck.exe" | tee "$out/apicheck-net48.txt"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+else
+    echo "apicheck: skipped (build both editions of WobblyScript first: dotnet build WobblyScript -c Release)"
+fi
 if [ -n "${WINE:-}" ]; then
     # 6.0.7 is what BepInEx be.794 ships. The Wine build may lack the ICU that .NET wants.
     dotnet publish WobblyScript.GateTests -c Release -f net6.0 -r win-x64 --self-contained true \

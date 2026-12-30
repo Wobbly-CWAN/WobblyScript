@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks the built DLL from outside, with no BepInEx, Unity or toolkit DLL anywhere near: net48 the Steam edition,
+       net6.0 the Game Pass one. Build WobblyScript first. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net6.0;net48</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <RollForward>LatestPatch</RollForward>
+    <Edition Condition="'$(TargetFramework)' == 'net48'">net472</Edition>
+    <Edition Condition="'$(TargetFramework)' == 'net6.0'">net6.0</Edition>
+    <Built>$(MSBuildThisFileDirectory)../WobblyScript/bin/Release/$(Edition)/WobblyScript.dll</Built>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- .NET 6 loads only what a reference brought along. On net48 that would bring what lies beside the DLL too, the
+         toolkit included, so there the DLL alone is copied. -->
+    <Reference Include="WobblyScript" HintPath="$(Built)" Private="true" Condition="'$(TargetFramework)' == 'net6.0'" />
+    <Reference Include="WobblyScript" HintPath="$(Built)" Private="false" Condition="'$(TargetFramework)' == 'net48'" />
+    <None Include="$(Built)" Link="WobblyScript.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(TargetFramework)' == 'net48'" />
+    <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="true" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
+    <PackageReference Include="System.Reflection.Metadata" Version="8.0.0" Condition="'$(TargetFramework)' == 'net48'" />
+    <!-- Only for the compiler: ScriptValue.Of has an overload for the toolkit's ModPlayer. No DLL of it in the output. -->
+    <PackageReference Include="WobblyCWAN.ModdingToolkit" Version="0.7.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <!-- Host Tools as released, v0.3.0, byte for byte (fixtures/hosttools-0.3.0/SHA256SUMS). -->
+    <EmbeddedResource Include="fixtures/hosttools-0.3.0/mono/HostTools.dll" LogicalName="HostTools.net48.dll" Condition="'$(TargetFramework)' == 'net48'" />
+    <EmbeddedResource Include="fixtures/hosttools-0.3.0/il2cpp/HostTools.dll" LogicalName="HostTools.net6.0.dll" Condition="'$(TargetFramework)' == 'net6.0'" />
+    <!-- What 1.1.0 offers, one list per edition: the Game Pass one names the toolkit's plugin type. Written by this program. -->
+    <EmbeddedResource Include="../tools/api/public-1.1.0.txt" LogicalName="public-1.1.0.txt" Condition="'$(TargetFramework)' == 'net48'" />
+    <EmbeddedResource Include="../tools/api/public-1.1.0-il2cpp.txt" LogicalName="public-1.1.0.txt" Condition="'$(TargetFramework)' == 'net6.0'" />
+  </ItemGroup>
+</Project>

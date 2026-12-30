@@ -33,8 +33,8 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     var other = rig.Load12("other", "");
-                    Keep(rig, other, "task.spawn(function() wait(3) log.info('neighbour') end)");
-                    var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() wait(1) " + code + " log.info('no') end)");
+                    Keep(rig, other, "task.spawn(function() task.wait(3) log.info('neighbour') end)");
+                    var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() task.wait(1) " + code + " log.info('no') end)");
                     rig.Run((int)(4 / Rig.FrameSeconds));
                     Check.That(!rig.Host.Logged("raw exception"), name + ": " + rig.LastErrors());
                     // A pcall around the resume of a script's own coroutine catches the error and goes on; the pack is dropped all the same.
@@ -67,7 +67,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = rig.Load12("case", "");
-                Keep(rig, pack, Recurse + "task.spawn(function() wait(1) local deep = f(3000) local t = {} for i = 1, 8000 do t[i] = i end " +
+                Keep(rig, pack, Recurse + "task.spawn(function() task.wait(1) local deep = f(3000) local t = {} for i = 1, 8000 do t[i] = i end " +
                     "log.info('kept', deep, select('#', table.unpack(t))) end)");
                 rig.Run((int)(3 / Rig.FrameSeconds));
                 Check.That(rig.Host.Logged("[case] kept 3000 8000"), rig.LastErrors());

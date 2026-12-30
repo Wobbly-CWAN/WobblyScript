@@ -30,7 +30,10 @@ namespace WobblyScript.Core
         public static DynValue Make(PackRuntime pack, ModuleDef def)
         {
             var lib = new LibraryRef(def.Name, pack);
-            var functions = new Dictionary<string, ModuleFn>(def.Functions, StringComparer.Ordinal);
+            // Core's "events", "timer" and "addons" are empty for 1.2: what is asked of them gets its row of OldNames.
+            bool gone = def.Owner == ModuleRegistry.CoreOwner && (def.Name == "events" || def.Name == "timer" || def.Name == "addons");
+            var functions = gone ? new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
+                : new Dictionary<string, ModuleFn>(def.Functions, StringComparer.Ordinal);
             if (def.Owner == ModuleRegistry.CoreOwner)
                 foreach (var pair in CoreApi.New.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
                     functions[pair.Key.Substring(def.Name.Length + 1)] = pair.Value;

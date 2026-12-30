@@ -50,7 +50,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var events = rig.Module("t.ev");
                 events.Event("hit");
-                var pack = Started12(rig, "case", "events.on('t.ev.hit', function() n = (n or 0) + 1 error('x') end)", Uses(("t.ev", 1)));
+                var pack = Started12(rig, "case", "use('t.ev', 1).hit:connect(function() n = (n or 0) + 1 error('x') end)", Uses(("t.ev", 1)));
                 for (int i = 0; i < 7; i++)
                 {
                     events.Raise("hit");
@@ -87,7 +87,7 @@ namespace WobblyScript.GateTests
                 rig = new Rig(options: new Options { Collect = () => { collections++; rig.Clock.Advance(400); } });
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "held = {} for i = 1, 64 do held[i] = coroutine.create(function() end) end");
-                Keep(rig, pack, "events.on('player_joined', function() for i = 1, 5000 do end local ok = pcall(coroutine.create, print) " +
+                Keep(rig, pack, "players.unseated:connect(function() for i = 1, 5000 do end local ok = pcall(coroutine.create, print) " +
                     "for i = 1, 100 do end log.info('done', ok) end)");
                 for (int i = 0; i < 4; i++)
                 {

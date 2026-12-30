@@ -125,11 +125,24 @@ namespace WobblyScript.Core
         {
             foreach (var def in pack.Scheduler.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner && m.Fits(pack.Side, pack.Session)))
             {
-                if (def.Functions.TryGetValue(def.Name, out var global)) s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
+                if (!pack.Old && def.Name == "wait") s.Globals.Set(def.Name, Removed(pack, def.Name));
+                else if (def.Functions.TryGetValue(def.Name, out var global)) s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
                 else s.Globals.Set(def.Name, pack.ModuleTable(s, def));
             }
             if (!pack.Old)
                 foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(s, def));
+        }
+
+        // A global function that 1.2 took away: calling it says what to use.
+        private static DynValue Removed(PackRuntime pack, string name)
+        {
+            var function = DynValue.NewCallback((exec, args) =>
+            {
+                pack.Charge();
+                throw new ScriptRuntimeException(OldNames.Text("", name));
+            }, name);
+            pack.Charged.Add(function.Callback);
+            return function;
         }
 
         /// <summary>Wraps a module function: refused during load unless load-safe, and no CLR exception reaches Lua raw.</summary>

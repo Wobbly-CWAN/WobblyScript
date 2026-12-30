@@ -136,7 +136,7 @@ namespace WobblyScript.GateTests
                 var shapes = new (string Name, string Code)[]
                 {
                     ("a delay", "task.delay(0.1, " + waits + ")"),
-                    ("a handler", "events.on('player_left', " + waits + ")"),
+                    ("a handler", "players.left:connect(" + waits + ")"),
                     ("a teleport's done", "players.find('2'):teleport(position.new(1, 2, 3), { done = " + waits + " })"),
                 };
                 foreach (var (name, code) in shapes)
@@ -188,9 +188,9 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
-                Keep(rig, pack, "events.on('player_joined', function() end)");
+                Keep(rig, pack, "players.unseated:connect(function() end)");
                 pack.Pool.Clear();
-                rig.S.RaisePlayer("player_joined", 9, new PlayerInfo { Name = "N" });
+                rig.S.RaisePlayer("player_unseated", 9, new PlayerInfo { Name = "N" });
                 rig.Frame();
                 Check.That(pack.FrameAlloc > 150_000, "the frame's allocations: " + pack.FrameAlloc);
                 return pack.FrameAlloc / 1024 + " KB";
@@ -269,10 +269,10 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 Sleep(rig, pack, 256, 5);
-                Keep(rig, pack, "events.on('player_joined', function() task.wait(1) end)");
+                Keep(rig, pack, "players.unseated:connect(function() task.wait(1) end)");
                 // The event is queued ahead of the 256 that wake in the same frame: they still count.
                 rig.Host.Time += 10;
-                rig.S.RaisePlayer("player_joined", 9, new PlayerInfo { Name = "N" });
+                rig.S.RaisePlayer("player_unseated", 9, new PlayerInfo { Name = "N" });
                 rig.Idle();
                 rig.Expect("task.wait: 256 functions of this script are waiting already");
                 Check.Equal(256.0, LuaNumber(pack, "woke"), "woke");

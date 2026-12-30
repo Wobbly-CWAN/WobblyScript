@@ -58,7 +58,9 @@ namespace WobblyScript.GateTests
 
             Add(list, "ST12-2", () =>
             {
-                const string main = "who = use('test.who', 1) events.on('player_joined', function(p) joined = p end)";
+                const string main = "who = use('test.who', 1) local function f(p) joined = p end " +
+                    // One script for both: a 1.1 pack has no players.joined, and a 1.2 pack no events.on.
+                    "if players.joined then players.joined:connect(f) else events.on('player_joined', f) end";
                 void Module(Rig rig) => rig.Module("test.who").Function("two", c => c.Return(ScriptValue.PlayerWithId(2)));
                 foreach (var (api, rig, pack) in Stayers(main, ", \"uses\": { \"test.who\": 1 }", Module))
                 {

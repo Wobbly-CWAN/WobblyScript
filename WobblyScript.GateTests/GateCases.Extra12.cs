@@ -55,7 +55,7 @@ namespace WobblyScript.GateTests
 
                 // Every other function of core: one more than its Max.
                 int plain = 0;
-                foreach (var def in rig.S.Modules.All.Where(d => d.Owner == ModuleRegistry.CoreOwner).Concat(CoreApi.NewLibraries))
+                foreach (var def in rig.S.Modules.All.Where(d => d.Owner == ModuleRegistry.CoreOwner && !GoneIn12(d.Name) && d.Name != "wait").Concat(CoreApi.NewLibraries))
                     foreach (var pair in def.Functions)
                     {
                         var name = def.Name == pair.Key ? pair.Key : def.Name + "." + pair.Key;
@@ -65,7 +65,7 @@ namespace WobblyScript.GateTests
                         Refuses(rig, pack, name + "(" + string.Join(", ", Enumerable.Repeat("1", max + 1)) + ")", ", got " + (max + 1));
                         plain++;
                     }
-                Check.That(plain >= 25, "only " + plain + " functions");
+                Check.That(plain >= 22, "only " + plain + " functions");
                 // A 1.1 pack may go on passing more.
                 rig.Host.AddPlayer(2, "Bob", false);
                 var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));

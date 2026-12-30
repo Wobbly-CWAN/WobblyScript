@@ -17,6 +17,13 @@ namespace WobblyScript.Core
 
         internal static readonly Row[] Rows =
         {
+            new Row("events", "on", "events.on is gone since 1.2, use players.died:connect(fn)"),
+            new Row("events", "off", "events.off is gone since 1.2, use connection:disconnect()"),
+            new Row("timer", "after", "timer.after is called task.delay since 1.2"),
+            new Row("timer", "every", "timer.every is called task.every since 1.2"),
+            new Row("timer", "cancel", "timer.cancel is gone since 1.2, use t:cancel() on what task.delay or task.every gave you"),
+            new Row("addons", "register", "addons.register is gone since 1.2: put the code at the top of main.lua"),
+            new Row("", "wait", "wait is called task.wait since 1.2"),
             Valid("player"),
             Valid("area"),
             Valid("object"),

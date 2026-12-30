@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
 
         private static void Raises(Rig rig, int n)
         {
-            for (int i = 0; i < n; i++) rig.S.RaisePlayer("player_joined", 1000, new PlayerInfo { Name = "P" });
+            for (int i = 0; i < n; i++) rig.S.RaisePlayer("player_unseated", 1000, new PlayerInfo { Name = "P" });
         }
 
         private static void Errors12(List<GateCase> list)
@@ -24,7 +24,7 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "task.every(1, function() a = (a or 0) + 1 error('boom') end) " +
                     "task.every(1, function() b = (b or 0) + 1 end) " +
-                    "events.on('player_joined', function() c = (c or 0) + 1 error('bang') end)");
+                    "players.unseated:connect(function() c = (c or 0) + 1 error('bang') end)");
                 Play(rig, 10);
                 Check.Equal(5.0, LuaNumber(pack, "a"), "runs of the timer; " + rig.LastErrors());
                 Check.That(LuaNumber(pack, "b") >= 9, "the other timer: " + LuaNumber(pack, "b"));
@@ -48,7 +48,7 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "local function f(k) return function() _G[k] = (_G[k] or 0) + 1 local n = _G[k] " +
                     "if n ~= 5 and n < 10 then error('x') end end end " +
-                    "task.every(1, f('a')) events.on('player_joined', f('c'))");
+                    "task.every(1, f('a')) players.unseated:connect(f('c'))");
                 Play(rig, 12);
                 for (int i = 0; i < 12; i++)
                 {
@@ -90,7 +90,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
-                Keep(rig, pack, "local waits = {" + waits + "} events.on('player_joined', function() seq = (seq or 0) + 1 local n = seq " +
+                Keep(rig, pack, "local waits = {" + waits + "} players.unseated:connect(function() seq = (seq or 0) + 1 local n = seq " +
                     "task.wait(waits[n]) ended = (ended or 0) + 1 if n ~= " + good + " and n <= 6 then error('x') end log.info('went on') end)");
                 Raises(rig, runs);
                 rig.Idle();
@@ -119,7 +119,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 Sleep(rig, pack, 256, 1000);
-                Keep(rig, pack, "events.on('player_joined', function() tries = (tries or 0) + 1 task.wait(1) end) " +
+                Keep(rig, pack, "players.unseated:connect(function() tries = (tries or 0) + 1 task.wait(1) end) " +
                     "task.every(0.5, function() timed = (timed or 0) + 1 task.wait(1) end)");
                 for (int i = 0; i < 10; i++)
                 {
@@ -131,7 +131,7 @@ namespace WobblyScript.GateTests
                 Check.That(LuaNumber(pack, "timed") >= 10, "the timer: " + LuaNumber(pack, "timed"));
                 Check.Equal(0, Stops(rig), "stopped lines");
                 // Four errors and two aborts: an abort isn't an error in the row.
-                Keep(rig, pack, "events.on('player_left', function() n = (n or 0) + 1 if n == 5 or n == 6 or n == 8 then while true do end end " +
+                Keep(rig, pack, "players.left:connect(function() n = (n or 0) + 1 if n == 5 or n == 6 or n == 8 then while true do end end " +
                     "error('x') end)");
                 for (int i = 0; i < 6; i++)
                 {
@@ -143,7 +143,7 @@ namespace WobblyScript.GateTests
                 rig.S.RaisePlayer("player_left", 2, new PlayerInfo { Name = "B" });
                 rig.Idle();
                 Check.Equal(1, Stops(rig), "the fifth error");
-                Keep(rig, pack, "events.on('player_died', function() while true do end end)");
+                Keep(rig, pack, "players.died:connect(function() while true do end end)");
                 rig.S.RaisePlayer("player_died", 2, new PlayerInfo { Name = "B" });
                 rig.Idle();
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
@@ -155,7 +155,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
-                Keep(rig, pack, "events.on('player_joined', function() n = (n or 0) + 1 for i = 1, 5 do pcall(error, 'x') " +
+                Keep(rig, pack, "players.unseated:connect(function() n = (n or 0) + 1 for i = 1, 5 do pcall(error, 'x') " +
                     "pcall(task.spawn, 1) end end)");
                 for (int i = 0; i < 10; i++)
                 {

@@ -13,13 +13,25 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Kept12();
                 // What a row's Where is in the script; a row for anything else has no trigger yet and fails here.
-                var holders = new Dictionary<string, string> { { "player", "p" }, { "area", "a" }, { "object", "o" }, { "color", "color" } };
+                var holders = new Dictionary<string, string>
+                {
+                    { "player", "p" }, { "area", "a" }, { "object", "o" }, { "color", "color" }, { "events", "events" },
+                    { "timer", "timer" }, { "addons", "addons" },
+                };
                 Check.That(OldNames.Rows.Length >= 7, "only " + OldNames.Rows.Length + " rows");
                 foreach (var row in OldNames.Rows)
                 {
+                    // A row of nowhere is a global function.
+                    if (row.Where.Length == 0)
+                    {
+                        Refuses(rig, pack, row.Old + "(1)", row.Text);
+                        continue;
+                    }
                     Check.That(holders.TryGetValue(row.Where, out var holder), "no trigger for " + row.Where + "." + row.Old);
                     Refuses(rig, pack, "local _ = " + holder + "." + row.Old, row.Text);
                 }
+                Refuses(rig, pack, "local _ = use('events', 1).on", "events.on is gone since 1.2, use players.died:connect(fn)");
+                Refuses(rig, pack, "events.on('world_unloading', function() end)", "events.on is gone since 1.2, use players.died:connect(fn)");
                 Refuses(rig, pack, "p:valid()", "player has no valid() since 1.2, use player.is_valid");
                 Refuses(rig, pack, "p:position()", "player.position is a field since 1.2, no brackets");
                 Refuses(rig, pack, "o:position()", "object.position is a field since 1.2, no brackets");

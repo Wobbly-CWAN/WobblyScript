@@ -33,6 +33,9 @@ namespace WobblyScript.GateTests
             .Concat(CoreApi.NewLibraries)
             .ToList();
 
+        // Core's libraries that are still there for a 1.2 pack but have no functions any more.
+        private static bool GoneIn12(string library) => library == "events" || library == "timer" || library == "addons";
+
         private static void LibraryCases(List<GateCase> list)
         {
             Add(list, "LB1", () =>
@@ -43,10 +46,14 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "local _ = world.spwan", "world has no member 'spwan', did you mean 'spawn'?");
                 foreach (var def in libraries)
                 {
-                    var first = def.Functions.Keys.OrderBy(n => n, StringComparer.Ordinal).First();
-                    var near = first + first[first.Length - 1];
-                    Refuses(rig, pack, "local _ = " + def.Name + "." + near,
-                        def.Name + " has no member '" + near + "', did you mean '" + first + "'?");
+                    // A library that 1.2 emptied has nothing to suggest; ON1 has what its old names say.
+                    if (!GoneIn12(def.Name))
+                    {
+                        var first = def.Functions.Keys.OrderBy(n => n, StringComparer.Ordinal).First();
+                        var near = first + first[first.Length - 1];
+                        Refuses(rig, pack, "local _ = " + def.Name + "." + near,
+                            def.Name + " has no member '" + near + "', did you mean '" + first + "'?");
+                    }
                     Refuses(rig, pack, "local _ = " + def.Name + ".zzzzzzzz", def.Name + " has no member 'zzzzzzzz'");
                     Refuses(rig, pack, "local _ = " + def.Name + "[1]", def.Name + " has no member '1'");
                 }
@@ -107,7 +114,7 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Libraries();
                 int functions = 0;
-                foreach (var def in CoreLibraries(rig))
+                foreach (var def in CoreLibraries(rig).Where(d => !GoneIn12(d.Name)))
                     foreach (var name in def.Functions.Keys)
                     {
                         var f = rig.Eval(pack, "return " + def.Name + "." + name);

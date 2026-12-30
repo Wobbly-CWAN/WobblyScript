@@ -24,7 +24,7 @@ namespace WobblyScript.GateTests
             // A 1.1 pack can only connect once it has loaded.
             const string slow = "local s = 0 for i = 1, 120000 do s = s + 1 end log.info('chunk') ";
             var main = runtime == "1.2"
-                ? "players.died:connect(function() log.info('died') end) events.on('t.ev.hit', function() log.info('hit') end) " + slow + end
+                ? "players.died:connect(function() log.info('died') end) use('t.ev', 1).hit:connect(function() log.info('hit') end) " + slow + end
                 : Rig.AddOn("events.on('player_died', function() log.info('died') end) events.on('t.ev.hit', function() log.info('hit') end)") + slow;
             var dir = Rig.Dir12("case", main, Uses(("t.ev", 1)), runtime);
             var pack = rig.Start(dir);
@@ -229,7 +229,7 @@ namespace WobblyScript.GateTests
                     ("task.spawn", "task.spawn(function() e.raise() end)", ""),
                     ("task.delay", "task.delay(0.1, function() e.raise() end)", ""),
                     ("task.every", "local t t = task.every(0.1, function() t:cancel() e.raise() end)", ""),
-                    ("a handler", "e.poke()", "events.on('t.ev.poked', function() e.raise() end) "),
+                    ("a handler", "e.poke()", "use('t.ev', 1).poked:connect(function() e.raise() end) "),
                     ("another pack", "e.raise()", ""),
                 };
                 foreach (var (name, run, extra) in shapes)
@@ -241,7 +241,7 @@ namespace WobblyScript.GateTests
                     module.Function("raise", c => module.Raise("hit"));
                     module.Function("poke", c => module.Raise("poked"));
                     bool other = name == "another pack";
-                    const string listens = "events.on('t.ev.hit', function() n = (n or 0) + 1 error('x') end) ";
+                    const string listens = "use('t.ev', 1).hit:connect(function() n = (n or 0) + 1 error('x') end) ";
                     var pack = rig.Load12("case", raises + (other ? "" : listens) + extra +
                         "commands.register{ name = 'go', who = 'everyone', run = function() " + run + " end }", Uses(("t.ev", 1)));
                     var hears = other ? rig.Load12("b", listens, Uses(("t.ev", 1))) : pack;
@@ -268,7 +268,7 @@ namespace WobblyScript.GateTests
                 var module = rig.Module("t.ev");
                 module.Event("hit");
                 var pack = Started12(rig, "case", "", Uses(("t.ev", 1)));
-                Keep(rig, pack, "events.on('t.ev.hit', function() n = (n or 0) + 1 error('x') end)");
+                Keep(rig, pack, "use('t.ev', 1).hit:connect(function() n = (n or 0) + 1 error('x') end)");
                 for (int i = 0; i < 7; i++)
                 {
                     module.Raise("hit");
@@ -554,12 +554,10 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "local function f() n = (n or 0) + 1 end for i = 1, 1024 do players.died:connect(f) end " +
-                    "local ok, e = pcall(function() players.died:connect(f) end) log.info(e) " +
-                    "ok, e = pcall(function() events.on('player_died', f) end) log.info(e)");
+                    "local ok, e = pcall(function() players.died:connect(f) end) log.info(e)");
                 Play(rig, 1);
                 Check.Equal(1024, pack.Listeners.Count, "connections; " + rig.LastErrors());
                 Says(rig, "players.died:connect: too many connections (max 1024)");
-                Says(rig, "events.on: too many connections (max 1024)");
 
                 rig = new Rig();
                 pack = rig.Start(Rig.Dir12("case", "", runtime: "1.1"));

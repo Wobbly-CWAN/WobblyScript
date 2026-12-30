@@ -16,11 +16,13 @@ namespace WobblyScriptSelfTest
         public const string LongRound = "10", ShortRound = "0.5";
         /// <summary>The two-PC run's: its round starts before the other PC does and has to outlast the join and the whole run.</summary>
         public const string TwoPcRound = "30";
+        /// <summary>V7's: a round that ends while a vote's banners are still about.</summary>
+        public const string OneMinute = "1";
 
         private const string TagManifest = "{ \"id\": \"" + TagTest + "\", \"name\": \"Tag test\", \"version\": \"0.1.0\", \"wobblyscript\": \"1.0\",\n"
             + "  \"modes\": [ { \"id\": \"tag\", \"name\": \"Tag test\" }, { \"id\": \"move\", \"name\": \"Move test\" } ],\n"
             + "  \"settings\": [\n"
-            + "    { \"id\": \"minutes\", \"name\": \"Round length (test)\", \"type\": \"choice\", \"values\": [\"" + ShortRound + "\", \"" + LongRound + "\", \"" + TwoPcRound + "\"], \"default\": \"" + LongRound + "\" },\n"
+            + "    { \"id\": \"minutes\", \"name\": \"Round length (test)\", \"type\": \"choice\", \"values\": [\"" + ShortRound + "\", \"" + LongRound + "\", \"" + TwoPcRound + "\", \"" + OneMinute + "\"], \"default\": \"" + LongRound + "\" },\n"
             + "    { \"id\": \"area\", \"name\": \"Play area (test)\", \"type\": \"choice\", \"values\": [\"off\", \"80\"], \"default\": \"off\" },\n"
             + "    { \"id\": \"gather\", \"name\": \"Gather everyone (test)\", \"type\": \"toggle\", \"default\": true },\n"
             + "    { \"id\": \"outfit\", \"name\": \"No outfit (test)\", \"type\": \"toggle\", \"default\": true }\n"

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using ScriptCalls;
@@ -258,7 +259,7 @@ namespace WobblyScript.GateTests
                 .Select(l => l.Split('\t')).ToList();
             var files = typeof(Rig).Assembly.GetManifestResourceNames()
                 .Where(n => n.StartsWith(Root, StringComparison.Ordinal) && n.EndsWith(".md", StringComparison.Ordinal))
-                .Select(n => n.Substring(Root.Length)).ToList();
+                .Select(n => n.Substring(Root.Length)).Where(n => !n.Contains("/")).ToList();
             var listed = rows.Select(r => r[0]).ToList();
             Check.That(files.Count == listed.Count && !files.Except(listed).Any(), "expect.tsv and the fixtures differ");
 
@@ -285,7 +286,48 @@ namespace WobblyScript.GateTests
             Check.That(Embedded(Root + "good-bom.md").StartsWith("\uFEFF", StringComparison.Ordinal), "good-bom.md lost its mark");
 
             int judged = Judging(Embedded(Root + "good-basic.md"));
-            return rows.Count + " fixtures, " + judged + " judgements";
+            return rows.Count + " fixtures, " + SiteFixtures() + " of the website's, " + judged + " judgements";
+        }
+
+        // The website's reader has its own fixtures; its "gate" column says what this parser should do with them.
+        private static int SiteFixtures()
+        {
+            const string Root = "fixtures/calls/site/";
+            var rows = Embedded(Root + "expect.tsv").Split('\n').Skip(1).Where(l => l.Length > 0)
+                .Select(l => l.Split('\t')).ToList();
+            var files = typeof(Rig).Assembly.GetManifestResourceNames()
+                .Where(n => n.StartsWith(Root, StringComparison.Ordinal) && n.EndsWith(".md", StringComparison.Ordinal))
+                .Select(n => n.Substring(Root.Length)).ToList();
+            var listed = rows.Select(r => r[0]).ToList();
+            Check.That(files.Count == listed.Count && !files.Except(listed).Any(), "site/expect.tsv and its fixtures differ");
+
+            var sums = Embedded(Root + "SHA256SUMS").Split('\n').Where(l => l.Length > 0).ToList();
+            Check.Equal(files.Count + 1, sums.Count, "site/SHA256SUMS: a line per fixture and one for expect.tsv");
+            foreach (var line in sums)
+            {
+                var name = line.Substring(66);
+                using (var stream = typeof(Rig).Assembly.GetManifestResourceStream(Root + name))
+                using (var sha = SHA256.Create())
+                {
+                    Check.That(stream != null, "site/SHA256SUMS names a file that isn't there: " + name);
+                    var hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+                    Check.Equal(line.Substring(0, 64), hash, "site/" + name + " is not the website's file");
+                }
+            }
+
+            var wrong = new List<string>();
+            foreach (var row in rows)
+            {
+                var problems = new List<string>();
+                var doc = CallsDoc.Parse(Embedded(Root + row[0]), problems);
+                var keys = problems.Count > 0 ? "" : string.Join(",", doc.Sections.SelectMany(s => s.Entries)
+                    .Select(e => e.Kind.ToString().ToLowerInvariant() + "=" + e.Key));
+                if ((row[1] == "accept") != (problems.Count == 0) || keys != row[3])
+                    wrong.Add(row[0] + ": expected " + row[1] + ", got " +
+                        (problems.Count == 0 ? "accept " + keys : string.Join(" & ", problems)));
+            }
+            Check.That(wrong.Count == 0, string.Join(" | ", wrong));
+            return rows.Count;
         }
 
         private static string Swap(string text, string from, string to)

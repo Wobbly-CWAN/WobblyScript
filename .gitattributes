@@ -1,2 +1,3 @@
 # The parser fixtures keep their bytes: one has CRLF, one a byte order mark.
 WobblyScript.GateTests/fixtures/calls/* -text
+WobblyScript.GateTests/fixtures/calls/site/* -text

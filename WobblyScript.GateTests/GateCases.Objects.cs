@@ -97,6 +97,12 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "#world.objects()", "0");
                 Check.Equal(0, rig.S.Objects.Count, "left behind");
                 rig.Host.SpawnThrows = false;
+                rig.Host.PrefabKnownThrows = true;
+                Says(rig, pack, Spawn("beach_ball"), "not in this game version");
+                Says(rig, pack, Spawn("golf_cart"), "not in this game version");
+                Says(rig, pack, "#world.spawnables()", "0");
+                Check.Equal(1, rig.Host.LogCount("reading the game's prefabs failed"), "one line");
+                rig.Host.PrefabKnownThrows = false;
 
                 Errors(rig, pack, "world.spawn('beach_ball', 0, 0, 0, {size = 2})", "unknown option size");
                 Errors(rig, pack, "world.spawn('beach_ball', 0, 0, 0, {fixed = 1})", "fixed must be true or false");
@@ -303,6 +309,8 @@ namespace WobblyScript.GateTests
                 Check.Equal("gone object#1 removed", Looks(rig, () => In(rig, pack, scope, "r = a:remove()")), "removed");
                 Says(rig, pack, "r, last_gone == a, a:remove(), a:valid(), a.id", "true true true false flag");
                 Check.Equal("", Looks(rig, () => { }), "once");
+                Check.Equal("", Looks(rig, () => In(rig, pack, scope, "r2 = a:remove()")), "removed twice");
+                Says(rig, pack, "r2", "true");
 
                 In(rig, pack, scope, "b = world.spawn('flag', 0, 0, 0)");
                 var taken = rig.Host.Objects.Values.Last().Key;
@@ -315,6 +323,20 @@ namespace WobblyScript.GateTests
                 Check.Equal("gone object#3 stopped", Looks(rig, () => pack.EndScope(mode, "over", false)), "stopped");
                 Says(rig, pack, "last_gone == c, c:valid()", "true false");
                 Check.That(!rig.Host.Logged("the ending scope") && !rig.Host.Logged("not mine"), "heard by others");
+
+                // With too much waiting it is missed: one warning, and it doesn't come later.
+                var full = Open(pack, "full");
+                In(rig, pack, full, "d = world.spawn('flag', 0, 0, 0)");
+                for (int i = 0; i < Limits.MaxQueue; i++)
+                    rig.S.Enqueue(new WorkItem { Pack = pack, Scope = pack.LoadScope, What = "filler", Fn = pack.Script.LoadString("", null, "filler") });
+                Check.Equal("", Looks(rig, () =>
+                {
+                    pack.EndScope(full, "over", false);
+                    Check.Equal(0, pack.Queue.Count(w => w.What.StartsWith("events.object_gone", StringComparison.Ordinal)), "queued over the limit");
+                }), "dropped");
+                Check.Equal("", Looks(rig, () => rig.Run(20)), "not raised later");
+                Check.Equal(1, rig.Host.LogCount("too much waiting: event object_gone dropped"), "one warning");
+                Says(rig, pack, "d:valid()", "false");
                 return "";
             });
 

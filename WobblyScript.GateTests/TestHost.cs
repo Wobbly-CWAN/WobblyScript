@@ -156,7 +156,9 @@ namespace WobblyScript.GateTests
         private readonly List<Action> held = new List<Action>();
         private long keys;
 
-        public bool PrefabKnown(string prefab) => KnownPrefabs == null || KnownPrefabs.Contains(prefab);
+        public bool PrefabKnownThrows;
+        public bool PrefabKnown(string prefab) => PrefabKnownThrows ? throw new InvalidOperationException("no network")
+            : KnownPrefabs == null || KnownPrefabs.Contains(prefab);
         public bool ObjectsAvailable => Available;
 
         public long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done)

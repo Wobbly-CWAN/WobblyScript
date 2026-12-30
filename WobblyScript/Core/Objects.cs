@@ -62,7 +62,16 @@ namespace WobblyScript.Core
 
         private IReadOnlyList<SpawnRow> Rows => scheduler.Options.Spawnables?.Invoke() ?? Array.Empty<SpawnRow>();
 
-        private bool Known(SpawnRow row) => Host.PrefabKnown(row.Prefab);
+        private bool Known(SpawnRow row)
+        {
+            try { return Host.PrefabKnown(row.Prefab); }
+            catch (Exception e)
+            {
+                scheduler.Once.Log(LogLevel.Warning, "object known", e.GetType().Name,
+                    "reading the game's prefabs failed: " + e.GetType().Name + ": " + e.Message);
+                return false;
+            }
+        }
 
         /// <returns>The first row of the id whose prefab this game version has, and whether there is a row at all.</returns>
         private SpawnRow? Find(string id, out bool listed)

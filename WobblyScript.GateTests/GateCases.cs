@@ -43,6 +43,7 @@ namespace WobblyScript.GateTests
             Actions(list);
             Tag(list);
             Fixtures12(list);
+            Values12(list);
             VoteKick(list);
             Permissions(list);
             ObjectCases(list);
@@ -58,6 +59,7 @@ namespace WobblyScript.GateTests
         static partial void Docs(List<GateCase> list);
         // In GateCases.Fixtures12.cs, which the self-test leaves out: it has no embedded fixtures.
         static partial void Fixtures12(List<GateCase> list);
+        static partial void Values12(List<GateCase> list);
 
         // In LaunchPacks.cs, likewise: LT4 reads the self-test's own sources.
         static partial void LaunchPacks(List<GateCase> list);

@@ -34,6 +34,10 @@ namespace WobblyScript.Core
         public bool IsCommand;
         /// <summary>A pack's main chunk or a mode's on_start: it gets <see cref="Limits.StartResumeMs"/>.</summary>
         public bool IsStart;
+        /// <summary>A 1.2 pack's main chunk: at its first wait the pack is loaded.</summary>
+        public bool IsMain;
+        /// <summary>Runs ahead of the first resume, outside the pack's time.</summary>
+        public Action Before;
         /// <summary>Set by wait in the running resume: when the task goes on.</summary>
         public double? WakeAt;
         /// <summary>
@@ -514,6 +518,13 @@ namespace WobblyScript.Core
         private bool RunOne(WorkItem w)
         {
             var pack = w.Pack;
+            if (w.Before != null)
+            {
+                var before = w.Before;
+                w.Before = null;
+                before();
+                if (pack.Script == null) return true;
+            }
             var guard = pack.Guard;
             DynValue result = null;
             ScriptAbort abort = null;
@@ -604,6 +615,18 @@ namespace WobblyScript.Core
                         if (w.WakeAt != null)
                         {
                             pack.Queue.Remove(w);
+                            // 1.2: a main chunk or an on_start is starting until it first waits.
+                            if (w.IsStart && !pack.Old)
+                            {
+                                w.IsStart = false;
+                                if (w.IsMain)
+                                {
+                                    w.Failed = null;       // a later error is one of any function
+                                    w.Done = null;
+                                    pack.Loaded();
+                                    if (!pack.Live) return true;
+                                }
+                            }
                             if (!w.Scope.Ended) w.Scope.Sleepers.Add(w);
                             return true;
                         }

@@ -120,7 +120,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Host.NewBody(1);
-                var pack = rig.Load12("paint", Rig.AddOn("p = players.all()[1]"));
+                var pack = rig.Load12("paint", "p = players.all()[1]");
                 void Tints(string code, float r, float g, float b)
                 {
                     rig.Host.Time += 60;
@@ -151,7 +151,7 @@ namespace WobblyScript.GateTests
                 rig.Host.Time += 60;
                 rig.Run(2);
                 rig.Host.Paints.Clear();
-                rig.Load12("keeps", Rig.AddOn("local p = players.all()[1] task.spawn(function() p:tint(color.blue) wait(2) log.info(tostring(p:tint(nil))) end)"));
+                rig.Load12("keeps", "local p = players.all()[1] task.spawn(function() p:tint(color.blue) wait(2) log.info(tostring(p:tint(nil))) end)");
                 rig.Run(300);
                 Check.Equal(0x1e / 255f, rig.Host.Paints.First().Colour.R, "painted blue first");
                 var last = rig.Host.Paints.Last().Colour;

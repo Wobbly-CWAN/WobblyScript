@@ -334,11 +334,13 @@ namespace WobblyScript.Core
                 Scheduler.Once.Log(LogLevel.Warning, "stacks", "missing", "scripts can have " + Limits.MaxCoroutines +
                     " paused functions instead of 256: this MoonSharp has no " + stacks.Missing);
             StartedAt = Host.RealTime;
-            LoadScope = NewScope("load");
+            // 1.2: the main chunk's scope is the pack's own.
+            LoadScope = NewScope(Old ? "load" : "pack");
             var entry = Side == Side.Client ? Info.Manifest.EntryClient : Info.Manifest.EntryServer;
             Scheduler.Enqueue(new WorkItem
             {
                 Pack = this, Scope = LoadScope, Fn = compiled.Chunks[entry], What = "main chunk " + Info.Id + "/" + entry, IsStart = true,
+                IsMain = !Old, Before = Old ? (Action)null : StartModules,
                 Done = _ => Loaded(),
                 Failed = why => Fault("failed to load: " + why),
             });
@@ -362,7 +364,7 @@ namespace WobblyScript.Core
             return false;
         }
 
-        private void Loaded()
+        internal void Loaded()
         {
             if (LoadRefused != null)
             {
@@ -378,12 +380,13 @@ namespace WobblyScript.Core
             Phase = Phase.Loaded;
             Info.State = PackState.Running;
             CheckDeclaredModes();
-            foreach (var def in Scheduler.Modules.All.Where(m => Lists(m)).ToList())
+            if (!Old)
             {
-                started.Add(def);
-                if (def.OnStart != null) RunHook(def.OnStart, def);
-                if (Script == null) return;
+                CommandScope = LoadScope;      // no add-ons: the main chunk is where the pack's code stands
+                return;
             }
+            StartModules();
+            if (Script == null) return;
             if (Commands.Any(c => c.Mode == null)) CommandScope = NewScope("commands");
             foreach (var addOn in AddOns)
             {
@@ -399,6 +402,17 @@ namespace WobblyScript.Core
                         EndScope(a.Scope, "start failed", false);
                     },
                 });
+            }
+        }
+
+        // Old packs: after the main chunk. 1.2: before its first line, since the script uses a module at once.
+        private void StartModules()
+        {
+            foreach (var def in Scheduler.Modules.All.Where(m => Lists(m)).ToList())
+            {
+                started.Add(def);
+                if (def.OnStart != null) RunHook(def.OnStart, def);
+                if (Script == null) return;
             }
         }
 

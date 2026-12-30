@@ -180,11 +180,11 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Kept12();
                 // An add-on's areas stay; a case's Eval would take its own away again.
-                pack = rig.Load12("round", Rig.AddOn("box = areas.circle(position.new(100, 10, 200), 5, { height = 2 })"));
+                pack = rig.Load12("round", "box = areas.circle(position.new(100, 10, 200), 5, { height = 2 })");
                 foreach (var (y, inside) in new[] { (9.9, "false"), (10.1, "true"), (11.9, "true"), (12.1, "false") })
                     Check.Equal(inside, Holds(rig, pack, 103, y, 200), "height 2, y " + y);
                 Check.Equal("false", Holds(rig, pack, 105.1, 11, 200), "outside the ring");
-                var endless = rig.Load12("endless", Rig.AddOn("box = areas.circle(position.new(100, 10, 200), 5)"));
+                var endless = rig.Load12("endless", "box = areas.circle(position.new(100, 10, 200), 5)");
                 foreach (var y in new[] { -5000.0, 10, 5000 })
                     Check.Equal("true", Holds(rig, endless, 103, y, 200), "no height, y " + y);
                 Refuses(rig, pack, "areas.circle(position.new(0, 0, 0), 9000)", "areas.circle: radius is 0.5 to 2000, got 9000");
@@ -201,7 +201,7 @@ namespace WobblyScript.GateTests
                 int checks = 0;
                 foreach (var yaw in new[] { 0, 45, 90 })
                 {
-                    var pack = rig.Load12("box" + yaw, Rig.AddOn("box = areas.box(position.new(100, 10, 200, " + yaw + "), 4, 2, 10)"));
+                    var pack = rig.Load12("box" + yaw, "box = areas.box(position.new(100, 10, 200, " + yaw + "), 4, 2, 10)");
                     double turn = yaw * Math.PI / 180, cos = Math.Cos(turn), sin = Math.Sin(turn);
                     foreach (var sideX in new[] { -1, 1 })
                         foreach (var sideZ in new[] { -1, 1 })
@@ -237,11 +237,11 @@ namespace WobblyScript.GateTests
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Host.FeetAt[1] = new ScriptPosition(0, 0, 0);
                 rig.Host.FeetAt[2] = new ScriptPosition(0, 3, 4);
-                var pack = rig.Load12("far", Rig.AddOn(
+                var pack = rig.Load12("far", 
                     "a, b = players.find('1'), players.find('2') spot = position.new(0, 0, 0, 90) " +
                     "o = world.spawn('flag', position.new(6, 8, 0, 45)) area = areas.circle(spot, 5) " +
                     "door = use('test.door', 1).get() red = use('test.paint', 1).red() " +
-                    "function far(d) if d == math.huge then return 'huge' end return d end"),
+                    "function far(d) if d == math.huge then return 'huge' end return d end",
                     Uses(("test.door", 1), ("test.paint", 1)) + Asks("spawn"));
                 Says(rig, pack, "return type(o) .. type(door) .. type(red)", "userdatauserdatauserdata", "made");
                 Says(rig, pack, "return far(spot:distance_to(position.new(3, 4, 0, 10))) .. ' ' .. far(spot:distance_to(b)) " +

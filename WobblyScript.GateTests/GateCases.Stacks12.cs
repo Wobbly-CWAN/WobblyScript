@@ -9,7 +9,7 @@ namespace WobblyScript.GateTests
     internal static partial class GateCases
     {
         private const string OverflowText = "case/server/main.lua:2: stack overflow (a function that keeps calling itself?)";
-        // All on one line: in an add-on the text above names line 2.
+        // All on one line: after an empty one, so the text above names line 2.
         private const string Recurse = "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end ";
         private const string OneTask = "task.spawn(function() local t = {} for k = 1, 50 do t[k] = k end log.info('again', #t) end)";
 
@@ -34,7 +34,7 @@ namespace WobblyScript.GateTests
                     var rig = new Rig();
                     var other = rig.Load12("other", "");
                     Keep(rig, other, "task.spawn(function() wait(3) log.info('neighbour') end)");
-                    var pack = rig.Load12("case", Rig.AddOn(Recurse + "task.spawn(function() wait(1) " + code + " log.info('no') end)"));
+                    var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() wait(1) " + code + " log.info('no') end)");
                     rig.Run((int)(4 / Rig.FrameSeconds));
                     Check.That(!rig.Host.Logged("raw exception"), name + ": " + rig.LastErrors());
                     // A pcall around the resume of a script's own coroutine catches the error and goes on; the pack is dropped all the same.
@@ -81,7 +81,7 @@ namespace WobblyScript.GateTests
                 foreach (var code in new[] { b14, b15 })
                 {
                     var rig = new Rig();
-                    var pack = rig.Start(Rig.Dir12("case", Rig.AddOn(code)));
+                    var pack = rig.Start(Rig.Dir12("case", "\n" + code));
                     rig.Idle();
                     Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                     Check.Equal(OverflowText, pack.Info.Reason, "reason");

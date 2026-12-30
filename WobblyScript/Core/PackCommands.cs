@@ -30,7 +30,7 @@ namespace WobblyScript.Core
         public static DynValue Register(CallCtx c)
         {
             var pack = c.Pack;
-            if (pack.Phase != Phase.Loading) throw new ScriptRuntimeException(c.Name + " only works while the pack loads");
+            if (pack.Phase != Phase.Loading) throw CoreApi.Late(c);
             var t = c.ArgTable(0);
             var name = Text(c, t, "name", null);
             if (!NameRule.IsMatch(name)) throw new ScriptRuntimeException(c.Name + ": name '" + name + "' must match [a-z0-9][a-z0-9_-]{0,31}");

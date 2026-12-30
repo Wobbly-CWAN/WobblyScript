@@ -85,7 +85,7 @@ namespace WobblyScript.Core
             {
                 var pack = p.Pack;
                 pack.Charge();
-                if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
+                if (pack.Old && pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 bool self = a.Count > 0 && a[0].UserData?.Object is PlayerRef;
                 var args = self ? new CallbackArguments(a.GetArray(1), false) : a;
                 return f(p, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });

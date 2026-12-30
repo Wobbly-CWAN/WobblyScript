@@ -60,7 +60,7 @@ namespace WobblyScript.Core
             {
                 var pack = p.Pack;
                 pack.Charge();
-                if (pack.Phase == Phase.Loading && name != "player.has_perm")
+                if (pack.Old && pack.Phase == Phase.Loading && name != "player.has_perm")
                     throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 Members.Colon(a, p, example);
                 var args = new CallbackArguments(a.GetArray(1), false);

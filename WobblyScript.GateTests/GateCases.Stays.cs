@@ -19,7 +19,8 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 before?.Invoke(rig);
                 rig.Host.AddPlayer(2, "Bob", false);
-                var pack = rig.Start(Rig.Dir12("stays", main, extra, api));
+                // main is the pack's code: a 1.1 pack runs it in an add-on, a 1.2 pack at the top of main.lua.
+                var pack = rig.Start(Rig.Dir12("stays", api == "1.1" && main != "" ? Rig.AddOn(main) : main, extra, api));
                 Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                 rig.Idle();
                 rig.PollEvery = int.MaxValue;
@@ -57,7 +58,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "ST12-2", () =>
             {
-                var main = Rig.AddOn("who = use('test.who', 1) events.on('player_joined', function(p) joined = p end)");
+                const string main = "who = use('test.who', 1) events.on('player_joined', function(p) joined = p end)";
                 void Module(Rig rig) => rig.Module("test.who").Function("two", c => c.Return(ScriptValue.PlayerWithId(2)));
                 foreach (var (api, rig, pack) in Stayers(main, ", \"uses\": { \"test.who\": 1 }", Module))
                 {

@@ -130,7 +130,7 @@ namespace WobblyScript.Core
                 // Before anything else, also before a module's own "not ':'": world:spawn() passes world first.
                 if (library != null && args.Count > 0 && ReferenceEquals(args[0].UserData?.Object, library))
                     throw new ScriptRuntimeException("call it with '.' like " + name + "(...)");
-                if (pack.Phase == Phase.Loading && !f.LoadSafe)
+                if (pack.Old && pack.Phase == Phase.Loading && !f.LoadSafe)
                 {
                     var msg = name + " can't be called while the pack loads; do it in an add-on's start or a mode's on_start";
                     if (pack.LoadRefused == null) pack.LoadRefused = msg;
@@ -226,9 +226,14 @@ namespace WobblyScript.Core
             return v;
         }
 
+        /// <summary>A register call after the pack has loaded.</summary>
+        internal static ScriptRuntimeException Late(CallCtx c) => new ScriptRuntimeException(c.Name +
+            (c.Pack.Old || c.Def.Name == "addons" ? " only works while the pack loads"
+                : ": register modes and commands at the top of main.lua, before the first task.wait"));
+
         private static (string id, string name, Table t) Registration(CallCtx c)
         {
-            if (c.Pack.Phase != Phase.Loading) throw new ScriptRuntimeException(c.Name + " only works while the pack loads");
+            if (c.Pack.Phase != Phase.Loading) throw Late(c);
             var t = c.ArgTable(0);
             var id = Field(c, t, "id", null);
             if (!Id.IsMatch(id)) throw new ScriptRuntimeException(c.Name + ": id '" + id + "' must match [a-z0-9][a-z0-9_.-]{0,63}");

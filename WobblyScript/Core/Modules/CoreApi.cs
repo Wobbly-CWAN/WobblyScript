@@ -15,7 +15,8 @@ namespace WobblyScript.Core
     internal static class CoreApi
     {
         private static readonly string[] EventNames =
-            { "world_unloading", "player_joined", "player_left", "player_died", "player_respawned", "player_seated", "player_unseated" };
+            { "world_unloading", "player_joined", "player_left", "player_died", "player_respawned", "player_seated", "player_unseated",
+              "area_entered", "area_left" };
         private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
 
         public static void Register(ModuleRegistry reg)
@@ -49,6 +50,10 @@ namespace WobblyScript.Core
             players.Functions["all"] = new ModuleFn(PlayersAll);
             players.Functions["find"] = new ModuleFn(PlayersFind);
 
+            var areas = Def("areas");
+            areas.Functions["circle"] = new ModuleFn(c => c.Pack.Scheduler.Areas.Circle(c));
+            areas.Functions["box"] = new ModuleFn(c => c.Pack.Scheduler.Areas.Box(c));
+
             var settings = Def("settings");
             settings.Functions["get"] = new ModuleFn(SettingGet, true);
 
@@ -70,7 +75,7 @@ namespace WobblyScript.Core
             var commands = Def("commands");
             commands.Functions["register"] = new ModuleFn(PackCommands.Register, true);
 
-            foreach (var d in new[] { log, time, addons, modes, events, timer, players, settings, notify, use, require, task, wait, commands })
+            foreach (var d in new[] { log, time, addons, modes, events, timer, players, areas, settings, notify, use, require, task, wait, commands })
                 reg.Register(d);
         }
 
@@ -288,7 +293,7 @@ namespace WobblyScript.Core
         }
 
         // The host's players first, then by id. 0 is an id like any other: the host's player 1 has it in the first world after the game starts.
-        private static List<PlayerInfo> Sorted(CallCtx c)
+        internal static List<PlayerInfo> Sorted(CallCtx c)
         {
             bool authority = c.Pack.Host.IsAuthority;
             return c.Pack.Host.Players()

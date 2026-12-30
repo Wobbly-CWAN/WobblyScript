@@ -45,24 +45,22 @@ namespace WobblyScript.GateTests
         // A function with its module's name is a global: use, require, wait.
         private static string CoreKey(string module, string function) => function == module ? module : module + "." + function;
 
-        /// <summary>The player handle's members as HandleTable.cs has them: name, and whether it is a method.</summary>
-        private static List<(string Name, bool Method)> PlayerMembers()
+        /// <summary>A handle's members as its descriptor's Index has them: name, and whether it is a method.</summary>
+        private static List<(string Name, bool Method)> Members(string file)
         {
-            var source = Embedded("HandleTable.cs");
+            var source = Embedded(file);
             int from = source.IndexOf("public DynValue Index(", StringComparison.Ordinal);
-            Check.That(from >= 0, "HandleTable.cs has no Index");
+            Check.That(from >= 0, file + " has no Index");
             int to = source.IndexOf("default: return DynValue.Nil;", from, StringComparison.Ordinal);
-            Check.That(to >= 0, "HandleTable.cs: Index has no default");
+            Check.That(to >= 0, file + ": Index has no default");
             var body = source.Substring(from, to - from);
             var labels = Regex.Matches(body, "case \"([a-z_]+)\":").Cast<Match>().ToList();
-            var members = labels.Select((label, i) =>
+            return labels.Select((label, i) =>
             {
                 int start = label.Index + label.Length;
                 var text = body.Substring(start, (i + 1 < labels.Count ? labels[i + 1].Index : body.Length) - start);
                 return (label.Groups[1].Value, text.Contains("NewCallback") || text.Contains("Method("));
             }).ToList();
-            Check.That(members.Count >= 15 && members.Any(m => m.Item1 == "teleport"), "only " + members.Count + " player members read");
-            return members;
         }
 
         // Lua's own names: the allowlist without WobblyScript's.
@@ -95,8 +93,12 @@ namespace WobblyScript.GateTests
                     code.AddRange(m.Functions.Keys.Select(f => "call " + CoreKey(m.Name, f)));
                     code.AddRange(m.Events.Select(e => "event event " + e));
                 }
-                var members = PlayerMembers();
+                var members = Members("HandleTable.cs");
+                Check.That(members.Count >= 17 && members.Any(m => m.Name == "teleport"), "only " + members.Count + " player members read");
+                var areaMembers = Members("Areas.cs");
+                Check.That(areaMembers.Count >= 4 && areaMembers.Any(m => m.Name == "contains"), "only " + areaMembers.Count + " area members read");
                 code.AddRange(members.Select(m => m.Method ? "call player:" + m.Name : "field player." + m.Name));
+                code.AddRange(areaMembers.Select(m => m.Method ? "call area:" + m.Name : "field area." + m.Name));
                 var written = entries.Select(e => e.Kind.ToString().ToLowerInvariant() + " " + e.Key).ToList();
                 var absent = code.Except(written).ToList();
                 var extra = written.Except(code).ToList();
@@ -105,7 +107,11 @@ namespace WobblyScript.GateTests
 
                 var lua = new StringBuilder("local p = players.all()[1]\n");
                 foreach (var m in members) lua.Append("log.info('kind " + m.Name + " ' .. type(p['" + m.Name + "']))\n");
+                lua.Append("local a = areas.circle(0, 0, 5)\n");
+                foreach (var m in areaMembers) lua.Append("log.info('area " + m.Name + " ' .. type(a['" + m.Name + "']))\n");
                 rig.Case(lua.ToString());
+                foreach (var m in areaMembers)
+                    Check.That(rig.Host.Logged("area " + m.Name + " " + (m.Method ? "function" : "")), "area " + m.Name + " isn't what the file says");
                 foreach (var m in members)
                 {
                     Check.That(rig.Host.Logged("kind " + m.Name + " "), "no kind read for " + m.Name);
@@ -121,7 +127,7 @@ namespace WobblyScript.GateTests
                         bool says = entries.First(e => e.Key == key).Text.Contains("while the pack loads");
                         Check.Equal(f.Value.LoadSafe, says, key + " says it can be called while the pack loads");
                     }
-                return written.Count + " entries, " + functions + " functions, " + members.Count + " player members";
+                return written.Count + " entries, " + functions + " functions, " + members.Count + " player members, " + areaMembers.Count + " area members";
             });
 
             Add(list, "CALLS2", () =>

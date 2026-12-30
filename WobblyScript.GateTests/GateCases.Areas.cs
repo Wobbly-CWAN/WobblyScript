@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // Areas: AR1 entering and leaving a circle, AR2 heights and a turned box, AR3 dying, no body and leaving the game,
+    // AR4 the cap, removing and scopes, AR5 contains and players, AR6 what is refused.
+    internal static partial class GateCases
+    {
+        private const string AreaHandlers =
+            "events.on('area_entered', function(a, p) log.info('ev in ' .. tostring(a) .. ' ' .. p.id) end)\n" +
+            "events.on('area_left', function(a, p) log.info('ev out ' .. tostring(a) .. ' ' .. p.id .. ' ' .. p.name) end)\n";
+
+        // As Events, after the next look at the areas.
+        private static string Looks(Rig rig, Action change) => Events(rig, () =>
+        {
+            change();
+            rig.Run((int)(Limits.LookSeconds / Rig.FrameSeconds) + 3);
+        });
+
+        // Players 0 (the host's) and 1, both far from the middle of the map.
+        private static (Rig, PackRuntime, Scope) Map(int players = 2)
+        {
+            var rig = new Rig();
+            Ids(rig, players);
+            for (uint i = 0; i < players; i++) rig.Host.Place(i, 500, 2, 500);
+            var pack = rig.Load("case", "");
+            var scope = Open(pack, "listens");
+            In(rig, pack, scope, AreaHandlers);
+            return (rig, pack, scope);
+        }
+
+        private static void AreaCases(List<GateCase> list)
+        {
+            Add(list, "AR1", () =>
+            {
+                var (rig, pack, scope) = Map();
+                rig.Host.Place(1, 3, 2, 4);       // 5 from the middle: on the edge
+                Check.Equal("in area#1 1", Looks(rig, () => In(rig, pack, scope, "a = areas.circle(0, 0, 5)")), "inside at creation");
+                Check.Equal("", Looks(rig, () => { }), "only once");
+                Check.Equal("out area#1 1 P1", Looks(rig, () => rig.Host.Place(1, 3, 2, 4.01f)), "walks out");
+                Check.Equal("", Looks(rig, () => rig.Host.Place(1, 50, 2, 0)), "stays out");
+                Check.Equal("in area#1 1", Looks(rig, () => rig.Host.Place(1, 0, 2, 0)), "walks in");
+                In(rig, pack, scope, "events.on('area_left', function(e) log.info('same', e == a) end)");
+                Looks(rig, () => rig.Host.Place(1, 50, 2, 0));
+                Check.That(rig.Host.Logged("] same true"), "the event's area isn't the one made");
+                return "";
+            });
+
+            Add(list, "AR2", () =>
+            {
+                var (rig, pack, scope) = Map();
+                In(rig, pack, scope, "p = players.find('1') flat = areas.circle(0, 0, 5) tall = areas.circle(0, 0, 5, {y = 10})\n" +
+                    "high = areas.circle(0, 0, 5, {y = 10, height = 20}) box = areas.box(100, 10, 200, 10, 4, 2, {yaw = 30})");
+                void Where(float x, float y, float z, string area, bool inside, string what)
+                {
+                    rig.Host.Place(1, x, y, z);
+                    Says(rig, pack, area + ":contains(p)", inside ? "true" : "false");
+                }
+                Where(0, -900, 0, "flat", true, "a circle without y");
+                Where(0, 9.9f, 0, "tall", false, "under");
+                Where(0, 10, 0, "tall", true, "bottom");
+                Where(0, 14, 0, "tall", true, "default height");
+                Where(0, 14.1f, 0, "tall", false, "over");
+                Where(0, 29.9f, 0, "high", true, "given height");
+                Where(0, 30.1f, 0, "high", false, "over the given height");
+                Where(5.05f, 2, 0, "flat", false, "beside");
+
+                // The box's own axes in the world, turned 30 degrees as Unity turns: x to (0.866, -0.5), z to (0.5, 0.866).
+                const float C = 0.8660254f, S = 0.5f;
+                void Local(float x, float y, float z, bool inside, string face) =>
+                    Where(100 + x * C + z * S, 10 + y, 200 - x * S + z * C, "box", inside, face);
+                foreach (var sign in new[] { 1f, -1f })
+                {
+                    Local(sign * 4.95f, 0, 0, true, "x face");
+                    Local(sign * 5.05f, 0, 0, false, "past the x face");
+                    Local(0, sign * 1.95f, 0, true, "y face");
+                    Local(0, sign * 2.05f, 0, false, "past the y face");
+                    Local(0, 0, sign * 0.95f, true, "z face");
+                    Local(0, 0, sign * 1.05f, false, "past the z face");
+                    Local(sign * 4.95f, 0, sign * 0.95f, true, "corner");
+                }
+                return "";
+            });
+
+            Add(list, "AR3", () =>
+            {
+                var (rig, pack, scope) = Map();
+                In(rig, pack, scope, "p = players.find('1') a = areas.circle(0, 0, 5)");
+                Check.Equal("in area#1 1", Looks(rig, () => rig.Host.Place(1, 0, 2, 0)), "walks in");
+                Check.Equal("out area#1 1 P1", Looks(rig, () => rig.Host.States[(1, PlayerState.Dead)] = true), "dies");
+                Says(rig, pack, "a:contains(p), #a:players()", "false 0");
+                Check.Equal("", Looks(rig, () => { }), "stays dead");
+                Check.Equal("in area#1 1", Looks(rig, () => rig.Host.States[(1, PlayerState.Dead)] = false), "alive again");
+                Check.Equal("out area#1 1 P1", Looks(rig, () => rig.Host.Place(1, 0, 2, 0, false)), "no body");
+                Check.Equal("in area#1 1", Looks(rig, () => rig.Host.Place(1, 0, 2, 0)), "a body again");
+                Check.Equal("out area#1 1 P1", Looks(rig, () => rig.Host.RemovePlayer(1)), "leaves the game");
+                Says(rig, pack, "p.name, a:contains(p)", "P1 false");
+                return "";
+            });
+
+            Add(list, "AR4", () =>
+            {
+                var (rig, pack, scope) = Map();
+                var other = rig.Load("other", "");
+                In(rig, other, Open(other, "listens"), AreaHandlers);
+                var mine = Open(pack, "mine");
+                In(rig, pack, mine, "for i = 1, " + (Limits.MaxAreas - 1) + " do assert(areas.circle(0, 0, 1)) end");
+                In(rig, pack, scope, "kept = areas.circle(0, 0, 1)");
+                Says(rig, pack, "select(2, areas.circle(0, 0, 1))", "too many");
+                In(rig, other, Open(other, "o"), "assert(areas.circle(900, 900, 1))");
+                In(rig, pack, scope, "kept:remove() kept:remove()");
+                Says(rig, pack, "kept:valid()", "false");
+                In(rig, pack, scope, "again = areas.circle(0, 0, 1)");
+                Says(rig, pack, "again:valid(), tostring(again), again == again, again == kept", "true area#33 true false");
+                In(rig, pack, scope, "again:remove()");
+
+                var entered = Looks(rig, () => rig.Host.Place(1, 0, 2, 0));
+                Check.Equal(Limits.MaxAreas - 1, entered.Split(',').Length, "events, to the owning pack only");
+                Says(rig, pack, "#players.all()", "2");
+                Check.Equal("", Looks(rig, () => pack.EndScope(mine, "over", false)), "a scope's end raises nothing");
+                Check.Equal("", Looks(rig, () => rig.Host.Place(1, 500, 2, 500)), "its areas are gone");
+                Check.Equal(1, rig.S.Areas.Count, "the other pack's stays");
+                rig.S.StopAll("world unloading", true);
+                Check.Equal(0, rig.S.Areas.Count, "after the world");
+                return "";
+            });
+
+            Add(list, "AR5", () =>
+            {
+                var (rig, pack, scope) = Map(3);
+                In(rig, pack, scope, "a = areas.circle(0, 0, 5) p = players.find('1')");
+                void Order(string want) => Says(rig, pack,
+                    "(function() local t = {} for _, q in ipairs(a:players()) do t[#t + 1] = q.id end return table.concat(t, ' ') end)()", want);
+                Order("");
+                rig.Host.Place(2, 1, 2, 0);
+                rig.Host.Place(0, 0, 2, 1);
+                Order("0 2");
+                rig.Host.Place(1, 0, 2, 0);
+                Order("0 1 2");     // at the call, not from the last look
+                Says(rig, pack, "a:contains(p), a.contains(p), a:players()[2] == p", "true true true");
+                Errors(rig, pack, "a:contains(1)", "bad argument #1");
+                Errors(rig, pack, "a:contains(a)", "player expected");
+                Errors(rig, pack, "a:contains()", "bad argument #1");
+                return "";
+            });
+
+            Add(list, "AR6", () =>
+            {
+                var (rig, pack, _) = Map();
+                string Why(string call) => "select(2, areas." + call + ")";
+                foreach (var call in new[] { "circle(0, 0, 0.4)", "circle(0, 0, 2001)", "circle(0, 0, 0/0)", "circle(0, 0, 5, {y = 0, height = 0.4})",
+                        "circle(0, 0, 5, {y = 0, height = 4001})", "box(0, 0, 0, 0.4, 1, 1)", "box(0, 0, 0, 1, 4001, 1)", "box(0, 0, 0, 1, 1, 0/0)" })
+                    Says(rig, pack, Why(call), "bad size");
+                foreach (var call in new[] { "circle(1991, 0, 5)", "circle(0, 0/0, 5)", "circle(0, 0, 5, {y = -1991})", "box(0, 1991, 0, 1, 1, 1)",
+                        "box(0, 0, 0/0, 1, 1, 1)", "box(0, 0, 0, 1, 1, 1, {yaw = 0/0})" })
+                    Says(rig, pack, Why(call), "bad position");
+                foreach (var call in new[] { "circle(1990, -1990, 2000)", "circle(0, 0, 0.5, {y = 0, height = 4000})", "box(0, 0, 0, 0.5, 4000, 4000)" })
+                    Says(rig, pack, "areas." + call + " ~= nil", "true");
+                Errors(rig, pack, "areas.circle(0, 0, 5, {height = 3})", "height needs y");
+                Errors(rig, pack, "areas.circle(0, 0, 5, {radius = 3})", "unknown option");
+                Errors(rig, pack, "areas.box(0, 0, 0, 1, 1, 1, {y = 3})", "unknown option");
+                Errors(rig, pack, "areas.circle(0, 0, 5, {y = 'a'})", "y must be a number");
+                Errors(rig, pack, "areas.circle(0, 0)", "bad argument #3");
+                rig.Host.IsAuthority = false;
+                Says(rig, pack, Why("circle(0, 0, 5)"), "not the host");
+                Says(rig, pack, Why("box(0, 0, 0, 1, 1, 1)"), "not the host");
+                rig.Host.IsAuthority = true;
+                return "";
+            });
+        }
+    }
+}

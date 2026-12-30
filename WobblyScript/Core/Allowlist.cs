@@ -8,7 +8,7 @@ namespace WobblyScript.Core
     {
         public static readonly string[] Names =
         {
-            "<string>", "<string>.__index", "_G", "_VERSION", "addons", "addons.register", "assert", "bit32",
+            "<string>", "<string>.__index", "_G", "_VERSION", "addons", "addons.register", "areas", "areas.box", "areas.circle", "assert", "bit32",
             "bit32.arshift", "bit32.band", "bit32.bnot", "bit32.bor", "bit32.btest", "bit32.bxor", "bit32.extract",
             "bit32.lrotate", "bit32.lshift", "bit32.replace", "bit32.rrotate", "bit32.rshift", "commands",
             "commands.register", "coroutine",

@@ -59,6 +59,7 @@ namespace WobblyScript.Core
         public readonly BannerLimiter Banners;
         public readonly Tints Tints;
         public readonly Outfits Outfits;
+        public readonly AreaTable Areas;
         public readonly LogOnce Once;
         public readonly PackCommands Commands;
         public readonly Func<long> Meter;
@@ -100,6 +101,7 @@ namespace WobblyScript.Core
             Once = new LogOnce(host);
             Tints = new Tints(host, Once);
             Outfits = new Outfits(host, Once);
+            Areas = new AreaTable(this);
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
         }
@@ -170,6 +172,7 @@ namespace WobblyScript.Core
             Banners.Clear();
             Tints.Clear();
             Outfits.Clear();
+            Areas.Clear();
             pendingMode = null;
             StartingMode = null;
             heapBase = -1;
@@ -244,6 +247,7 @@ namespace WobblyScript.Core
             Banners.Tick();
             Tints.Tick();
             Outfits.Tick();
+            Areas.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();
         }

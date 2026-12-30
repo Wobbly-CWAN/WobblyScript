@@ -58,6 +58,9 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 | `event player_seated`, `event player_unseated` | everyone | fire for them | the seat read was tested on two PCs; the events are not yet shown on two PCs |
 | `player:respawn` | everyone | they are respawned | read from code; not yet shown on two PCs |
 | `player:shake` | everyone | their camera shakes | read from code; not yet shown on two PCs |
+| `areas.circle`, `areas.box`, `area:contains`, `area:players` | everyone | areas find them by where they stand | read from code; not yet shown on two PCs |
+| `event area_entered`, `event area_left` | everyone | fire for them | read from code; not yet shown on two PCs |
+| `area:remove`, `area:valid` | host | nothing to see | offline tests |
 | `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |
 | `player:outfit` | everyone | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
 | `notify.banner` | everyone | the game's banner | to everyone: two-PC test, picture from the joined PC. To one joined player: read from code |

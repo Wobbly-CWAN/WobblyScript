@@ -2,7 +2,7 @@
 
 ## core 1
 
-What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing.
+What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`.
 
 ### log.info(...: any)
 - since: 1.0.0
@@ -110,6 +110,22 @@ The player with this id, or else with this name; nil when there is none.
 
 The id is tried first. Names are compared without regard to capitals, and the first match wins, so prefer ids.
 
+### areas.circle(x: number, z: number, radius: number, options?: {y?: number, height?: number}) -> area?, string?
+- since: 1.1.0
+- works for: everyone
+
+Makes a round area on the map and returns it, or nil and why.
+
+A player is inside when their flat distance to (`x`, `z`) is at most `radius` and, with `y`, their height is from `y` to `y + height` (4 without `height`; `height` without `y` is an error). The area is only numbers on the host: nobody sees it, so mark it with something in the world. It goes away without events when your mode or add-on ends. `radius` is 0.5 to 2000 and `height` 0.5 to 4000; at most 32 areas per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
+
+### areas.box(x: number, y: number, z: number, sx: number, sy: number, sz: number, options?: {yaw?: number}) -> area?, string?
+- since: 1.1.0
+- works for: everyone
+
+Makes a box-shaped area around the middle point and returns it, or nil and why.
+
+`sx`, `sy` and `sz` are its full sizes, 0.5 to 4000 each, and `yaw` turns it about the vertical, in degrees. It behaves as `areas.circle` otherwise and counts among the same 32 per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
+
 ### settings.get(id: string) -> boolean | string
 - since: 1.0.0
 - works for: host
@@ -213,6 +229,22 @@ A player seen for the first time raises none, also when they are already seated.
 A player got up from a seat.
 
 A player who leaves while seated raises only `player_left`. A pack with too much waiting misses it.
+
+### event area_entered(area: area, player: player)
+- since: 1.1.0
+- works for: everyone
+
+A player came into one of your pack's areas.
+
+The host looks ten times a second. A player inside when the area is made counts on the first look, so areas made in `on_start` tell you who starts inside. A player is inside only with a body and not dead. A pack with too much waiting misses events, for example when many players enter many areas at once; `area:players()` is always right.
+
+### event area_left(area: area, player: player)
+- since: 1.1.0
+- works for: everyone
+
+A player left one of your pack's areas, died in it, or left the game in it.
+
+The handle of a player who left still gives `id` and `name`. Removing the area raises nothing. A pack with too much waiting misses events.
 
 ### event world_unloading()
 - since: 1.0.0
@@ -345,3 +377,35 @@ Give all of `x`, `y` and `z` or none of them; `yaw`, in degrees, only counts wit
 Shakes the player's camera for a moment; returns true, or false and why.
 
 `seconds` is kept between 0.1 and 5 and `strength` between 0 and 0.5. It ends by itself and shakes don't add up. One every 2 seconds per player per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `too soon`, `unavailable`.
+
+### area:contains(target: player) -> boolean
+- since: 1.1.0
+- works for: everyone
+
+Whether this player is inside the area right now.
+
+False for a dead player, one without a body or who left, and for a removed area. Not during load.
+
+### area:players() -> table
+- since: 1.1.0
+- works for: everyone
+
+A list of the players inside the area right now, in the order of `players.all()`.
+
+It is worked out when you call it, not taken from the last look. A removed area has nobody. Not during load.
+
+### area:remove()
+- since: 1.1.0
+- works for: host
+
+Removes the area, without any events.
+
+Calling it again does nothing. Not during load.
+
+### area:valid() -> boolean
+- since: 1.1.0
+- works for: host
+
+Whether the area still exists.
+
+False after `area:remove()` and after the mode or add-on that made it ended. Not during load.

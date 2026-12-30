@@ -41,6 +41,7 @@ namespace WobblyScript.GateTests
             Tag(list);
             Permissions(list);
             PlayerEvents(list);
+            AreaCases(list);
             return list;
         }
 

@@ -1,6 +1,30 @@
 # Changelog
 
-## 1.1.0
+## 1.1.0 (unreleased)
+
+Needs BepInEx and ModdingToolkit 0.7.0 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.
+
+### For players and hosts
+
+- Vote Kick, a bundled pack: the players vote someone out of a hosted game. It needs Host Tools 0.3.0 or newer on the host's PC and isn't listed without it. Players without mods vote with the emote wheel.
+- New permissions for packs, each approved by the host: spawn props and vehicles; respawn players and shake their cameras; change the time of day and the weather.
+
+### For pack authors
+
+- Spawning: `world.spawn`, `world.spawnables`, `world.objects`, 212 kinds (see the spawn ids page). A spawned thing is an object handle with the fields `object.kind` and `object.is_vehicle` and the methods `object:valid`, `object:position`, `object:yaw`, `object:move`, `object:fix`, `object:loosen` and `object:remove`.
+- Areas: `areas.circle` and `areas.box`, with `area:contains`, `area:players`, `area:remove` and `area:valid`.
+- Events: `player_died`, `player_respawned`, `player_seated`, `player_unseated`, `area_entered`, `area_left` and `object_gone`.
+- Players: `player:respawn` and `player:shake`.
+- Time and weather: `world.hour`, `world.set_hour`, `world.weather`, `world.weathers` and `world.set_weather`, with a limit on how early a new day can be brought.
+- Two new global names, `world` and `areas`.
+- Permissions a manifest lists in `grants`: `spawn`, `players.control`, `world.weather`. The name `players.rename` is reserved for a call that doesn't exist yet.
+- Area and object handles refuse names they don't have, and a method called with `.` instead of `:`.
+- `optional` in the manifest lists modules a pack can do without (`"wobblyscript": "1.1"` or newer). `ws spawnables [filter]` in the console lists the kinds.
+- Every script call in the manual now has an example.
+
+### For mod authors
+
+- A module can no longer name its permission `spawn`, `players.control`, `world.weather` or `players.rename`: those are WobblyScript's own. A pack manifest that lists one of them no longer gets the "no installed module names the grant" warning.
 
 ## 1.0.1 (2026-12-30)
 

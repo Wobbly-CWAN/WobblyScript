@@ -6,7 +6,7 @@ The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp)
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.6.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.0.1.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.0.1.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.1.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.1.0.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 
@@ -33,6 +33,16 @@ No test has covered these yet:
 - a joined player tagging someone (so far the host's players tagged the joined one)
 - a round steered by people
 - more than one joined PC, more than four players, and joining in the middle of a round. Only automated checks outside the game cover those.
+
+**New in 1.1.0.** The list above is from 1.0.0. These lines get filled in once the new calls have run in the game:
+
+- TODO(launch): spawning, moving, fixing and removing things, on one PC and with a joined player watching
+- TODO(launch): areas and the new events, with a joined player
+- TODO(launch): respawn and camera shake on a joined player
+- TODO(launch): hour of day, the new-day limit and weather, and what a joined player sees
+- TODO(launch): Vote Kick in a game, with its banners and the emote wheel
+- TODO(launch): PC Game Pass
+- TODO(launch): what is still not tested
 
 If one of them goes wrong for you, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
@@ -78,6 +88,7 @@ The pack is off until the host ticks it in the Custom Multiplayer Game window an
 - Every PC has one vote, whoever on it answered last. The PC being voted on has none. Saying nothing counts as no, and starting a vote doesn't vote for you.
 - The host's own players can't be voted out. Voting out a PC's first player takes everyone on that PC.
 - The voted-out player is told so and can join again. Nobody is banned.
+- With one vote per PC, in a game on two PCs only the host's PC could out-vote the other, and the host can kick anyway; from three PCs it takes a majority.
 - After a failed vote the one who started it waits 5 minutes, the same target is safe for 10, and any new vote waits 30 seconds.
 - Banners: one when the vote starts, the running tally every 5 seconds while it runs, and the result. A banner shows for about 3 seconds. All packs share the banner queue, so with another chatty pack running a banner can come late.
 
@@ -154,7 +165,7 @@ What you can call while the pack loads: `log`, `time`, `addons.register`, `modes
 
 ### The core API
 
-Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md), each marked with who it works for. In short: `log`, `time`, `timer`, `events`, `players`, `settings`, `notify.banner`, `task.spawn` and `wait`, `require`, `commands`, `use`, and on a player `teleport`, `free_spots`, `tint` and `outfit`.
+Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md), each marked with who it works for. In short: `log`, `time`, `timer`, `events`, `players`, `settings`, `notify.banner`, `task.spawn` and `wait`, `require`, `commands`, `use`, and on a player `teleport`, `free_spots`, `tint` and `outfit`. New in 1.1.0: `world` (spawning, hour of day, weather), `areas`, handles for spawned things, `respawn` and `shake` on a player, and more [events](#new-events).
 
 A banner shows for a few seconds, one at a time, at most one every 4 s to everyone and one every 4 s to each player. The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
 
@@ -264,6 +275,76 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
 - Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 32 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
+
+### Permissions
+
+A pack that spawns things, moves players about or changes the weather says so in its manifest's `grants`:
+
+```json
+"grants": [ "spawn", "players.control", "world.weather" ]
+```
+
+The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", in the Custom Multiplayer Game window and on the world's page under pause > Mods. The answer is remembered on that PC and can be taken back while the pack runs.
+
+| Permission | What the checkbox says | What it covers |
+|---|---|---|
+| `spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:move`, `object:fix`, `object:loosen` |
+| `players.control` | respawn players and shake their cameras | `player:respawn`, `player:shake` |
+| `world.weather` | change the time of day and the weather | `world.set_hour`, `world.set_weather` |
+| `players.rename` | change players' name tags | nothing yet: the name is reserved |
+
+Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of these four names for its own permission.
+
+A pack that needs the new calls writes `"wobblyscript": "1.1"`. WobblyScript 1.0 then refuses it with "needs WobblyScript 1.1 or newer".
+
+### Spawning things
+
+`world.spawn(kind, x, y, z, options)` puts a prop or a vehicle into the world. This pack drops a beach ball beside the host:
+
+```json
+{
+  "id": "party",
+  "name": "Party Pack",
+  "version": "0.1.0",
+  "wobblyscript": "1.1",
+  "grants": [ "spawn" ]
+}
+```
+
+```lua
+-- server/main.lua
+addons.register{ id = "ball", start = function()
+  local x, y, z = players.all()[1]:position()
+  if not x then return end
+  local ball, why = world.spawn("beach_ball", x + 2, y + 1, z)
+  if not ball then log.info("no ball: " .. why) end
+end }
+```
+
+The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode or add-on spawns is removed when it ends. A pack can have 48 things at once (8 of them vehicles), and all packs together 96 (16 vehicles). `object:move`, `object:fix`, `object:loosen` and `object:remove` act on the handle, and `object_gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
+
+There are 212 kinds, 131 props and 81 vehicles: the [spawn ids](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
+
+### Areas
+
+`areas.circle` and `areas.box` make a place on the map that only your pack knows about. `area_entered` and `area_left` tell you who came and went, and `area:players()` and `area:contains(thing)` ask at any moment. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 32.
+
+### New events
+
+| Event | When |
+|---|---|
+| `player_died`, `player_respawned` | a player died, or has a new body |
+| `player_seated`, `player_unseated` | a player sat down or got up |
+| `area_entered`, `area_left` | a player came into or left one of your areas |
+| `object_gone` | something your pack spawned is gone: removed, stopped or lost |
+
+### Time and weather
+
+`world.hour()` and `world.weather()` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change per 10 s per pack). Both are kept in the world's save, like the game's own.
+
+A new day resets daily missions, so it is limited. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. Turning the clock back never starts one. For 10 minutes after a new day, however it started, a change that could bring the next one early answers `too soon`: an hour from 0:00 to 6:00 while the clock is before midnight, an hour from 18:00 to midnight unless the clock is already there, and an hour that leaves 18:00 closer than what is left of the 10 minutes. An hour from 6:00 to noon always works.
+
+Nothing is put back when a mode ends unless you ask with `{ restore = true }`.
 
 ### Modules from other mods
 

@@ -11,7 +11,7 @@ namespace WobblyScript.GateTests
     // self-test, which has no README, doesn't compile it.
     internal static partial class GateCases
     {
-        private const int DocExamples = 5;
+        private const int DocExamples = 6;
 
         private sealed class Example
         {
@@ -54,6 +54,7 @@ namespace WobblyScript.GateTests
             admin.Function("freeze", c => frozen.Add(c.Args.PlayerId(0).Value));
             admin.Event("frozen");
             rig.Approved.Add(id + "/mymod.admin.manage");
+            rig.Approved.Add(id + "/spawn");
             rig.Host.AddPlayer(2, "Bob", true);
             string at = "example " + number + " (" + id + "): ";
 

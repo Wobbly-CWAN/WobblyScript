@@ -12,10 +12,13 @@ namespace WobblyScript.Core
         {
             { "NotAuthority", "not the host" }, { "NoCharacter", "no character" }, { "Dead", "dead" }, { "InCutscene", "in a cutscene" },
             { "StillSeated", "still seated" }, { "Busy", "busy" }, { "TargetLeft", "player left" }, { "NotInWorld", "not in a world" },
-            { "NotArrived", "not arrived" }, { "Unavailable", "unavailable" }, { "RespawnNotAllowed", "respawn not allowed" },
+            { "NotArrived", "not arrived" }, { "Unavailable", "unavailable" },
         };
 
         internal static string Why(string status) => Whys.TryGetValue(status, out var why) ? why : "failed";
+
+        // Only respawn's: a teleport keeps answering "failed" for a status it never gets, as in 1.0.
+        private static string RespawnWhy(string status) => status == "RespawnNotAllowed" ? "respawn not allowed" : Why(status);
 
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
@@ -161,7 +164,7 @@ namespace WobblyScript.Core
                         Args = new[]
                         {
                             pack.Handles.Get(id), DynValue.NewBoolean(status == null),
-                            status == null ? DynValue.Nil : DynValue.NewString(Why(status)),
+                            status == null ? DynValue.Nil : DynValue.NewString(RespawnWhy(status)),
                         },
                     });
                 });

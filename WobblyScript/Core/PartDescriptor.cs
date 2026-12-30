@@ -32,6 +32,8 @@ namespace WobblyScript.Core
         public bool IsValid(object item) => ((PartRef)item).Thing.Value.Kind.IsValid(((PartRef)item).Thing.Value.Item);
         public bool Same(object a, object b) => a.Equals(b);
         public int Hash(object item) => item.GetHashCode();
+        public bool HasPosition => false;           // a part has no place; its thing may
+        public ScriptPosition? Where(object item) => null;
     }
 
     internal sealed class PartDescriptor : IUserDataDescriptor

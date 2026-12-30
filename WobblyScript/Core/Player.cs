@@ -15,7 +15,7 @@ namespace WobblyScript.Core
 
         private static readonly string[] Names =
         {
-            "free_spots", "has_perm", "id", "is_dead", "is_host", "is_in_water", "is_knocked_out", "is_local", "is_seated",
+            "distance_to", "free_spots", "has_perm", "id", "is_dead", "is_host", "is_in_water", "is_knocked_out", "is_local", "is_seated",
             "is_valid", "name", "outfit", "position", "respawn", "shake", "teleport", "tint",
         };
 
@@ -40,13 +40,16 @@ namespace WobblyScript.Core
                 case "position":
                     var at = Places.Feet(p.Pack, p.Id);
                     return at.HasValue ? PositionRef.Make(p.Pack, at.Value, "player") : DynValue.Nil;
-                case "teleport": return Method(p, "player.teleport", "player:teleport(...)", OldArguments.Teleport);
-                case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", OldArguments.FreeSpots);
+                case "teleport": return Method(p, "player.teleport", "player:teleport(...)", NewArguments.Teleport);
+                case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", NewArguments.FreeSpots);
                 case "tint": return Method(p, "player.tint", "player:tint(color)", OldArguments.Tint);
                 case "outfit": return Method(p, "player.outfit", "player:outfit(false)", PlayerActions.Outfit);
-                case "respawn": return Method(p, "player.respawn", "player:respawn()", OldArguments.Respawn);
+                case "respawn": return Method(p, "player.respawn", "player:respawn()", NewArguments.Respawn);
                 case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", PlayerActions.Shake);
                 case "has_perm": return Method(p, "player.has_perm", "player:has_perm(name)", HasPerm);
+                case "distance_to":
+                    return Method(p, "player.distance_to", "player:distance_to(target)", (from, c) =>
+                        DynValue.NewNumber(Distance.Between(Places.Feet(from.Pack, from.Id), c.Args[0], "distance_to")));
                 default: throw Members.Unknown("player", index, Names);
             }
         }

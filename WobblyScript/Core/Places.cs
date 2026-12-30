@@ -1,10 +1,40 @@
 using System;
+using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
-    /// <summary>Where players stand, for scripts of 1.2.</summary>
+    /// <summary>Where players stand, and the one reader for a position that a call of 1.2 takes.</summary>
     internal static class Places
     {
+        /// <summary>
+        /// The position in argument <paramref name="i"/>. False with why not for nil, which is also logged once per line, and
+        /// for one out of range; anything else that isn't a position is a script error.
+        /// </summary>
+        public static bool Read(CallCtx c, int i, out ScriptPosition at, out string refusal)
+        {
+            var v = c.Args[i];
+            at = default;
+            refusal = null;
+            if (v.IsNil())
+            {
+                refusal = "no position";
+                CoreApi.LogRefusal(c, refusal);
+                return false;
+            }
+            var what = v.UserData?.Object;
+            if (what is PositionRef position)
+            {
+                at = position.At;
+                if (at.InRange) return true;
+                refusal = "position out of range";
+                return false;
+            }
+            var expected = what is PlayerRef ? "a position, not a player: use player.position"
+                : what is ObjectRef ? "a position, not an object: use object.position"
+                : "a position like player.position or position.new(x, y, z)";
+            throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + c.Name + "' (" + expected + ")");
+        }
+
         /// <summary>A player's feet and the way they face; null without a body, or when the game can't be read.</summary>
         public static ScriptPosition? Feet(PackRuntime pack, uint id)
         {

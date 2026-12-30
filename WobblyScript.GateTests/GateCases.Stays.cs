@@ -35,7 +35,7 @@ namespace WobblyScript.GateTests
                 {
                     bool old = api == "1.1";
                     string valid = old ? "p.valid()" : "p.is_valid", position = old ? "p.position()" : "p.position",
-                        move = old ? "p.teleport(1, 2, 3)" : "p:teleport(1, 2, 3)";
+                        move = old ? "p.teleport(1, 2, 3)" : "p:teleport(position.new(1, 2, 3))";
                     Says(rig, pack, "p = players.find('2') return " + valid, "true", api);
                     rig.Host.RemovePlayer(2);
                     rig.Host.AddPlayer(3, "Cara", false);

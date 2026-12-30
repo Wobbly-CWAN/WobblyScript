@@ -16,6 +16,10 @@ namespace WobblyScript.Core
         bool Same(object a, object b);
         /// <summary>The mod's own GetHashCode: it may throw.</summary>
         int Hash(object item);
+        /// <summary>Whether items of this kind have a place in the world.</summary>
+        bool HasPosition { get; }
+        /// <summary>Where the item is, for a kind with a position; null when it has no place now.</summary>
+        ScriptPosition? Where(object item);
     }
 
     /// <summary>One object of one kind, as it goes between a module and a script.</summary>

@@ -58,5 +58,9 @@ namespace WobblyScript
         bool IHandleKind.Same(object a, object b) => EqualityComparer<T>.Default.Equals((T)a, (T)b);
 
         int IHandleKind.Hash(object item) => EqualityComparer<T>.Default.GetHashCode((T)item);
+
+        bool IHandleKind.HasPosition => false;
+
+        ScriptPosition? IHandleKind.Where(object item) => null;
     }
 }

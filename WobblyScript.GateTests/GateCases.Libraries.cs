@@ -62,7 +62,7 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "rawset(world, 'x', 1)", null);
                 Says(rig, pack, "return type(world) .. ' ' .. type(world.spawn) .. ' ' .. tostring(world.spawn == world.spawn) .. ' ' .. tostring(world)",
                     "userdata function true world", "after");
-                Says(rig, pack, "return (world.spawn('flag', 0, 0, 0)) ~= nil", "true", "spawn after");
+                Says(rig, pack, "return (world.spawn('flag', position.new(0, 0, 0))) ~= nil", "true", "spawn after");
                 Check.Equal(1, rig.Host.Objects.Count, "spawned");
                 return "";
             });

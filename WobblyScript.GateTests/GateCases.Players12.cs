@@ -14,14 +14,14 @@ namespace WobblyScript.GateTests
         {
             ("player", "p", "id:string name:string is_local:boolean is_host:boolean is_valid:boolean is_dead:boolean " +
                 "is_knocked_out:boolean is_seated:boolean is_in_water:boolean position:userdata teleport:function " +
-                "respawn:function free_spots:function tint:function shake:function has_perm:function outfit:function"),
+                "respawn:function free_spots:function tint:function shake:function has_perm:function outfit:function distance_to:function"),
             ("area", "a", "is_valid:boolean contains:function players:function remove:function"),
             ("object", "o", "kind:string is_vehicle:boolean is_valid:boolean position:userdata teleport:function " +
-                "remove:function fix:function loosen:function"),
+                "remove:function fix:function loosen:function distance_to:function"),
         };
 
-        private const string Spawn12 = "world.spawn('flag', 0, 0, 0)";
-        private const string Circle12 = "areas.circle(0, 0, 5)";
+        private const string Spawn12 = "world.spawn('flag', position.new(0, 0, 0))";
+        private const string Circle12 = "areas.circle(position.new(0, 0, 0), 5)";
 
         // A 1.2 pack with a player, an area and an object kept as p, a and o by an add-on that stays.
         private static (Rig, PackRuntime) Kept12()
@@ -103,7 +103,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "return tostring(p.is_valid)", "false", "is_valid");
                 foreach (var state in new[] { "is_dead", "is_knocked_out", "is_seated", "is_in_water", "position" })
                     Says(rig, pack, "return type(p." + state + ")", "nil", state);
-                foreach (var call in new[] { "teleport(1, 2, 3)", "respawn()", "tint(1, 1, 1)", "shake(1, 1)", "outfit(false)" })
+                foreach (var call in new[] { "teleport(position.new(1, 2, 3))", "respawn()", "tint(1, 1, 1)", "shake(1, 1)", "outfit(false)" })
                     Says(rig, pack, "local ok, why = p:" + call + " return tostring(ok) .. ' ' .. tostring(why)",
                         call == "respawn()" || call == "shake(1, 1)" ? "false not allowed" : "false player left", call);
                 Says(rig, pack, "local spots, why = p:free_spots(1) return tostring(spots) .. ' ' .. why", "nil player left", "free_spots");

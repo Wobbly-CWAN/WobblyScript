@@ -7,14 +7,14 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// What a pack of 1.2 sees of a spawned thing: <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
-    /// <c>:teleport</c>, <c>:remove()</c>, <c>:fix()</c> and <c>:loosen()</c>. Strict and read-only.
+    /// <c>:teleport</c>, <c>:distance_to</c>, <c>:remove()</c>, <c>:fix()</c> and <c>:loosen()</c>. Strict and read-only.
     /// </summary>
     internal sealed class ObjectDescriptor : IUserDataDescriptor
     {
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
 
         private static readonly string[] Names =
-            { "fix", "is_valid", "is_vehicle", "kind", "loosen", "position", "remove", "teleport" };
+            { "distance_to", "fix", "is_valid", "is_vehicle", "kind", "loosen", "position", "remove", "teleport" };
 
         public string Name => "object";
         public Type Type => typeof(ObjectRef);
@@ -31,7 +31,7 @@ namespace WobblyScript.Core
                 case "position":
                     var at = o.Pack.Scheduler.Objects.Place(o);
                     return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;
-                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", (t, a, c) => OldArguments.Move(t, a, c));
+                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", NewArguments.Move);
                 case "fix": return Method(o, "object.fix", "object:fix()", (t, a, c) => t.Fix(a, c, true));
                 case "loosen": return Method(o, "object.loosen", "object:loosen()", (t, a, c) => t.Fix(a, c, false));
                 case "remove": return Method(o, "object.remove", "object:remove()", (t, a, c) =>
@@ -39,6 +39,9 @@ namespace WobblyScript.Core
                     t.Remove(a, c);
                     return DynValue.Void;       // it never failed
                 });
+                case "distance_to":
+                    return Method(o, "object.distance_to", "object:distance_to(target)",
+                        (t, a, c) => DynValue.NewNumber(Distance.Between(t.Place(a), c.Args[0], "distance_to")));
                 default: throw Members.Unknown("object", index, Names);
             }
         }

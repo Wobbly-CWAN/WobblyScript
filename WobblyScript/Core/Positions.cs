@@ -31,12 +31,12 @@ namespace WobblyScript.Core
             UserData.Create(new PositionRef(pack, at, source), PositionDescriptor.Instance);
     }
 
-    /// <summary><c>x y z yaw</c>, <c>:offset</c>, <c>:facing</c>, <c>==</c> by value; strict and read-only.</summary>
+    /// <summary><c>x y z yaw</c>, <c>:offset</c>, <c>:facing</c>, <c>:distance_to</c>, <c>==</c> by value; strict and read-only.</summary>
     internal sealed class PositionDescriptor : IUserDataDescriptor
     {
         public static readonly PositionDescriptor Instance = new PositionDescriptor();
 
-        private static readonly string[] Names = { "facing", "offset", "x", "y", "yaw", "z" };
+        private static readonly string[] Names = { "distance_to", "facing", "offset", "x", "y", "yaw", "z" };
 
         public string Name => "position";
         public Type Type => typeof(PositionRef);
@@ -67,6 +67,13 @@ namespace WobblyScript.Core
                         Members.Colon(a, p, "pos:facing(yaw)");
                         return Make(p.Pack, new ScriptPosition(p.At.X, p.At.Y, p.At.Z, Number(a, 1, "position.facing")));
                     }, "position.facing");
+                case "distance_to":
+                    return DynValue.NewCallback((c, a) =>
+                    {
+                        p.Pack.Charge();
+                        Members.Colon(a, p, "pos:distance_to(target)");
+                        return DynValue.NewNumber(Distance.Between(p.At, a[1], "distance_to"));
+                    }, "position.distance_to");
                 default: throw Members.Unknown("position", index, Names);
             }
         }
@@ -102,5 +109,18 @@ namespace WobblyScript.Core
         }
 
         public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
+    }
+
+    /// <summary>The library <c>position</c> of a pack of 1.2.</summary>
+    internal static class PositionLibrary
+    {
+        public static ModuleDef Make()
+        {
+            var def = new ModuleDef { Name = "position", Major = 1, Owner = ModuleRegistry.CoreOwner };
+            // Any number is taken here; a place that is no place is refused where it is used.
+            def.Functions["new"] = new ModuleFn(c => PositionRef.Make(c.Pack, new ScriptPosition(
+                c.ArgNumber(0), c.ArgNumber(1), c.ArgNumber(2), c.Args[3].IsNil() ? 0 : c.ArgNumber(3))), true);
+            return def;
+        }
     }
 }

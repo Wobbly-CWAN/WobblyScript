@@ -1,0 +1,142 @@
+using System;
+using System.Globalization;
+using MoonSharp.Interpreter;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// How 1.2 spells the arguments of the calls that take a place. Each reads them and hands over to the part that
+    /// <see cref="OldArguments"/> shares.
+    /// </summary>
+    internal static class NewArguments
+    {
+        public static DynValue Spawn(CallCtx c)
+        {
+            var id = c.ArgString(0);
+            bool placed = Places.Read(c, 1, out var at, out var refusal);
+            bool anchored = false;
+            DynValue done = null;
+            if (!c.Args[2].IsNil())
+                foreach (var pair in c.ArgTable(2).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "anchored")
+                    {
+                        if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": anchored must be true or false");
+                        anchored = pair.Value.Boolean;
+                    }
+                    else if (key == "done") done = Done(c, pair.Value);
+                    else if (key == "yaw") throw new ScriptRuntimeException("world.spawn: yaw is part of the position, use here:facing(90)");
+                    else if (key == "fixed") throw new ScriptRuntimeException("world.spawn: fixed is called anchored since 1.2");
+                    else throw Unknown(c, pair.Key);
+                }
+            if (!placed) return None(refusal);
+            return c.Pack.Scheduler.Objects.Spawn(c, id, at, anchored, done);
+        }
+
+        public static DynValue Move(ObjectTable objects, ObjectRef o, CallCtx c) =>
+            Places.Read(c, 0, out var at, out var refusal) ? objects.Move(o, c, at, at.Yaw) : No(refusal);
+
+        public static DynValue Circle(CallCtx c)
+        {
+            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            double radius = c.ArgNumber(1);
+            double? height = null;
+            if (!c.Args[2].IsNil())
+                foreach (var pair in c.ArgTable(2).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "height") height = Number(c, key, pair.Value);
+                    else if (key == "y") throw new ScriptRuntimeException("areas.circle: y is part of the position");
+                    else throw Unknown(c, pair.Key);
+                }
+            Size(c, "radius", radius, Limits.MaxAreaRadius);
+            if (height.HasValue) Size(c, "height", height.Value, Limits.MaxAreaSize);
+            if (!placed) return None(refusal);
+            return c.Pack.Scheduler.Areas.AddCircle(c, at.X, at.Z, radius, height.HasValue ? at.Y : (double?)null,
+                height ?? Limits.DefaultAreaHeight);
+        }
+
+        public static DynValue Box(CallCtx c)
+        {
+            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            double width = c.ArgNumber(1), height = c.ArgNumber(2), depth = c.ArgNumber(3);
+            Size(c, "width", width, Limits.MaxAreaSize);
+            Size(c, "height", height, Limits.MaxAreaSize);
+            Size(c, "depth", depth, Limits.MaxAreaSize);
+            if (!placed) return None(refusal);
+            // The position is the middle of the floor.
+            return c.Pack.Scheduler.Areas.AddBox(c, at.X, at.Y + height / 2, at.Z, width, height, depth, at.Yaw);
+        }
+
+        public static DynValue Teleport(PlayerRef p, CallCtx c)
+        {
+            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            DynValue done = null;
+            if (!c.Args[1].IsNil())
+                foreach (var pair in c.ArgTable(1).Pairs)
+                {
+                    if (pair.Key.Type == DataType.String && pair.Key.String == "done") done = Done(c, pair.Value);
+                    else throw Unknown(c, pair.Key);
+                }
+            if (!placed) return No(refusal);
+            return PlayerActions.TeleportTo(p, c, at, (float)at.Yaw, done);
+        }
+
+        // respawn(position?, options?). A position is never a table, so a table in first place is the options.
+        public static DynValue Respawn(PlayerRef p, CallCtx c)
+        {
+            ScriptPosition? at = null;
+            string refusal = null;
+            int options = 1;
+            if (c.Args[0].Type == DataType.Table)
+            {
+                if (!c.Args[1].IsNil())
+                    throw new ScriptRuntimeException("bad argument #2 to '" + c.Name + "' (nothing goes after the options)");
+                options = 0;
+            }
+            else if (!c.Args[0].IsNil() && Places.Read(c, 0, out var read, out refusal)) at = read;
+            DynValue done = null;
+            if (!c.Args[options].IsNil())
+                foreach (var pair in c.ArgTable(options).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "done") done = Done(c, pair.Value);
+                    else if (key == "x" || key == "y" || key == "z")
+                        throw new ScriptRuntimeException("player:respawn: use player:respawn(position.new(x, y, z))");
+                    else throw Unknown(c, pair.Key);
+                }
+            if (refusal != null) return No(refusal);
+            return PlayerActions.RespawnAt(p, c, at, at.HasValue ? (float)at.Value.Yaw : (float?)null, done);
+        }
+
+        public static DynValue FreeSpots(PlayerRef p, CallCtx c)
+        {
+            var spots = PlayerActions.Spots(p, c, out var refusal);
+            if (spots == null) return None(refusal);
+            var list = new Table(c.Exec.GetScript());
+            foreach (var spot in spots) list.Append(PositionRef.Make(c.Pack, new ScriptPosition(spot.X, spot.Y, spot.Z)));
+            return DynValue.NewTable(list);
+        }
+
+        private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
+        private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
+
+        // Both comparisons fail for NaN.
+        private static void Size(CallCtx c, string what, double value, double max)
+        {
+            if (value >= Limits.MinAreaSize && value <= max) return;
+            throw new ScriptRuntimeException(string.Format(CultureInfo.InvariantCulture, "{0}: {1} is {2} to {3}, got {4}",
+                c.Name, what, Limits.MinAreaSize, max, value));
+        }
+
+        private static DynValue Done(CallCtx c, DynValue value) => value.Type == DataType.Function
+            ? value : throw new ScriptRuntimeException(c.Name + ": done must be a function");
+
+        private static double Number(CallCtx c, string key, DynValue value) => value.Type == DataType.Number
+            ? value.Number : throw new ScriptRuntimeException(c.Name + ": " + key + " must be a number");
+
+        private static ScriptRuntimeException Unknown(CallCtx c, DynValue key) =>
+            new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(key.ToPrintString(), Limits.TraceNameChars));
+    }
+}

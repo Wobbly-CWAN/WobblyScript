@@ -20,12 +20,17 @@ namespace WobblyScript.Core
         private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
 
         /// <summary>Core's functions that differ for a pack of 1.2, by "module.function".</summary>
-        internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
+        internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
+        {
+            { "areas.circle", new ModuleFn(NewArguments.Circle) },
+            { "areas.box", new ModuleFn(NewArguments.Box) },
+            { "world.spawn", new ModuleFn(NewArguments.Spawn) },
+        };
 
         /// <summary>
         /// Core's libraries that only packs of 1.2 have. Not in the registry: CALLS1 and LUA compare that with the 1.1 page.
         /// </summary>
-        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef>();
+        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make() };
 
         public static void Register(ModuleRegistry reg)
         {

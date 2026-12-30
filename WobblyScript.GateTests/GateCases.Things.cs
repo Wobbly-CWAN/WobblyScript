@@ -228,7 +228,8 @@ namespace WobblyScript.GateTests
                 var rig = w.Rig;
                 var item = w.Put("a", "Main gate");
                 var pack = Holding(w, "a");
-                Check.That(rig.Eval(pack, "door = a.door") != null, rig.LastErrors());
+                // Used once before it goes: a part that kept the object it had then would answer from it.
+                Says(rig, pack, "door = a.door return tostring(door.is_open)", "false", "with the door");
                 var gate = item.Gate;
                 item.Gate = null;
                 Says(rig, pack, "return tostring(a.door) .. ' ' .. tostring(door.is_valid) .. ' ' .. tostring(door.thing == a) .. ' ' .. " +

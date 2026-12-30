@@ -518,6 +518,72 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "OF1", () =>
+            {
+                // A mod keeps its declarations in one method, for the game and for its test.
+                void Declare(ScriptModule m)
+                {
+                    var thing = m.Thing<Item>("thing", i => i.Alive);
+                    var cart = m.Thing<Item>("cart", i => i.Alive);
+                    var light = m.Part<Lamp>("light");
+                    var door = m.Part<Gate>("door");
+                    thing.Position(i => new ScriptPosition(i.X, i.Y, i.Z));
+                    thing.Property("name", i => ScriptValue.Of(i.Label)).WhenGone();
+                    thing.Method("rename", (i, c) => { });
+                    thing.Event("moved");
+                    light.Property("color", l => ScriptValue.Of(l.Color), (l, set) => { });
+                    door.Property("is_open", d => ScriptValue.Of(d.Open)).Hint("use gate.door:open()");
+                    door.Method("open", (d, c) => { });
+                    door.Event("opened");
+                    thing.Add(light, i => i.Lamp);
+                    thing.Add(door, i => i.Gate);
+                    cart.Add(light, i => i.Lamp);
+                    m.Function("find", c => { });
+                    m.Event("changed");
+                    m.Property("count", () => ScriptValue.Of(1.0));
+                }
+
+                string Members(IEnumerable<ScriptDeclared.Member> members) => string.Join(" ", members.Select(x => x.Name +
+                    (x.CanSet ? "+set" : "") + (x.WhenGone ? "+whengone" : "") + (x.IsMethod ? "()" : "") +
+                    (x.Hint == null ? "" : "{" + x.Hint + "}")));
+                string List(ScriptDeclared d) => d.Name + " " + d.Major + " " + d.Grant + "\n" +
+                    "functions " + string.Join(" ", d.Functions) + "\nevents " + string.Join(" ", d.Events) + "\nfacts " + Members(d.Facts) +
+                    string.Concat(d.Things.Select(t => "\nthing " + t.Name + ": " + Members(t.Members) + " | " + string.Join(" ", t.Events) +
+                        " | " + string.Join(" ", t.Parts) + (t.HasPosition ? " | position" : ""))) +
+                    string.Concat(d.Parts.Select(p => "\npart " + p.Name + ": " + Members(p.Members) + " | " + string.Join(" ", p.Events)));
+                const string listed = "test.things 2 test.use\nfunctions find\nevents changed\nfacts count\n" +
+                    "thing thing: name+whengone rename() | moved | light door | position\n" +
+                    "thing cart:  |  | light\n" +
+                    "part light: color+set | \n" +
+                    "part door: is_open{use gate.door:open()} open() | opened";
+
+                var offline = ScriptModules.Offline("test.things", 2, "test.use");
+                Check.That(offline.Registered, "not registered: " + offline.Problem);
+                Declare(offline);
+                Check.Equal(0, offline.Problems.Count, "problems: " + string.Join("; ", offline.Problems));
+                Check.Equal(listed, List(offline.Declared()), "offline");
+                offline.Raise("changed");
+                offline.Part<Lamp>("door");
+                offline.Raise("nothing");
+                Check.Equal("test.things.door: the module already has door, a part|test.things.nothing: the module has no such event",
+                    string.Join("|", offline.Problems), "what was refused");
+
+                var rig = new Rig();
+                var attached = rig.Module("test.things", 2, "test.use");
+                Declare(attached);
+                Check.Equal(0, rig.Reports.Count, "reports");
+                Check.Equal(listed, List(attached.Declared()), "attached");
+                Check.Equal(0, attached.Problems.Count, "an attached module's list");
+
+                var bad = ScriptModules.Offline("Bad", 1);
+                Check.That(!bad.Registered && bad.Problem != null && bad.Problems.Count == 1, "a bad name: " + bad.Problem);
+                Declare(bad);
+                Check.Equal(0, bad.Declared().Things.Count, "declared on a refused one");
+                var other = ScriptModules.Offline("test.things", 1, "other.use");
+                Check.Equal("the permission's name must start with test. like the module's", other.Problem, "a foreign permission");
+                return "";
+            });
+
             Add(list, "TH3", () =>
             {
                 var w = new ThingWorld();

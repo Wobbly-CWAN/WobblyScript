@@ -5,7 +5,7 @@ using ModdingToolkit;
 namespace WobblyScript
 {
     /// <summary>How other mods offer calls to script packs.</summary>
-    public static class ScriptModules
+    public static partial class ScriptModules
     {
         /// <summary>
         /// Registers a module that packs get with <c>use(name, major)</c>. Call it from your mod's <c>Awake</c>, with

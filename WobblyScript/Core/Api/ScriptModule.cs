@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using WobblyScript.Core;
 
@@ -16,6 +17,7 @@ namespace WobblyScript
         private readonly Scheduler scheduler;
         private readonly Action<string, Exception> report;
         private ModuleDef def;
+        private List<string> problems = new List<string>();
 
         internal readonly string Name;
 
@@ -29,6 +31,11 @@ namespace WobblyScript
         public bool Registered => def != null;
         /// <summary>Why it didn't register, or null.</summary>
         public string Problem { get; private set; }
+        /// <summary>
+        /// What was refused, on a module from <see cref="ScriptModules.Offline"/>; empty on any other, whose problems go to
+        /// the mod's log.
+        /// </summary>
+        public IReadOnlyList<string> Problems => problems;
 
         /// <summary>A module that exists only to say why it can't.</summary>
         internal static ScriptModule Refused(Action<string, Exception> report, string name, string problem)
@@ -36,6 +43,42 @@ namespace WobblyScript
             var m = new ScriptModule(null, report, name) { Problem = problem };
             m.Complain("script module " + name, problem);
             return m;
+        }
+
+        /// <summary>A module that exists only in itself: see <see cref="ScriptModules.Offline"/>.</summary>
+        internal static ScriptModule Offline(string name, int major, string grant)
+        {
+            var problems = new List<string>();
+            var m = new ScriptModule(null, (what, e) => problems.Add(what + ": " + e.Message), name) { problems = problems };
+            var refused = Check(null, name, grant);
+            if (refused == null) m.def = new ModuleDef { Name = name, Major = major, Grant = grant, Report = m.report };
+            else
+            {
+                m.Problem = refused;
+                m.Complain("script module " + name, refused);
+            }
+            return m;
+        }
+
+        // Why a module can't have this name or permission, or null.
+        private static string Check(string owner, string name, string grant)
+        {
+            if (name == null || name.Length > Limits.MaxModuleName || !ModuleName.IsMatch(name))
+                return "a module name is lowercase words with a dot between them, like mymod.admin, at most " +
+                    Limits.MaxModuleName + " characters";
+            if (owner == ModuleRegistry.CoreOwner)      // it would count as core: no uses, no permission
+                return "a mod can't be called " + ModuleRegistry.CoreOwner;
+            if (grant != null && !PackManifest.GrantRule.IsMatch(grant))
+                return "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'";
+            // Packs are approved by the permission's name, so two mods must not share one by accident.
+            var prefix = name.Substring(0, name.IndexOf('.') + 1);
+            if (grant != null && !grant.StartsWith(prefix, StringComparison.Ordinal))
+                return "the permission's name must start with " + prefix + " like the module's";
+            if (grant != null && CorePermissions.IsCore(grant))
+                return "the permission " + grant + " is WobblyScript's own";
+            if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
+                return "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own";
+            return null;
         }
 
         internal static ScriptModule Create(Scheduler scheduler, string owner, Action<string, Exception> report, string name,
@@ -47,21 +90,8 @@ namespace WobblyScript
                 m.Problem = "not registered on the main thread";
                 return m;
             }
-            if (name == null || name.Length > Limits.MaxModuleName || !ModuleName.IsMatch(name))
-                return Refused(report, name, "a module name is lowercase words with a dot between them, like mymod.admin, at most " +
-                    Limits.MaxModuleName + " characters");
-            if (owner == ModuleRegistry.CoreOwner)      // it would count as core: no uses, no permission
-                return Refused(report, name, "a mod can't be called " + ModuleRegistry.CoreOwner);
-            if (grant != null && !PackManifest.GrantRule.IsMatch(grant))
-                return Refused(report, name, "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'");
-            // Packs are approved by the permission's name, so two mods must not share one by accident.
-            var prefix = name.Substring(0, name.IndexOf('.') + 1);
-            if (grant != null && !grant.StartsWith(prefix, StringComparison.Ordinal))
-                return Refused(report, name, "the permission's name must start with " + prefix + " like the module's");
-            if (grant != null && CorePermissions.IsCore(grant))
-                return Refused(report, name, "the permission " + grant + " is WobblyScript's own");
-            if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
-                return Refused(report, name, "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own");
+            var refused = Check(owner, name, grant);
+            if (refused != null) return Refused(report, name, refused);
             var def = new ModuleDef
             {
                 Name = name, Major = major, Minor = minor, Owner = owner, Report = report, Grant = grant,
@@ -101,7 +131,7 @@ namespace WobblyScript
         {
             if (!Registered || !OnMainThread()) return;
             if (name == null || !def.Events.Contains(name)) Complain(Name + "." + name, "the module has no such event");
-            else scheduler.Raise(def, name, args ?? new ScriptValue[0]);
+            else scheduler?.Raise(def, name, args ?? new ScriptValue[0]);
         }
 
         /// <summary>Runs when a pack that lists this module and major has loaded.</summary>

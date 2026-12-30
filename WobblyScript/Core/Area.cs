@@ -6,7 +6,7 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// What a pack of 1.2 sees of an area: <c>is_valid</c>, <c>:contains(player or object)</c>, <c>:players()</c> and
+    /// What a pack of 1.2 sees of an area: <c>is_valid</c>, <c>:contains(position, player, object or thing)</c>, <c>:players()</c> and
     /// <c>:remove()</c>. Strict and read-only. The calls it shares with <see cref="OldAreaDescriptor"/> are here too.
     /// </summary>
     internal sealed class AreaDescriptor : IUserDataDescriptor
@@ -25,7 +25,7 @@ namespace WobblyScript.Core
             switch (index.Type == DataType.String ? index.String : null)
             {
                 case "is_valid": return DynValue.NewBoolean(!area.Removed);
-                case "contains": return Method(area, "area.contains", "area:contains(p)", 1, Contains);
+                case "contains": return Method(area, "area.contains", "area:contains(p)", 1, ContainsPlace);
                 case "players": return Method(area, "area.players", "area:players()", 0, Players);
                 case "remove": return Method(area, "area.remove", "area:remove()", 0, Remove);
                 default: throw Members.Unknown("area", index, Names);
@@ -46,6 +46,17 @@ namespace WobblyScript.Core
                 return f(area, call);
             }, name);
 
+        // A player is still taken by the body and an object by where it is, as before; no place, nil too, is outside.
+        private static DynValue ContainsPlace(AreaRef area, CallCtx c)
+        {
+            var target = c.Args[0];
+            var what = target.UserData?.Object;
+            if (what is PlayerRef || what is ObjectRef) return Contains(area, c);
+            var at = Distance.Place(target, "area:contains", "a position, player, object or thing");
+            return DynValue.NewBoolean(at.HasValue && !area.Removed && area.Contains(at.Value.X, at.Value.Y, at.Value.Z));
+        }
+
+        /// <summary>The 1.1 form: a player or an object.</summary>
         internal static DynValue Contains(AreaRef area, CallCtx c)
         {
             var kind = c.Args.AsType(0, c.Name, DataType.UserData, false).UserData.Object;

@@ -645,6 +645,58 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "TH13", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                w.Thing.Position(i => i.Label == "Broken" ? throw new InvalidOperationException("boom")
+                    : new ScriptPosition(i.X, i.Y, i.Z, 90));
+                w.Put("a", "A");
+                var b = w.Put("b", "B");
+                b.X = 4;
+                b.Y = 6;
+                w.Put("c", "Old cart");
+                w.Put("bad", "Broken");
+                var pack = Holding(w, "a", "b", "bad");
+                Check.That(rig.Eval(pack, "c = lib.get_cart('c')") != null, rig.LastErrors());
+
+                Says(rig, pack, "local at = a.position return at.x .. ' ' .. at.y .. ' ' .. at.z .. ' ' .. at.yaw", "1 2 3 90",
+                    ".position");
+                Says(rig, pack, "return a:distance_to(b) .. ' ' .. a:distance_to(b.position) .. ' ' .. b:distance_to(a) .. ' ' " +
+                    ".. a:distance_to(a) .. ' ' .. a:distance_to(position.new(1, 2, 3))", "5 5 5 0 0", "from a thing");
+                Says(rig, pack, "return position.new(1, 2, 3):distance_to(b) .. ' ' .. a.position:distance_to(b)", "5 5",
+                    "to a thing");
+                Says(rig, pack, "return tostring(a:distance_to(nil) == math.huge) .. tostring(a:distance_to() == math.huge)",
+                    "truetrue", "to nothing");
+
+                // Without a position there is neither.
+                Refuses(rig, pack, "local _ = c.position", "cart has no member 'position'");
+                Refuses(rig, pack, "local _ = c.distance_to", "cart has no member 'distance_to'");
+                Refuses(rig, pack, "local _ = a:distance_to(c)", "a cart has no position");
+                Refuses(rig, pack, "local _ = position.new(1, 2, 3):distance_to(c)", "a cart has no position");
+
+                // A part has no place; its thing may.
+                const string part = "bad argument #1 to 'distance_to' (a position, player, object or thing; use .thing or .thing.position)";
+                Refuses(rig, pack, "local _ = a:distance_to(b.light)", part);
+                Refuses(rig, pack, "local _ = position.new(1, 2, 3):distance_to(b.light)", part);
+                Says(rig, pack, "return a:distance_to(b.light.thing)", "5", "the part's thing");
+                Refuses(rig, pack, "local _ = a:distance_to(5)", "bad argument #1 to 'distance_to' (a position, player or object)");
+
+                Refuses(rig, pack, "local _ = a.distance_to(b)", "call it with ':' like .thing:distance_to()");
+                Refuses(rig, pack, "local _ = a:distance_to(b, b)", "thing.distance_to takes 1 argument, got 2");
+                Refuses(rig, pack, "a.distance_to = 1", "thing.distance_to can't be set");
+                Refuses(rig, pack, "local _ = a.distance_tu", "thing has no member 'distance_tu', did you mean 'distance_to'?");
+
+                // The mod's Position is run as its other code is.
+                Refuses(rig, pack, "local _ = a:distance_to(bad)", "thing.position failed (see log)");
+                Refuses(rig, pack, "local _ = bad:distance_to(a)", "thing.position failed (see log)");
+
+                b.Alive = false;
+                Says(rig, pack, "return tostring(a:distance_to(b) == math.huge) .. tostring(b:distance_to(a) == math.huge) " +
+                    ".. tostring(b.position)", "truetruenil", "gone");
+                return "";
+            });
+
             Add(list, "SE1", () =>
             {
                 var (w, pack, item) = OneSettable();
@@ -941,6 +993,40 @@ namespace WobblyScript.GateTests
                     Ended(w, pack, mode);
                     Check.That(!item.Gate.Open, "still open after: " + code);
                 }
+                return "";
+            });
+
+            Add(list, "SE8", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                rig.Host.Place(1, 0, 0, 0);
+                var item = w.Put("a", "A");
+                var far = w.Put("f", "Far");
+                far.X = 100;
+                w.Put("c", "Old cart");
+                var pack = rig.Load12("things", "area = areas.circle(position.new(0, 0, 0), 10)", UsesThings);
+                Check.That(rig.Eval(pack, "lib = use('test.things', 1) a, f, c = lib.get('a'), lib.get('f'), lib.get_cart('c') " +
+                    "p = players.all()[1]") != null, rig.LastErrors());
+                const string holds = "return tostring(area:contains(@))";
+                foreach (var (target, answer) in new[]
+                {
+                    ("a", "true"), ("f", "false"), ("position.new(1, 2, 3)", "true"), ("position.new(100, 0, 0)", "false"),
+                    ("a.position", "true"), ("a.light.thing", "true"), ("p", "true"), ("nil", "false"), ("", "false"),
+                })
+                    Says(rig, pack, holds.Replace("@", target), answer, "contains(" + target + ")");
+                Refuses(rig, pack, "area:contains(c)", "a cart has no position");
+                Refuses(rig, pack, "area:contains(a.light)",
+                    "bad argument #1 to 'area:contains' (a position, player, object or thing; use .thing or .thing.position)");
+                foreach (var target in new[] { "5", "'a'", "area", "{}" })
+                    Refuses(rig, pack, "area:contains(" + target + ")",
+                        "bad argument #1 to 'area:contains' (a position, player, object or thing)");
+                item.Alive = false;
+                Says(rig, pack, holds.Replace("@", "a"), "false", "gone");
+                item.Alive = true;
+                Says(rig, pack, holds.Replace("@", "a"), "true", "back");
+                Says(rig, pack, "area:remove() return tostring(area:contains(a)) .. tostring(area:contains(a.position))",
+                    "falsefalse", "a removed area");
                 return "";
             });
 

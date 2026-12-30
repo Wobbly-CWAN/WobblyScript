@@ -28,6 +28,7 @@ namespace WobblyScript.Core
             if (name == "is_valid") return DynValue.NewBoolean(at.Valid());
             bool valid = at.Valid();
             if (name == "position" && at.Thing.Position != null) return valid ? at.Position() : DynValue.Nil;
+            if (name == "distance_to" && at.Thing.Position != null) return at.DistanceTo(h);
             var member = at.Thing.Find(name);
             if (name == "gone") throw ThingAccess.NotYet(at.Thing, name);
             if (!valid)
@@ -62,7 +63,7 @@ namespace WobblyScript.Core
                 at.Write(member, h.Value.Item, value);
                 return true;
             }
-            if (name == "is_valid" || name == "gone" || name == "position" && at.Thing.Position != null)
+            if (name == "is_valid" || name == "gone" || (name == "position" || name == "distance_to") && at.Thing.Position != null)
                 throw new ScriptRuntimeException(at.Thing.Name + "." + name + " can't be set");
             throw at.Unknown(index);
         }
@@ -234,6 +235,38 @@ namespace WobblyScript.Core
             });
         }
 
+        /// <summary>Where a thing with a position is now; null once it is gone.</summary>
+        public ScriptPosition? Where()
+        {
+            if (!Valid()) return null;
+            var name = Thing.Name + ".position";
+            Permitted(name);
+            var kind = Ref.Value.Kind;
+            var item = Ref.Value.Item;
+            return Code(name, () => kind.Where(item));
+        }
+
+        /// <summary>The built-in <c>thing:distance_to(target)</c>; a thing that is gone is infinitely far.</summary>
+        public DynValue DistanceTo(HandleRef self)
+        {
+            var look = this;
+            var pack = Pack;
+            var name = Thing.Name + ".distance_to";
+            return DynValue.NewCallback((exec, args) =>
+            {
+                pack.Charge();
+                if (args.Count == 0 || !self.Equals(args[0].UserData?.Object))
+                    throw new ScriptRuntimeException("call it with ':' like ." + look.Thing.Name + ":distance_to()");
+                var call = new CallCtx
+                {
+                    Pack = pack, Scope = pack.CurrentScope, Args = new CallbackArguments(args.GetArray(1), false), Exec = exec,
+                    Name = name,
+                };
+                call.NoMore(1);
+                return DynValue.NewNumber(Distance.Between(look.Where(), call.Args[0], "distance_to"));
+            }, name);
+        }
+
         /// <summary>A member of the thing or of one of its parts.</summary>
         // self: what a method has to be called on; on: the thing's object, or the part's.
         public DynValue Read(ThingMember member, object self, object on)
@@ -284,7 +317,7 @@ namespace WobblyScript.Core
         {
             var look = this;
             var names = Thing.Members.Select(m => m.Name).Concat(Thing.Parts.Select(p => p.Part.Name)).Append("is_valid");
-            if (Thing.Position != null) names = names.Append("position");
+            if (Thing.Position != null) names = names.Append("position").Append("distance_to");
             return Members.Unknown(Thing.Name, index, names.OrderBy(n => n, StringComparer.Ordinal).ToArray(),
                 () => look.Elsewhere(index.String));
         }

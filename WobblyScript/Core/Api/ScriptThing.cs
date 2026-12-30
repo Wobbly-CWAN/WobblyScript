@@ -23,6 +23,8 @@ namespace WobblyScript
 
         ThingDef IThingKind.Thing => def;
         ScriptModule IThingKind.Module => module;
+        bool IHandleKind.HasPosition => def?.Position != null;
+        ScriptPosition? IHandleKind.Where(object item) => def?.Position?.Invoke(item);
 
         /// <summary>What a script prints for one, such as <c>"Main gate"</c> with its quotes. At most 100 characters.</summary>
         public void Print(Func<T, string> text)

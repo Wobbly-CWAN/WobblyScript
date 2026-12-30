@@ -480,8 +480,10 @@ namespace WobblyScript.Core
             Enqueue(item);
         }
 
-        /// <summary><c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting.</summary>
-        /// <param name="newOnly">Only packs of 1.2 hear it.</param>
+        /// <summary>
+        /// <c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting. With <c>newOnly</c>, only packs
+        /// of 1.2 hear it.
+        /// </summary>
         public void RaisePlayer(string name, uint id, PlayerInfo info, bool newOnly = false)
         {
             // Nobody joins "a player": player_joined has the library's form only.
@@ -496,8 +498,8 @@ namespace WobblyScript.Core
         /// One of core's events, for one pack's connections or (with <c>only</c> null) every pack's: first those to
         /// <c>target</c> with <c>own</c>, then the library's with <c>any</c>. Each makes a connection's own arguments; null
         /// leaves that form out. With <c>capped</c>, a pack with too much waiting misses it, as with a module's event.
+        /// <c>about</c> is the player the event is about, or null: then the player the running function is about.
         /// </summary>
-        /// <param name="about">The player the event is about, or null: then the player the running function is about.</param>
         public void RaiseCore(string name, object target, uint? about, PackRuntime only,
             Func<PackRuntime, DynValue[]> own, Func<PackRuntime, DynValue[]> any, bool capped, bool newOnly = false)
         {

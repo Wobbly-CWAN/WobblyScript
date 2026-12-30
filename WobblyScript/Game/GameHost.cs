@@ -48,6 +48,8 @@ namespace WobblyScript
             return p != null && p.IsValid ? Info(p) : (PlayerInfo?)null;
         }
 
+        public ScriptPosition? Feet(uint id) => Bodies.Feet(Net.PlayerById(id));
+
         public bool HasPermission(uint id, string capability)
         {
             var p = Net.PlayerById(id);

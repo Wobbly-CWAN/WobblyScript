@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -7,6 +9,23 @@ namespace WobblyScript.GateTests
     {
         private static void Break12(List<GateCase> list)
         {
+            Add(list, "BR1", () =>
+            {
+                var rig = new Rig();
+                var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
+                var newer = rig.Load12("newer", "");
+                Check.That(older != null && older.Info.State == PackState.Running && newer.Info.State == PackState.Running, "not both running");
+                const string code = "local p = players.all()[1] log.info('type ' .. type(p.position)) " +
+                    "local ok, v = pcall(function() return p.nope end) log.info('nope ' .. tostring(ok) .. ' ' .. tostring(v))";
+                foreach (var pack in new[] { older, newer }) Check.That(rig.Eval(pack, code) != null, rig.LastErrors());
+                Check.That(rig.Host.Logged("[older] type function"), "1.1: position isn't a function");
+                Check.That(rig.Host.Logged("[newer] type userdata"), "1.2: position isn't a value");
+                Check.That(rig.Host.Logged("[older] nope true nil"), "1.1: an unknown name isn't nil");
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[newer] nope false") && l.Contains("player has no member 'nope'")),
+                    "1.2: an unknown name isn't an error: " + rig.Host.Logs.LastOrDefault());
+                return "";
+            });
+
             Add(list, "BR2", () =>
             {
                 var rig = new Rig();

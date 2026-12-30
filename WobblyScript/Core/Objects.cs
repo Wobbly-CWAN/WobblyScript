@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using MoonSharp.Interpreter;
+using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
@@ -146,7 +147,9 @@ namespace WobblyScript.Core
             {
                 Number = ++pack.ObjectNumber, Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
             };
-            o.Handle = UserData.Create(o, OldObjectDescriptor.Instance);
+            IUserDataDescriptor descriptor = ObjectDescriptor.Instance;
+            if (pack.Old) descriptor = OldObjectDescriptor.Instance;
+            o.Handle = UserData.Create(o, descriptor);
             live.Add(o);
             if (!scope.ObjectUndo)
             {
@@ -270,6 +273,20 @@ namespace WobblyScript.Core
                 Failed(o.Pack, "object", e);
                 return null;
             }
+        }
+
+        /// <summary>Where it is and the way it faces, as a script of 1.2 gets it; null when it isn't valid.</summary>
+        public ScriptPosition? Place(ObjectRef o)
+        {
+            long began = o.Pack.Clock.Ticks();
+            try
+            {
+                var at = At(o);
+                if (!at.HasValue) return null;
+                var yaw = Read(o, () => Host.ObjectYaw(o.Key)) ?? 0;
+                return new ScriptPosition(at.Value.X, at.Value.Y, at.Value.Z, yaw);
+            }
+            finally { PlayerActions.Excuse(o.Pack, began); }
         }
 
         /// <summary>Where it is, or null when it isn't valid.</summary>

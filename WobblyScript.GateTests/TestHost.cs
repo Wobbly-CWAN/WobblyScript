@@ -63,6 +63,19 @@ namespace WobblyScript.GateTests
             return null;
         }
 
+        // The feet are not the body: a metre lower, and facing east unless a case says otherwise.
+        public readonly Dictionary<uint, ScriptPosition?> FeetAt = new Dictionary<uint, ScriptPosition?>();
+        public bool FeetThrows;
+
+        public ScriptPosition? Feet(uint id)
+        {
+            if (FeetThrows) throw new InvalidOperationException("no feet here");
+            var p = PlayerById(id);
+            if (p == null) return null;
+            if (FeetAt.TryGetValue(id, out var at)) return at;
+            return p.Value.HasPosition ? new ScriptPosition(p.Value.X, p.Value.Y - 1, p.Value.Z, 90) : (ScriptPosition?)null;
+        }
+
         public string Banner(uint? target, string text)
         {
             Banners.Add((Time, target, text));

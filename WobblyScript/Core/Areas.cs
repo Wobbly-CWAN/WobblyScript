@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using MoonSharp.Interpreter;
+using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
@@ -93,7 +94,9 @@ namespace WobblyScript.Core
             area.Pack = pack;
             area.Scope = scope;
             area.Number = ++pack.AreaNumber;
-            area.Handle = UserData.Create(area, OldAreaDescriptor.Instance);
+            IUserDataDescriptor descriptor = AreaDescriptor.Instance;
+            if (pack.Old) descriptor = OldAreaDescriptor.Instance;
+            area.Handle = UserData.Create(area, descriptor);
             areas.Add(area);
             if (!scope.AreaUndo)
             {

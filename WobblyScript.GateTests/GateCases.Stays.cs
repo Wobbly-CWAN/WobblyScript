@@ -33,16 +33,19 @@ namespace WobblyScript.GateTests
             {
                 foreach (var (api, rig, pack) in Stayers())
                 {
-                    Says(rig, pack, "p = players.find('2') return p.valid()", "true", api);
+                    bool old = api == "1.1";
+                    string valid = old ? "p.valid()" : "p.is_valid", position = old ? "p.position()" : "p.position",
+                        move = old ? "p.teleport(1, 2, 3)" : "p:teleport(1, 2, 3)";
+                    Says(rig, pack, "p = players.find('2') return " + valid, "true", api);
                     rig.Host.RemovePlayer(2);
                     rig.Host.AddPlayer(3, "Cara", false);
                     foreach (var when in new[] { "before", "after" })
                     {
                         if (when == "after") rig.Diff.Poll(rig.S, rig.Host);
                         var at = api + " " + when + " the look";
-                        Says(rig, pack, "return p.valid()", "false", at);
-                        Says(rig, pack, "return p.position() == nil", "true", at);
-                        Says(rig, pack, "local ok, why = p.teleport(1, 2, 3) return why", "player left", at);
+                        Says(rig, pack, "return " + valid, "false", at);
+                        Says(rig, pack, "return " + position + " == nil", "true", at);
+                        Says(rig, pack, "local ok, why = " + move + " return why", "player left", at);
                         Says(rig, pack, "return p.name", "Bob", at);
                         Says(rig, pack, "return p == players.find('3')", "false", at);
                         Says(rig, pack, "return players.find('3').name", "Cara", at);

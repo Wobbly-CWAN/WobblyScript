@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MoonSharp.Interpreter;
+using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
@@ -29,7 +30,11 @@ namespace WobblyScript.Core
         public DynValue Get(uint id, PlayerInfo? seen = null)
         {
             if (!handles.TryGetValue(id, out var v))
-                handles[id] = v = UserData.Create(new PlayerRef(pack, id), OldPlayerDescriptor.Instance);
+            {
+                IUserDataDescriptor descriptor = PlayerDescriptor.Instance;
+                if (pack.Old) descriptor = OldPlayerDescriptor.Instance;
+                handles[id] = v = UserData.Create(new PlayerRef(pack, id), descriptor);
+            }
             if (seen.HasValue) ((PlayerRef)v.UserData.Object).Last = seen;
             return v;
         }

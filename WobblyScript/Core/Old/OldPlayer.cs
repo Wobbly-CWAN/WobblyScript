@@ -34,9 +34,9 @@ namespace WobblyScript.Core
             switch (name)
             {
                 case "id": return DynValue.NewString(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                case "name": return Fact(p, i => DynValue.NewString(i.Name ?? ""));
-                case "is_local": return Fact(p, i => DynValue.NewBoolean(i.IsLocal));
-                case "is_host": return Fact(p, i => DynValue.NewBoolean(i.IsPrimary && p.Host.IsAuthority));
+                case "name": return PlayerDescriptor.Fact(p, i => DynValue.NewString(i.Name ?? ""));
+                case "is_local": return PlayerDescriptor.Fact(p, i => DynValue.NewBoolean(i.IsLocal));
+                case "is_host": return PlayerDescriptor.Fact(p, i => DynValue.NewBoolean(i.IsPrimary && p.Host.IsAuthority));
                 case "is_dead": return State(p, PlayerState.Dead);
                 case "is_knocked_out": return State(p, PlayerState.KnockedOut);
                 case "is_seated": return State(p, PlayerState.Seated);
@@ -51,7 +51,7 @@ namespace WobblyScript.Core
                     return DynValue.NewCallback((c, a) =>
                     {
                         p.Pack.Charge();
-                        return DynValue.NewBoolean(Read(p) != null);
+                        return DynValue.NewBoolean(PlayerDescriptor.Read(p) != null);
                     }, "player.valid");
                 case "position":
                     return DynValue.NewCallback((c, a) =>
@@ -67,11 +67,7 @@ namespace WobblyScript.Core
                         p.Pack.Charge();
                         // p:has_perm(x) passes the player first, p.has_perm(x) doesn't; either way it asks about p.
                         var cap = a.Count > 0 && a[0].UserData?.Object is PlayerRef ? a[1] : a[0];
-                        if (cap.Type != DataType.String || !PackManifest.GrantRule.IsMatch(cap.String))
-                            throw new ScriptRuntimeException("bad argument #1 to 'has_perm' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
-                        bool has = Has(p, cap.String);
-                        p.Pack.Charge();        // other mods' policies ran: they may have been slow, or ended the world
-                        return DynValue.NewBoolean(has);
+                        return DynValue.NewBoolean(PlayerDescriptor.HasPermission(p, cap));
                     }, "player.has_perm");
                 default: return DynValue.Nil;
             }
@@ -80,17 +76,7 @@ namespace WobblyScript.Core
         private static DynValue State(PlayerRef p, PlayerState what)
         {
             p.Pack.Charge();
-            if (Read(p) == null) return DynValue.Nil;
-            try
-            {
-                var value = p.Host.State(p.Id, what);
-                return value.HasValue ? DynValue.NewBoolean(value.Value) : DynValue.Nil;
-            }
-            catch (Exception e)
-            {
-                p.Host.Log(LogLevel.Warning, "reading player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
-                return DynValue.Nil;
-            }
+            return PlayerDescriptor.State(p, what);
         }
 
         // p:name(...) passes the player first, p.name(...) doesn't; either way it acts on p.
@@ -105,55 +91,9 @@ namespace WobblyScript.Core
                 return f(p, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
             }, name);
 
-        private static PlayerInfo? Read(PlayerRef p)
-        {
-            try
-            {
-                var info = p.Host.PlayerById(p.Id);
-                if (info.HasValue) p.Last = info;
-                return info;
-            }
-            catch (Exception e)
-            {
-                p.Host.Log(LogLevel.Warning, "reading player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
-                return null;
-            }
-        }
-
-        private static bool Has(PlayerRef p, string cap)
-        {
-            var pack = p.Pack;
-            if (!pack.PermNames.Contains(cap))
-            {
-                if (pack.PermNames.Count >= Limits.MaxPermNames)
-                {
-                    if (!pack.PermCapLogged)
-                        p.Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] has_perm: more than " + Limits.MaxPermNames +
-                            " different names; further new ones are false");
-                    pack.PermCapLogged = true;
-                    return false;
-                }
-                pack.PermNames.Add(cap);
-            }
-            if (Read(p) == null) return false;
-            try { return p.Host.HasPermission(p.Id, cap); }
-            catch (Exception e)
-            {
-                p.Host.Log(LogLevel.Warning, "checking " + cap + " for player " + p.Id + " failed: " + e.GetType().Name + ": " + e.Message);
-                return false;
-            }
-        }
-
         private static DynValue Of(PlayerRef p, Func<PlayerInfo, DynValue> read)
         {
-            var info = Read(p);
-            return info.HasValue ? read(info.Value) : DynValue.Nil;
-        }
-
-        // Identity: the live value, else the last one seen.
-        private static DynValue Fact(PlayerRef p, Func<PlayerInfo, DynValue> read)
-        {
-            var info = Read(p) ?? p.Last;
+            var info = PlayerDescriptor.Read(p);
             return info.HasValue ? read(info.Value) : DynValue.Nil;
         }
 

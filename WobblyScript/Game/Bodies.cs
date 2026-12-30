@@ -21,6 +21,18 @@ namespace WobblyScript
         /// <summary>The body's identity; null without one.</summary>
         public static int? Id(ModPlayer p) => p != null && p.IsValid ? ReadId(p.GameController) : null;
 
+        /// <summary>The point a teleport places, not the body's middle; null without a body.</summary>
+        public static ScriptPosition? Feet(ModPlayer p) => p != null && p.IsValid ? ReadFeet(p) : null;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ScriptPosition? ReadFeet(ModPlayer p)
+        {
+            var character = ((PlayerController)p.GameController).GetPlayerCharacter();
+            // Without a body the game answers (0, 0, 0), the middle of the map.
+            if (!character || !character.GetPlayerBody()) return null;
+            return ScriptPosition.From(character.GetCenterFeetPosition(), p.Yaw ?? 0f);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int? ReadId(object controller)
         {

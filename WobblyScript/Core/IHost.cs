@@ -69,6 +69,8 @@ namespace WobblyScript.Core
         SessionKind Session { get; }
         IReadOnlyList<PlayerInfo> Players();
         PlayerInfo? PlayerById(uint id);
+        /// <summary>The middle of the player's feet and the way they face; null without a body. Throws when the game version can't be read.</summary>
+        ScriptPosition? Feet(uint id);
         /// <summary>Whether this player definitely has the capability.</summary>
         bool HasPermission(uint id, string capability);
         /// <summary>A banner to one player, or to everyone when the target is null.</summary>

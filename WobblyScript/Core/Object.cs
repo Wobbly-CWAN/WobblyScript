@@ -1,0 +1,80 @@
+using System;
+using System.Globalization;
+using MoonSharp.Interpreter;
+using MoonSharp.Interpreter.Interop;
+
+namespace WobblyScript.Core
+{
+    /// <summary>
+    /// What a pack of 1.2 sees of a spawned thing: <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
+    /// <c>:teleport</c>, <c>:remove()</c>, <c>:fix()</c> and <c>:loosen()</c>. Strict and read-only.
+    /// </summary>
+    internal sealed class ObjectDescriptor : IUserDataDescriptor
+    {
+        public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
+
+        private static readonly string[] Names =
+            { "fix", "is_valid", "is_vehicle", "kind", "loosen", "position", "remove", "teleport" };
+
+        public string Name => "object";
+        public Type Type => typeof(ObjectRef);
+
+        public DynValue Index(Script script, object obj, DynValue index, bool isDirectIndexing)
+        {
+            var o = (ObjectRef)obj;
+            o.Pack.Charge();
+            switch (index.Type == DataType.String ? index.String : null)
+            {
+                case "kind": return DynValue.NewString(o.Row.Id);
+                case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
+                case "is_valid": return DynValue.NewBoolean(o.State == ObjectRef.Life.Live);
+                case "position":
+                    var at = o.Pack.Scheduler.Objects.Place(o);
+                    return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;
+                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", (t, a, c) => OldArguments.Move(t, a, c));
+                case "fix": return Method(o, "object.fix", "object:fix()", (t, a, c) => t.Fix(a, c, true));
+                case "loosen": return Method(o, "object.loosen", "object:loosen()", (t, a, c) => t.Fix(a, c, false));
+                case "remove": return Method(o, "object.remove", "object:remove()", (t, a, c) =>
+                {
+                    t.Remove(a, c);
+                    return DynValue.Void;       // it never failed
+                });
+                default: throw Members.Unknown("object", index, Names);
+            }
+        }
+
+        // o:name(...) passes the object first; anything else is an error.
+        private static DynValue Method(ObjectRef o, string name, string example, Func<ObjectTable, ObjectRef, CallCtx, DynValue> f) =>
+            DynValue.NewCallback((exec, a) =>
+            {
+                var pack = o.Pack;
+                pack.Charge();
+                if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
+                Members.Colon(a, o, example);
+                var args = new CallbackArguments(a.GetArray(1), false);
+                return f(pack.Scheduler.Objects, o,
+                    new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+            }, name);
+
+        public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)
+        {
+            ((ObjectRef)obj).Pack.Charge();
+            throw Members.Set("object", index, Names);
+        }
+
+        public string AsString(object obj) => "object#" + ((ObjectRef)obj).Number.ToString(CultureInfo.InvariantCulture);
+
+        public DynValue MetaIndex(Script script, object obj, string metaname)
+        {
+            var o = (ObjectRef)obj;
+            if (metaname == "__tostring")
+                return DynValue.NewCallback((c, a) => DynValue.NewString(AsString(o)), "object.__tostring");
+            if (metaname == "__eq")
+                return DynValue.NewCallback((c, a) => DynValue.NewBoolean(
+                    a[0].UserData?.Object is ObjectRef x && x == a[1].UserData?.Object as ObjectRef), "object.__eq");
+            return null;
+        }
+
+        public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
+    }
+}

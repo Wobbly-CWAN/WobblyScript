@@ -31,6 +31,12 @@ namespace WobblyScript.Core
                 (near == null ? "" : ", did you mean '" + near + "'?"));
         }
 
+        /// <summary>Why this member can't be set: it is one of the object's, or one it doesn't have at all.</summary>
+        public static ScriptRuntimeException Set(string type, DynValue index, string[] names) =>
+            index.Type == DataType.String && Array.IndexOf(names, index.String) >= 0
+                ? new ScriptRuntimeException(type + "." + index.String + " can't be set")
+                : Unknown(type, index, names);
+
         /// <summary>Refuses a call without <paramref name="self"/> first; the example is the call as written, like <c>box:contains(p)</c>.</summary>
         public static void Colon(CallbackArguments a, object self, string example)
         {

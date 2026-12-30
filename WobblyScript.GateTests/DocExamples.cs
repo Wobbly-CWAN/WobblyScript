@@ -96,6 +96,7 @@ namespace WobblyScript.GateTests
         }
 
         static partial void CallsDocs(List<GateCase> list);
+        static partial void CallExamples(List<GateCase> list);
 
         static partial void Docs(List<GateCase> list)
         {
@@ -111,6 +112,7 @@ namespace WobblyScript.GateTests
                 return examples.Count + " examples ran";
             });
             CallsDocs(list);
+            CallExamples(list);
         }
     }
 }

@@ -15,6 +15,8 @@ namespace WobblyScript
         private readonly Scope scope;
         private readonly Action entry;
         private Action undo;
+        /// <summary>Takes it out of the keyed ones when it is run or cancelled early.</summary>
+        internal Action Forget;
 
         private ScriptUndo() { }
 
@@ -52,6 +54,7 @@ namespace WobblyScript
         {
             if (undo == null || !module.OnMainThread()) return false;
             if (!scope.Ended && scope.Ends.Remove(entry)) scope.ModuleUndos--;
+            Forget?.Invoke();
             return true;
         }
     }

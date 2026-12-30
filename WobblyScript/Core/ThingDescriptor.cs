@@ -266,7 +266,7 @@ namespace WobblyScript.Core
                     Pack = pack, Def = look.module.Def, Scope = pack.CurrentScope, Exec = exec, Name = name,
                     Args = new CallbackArguments(args.GetArray(1), false),
                 };
-                return look.Code(name, () => look.module.Method(call, member, item));
+                return look.Code(name, () => look.module.Method(call, member, item, look.Ref.Value));
             }, name);
         }
 

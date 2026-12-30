@@ -55,9 +55,9 @@ namespace WobblyScript
         public ScriptDeclared Declared() => new ScriptDeclared(def);
 
         // Runs inside CoreApi.ModuleCode, like Invoke: a method of a thing or part.
-        internal DynValue Method(CallCtx c, ThingMember member, object item)
+        internal DynValue Method(CallCtx c, ThingMember member, object item, HandleValue thing)
         {
-            var call = new ScriptCall(this, c, member.Name, Values.Arguments(c), c.Name);
+            var call = new ScriptCall(this, c, member.Name, Values.Arguments(c), c.Name, thing, member.Owner as PartDef);
             return Finish(call, c, () => member.Run(item, call));
         }
 

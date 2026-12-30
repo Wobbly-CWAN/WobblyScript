@@ -107,6 +107,9 @@ namespace WobblyScript.Core
         public int QueuedBanners;
         /// <summary>How many of <see cref="Ends"/> modules added.</summary>
         public int ModuleUndos;
+        /// <summary>The module undos registered under a key: module, major, thing, part and the module's key.</summary>
+        public readonly Dictionary<(string, int, HandleValue, PartDef, string), ScriptUndo> Keyed =
+            new Dictionary<(string, int, HandleValue, PartDef, string), ScriptUndo>();
         /// <summary>One of <see cref="Ends"/> takes back this scope's tints.</summary>
         public bool TintUndo;
         /// <summary>One of <see cref="Ends"/> gives back the outfits this scope holds off.</summary>

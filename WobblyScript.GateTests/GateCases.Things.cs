@@ -997,6 +997,80 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "UN1", () =>
+            {
+                var w = Settable(new ThingWorld());
+                var rig = w.Rig;
+                var m = w.Module;
+                var ran = new List<string>();
+                int round = 0;
+                ScriptUndo last = null;
+                // Each undo says which call registered it: the first of a key counts.
+                void Keyed(ScriptCall call, string where, string key)
+                {
+                    var mine = where + "#" + ++round;
+                    last = call.OnEnd(key, () => ran.Add(mine));
+                }
+                m.Function("hold", c => Keyed(c, "fn", c.Args.Text(0)));
+                var other = rig.Module("test.other");
+                other.Function("hold", c => Keyed(c, "other", c.Args.Text(0)));
+                w.Door.Method("hold", (d, c) => Keyed(c, "door", "k"));
+                w.Switch.Method("hold", (s, c) => Keyed(c, "switch", "k"));
+                w.Put("a", "Main gate");
+                w.Put("b", "Back gate");
+                var pack = rig.Load12("things", "", ", \"uses\": { \"test.things\": 1, \"test.other\": 1 }");
+                Check.That(rig.Eval(pack, "lib = use('test.things', 1) other = use('test.other', 1) a = lib.get('a') b = lib.get('b')") != null,
+                    rig.LastErrors());
+
+                var own = Open(pack, "own");
+                var mode = Open(pack, "mode");
+                In(rig, pack, own, "for i = 1, 3000 do lib.hold('k') end");
+                var first = last;
+                In(rig, pack, mode, "for i = 1, 3000 do lib.hold('k') end");
+                Check.Equal(1, mode.ModuleUndos, "undos of the mode");
+                Check.That(first != last, "one scope's undo for another");
+                pack.EndScope(mode, "end", false);
+                Check.Equal("fn#3001", string.Join(",", ran), "the mode's, and its first");
+                pack.EndScope(own, "end", false);
+                Check.Equal("fn#3001,fn#1", string.Join(",", ran), "the pack's");
+
+                // Two things, two parts of one thing, two keys, two modules.
+                ran.Clear();
+                round = 0;
+                var scope = Open(pack, "two");
+                In(rig, pack, scope, "for i = 1, 2 do a.door:hold() b.door:hold() a.switch:hold() lib.hold('k') lib.hold('j') " +
+                    "other.hold('k') end");
+                Check.Equal(6, scope.ModuleUndos, "undos");
+                // The same thing through another handle.
+                In(rig, pack, scope, "lib.get('a').door:hold()");
+                Check.Equal(6, scope.ModuleUndos, "undos after another handle");
+                pack.EndScope(scope, "end", false);
+                Check.Equal("other#6,fn#5,fn#4,switch#3,door#2,door#1", string.Join(",", ran), "newest first");
+
+                // Run and Cancel free the key.
+                ran.Clear();
+                round = 0;
+                scope = Open(pack, "freed");
+                In(rig, pack, scope, "lib.hold('k')");
+                last.Run();
+                In(rig, pack, scope, "lib.hold('k')");
+                last.Cancel();
+                In(rig, pack, scope, "lib.hold('k') lib.hold('k')");
+                pack.EndScope(scope, "end", false);
+                Check.Equal("fn#1,fn#3", string.Join(",", ran), "after Run and Cancel");
+
+                // The limit counts keys, and a missing key is the mod's mistake.
+                ran.Clear();
+                rig.Reports.Clear();
+                scope = Open(pack, "many");
+                In(rig, pack, scope, "lib.hold('') lib.hold('') for i = 1, 1024 do lib.hold('k' .. i) lib.hold('k1') end");
+                Check.Equal("test.things.hold OnEnd: no key was given", rig.Reports[0].What + ": " + rig.Reports[0].Error.Message, "report");
+                Check.Equal(1024, scope.ModuleUndos, "undos");
+                Refuses(rig, pack, "for i = 1, 1025 do lib.hold('k' .. i) end", "test.things.hold: too many things to undo (max 1024)");
+                pack.EndScope(scope, "end", false);
+                return "";
+            });
+
             Add(list, "OF1", () =>
             {
                 // A mod keeps its declarations in one method, for the game and for its test.

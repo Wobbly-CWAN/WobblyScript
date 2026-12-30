@@ -12,6 +12,8 @@ namespace WobblyScript
         private readonly ScriptArgs args;
         private readonly PackRuntime pack;
         private readonly Scope scope;       // the calling add-on's or mode's
+        private readonly HandleValue thing; // the thing and the part whose method this is; null for a module's function
+        private readonly PartDef part;
         internal readonly uint? ActorId;    // the player the script is acting for, or null; 0 is a player
         internal readonly string Function;
         internal ScriptValue[] Returns;
@@ -21,9 +23,12 @@ namespace WobblyScript
         internal bool Ended;
 
         // shown: what errors call it; "module.fn" when null.
-        internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values, string shown = null)
+        internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values, string shown = null,
+            HandleValue thing = null, PartDef part = null)
         {
             this.module = module;
+            this.thing = thing;
+            this.part = part;
             pack = c.Pack;
             scope = c.Scope;
             ActorId = pack.CurrentActor;
@@ -94,7 +99,24 @@ namespace WobblyScript
         /// Like <see cref="OnEnd(Action)"/>, once per mode or pack, thing, part and <paramref name="key"/>; the first one
         /// counts. Never null.
         /// </summary>
-        public ScriptUndo OnEnd(string key, Action undo) => ScriptUndo.Nothing;
+        public ScriptUndo OnEnd(string key, Action undo)
+        {
+            if (!module.OnMainThread()) return ScriptUndo.Nothing;
+            if (string.IsNullOrEmpty(key) || undo == null)
+            {
+                module.Complain(name + " OnEnd", undo == null ? "no undo was given" : "no key was given");
+                return ScriptUndo.Nothing;
+            }
+            var id = (module.Name, module.Def.Major, thing, part, key);
+            // On an ended scope each one runs at once and none is kept.
+            if (!scope.Ended && scope.Keyed.TryGetValue(id, out var known)) return known;
+            var made = Undo(undo);
+            if (made == null) return ScriptUndo.Nothing;
+            if (scope.Ended) return made;
+            scope.Keyed.Add(id, made);
+            made.Forget = () => scope.Keyed.Remove(id);
+            return made;
+        }
 
         /// <summary>
         /// Counts one of <paramref name="name"/> for this pack, unless it already has <paramref name="max"/>. It is given back

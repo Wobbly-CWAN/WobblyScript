@@ -37,6 +37,8 @@
     <!-- Stage 9's copy of Tag and the lines it types: TG11 runs them here first. -->
     <Compile Include="../WobblyScriptSelfTest/TagPack.cs" />
     <Compile Include="../WobblyScriptSelfTest/TestPacks.cs" />
+    <!-- LT4 reads the section ids. -->
+    <EmbeddedResource Include="../WobblyScriptSelfTest/*.cs" LogicalName="selftest/%(Filename).cs" />
     <!-- Tag, the pack inside the DLL: BundledSource reads these names. -->
     <EmbeddedResource Include="../Packs/tag/wobblyscript.json" LogicalName="packs/tag/wobblyscript.json" />
     <EmbeddedResource Include="../Packs/tag/server/main.lua" LogicalName="packs/tag/server/main.lua" />

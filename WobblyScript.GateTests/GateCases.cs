@@ -49,11 +49,15 @@ namespace WobblyScript.GateTests
             AreaCases(list);
             WorldCases(list);
             Examples(list);
+            LaunchPacks(list);
             return list;
         }
 
         // In DocExamples.cs, which only the offline suite compiles.
         static partial void Docs(List<GateCase> list);
+
+        // In LaunchPacks.cs, likewise: LT4 reads the self-test's own sources.
+        static partial void LaunchPacks(List<GateCase> list);
 
         // In DocSpawns.cs, likewise.
         static partial void SpawnDocs(List<GateCase> list);

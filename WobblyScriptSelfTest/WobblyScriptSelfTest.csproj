@@ -29,6 +29,8 @@
     <Compile Include="../WobblyScript.GateTests/Rig.cs" />
     <Compile Include="../WobblyScript.GateTests/TestHost.cs" />
     <Compile Include="../WobblyScript.GateTests/FakeHostTools.cs" />
+    <!-- ws-test-example takes the manual's examples from here. -->
+    <EmbeddedResource Include="../docs/script-calls.md" LogicalName="docs/script-calls.md" />
     <!-- The example packs of the manual, for EX1. -->
     <EmbeddedResource Include="../docs/examples/checkpoint-dash/wobblyscript.json" LogicalName="examples/checkpoint-dash/wobblyscript.json" />
     <EmbeddedResource Include="../docs/examples/checkpoint-dash/server/main.lua" LogicalName="examples/checkpoint-dash/server/main.lua" />

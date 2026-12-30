@@ -22,9 +22,9 @@ namespace WobblyScript.Core
         /// <summary>Core's functions that differ for a pack of 1.2, by "module.function".</summary>
         internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
         {
-            { "areas.circle", new ModuleFn(NewArguments.Circle) },
-            { "areas.box", new ModuleFn(NewArguments.Box) },
-            { "world.spawn", new ModuleFn(NewArguments.Spawn) },
+            { "areas.circle", new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader) },
+            { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
+            { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
         };
 
         /// <summary>
@@ -35,33 +35,33 @@ namespace WobblyScript.Core
         public static void Register(ModuleRegistry reg)
         {
             var log = Def("log");
-            log.Functions["info"] = new ModuleFn(c => Log(c, LogLevel.Info), true);
-            log.Functions["warn"] = new ModuleFn(c => Log(c, LogLevel.Warning), true);
-            log.Functions["error"] = new ModuleFn(c => Log(c, LogLevel.Error), true);
+            log.Functions["info"] = new ModuleFn(c => Log(c, LogLevel.Info), true, ModuleFn.Any);
+            log.Functions["warn"] = new ModuleFn(c => Log(c, LogLevel.Warning), true, ModuleFn.Any);
+            log.Functions["error"] = new ModuleFn(c => Log(c, LogLevel.Error), true, ModuleFn.Any);
 
             var time = Def("time");
-            time.Functions["real"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), true);
-            time.Functions["game"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.GameTime), true);
+            time.Functions["real"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), true, 0);
+            time.Functions["game"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.GameTime), true, 0);
 
             var addons = Def("addons");
-            addons.Functions["register"] = new ModuleFn(AddOnRegister, true);
+            addons.Functions["register"] = new ModuleFn(AddOnRegister, true, 1);
 
             var modes = Def("modes");
-            modes.Functions["register"] = new ModuleFn(ModeRegister, true);
+            modes.Functions["register"] = new ModuleFn(ModeRegister, true, 1);
 
             var events = Def("events");
             events.Events.AddRange(EventNames);
-            events.Functions["on"] = new ModuleFn(EventOn);
-            events.Functions["off"] = new ModuleFn(EventOff);
+            events.Functions["on"] = new ModuleFn(EventOn, max: 2);
+            events.Functions["off"] = new ModuleFn(EventOff, max: 1);
 
             var timer = Def("timer");
-            timer.Functions["after"] = new ModuleFn(c => Timer(c, false));
-            timer.Functions["every"] = new ModuleFn(c => Timer(c, true));
-            timer.Functions["cancel"] = new ModuleFn(TimerCancel);
+            timer.Functions["after"] = new ModuleFn(c => Timer(c, false), max: 2);
+            timer.Functions["every"] = new ModuleFn(c => Timer(c, true), max: 2);
+            timer.Functions["cancel"] = new ModuleFn(TimerCancel, max: 1);
 
             var players = Def("players");
-            players.Functions["all"] = new ModuleFn(PlayersAll);
-            players.Functions["find"] = new ModuleFn(PlayersFind);
+            players.Functions["all"] = new ModuleFn(PlayersAll, max: 0);
+            players.Functions["find"] = new ModuleFn(PlayersFind, max: 1);
 
             var areas = Def("areas");
             areas.Functions["circle"] = new ModuleFn(OldArguments.Circle);
@@ -69,34 +69,34 @@ namespace WobblyScript.Core
 
             var world = Def("world");
             world.Functions["spawn"] = new ModuleFn(OldArguments.Spawn);
-            world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c));
-            world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c));
-            world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(c));
-            world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c));
-            world.Functions["weather"] = new ModuleFn(c => c.Pack.Scheduler.World.Weather(c));
-            world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c));
-            world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c));
+            world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
+            world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
+            world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(c), max: 0);
+            world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
+            world.Functions["weather"] = new ModuleFn(c => c.Pack.Scheduler.World.Weather(c), max: 0);
+            world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);
+            world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c), max: 2);
 
             var settings = Def("settings");
-            settings.Functions["get"] = new ModuleFn(SettingGet, true);
+            settings.Functions["get"] = new ModuleFn(SettingGet, true, 1);
 
             var notify = Def("notify");
-            notify.Functions["banner"] = new ModuleFn(Banner);
+            notify.Functions["banner"] = new ModuleFn(Banner, max: 3);
 
             var use = Def("use");
-            use.Functions["use"] = new ModuleFn(Use, true);
+            use.Functions["use"] = new ModuleFn(Use, true, 2);
 
             var require = Def("require");
-            require.Functions["require"] = new ModuleFn(Require.Run, true);
+            require.Functions["require"] = new ModuleFn(Require.Run, true, 1);
 
             var task = Def("task");
-            task.Functions["spawn"] = new ModuleFn(Tasks.Spawn);
+            task.Functions["spawn"] = new ModuleFn(Tasks.Spawn, max: 1);
 
             var wait = Def("wait");
-            wait.Functions["wait"] = new ModuleFn(Tasks.Wait);
+            wait.Functions["wait"] = new ModuleFn(Tasks.Wait, max: 1);
 
             var commands = Def("commands");
-            commands.Functions["register"] = new ModuleFn(PackCommands.Register, true);
+            commands.Functions["register"] = new ModuleFn(PackCommands.Register, true, 1);
 
             foreach (var d in new[] { log, time, addons, modes, events, timer, players, areas, world, settings, notify, use, require, task, wait, commands })
                 reg.Register(d);
@@ -138,6 +138,7 @@ namespace WobblyScript.Core
                     if (!pack.Allowed(def)) throw new ScriptRuntimeException(name + ": the host took back the permission");
                     return ModuleCall(def, f, call);
                 }
+                if (!pack.Old && f.Max >= 0) call.NoMore(f.Max);
                 Exception error;
                 try
                 {
@@ -382,7 +383,10 @@ namespace WobblyScript.Core
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
             var words = c.ArgString(1);
             // A 1.2 pack's banner may hold coloured text, whose tags must stay whole.
-            var text = c.Pack.Old ? Texts.Cut(words, Limits.BannerChars) : Texts.CutRich(words, Limits.BannerChars);
+            var text = c.Pack.Old ? Texts.Cut(words, Limits.BannerChars) : Texts.CutRich(words, Limits.BannerChars, Limits.BannerTagChars);
+            if (text == null)
+                throw new ScriptRuntimeException(c.Name + ": a banner can have " + Limits.BannerTagChars +
+                    " characters with its color tags, this one has more; the game can't send a longer one to every player. Color fewer pieces of the text");
             var replace = ReplaceKey(c);
             if (target.HasValue && c.Pack.Host.PlayerById(target.Value) == null)
                 return DynValue.NewTuple(DynValue.False, DynValue.NewString("player left"));

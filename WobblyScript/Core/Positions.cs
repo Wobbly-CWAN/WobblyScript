@@ -59,6 +59,7 @@ namespace WobblyScript.Core
                         var args = new CallbackArguments(a.GetArray(1), false);
                         double x = Number(args, 0, "position.offset"), y = Number(args, 1, "position.offset"),
                             z = Number(args, 2, "position.offset");
+                        new CallCtx { Args = args, Name = "position.offset" }.NoMore(3);
                         return Make(p.Pack, new ScriptPosition(p.At.X + x, p.At.Y + y, p.At.Z + z, p.At.Yaw));
                     }, "position.offset");
                 case "facing":
@@ -67,13 +68,16 @@ namespace WobblyScript.Core
                         p.Pack.Charge();
                         Members.Colon(a, p, "pos:facing(yaw)");
                         var args = new CallbackArguments(a.GetArray(1), false);
-                        return Make(p.Pack, new ScriptPosition(p.At.X, p.At.Y, p.At.Z, Number(args, 0, "position.facing")));
+                        double yaw = Number(args, 0, "position.facing");
+                        new CallCtx { Args = args, Name = "position.facing" }.NoMore(1);
+                        return Make(p.Pack, new ScriptPosition(p.At.X, p.At.Y, p.At.Z, yaw));
                     }, "position.facing");
                 case "distance_to":
                     return DynValue.NewCallback((c, a) =>
                     {
                         p.Pack.Charge();
                         Members.Colon(a, p, "pos:distance_to(target)");
+                        new CallCtx { Args = new CallbackArguments(a.GetArray(1), false), Name = "position.distance_to" }.NoMore(1);
                         return DynValue.NewNumber(Distance.Between(p.At, a[1], "distance_to"));
                     }, "position.distance_to");
                 default: throw Members.Unknown("position", index, Names);
@@ -129,7 +133,7 @@ namespace WobblyScript.Core
             var def = new ModuleDef { Name = "position", Major = 1, Owner = ModuleRegistry.CoreOwner };
             // Any number is taken here; a place that is no place is refused where it is used.
             def.Functions["new"] = new ModuleFn(c => PositionRef.Make(c.Pack, new ScriptPosition(
-                c.ArgNumber(0), c.ArgNumber(1), c.ArgNumber(2), c.Args[3].IsNil() ? 0 : c.ArgNumber(3))), true);
+                c.ArgNumber(0), c.ArgNumber(1), c.ArgNumber(2), c.Args[3].IsNil() ? 0 : c.ArgNumber(3))), true, 4);
             return def;
         }
     }

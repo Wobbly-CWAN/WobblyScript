@@ -31,23 +31,23 @@ namespace WobblyScript.Core
                 case "position":
                     var at = o.Pack.Scheduler.Objects.Place(o);
                     return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;
-                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", NewArguments.Move);
-                case "fix": return Method(o, "object.fix", "object:fix()", (t, a, c) => t.Fix(a, c, true));
-                case "loosen": return Method(o, "object.loosen", "object:loosen()", (t, a, c) => t.Fix(a, c, false));
-                case "remove": return Method(o, "object.remove", "object:remove()", (t, a, c) =>
+                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", ModuleFn.ByReader, NewArguments.Move);
+                case "fix": return Method(o, "object.fix", "object:fix()", 0, (t, a, c) => t.Fix(a, c, true));
+                case "loosen": return Method(o, "object.loosen", "object:loosen()", 0, (t, a, c) => t.Fix(a, c, false));
+                case "remove": return Method(o, "object.remove", "object:remove()", 0, (t, a, c) =>
                 {
                     t.Remove(a, c);
                     return DynValue.Void;       // it never failed
                 });
                 case "distance_to":
-                    return Method(o, "object.distance_to", "object:distance_to(target)",
+                    return Method(o, "object.distance_to", "object:distance_to(target)", 1,
                         (t, a, c) => DynValue.NewNumber(Distance.Between(t.Place(a), c.Args[0], "distance_to")));
                 default: throw Members.Unknown("object", index, Names);
             }
         }
 
         // o:name(...) passes the object first; anything else is an error.
-        private static DynValue Method(ObjectRef o, string name, string example, Func<ObjectTable, ObjectRef, CallCtx, DynValue> f) =>
+        private static DynValue Method(ObjectRef o, string name, string example, int max, Func<ObjectTable, ObjectRef, CallCtx, DynValue> f) =>
             DynValue.NewCallback((exec, a) =>
             {
                 var pack = o.Pack;
@@ -55,8 +55,9 @@ namespace WobblyScript.Core
                 if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 Members.Colon(a, o, example);
                 var args = new CallbackArguments(a.GetArray(1), false);
-                return f(pack.Scheduler.Objects, o,
-                    new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+                var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
+                if (max >= 0) call.NoMore(max);
+                return f(pack.Scheduler.Objects, o, call);
             }, name);
 
         public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)

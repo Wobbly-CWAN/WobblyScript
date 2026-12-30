@@ -1,0 +1,139 @@
+using System.Collections.Generic;
+using System.Linq;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // More arguments than a call of a 1.2 pack takes, and what the options of its calls really do.
+    internal static partial class GateCases
+    {
+        private const string YawHint = ": yaw is part of the position, use spot:facing(90) for a position called spot, or position.new(x, y, z, 90)";
+
+        private static void Extra12(List<GateCase> list)
+        {
+            Add(list, "EX2", () =>
+            {
+                var (rig, pack) = Kept12();
+                const string at = "position.new(1, 2, 3)";
+                var calls = new[]
+                {
+                    ("p:teleport(" + at + ", {}, 5)", "player.teleport takes 2 arguments, got 3"),
+                    ("p:respawn(" + at + ", {}, 5)", "player.respawn takes 2 arguments, got 3"),
+                    ("p:free_spots(1, 2)", "player.free_spots takes 1 argument, got 2"),
+                    ("p:tint(color.red, 1)", "player.tint takes 1 argument, got 2"),
+                    ("p:tint(color.from_string('mauve'))", "player.tint takes 1 argument, got 2; the extra one is \"not a color name or #rrggbb\""),
+                    ("p:outfit(false, 1)", "player.outfit takes 1 argument, got 2"),
+                    ("p:shake(1, 1, 1)", "player.shake takes 2 arguments, got 3"),
+                    ("p:has_perm('a.b', 1)", "player.has_perm takes 1 argument, got 2"),
+                    ("p:distance_to(o, 1)", "player.distance_to takes 1 argument, got 2"),
+                    ("a:contains(p, o)", "area.contains takes 1 argument, got 2"),
+                    ("a:players(1)", "area.players takes no arguments, got 1"),
+                    ("a:remove(1)", "area.remove takes no arguments, got 1"),
+                    ("o:teleport(" + at + ", 90)", "object.teleport takes 1 argument, got 2"),
+                    ("o:teleport(" + at + ", { yaw = 90 })", "object.teleport" + YawHint),
+                    ("o:fix(1)", "object.fix takes no arguments, got 1"), ("o:loosen(1)", "object.loosen takes no arguments, got 1"),
+                    ("o:remove(1)", "object.remove takes no arguments, got 1"),
+                    ("o:distance_to(p, 1)", "object.distance_to takes 1 argument, got 2"),
+                    (at + ":offset(1, 2, 3, 4)", "position.offset takes 3 arguments, got 4"),
+                    (at + ":facing(1, 2)", "position.facing takes 1 argument, got 2"),
+                    (at + ":distance_to(p, 1)", "position.distance_to takes 1 argument, got 2"),
+                    ("areas.circle(" + at + ", 5, {}, 1)", "areas.circle takes 3 arguments, got 4"),
+                    ("areas.box(" + at + ", 4, 4, 4, 90)", "areas.box takes 4 arguments, got 5"),
+                    ("areas.box(" + at + ", 4, 4, 4, { yaw = 90 })", "areas.box" + YawHint),
+                    ("world.spawn('flag', " + at + ", {}, 1)", "world.spawn takes 3 arguments, got 4"),
+                };
+                foreach (var (call, text) in calls) Refuses(rig, pack, "local _ = " + call, text);
+                NothingDone(rig, "extra arguments");
+                Check.Equal(0, rig.Host.Respawns.Count, "respawns");
+                Says(rig, pack, "return tostring(a.is_valid) .. tostring(o.is_valid)", "truetrue", "still there");
+                Says(rig, pack, "return tostring(p:teleport(" + at + ", nil, nil, nil))", "true", "nils at the end");
+
+                // Every other function of core: one more than its Max.
+                int plain = 0;
+                foreach (var def in rig.S.Modules.All.Where(d => d.Owner == ModuleRegistry.CoreOwner).Concat(CoreApi.NewLibraries))
+                    foreach (var pair in def.Functions)
+                    {
+                        var name = def.Name == pair.Key ? pair.Key : def.Name + "." + pair.Key;
+                        int max = (CoreApi.New.TryGetValue(name, out var newer) ? newer : pair.Value).Max;
+                        Check.That(max != ModuleFn.Unset, name + " doesn't say how many arguments it takes");
+                        if (max < 0) continue;
+                        Refuses(rig, pack, name + "(" + string.Join(", ", Enumerable.Repeat("1", max + 1)) + ")", ", got " + (max + 1));
+                        plain++;
+                    }
+                Check.That(plain >= 25, "only " + plain + " functions");
+                // A 1.1 pack may go on passing more.
+                rig.Host.AddPlayer(2, "Bob", false);
+                var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
+                Says(rig, older, "return #players.all(1, 2) .. ' ' .. tostring(players.all()[1].teleport(1, 2, 3, nil, 5))", "2 true", "1.1");
+                return calls.Length + " calls, " + plain + " functions";
+            });
+
+            Add(list, "EX3", () =>
+            {
+                var rig = new Rig();
+                rig.Host.TeleportsNow = true;
+                rig.Approved.Add("opts/" + CorePermissions.PlayersControl);
+                rig.Approved.Add("opts/spawn");
+                var pack = rig.Load12("opts", Rig.AddOn("p = players.all()[1] task.spawn(function() " +
+                    "p:teleport(position.new(1, 2, 3), { done = function(who, ok) log.info('moved', who == p, ok) end }) " +
+                    "made = world.spawn('flag', position.new(1, 2, 3), { done = function(o, ok) log.info('made', o == made, ok) end }) end)"),
+                    Asks("spawn", CorePermissions.PlayersControl));
+                rig.Run(60);
+                Check.Equal(1, rig.Host.LogCount("moved true true"), "teleport's done: " + rig.LastErrors());
+                Check.Equal(1, rig.Host.LogCount("made true true"), "spawn's done: " + rig.LastErrors());
+                Refuses(rig, pack, "p:teleport(position.new(1, 2, 3), { speed = 1 })", "player.teleport: unknown option speed");
+                Refuses(rig, pack, "p:teleport(position.new(1, 2, 3), { yaw = 90 })", "player.teleport" + YawHint);
+                Refuses(rig, pack, "p:respawn({ speed = 1 })", "player.respawn: unknown option speed");
+                Refuses(rig, pack, "p:respawn({ yaw = 90 })", "player.respawn" + YawHint);
+                Refuses(rig, pack, "p:respawn({ yaw = 90, x = 1, y = 2, z = 3 })", "player:respawn: use player:respawn(position.new(x, y, z, yaw))");
+                foreach (var bad in new[] { "0/0, 0, 0", "0, 1e9, 0", "0, 0, 1/0", "0, 0, 0, 1e300" })
+                    Says(rig, pack, "local ok, why = p:respawn(position.new(" + bad + ")) return tostring(ok) .. ' ' .. why",
+                        "false position out of range", bad);
+                Check.Equal(0, rig.Host.Respawns.Count, "respawned at the usual place");
+                return "";
+            });
+
+            Add(list, "PO13", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load12("tall", Rig.AddOn("box = areas.box(position.new(0, 0, 0), 4000, 4000, 4000)"));
+                foreach (var (y, inside) in new[] { (-1.0, "false"), (1, "true"), (1900, "true") })
+                    Check.Equal(inside, Holds(rig, pack, 0, y, 0), "y " + y);
+                Says(rig, pack, "local who = box:players() return #who .. ' ' .. tostring(who[1] == players.all()[1])", "1 true", "players");
+                foreach (var from in new[] { "position.new(0/0, 0, 0)", "position.new(1e308, 0, 0)" })
+                    Says(rig, pack, "return tostring(" + from + ":distance_to(position.new(-1e308, 0, 0)) == math.huge)", "true", from);
+                return "";
+            });
+
+            Add(list, "CO9", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load12("paint", "");
+                string Sent(string code)
+                {
+                    rig.Host.Banners.Clear();
+                    rig.Host.Time += 60;
+                    Says(rig, pack, "return tostring(notify.banner(nil, " + code + "))", "true", code);
+                    rig.Idle();
+                    return rig.Host.Banners.Single().Text;
+                }
+                // 41 letters, each in its own colour: 984 characters.
+                Check.Equal(984, Sent("string.rep(color.text(color.red, 'a'), 41)").Length, "41 colours");
+                Check.Equal(200, Sent("string.rep('a', 5000)").Length, "long and plain is cut, no error");
+                // To one player the tags stay whole too.
+                rig.Host.Banners.Clear();
+                rig.Host.Time += 60;
+                Says(rig, pack, "return tostring(notify.banner(players.all()[1], color.text(color.red, string.rep('a', 300))))", "true", "to one");
+                rig.Idle();
+                Check.That(rig.Host.Banners.Single().Text.EndsWith("a\u2026</color>", System.StringComparison.Ordinal), rig.Host.Banners[0].Text);
+                rig.Host.Banners.Clear();
+                rig.Host.Time += 60;
+                foreach (var code in new[] { "string.rep(color.text(color.red, 'a'), 42)", "string.rep('<color=a>', 100000) .. 'x'", "string.rep('</color>', 126)" })
+                    Refuses(rig, pack, "notify.banner(nil, " + code + ")", "notify.banner: a banner can have 1000 characters with its color tags, " +
+                        "this one has more; the game can't send a longer one to every player. Color fewer pieces of the text");
+                Check.Equal(0, rig.Host.Banners.Count, "banners");
+                return "";
+            });
+        }
+    }
+}

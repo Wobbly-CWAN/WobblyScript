@@ -142,7 +142,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "local r, why = world.spawn('nothing', position.new(0, 0, 0)) return tostring(r) .. ' ' .. why",
                     "nil unknown thing", "unknown");
                 Refuses(rig, pack, "world.spawn('flag', position.new(0, 0, 0), { yaw = 90 })",
-                    "world.spawn: yaw is part of the position, use here:facing(90)");
+                    "world.spawn" + YawHint);
                 Refuses(rig, pack, "world.spawn('flag', position.new(0, 0, 0), { fixed = true })",
                     "world.spawn: fixed is called anchored since 1.2");
                 Refuses(rig, pack, "world.spawn('flag', position.new(0, 0, 0), { colour = 1 })", "world.spawn: unknown option colour");

@@ -8,40 +8,41 @@ namespace WobblyScript.Core
         public static string Cut(string s, int max) =>
             s == null || s.Length <= max ? s : s.Substring(0, max - 1) + "\u2026";
 
-        private static readonly Regex ColorTag = new Regex("<color=[^<>]{1,16}>|</color>");
+        private static readonly Regex ColorTag = new Regex("\\G(?:<color=[^<>]{1,16}>|</color>)");
 
         /// <summary>
         /// <see cref="Cut"/> for text with colour tags: the tags don't count, none is split, and one left open by the cut
-        /// is closed.
+        /// is closed. Null when the text still has more than <paramref name="most"/> characters with its tags. It reads no
+        /// further than that, however long the text is.
         /// </summary>
-        public static string CutRich(string s, int max)
+        public static string CutRich(string s, int max, int most)
         {
             if (s == null || s.Length <= max) return s;
-            var tags = ColorTag.Matches(s);
-            int visible = s.Length;
-            foreach (Match tag in tags) visible -= tag.Length;
-            if (visible <= max) return s;
-            var cut = new StringBuilder();
-            int next = 0, open = 0, shown = 0;
-            for (int i = 0; shown < max - 1; )
+            int open = 0, shown = 0, keep = 0, keepOpen = 0;
+            for (int i = 0; i < s.Length; )
             {
-                if (next < tags.Count && tags[next].Index == i)
+                if (i > most) return null;
+                var tag = s[i] == '<' ? ColorTag.Match(s, i) : Match.Empty;
+                if (tag.Success)
                 {
-                    var tag = tags[next++].Value;
-                    if (tag[1] != '/') open++;
+                    if (tag.Length > 8) open++;     // longer than </color>
                     else if (open > 0) open--;
-                    cut.Append(tag);
                     i += tag.Length;
+                    continue;
                 }
-                else
+                if (shown == max)
                 {
-                    cut.Append(s[i++]);
-                    shown++;
+                    if (char.IsHighSurrogate(s[keep - 1])) keep--;
+                    var cut = new StringBuilder(s, 0, keep, most).Append('\u2026');
+                    while (keepOpen-- > 0) cut.Append("</color>");
+                    return cut.Length <= most ? cut.ToString() : null;
                 }
+                i++;
+                if (++shown != max - 1) continue;
+                keep = i;
+                keepOpen = open;
             }
-            cut.Append('\u2026');
-            while (open-- > 0) cut.Append("</color>");
-            return cut.ToString();
+            return s.Length <= most ? s : null;
         }
     }
 
@@ -157,6 +158,9 @@ namespace WobblyScript.Core
         /// <summary>What a mod prints for one of its things.</summary>
         public const int MaxPrintChars = 100;
         public const int BannerChars = 200;
+        /// <summary>A 1.2 banner with its colour tags. The game's Crossplay and Game Pass receive buffer is 4,096 bytes a message
+        /// (HawkNetworking, EOSNetworkManager) and a character is up to 3 bytes: a longer text would throw in the players' games.</summary>
+        public const int BannerTagChars = 1_000;
         public const int BannerGapSeconds = 4;
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;

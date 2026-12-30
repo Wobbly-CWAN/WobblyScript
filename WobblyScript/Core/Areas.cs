@@ -70,11 +70,12 @@ namespace WobblyScript.Core
             return Add(c, new AreaRef { X = x, Z = z, Radius = radius, HasY = y.HasValue, Y = y ?? 0, Height = height });
         }
 
-        internal DynValue AddBox(CallCtx c, double x, double y, double z, double sx, double sy, double sz, double yaw)
+        internal DynValue AddBox(CallCtx c, double x, double y, double z, double sx, double sy, double sz, double yaw, double? floor = null)
         {
             var why = Refused(c);
             if (why != null) return None(why);
-            if (!Fits(x) || !Fits(y) || !Fits(z) || double.IsNaN(yaw) || double.IsInfinity(yaw)) return None(Words.For(c.Pack, Refusal.BadPosition));
+            // A 1.2 box is placed by its floor: half a tall one's height may be beyond the world, the place isn't.
+            if (!Fits(x) || !Fits(floor ?? y) || !Fits(z) || double.IsNaN(yaw) || double.IsInfinity(yaw)) return None(Words.For(c.Pack, Refusal.BadPosition));
             if (!Within(sx, Limits.MaxAreaSize) || !Within(sy, Limits.MaxAreaSize) || !Within(sz, Limits.MaxAreaSize)) return None("bad size");
             double turn = yaw * Math.PI / 180;
             return Add(c, new AreaRef { Box = true, X = x, Y = y, Z = z, Sx = sx, Sy = sy, Sz = sz, Cos = Math.Cos(turn), Sin = Math.Sin(turn) });

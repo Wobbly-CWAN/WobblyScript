@@ -40,22 +40,22 @@ namespace WobblyScript.Core
                 case "position":
                     var at = Places.Feet(p.Pack, p.Id);
                     return at.HasValue ? PositionRef.Make(p.Pack, at.Value, "player") : DynValue.Nil;
-                case "teleport": return Method(p, "player.teleport", "player:teleport(...)", NewArguments.Teleport);
-                case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", NewArguments.FreeSpots);
-                case "tint": return Method(p, "player.tint", "player:tint(color)", NewArguments.Tint);
-                case "outfit": return Method(p, "player.outfit", "player:outfit(false)", PlayerActions.Outfit);
-                case "respawn": return Method(p, "player.respawn", "player:respawn()", NewArguments.Respawn);
-                case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", PlayerActions.Shake);
-                case "has_perm": return Method(p, "player.has_perm", "player:has_perm(name)", HasPerm);
+                case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, NewArguments.Teleport);
+                case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, NewArguments.FreeSpots);
+                case "tint": return Method(p, "player.tint", "player:tint(color)", ModuleFn.ByReader, NewArguments.Tint);
+                case "outfit": return Method(p, "player.outfit", "player:outfit(false)", 1, PlayerActions.Outfit);
+                case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, NewArguments.Respawn);
+                case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", 2, PlayerActions.Shake);
+                case "has_perm": return Method(p, "player.has_perm", "player:has_perm(name)", 1, HasPerm);
                 case "distance_to":
-                    return Method(p, "player.distance_to", "player:distance_to(target)", (from, c) =>
+                    return Method(p, "player.distance_to", "player:distance_to(target)", 1, (from, c) =>
                         DynValue.NewNumber(Distance.Between(Places.Feet(from.Pack, from.Id), c.Args[0], "distance_to")));
                 default: throw Members.Unknown("player", index, Names);
             }
         }
 
         // p:name(...) passes the player first; anything else is an error.
-        private static DynValue Method(PlayerRef p, string name, string example, Func<PlayerRef, CallCtx, DynValue> f) =>
+        private static DynValue Method(PlayerRef p, string name, string example, int max, Func<PlayerRef, CallCtx, DynValue> f) =>
             DynValue.NewCallback((exec, a) =>
             {
                 var pack = p.Pack;
@@ -64,7 +64,9 @@ namespace WobblyScript.Core
                     throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 Members.Colon(a, p, example);
                 var args = new CallbackArguments(a.GetArray(1), false);
-                return f(p, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+                var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
+                if (max >= 0) call.NoMore(max);
+                return f(p, call);
             }, name);
 
         private static DynValue HasPerm(PlayerRef p, CallCtx c) => DynValue.NewBoolean(HasPermission(p, c.Args[0]));

@@ -25,15 +25,15 @@ namespace WobblyScript.Core
             switch (index.Type == DataType.String ? index.String : null)
             {
                 case "is_valid": return DynValue.NewBoolean(!area.Removed);
-                case "contains": return Method(area, "area.contains", "area:contains(p)", Contains);
-                case "players": return Method(area, "area.players", "area:players()", Players);
-                case "remove": return Method(area, "area.remove", "area:remove()", Remove);
+                case "contains": return Method(area, "area.contains", "area:contains(p)", 1, Contains);
+                case "players": return Method(area, "area.players", "area:players()", 0, Players);
+                case "remove": return Method(area, "area.remove", "area:remove()", 0, Remove);
                 default: throw Members.Unknown("area", index, Names);
             }
         }
 
         // a:name(...) passes the area first; anything else is an error.
-        private static DynValue Method(AreaRef area, string name, string example, Func<AreaRef, CallCtx, DynValue> f) =>
+        private static DynValue Method(AreaRef area, string name, string example, int max, Func<AreaRef, CallCtx, DynValue> f) =>
             DynValue.NewCallback((exec, a) =>
             {
                 var pack = area.Pack;
@@ -41,7 +41,9 @@ namespace WobblyScript.Core
                 if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 Members.Colon(a, area, example);
                 var args = new CallbackArguments(a.GetArray(1), false);
-                return f(area, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
+                var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
+                if (max >= 0) call.NoMore(max);
+                return f(area, call);
             }, name);
 
         internal static DynValue Contains(AreaRef area, CallCtx c)

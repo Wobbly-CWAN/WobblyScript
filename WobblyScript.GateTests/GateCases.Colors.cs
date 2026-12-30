@@ -141,8 +141,8 @@ namespace WobblyScript.GateTests
                     ("1", "use player:tint(color.rgb(r, g, b))"),
                     ("255, 0, 0", "use player:tint(color.rgb(r, g, b))"),
                     ("1, 1, 1, 1", "use player:tint(color.rgb(r, g, b))"),
-                    ("color.red, 1", "bad argument #2 to 'player.tint' (a color is the only argument)"),
-                    ("nil, 1", "bad argument #2 to 'player.tint' (a color is the only argument)"),
+                    ("color.red, 1", "player.tint takes 1 argument, got 2"),
+                    ("nil, 1", "player.tint takes 1 argument, got 2"),
                 })
                     Refuses(rig, pack, "p:tint(" + code + ")", text);
                 Check.Equal(painted, rig.Host.Paints.Count, "painted by a refused call");

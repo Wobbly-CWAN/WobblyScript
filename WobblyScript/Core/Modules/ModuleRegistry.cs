@@ -12,11 +12,16 @@ namespace WobblyScript.Core
         public Func<CallCtx, DynValue> Fn;
         /// <summary>Callable while the pack loads.</summary>
         public bool LoadSafe;
+        /// <summary>The most arguments a pack of 1.2 may pass; Any for as many as it likes, ByReader when the function looks itself.</summary>
+        public int Max;
 
-        public ModuleFn(Func<CallCtx, DynValue> fn, bool loadSafe = false)
+        public const int Any = -1, ByReader = -2, Unset = -3;
+
+        public ModuleFn(Func<CallCtx, DynValue> fn, bool loadSafe = false, int max = Unset)
         {
             Fn = fn;
             LoadSafe = loadSafe;
+            Max = max;
         }
     }
 
@@ -58,6 +63,18 @@ namespace WobblyScript.Core
         public CallbackArguments Args;
         public ScriptExecutionContext Exec;
         public string Name;     // "module.fn", for messages
+
+        /// <summary>A script error when there are more arguments than the call takes; nils at the end don't count.</summary>
+        public void NoMore(int max, bool place = false)
+        {
+            int given = Args.Count;
+            while (given > max && Args[given - 1].IsNil()) given--;
+            if (given <= max) return;
+            var extra = Args[max];
+            if (place && extra.Type == DataType.Table && !extra.Table.Get("yaw").IsNil()) throw NewArguments.Yaw(this);
+            throw new ScriptRuntimeException(Name + " takes " + (max == 0 ? "no arguments" : max == 1 ? "1 argument" : max + " arguments") +
+                ", got " + given + (extra.Type == DataType.String ? "; the extra one is \"" + Texts.Cut(extra.String, Limits.TraceNameChars) + "\"" : ""));
+        }
 
         public string ArgString(int i) => Args.AsType(i, Name, DataType.String, false).String;
         public double ArgNumber(int i) => Args.AsType(i, Name, DataType.Number, false).Number;

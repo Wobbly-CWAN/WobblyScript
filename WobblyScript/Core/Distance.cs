@@ -29,7 +29,8 @@ namespace WobblyScript.Core
                 }
             if (!from.HasValue || !to.HasValue) return double.MaxValue;
             double x = to.Value.X - from.Value.X, y = to.Value.Y - from.Value.Y, z = to.Value.Z - from.Value.Z;
-            return Math.Sqrt(x * x + y * y + z * z);
+            double d = Math.Sqrt(x * x + y * y + z * z);
+            return d <= double.MaxValue ? d : double.MaxValue;      // NaN and infinity too: no place in the world
         }
     }
 }

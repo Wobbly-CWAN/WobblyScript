@@ -49,6 +49,7 @@ namespace WobblyScript.GateTests
             Positions(list);
             Colors(list);
             OldNameCases(list);
+            Extra12(list);
             Stays(list);
             LibraryCases(list);
             ThingCases(list);

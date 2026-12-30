@@ -26,16 +26,21 @@ namespace WobblyScript.Core
                         anchored = pair.Value.Boolean;
                     }
                     else if (key == "done") done = Done(c, pair.Value);
-                    else if (key == "yaw") throw new ScriptRuntimeException("world.spawn: yaw is part of the position, use here:facing(90)");
+                    else if (key == "yaw") throw Yaw(c);
                     else if (key == "fixed") throw new ScriptRuntimeException("world.spawn: fixed is called anchored since 1.2");
                     else throw Unknown(c, pair.Key);
                 }
+            c.NoMore(3, true);
             if (!placed) return None(refusal);
             return c.Pack.Scheduler.Objects.Spawn(c, id, at, anchored, done);
         }
 
-        public static DynValue Move(ObjectTable objects, ObjectRef o, CallCtx c) =>
-            Places.Read(c, 0, out var at, out var refusal) ? objects.Move(o, c, at, at.Yaw) : No(refusal);
+        public static DynValue Move(ObjectTable objects, ObjectRef o, CallCtx c)
+        {
+            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            c.NoMore(1, true);
+            return placed ? objects.Move(o, c, at, at.Yaw) : No(refusal);
+        }
 
         public static DynValue Circle(CallCtx c)
         {
@@ -50,6 +55,7 @@ namespace WobblyScript.Core
                     else if (key == "y") throw new ScriptRuntimeException("areas.circle: y is part of the position");
                     else throw Unknown(c, pair.Key);
                 }
+            c.NoMore(3, true);
             Size(c, "radius", radius, Limits.MaxAreaRadius);
             if (height.HasValue) Size(c, "height", height.Value, Limits.MaxAreaSize);
             if (!placed) return None(refusal);
@@ -61,12 +67,13 @@ namespace WobblyScript.Core
         {
             bool placed = Places.Read(c, 0, out var at, out var refusal);
             double width = c.ArgNumber(1), height = c.ArgNumber(2), depth = c.ArgNumber(3);
+            c.NoMore(4, true);
             Size(c, "width", width, Limits.MaxAreaSize);
             Size(c, "height", height, Limits.MaxAreaSize);
             Size(c, "depth", depth, Limits.MaxAreaSize);
             if (!placed) return None(refusal);
             // The position is the middle of the floor.
-            return c.Pack.Scheduler.Areas.AddBox(c, at.X, at.Y + height / 2, at.Z, width, height, depth, at.Yaw);
+            return c.Pack.Scheduler.Areas.AddBox(c, at.X, at.Y + height / 2, at.Z, width, height, depth, at.Yaw, at.Y);
         }
 
         public static DynValue Teleport(PlayerRef p, CallCtx c)
@@ -77,8 +84,10 @@ namespace WobblyScript.Core
                 foreach (var pair in c.ArgTable(1).Pairs)
                 {
                     if (pair.Key.Type == DataType.String && pair.Key.String == "done") done = Done(c, pair.Value);
+                    else if (pair.Key.Type == DataType.String && pair.Key.String == "yaw") throw Yaw(c);
                     else throw Unknown(c, pair.Key);
                 }
+            c.NoMore(2, true);
             if (!placed) return No(refusal);
             return PlayerActions.TeleportTo(p, c, at, (float)at.Yaw, done);
         }
@@ -98,14 +107,21 @@ namespace WobblyScript.Core
             else if (!c.Args[0].IsNil() && Places.Read(c, 0, out var read, out refusal)) at = read;
             DynValue done = null;
             if (!c.Args[options].IsNil())
-                foreach (var pair in c.ArgTable(options).Pairs)
+            {
+                var given = c.ArgTable(options);
+                // First, whatever order the table has: 1.1's form with a yaw needs one hint, not two.
+                if (!given.Get("x").IsNil() || !given.Get("y").IsNil() || !given.Get("z").IsNil())
+                    throw new ScriptRuntimeException("player:respawn: use player:respawn(position.new(x, y, z" +
+                        (given.Get("yaw").IsNil() ? "" : ", yaw") + "))");
+                foreach (var pair in given.Pairs)
                 {
                     var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
                     if (key == "done") done = Done(c, pair.Value);
-                    else if (key == "x" || key == "y" || key == "z")
-                        throw new ScriptRuntimeException("player:respawn: use player:respawn(position.new(x, y, z))");
+                    else if (key == "yaw") throw Yaw(c);
                     else throw Unknown(c, pair.Key);
                 }
+            }
+            c.NoMore(options + 1, true);
             if (refusal != null) return No(refusal);
             return PlayerActions.RespawnAt(p, c, at, at.HasValue ? (float)at.Value.Yaw : (float?)null, done);
         }
@@ -130,9 +146,7 @@ namespace WobblyScript.Core
                 throw new ScriptRuntimeException("use player:tint(color.rgb(" + Numbers(c.Args) + "))");
             else if (!v.IsNil())
                 throw new ScriptRuntimeException("player:tint takes a color like color.red, not " + ColorDescriptor.What(v));
-            for (int i = 1; i < c.Args.Count; i++)
-                if (!c.Args[i].IsNil())
-                    throw new ScriptRuntimeException("bad argument #2 to '" + c.Name + "' (a color is the only argument)");
+            c.NoMore(1);
             return PlayerActions.TintTo(p, c, colour);
         }
 
@@ -148,6 +162,9 @@ namespace WobblyScript.Core
             }
             return string.Join(", ", parts);
         }
+
+        internal static ScriptRuntimeException Yaw(CallCtx c) => new ScriptRuntimeException(c.Name +
+            ": yaw is part of the position, use spot:facing(90) for a position called spot, or position.new(x, y, z, 90)");
 
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));

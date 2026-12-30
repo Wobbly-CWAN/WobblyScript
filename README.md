@@ -106,6 +106,18 @@ On a PC Game Pass host a single split-screen guest can't be removed, and the pac
 
 What each Host Tools call does for players without mods is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
 
+## Example packs
+
+[docs/examples/](docs/examples/) has three small packs to read and copy. They aren't built into the mod, and each file explains itself in comments. They pass their tests outside the game; none has been run in a game yet.
+
+| Pack | What it does | Ticks it asks for |
+|---|---|---|
+| [checkpoint-dash](docs/examples/checkpoint-dash/server/main.lua) | A race through flags. The host walks the course and types `cmd gate` at each checkpoint, then starts the mode. A player who respawns is taken back to their last gate. | `spawn` |
+| [king-of-the-hill](docs/examples/king-of-the-hill/server/main.lua) | A point for every second you stand in the circle alone. The hill moves every minute, and 60 points win. | `spawn` |
+| [prop-storm](docs/examples/prop-storm/server/main.lua) | While the weather is a storm, beach balls fall around everyone and cameras shake. It doesn't start the storm itself. | `spawn`, `players.control` |
+
+To try one, copy its whole folder into `CWAN/scripts/` in the game folder, so you get `CWAN/scripts/checkpoint-dash/wobblyscript.json`. Then switch the pack on as in [Running packs](#running-packs) and tick what it asks for.
+
 ## Writing a pack
 
 A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, next to a `server/main.lua`. Code both of your files need goes in `shared/`.

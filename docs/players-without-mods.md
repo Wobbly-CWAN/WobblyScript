@@ -49,13 +49,13 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 
 | Calls | Mark | For a player without mods | How we know |
 |---|---|---|---|
-| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | everyone | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_host` were not used on them: read from code |
+| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | everyone | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_local` were not used on them: read from code |
 | `event player_joined`, `event player_left` | everyone | fire for them | two-PC test |
 | `player.is_dead`, `player.is_seated` | everyone | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
 | `player.is_knocked_out`, `player.is_in_water` | everyone | read for them | read from code; tested for the host's own players only |
 | `player:teleport` | everyone | they are moved | two-PC test |
 | `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |
-| `player:outfit` | everyone | they see clothes come off and back | two-PC test, pictures from the joined PC |
+| `player:outfit` | everyone | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
 | `notify.banner` | everyone | the game's banner | to everyone: two-PC test, picture from the joined PC. To one joined player: read from code |
 | `commands.register` | modded-only | nothing: they have no console | a joined player with ModdingToolkit typed commands in a two-PC test |
 | `addons.register`, `modes.register` | host | the mode runs for them; they can't switch it | two-PC test |
@@ -67,10 +67,10 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 
 Everything that says "two-PC test" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with two small test helpers: one joins the host, one takes pictures. A test program moved the players; nobody sat at the controls.
 
-**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
+**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
 "Read from code" means nobody has watched it happen for a joined player yet.
 
 ## Modules from other mods
 
-A pack can use calls that another mod adds, such as Host Tools. Each of those mods has its own script calls page with the same four marks. WobblyScript and that mod never need each other: a pack that uses a module only loads when the module's mod is installed on the host.
+A pack can use calls that another mod adds. A mod that does so lists them on its own script calls page, with the same four marks. WobblyScript and that mod never need each other: a pack that uses a module only loads when the module's mod is installed on the host.

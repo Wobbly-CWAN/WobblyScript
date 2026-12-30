@@ -25,15 +25,21 @@ addons.register{ id = "storm", name = "Prop storm", start = function()
   -- Every 5 seconds, one ball for each player.
   timer.every(5, function()
     if not is_storm(world.weather()) then return end
+    local wave = {}
     for _, p in ipairs(players.all()) do
       local x, y, z = p:position()
       if x then
-        -- A pack can have 48 things at once and spawn only a few a second. With many players some get nil and
-        -- "too many" or "too fast". That is fine here: they just get no ball this time.
+        -- world.spawn gives nil when it can't ("too many", "too fast"). That is fine here: no ball this time.
         local ball = world.spawn("beach_ball", x + math.random(-6, 6), y + 12, z + math.random(-6, 6))
-        if ball then timer.after(20, function() ball:remove() end) end
+        if ball then wave[#wave + 1] = ball end
         p:shake(0.5, 0.1) -- half a second, gently
       end
+    end
+    -- One timer for the wave, not one per ball: a pack can have only 64 timers.
+    if #wave > 0 then
+      timer.after(20, function()
+        for _, ball in ipairs(wave) do ball:remove() end
+      end)
     end
   end)
 end }

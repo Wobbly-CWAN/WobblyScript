@@ -19,6 +19,10 @@ namespace WobblyScript.Core
         /// <summary>Made, however indirectly, by a joined player's cmd.</summary>
         public bool FromRemote;
         public string What;
+        /// <summary>1.2, a repeating one: how many runs in a row ended in an error.</summary>
+        public int Failures;
+        /// <summary>The script's line that made it, or empty.</summary>
+        public string Where;
         /// <summary>Its place in the pack's <see cref="TimerHeap"/>, or -1: fired (not to fire again until that ends) or removed.</summary>
         public int Slot = -1;
     }
@@ -77,6 +81,9 @@ namespace WobblyScript.Core
         /// <summary>See <see cref="ScriptTimer.FromRemote"/>.</summary>
         public bool FromRemote;
         public string What;
+        /// <summary>See <see cref="ScriptTimer.Failures"/> and <see cref="ScriptTimer.Where"/>.</summary>
+        public int Failures;
+        public string Where;
     }
 
     /// <summary>

@@ -149,6 +149,8 @@ namespace WobblyScript.Core
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
         public const int FaultErrors = 5;
+        /// <summary>1.2: a repeating timer or a connection that fails so often in a row is stopped.</summary>
+        public const int ErrorsInARow = 5;
         public const int FaultAborts = 3;
         /// <summary>A call the clock cut off after fewer instructions than this didn't use the time itself: the PC stalled.
         /// Tag's tick is about 1,100 with 4 players and 4,000 with 16.</summary>

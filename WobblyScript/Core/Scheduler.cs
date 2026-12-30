@@ -17,6 +17,8 @@ namespace WobblyScript.Core
         public string What;
         /// <summary>The timer whose callback it is, or null.</summary>
         public ScriptTimer Timer;
+        /// <summary>The handler it is a run of, or null.</summary>
+        public ScriptHandler Handler;
         /// <summary>The timer or handler it came from, or 0.</summary>
         public long Token;
         /// <summary>The player it acts for, or 0: copied from whatever created the timer, handler or function.</summary>
@@ -151,6 +153,9 @@ namespace WobblyScript.Core
         public Scope Scope;
         public string Key => Pack.Info.Id + ":" + Mode.Id;
     }
+
+    /// <summary>How a run ended, for the count of errors in a row. Skipped: an abort or <see cref="PausedFull"/>.</summary>
+    internal enum RunEnd { Ended, Error, Skipped }
 
     /// <summary>The only place Lua runs.</summary>
     internal sealed class Scheduler
@@ -459,7 +464,7 @@ namespace WobblyScript.Core
                     if (capped && QueueFull(pack, name)) break;
                     Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor, Args = args(pack),
+                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor, Args = args(pack), Handler = h,
                         FromRemote = h.FromRemote,
                     });
                 }
@@ -500,7 +505,7 @@ namespace WobblyScript.Core
                         break;
                     }
                     Enqueue(new WorkItem { Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = converted, What = h.What, Token = h.Token, Actor = h.Actor,
-                        FromRemote = h.FromRemote });
+                        FromRemote = h.FromRemote, Handler = h });
                 }
             }
         }
@@ -607,12 +612,13 @@ namespace WobblyScript.Core
                     default:
                         pack.Queue.Remove(w);
                         Return(pack, w.Co);
+                        Ran(w, RunEnd.Ended, null);
                         w.Done?.Invoke(result);
                         return true;
                 }
             }
             pack.Queue.Remove(w);
-            Failure(pack, w.What, w.Failed, abort, error, raw, w.RemoteFrom);
+            Failure(pack, w.What, w.Failed, abort, error, raw, w.RemoteFrom, w);
             return true;
         }
 
@@ -676,7 +682,7 @@ namespace WobblyScript.Core
                     default: Return(pack, co); return;
                 }
             }
-            Failure(pack, what, null, abort, error, raw, null);
+            Failure(pack, what, null, abort, error, raw, null, null);
         }
 
         // Only coroutines that ended cleanly are in the pool.
@@ -691,7 +697,7 @@ namespace WobblyScript.Core
 
         // An abort, a script error or a raw CLR exception: the coroutine is discarded.
         private void Failure(PackRuntime pack, string what, Action<string> failed, ScriptAbort abort, InterpreterException error, Exception raw,
-            uint? remote)
+            uint? remote, WorkItem run)
         {
             string head = "[" + pack.Info.Id + "] ";
             if (raw != null)
@@ -728,7 +734,8 @@ namespace WobblyScript.Core
                 KeepError(pack.Info.Id, what + ": " + message + trace);
                 // Too many functions waiting already is no mistake of this run: it counts against nobody.
                 full = error is PausedFull;
-                limit = !full && !remote.HasValue && pack.Faults.Error(now);
+                // Packs of 1.2 aren't dropped for errors: Ran stops the one timer or connection.
+                limit = !full && !remote.HasValue && pack.Old && pack.Faults.Error(now);
             }
             // A joined player can't kill a pack: what their cmd does wrong only shuts that player out for a while.
             if (remote.HasValue && !full) pack.RemoteFailed(remote.Value, now);
@@ -736,7 +743,37 @@ namespace WobblyScript.Core
             if (limit && pack.Phase == Phase.Loaded)
                 pack.Fault((abort == null ? Limits.FaultErrors + " errors" : stalled ? Limits.FaultStalls + " stalled calls" : Limits.FaultAborts + " aborts")
                     + " in " + Limits.FaultWindowSeconds + " s, last: " + message);
+            if (run != null) Ran(run, abort != null || full ? RunEnd.Skipped : RunEnd.Error, message);
             failed?.Invoke(message);
+        }
+
+        // 1.2: a repeating timer or a connection that fails ErrorsInARow times in a row is stopped. Counted as the runs end.
+        private void Ran(WorkItem w, RunEnd how, string message)
+        {
+            var pack = w.Pack;
+            if (pack.Old || pack.Script == null || how == RunEnd.Skipped) return;
+            string where;
+            var t = w.Timer;
+            var h = w.Handler;
+            if (t != null && t.Repeat)
+            {
+                t.Failures = how == RunEnd.Ended ? 0 : t.Failures + 1;
+                // Not there: cancelled meanwhile, or stopped already.
+                if (t.Failures < Limits.ErrorsInARow || !w.Scope.Timers.Remove(t.Token)) return;
+                pack.Timers.Remove(t);
+                where = t.Where;
+            }
+            else if (h != null)
+            {
+                h.Failures = how == RunEnd.Ended ? 0 : h.Failures + 1;
+                if (h.Failures < Limits.ErrorsInARow || !w.Scope.Handlers.Remove(h)) return;
+                where = h.Where;
+            }
+            else return;
+            pack.Queue.RemoveAll(x => x.Token == w.Token && !x.Started);      // paused ones go on
+            var text = (where.Length > 0 ? where : w.What) + ": stopped after " + Limits.ErrorsInARow + " errors in a row: " + message;
+            Host.Log(LogLevel.Error, "[" + pack.Info.Id + "] " + text);
+            Host.Feed(Texts.Cut(pack.Name + " " + text, Limits.ReasonChars));
         }
 
         private static string Traceback(InterpreterException e)

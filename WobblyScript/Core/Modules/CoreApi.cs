@@ -281,7 +281,7 @@ namespace WobblyScript.Core
             var h = new ScriptHandler
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Event = name, Fn = fn, Actor = c.Pack.CurrentActor,
-                FromRemote = c.Pack.FromRemote, What = "events." + name + Where(c),
+                FromRemote = c.Pack.FromRemote, What = "events." + name + Where(c), Where = Where(c).TrimStart(),
             };
             if (!c.Scope.Ended) c.Scope.Handlers.Add(h);
             return DynValue.NewNumber(h.Token);
@@ -327,7 +327,7 @@ namespace WobblyScript.Core
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Fn = fn, Interval = seconds, Repeat = repeat,
                 Actor = c.Pack.CurrentActor, RemoteFrom = remote, FromRemote = c.Pack.FromRemote,
-                Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c),
+                Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c), Where = Where(c).TrimStart(),
             };
             if (!c.Scope.Ended)
             {

@@ -53,6 +53,7 @@ namespace WobblyScript.GateTests
             Stays(list);
             Stacks12(list);
             Tasks12(list);
+            Errors12(list);
             LibraryCases(list);
             ThingCases(list);
             VoteKick(list);

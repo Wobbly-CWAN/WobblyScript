@@ -98,6 +98,10 @@ namespace WobblyScript.Core
         public const int FallbackPaused = MaxCoroutines, FallbackPausedAll = 64, FallbackRemotePaused = 8;
         /// <summary>The coroutines a 1.2 pack makes itself with <c>coroutine.create</c> and <c>wrap</c>.</summary>
         public const int MaxOwnCoroutines = 64;
+        /// <summary>The share of those that joined players' commands can fill.</summary>
+        public const int RemoteCoroutines = 32;
+        /// <summary>A pack at its limit forces a collection at most this often, for all packs together.</summary>
+        public const double CoroutineCollectSeconds = 10;
         /// <summary>The stacks of a coroutine of a 1.2 pack, the depth from which a tail call reuses its frame (half the
         /// smaller one), and how many ended coroutines such a pack keeps for reuse.</summary>
         public const int ValueSlots = 16_384, CallSlots = 4_096, TailCallDepth = 2_048, PoolSize = 8;

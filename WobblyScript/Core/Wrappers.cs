@@ -146,7 +146,7 @@ namespace WobblyScript.Core
             // A finished handler's coroutine that the pool reused is "Recycled": upstream would throw a raw exception.
             if (c.Type != Coroutine.CoroutineType.Recycled && c.State == CoroutineState.Dead) return;
             foreach (var scope in pack.Scopes)
-                if (scope.Coroutines.Contains(c)) return;
+                if (scope.Holds(c)) return;
             throw new ScriptRuntimeException("coroutine.resume: this coroutine can't be resumed here (its scope ended, or it runs an event)");
         }
 
@@ -448,8 +448,22 @@ namespace WobblyScript.Core
             // 1.2 counts the script's own alone; without the small stacks everything shares the old 16.
             bool alone = !pack.Old && pack.Scheduler.Stacks.Small;
             int max = alone ? Limits.MaxOwnCoroutines : Limits.MaxCoroutines;
-            if ((alone ? pack.OwnCoroutines() : pack.LiveCoroutines()) >= max)
-                throw new ScriptRuntimeException("too many live coroutines (max " + max + ")");
+            int live = alone ? pack.OwnCoroutines() : pack.LiveCoroutines();
+            // A joined player's cmd can fill only its share: then that call fails, and nothing is collected for it.
+            if (alone && pack.FromRemote)
+            {
+                if (live < max && pack.RemoteCoroutines() < Limits.RemoteCoroutines) return;
+            }
+            else
+            {
+                if (live < max) return;
+                if (alone)
+                {
+                    pack.Scheduler.CollectCoroutines();
+                    if (pack.OwnCoroutines() < max) return;
+                }
+            }
+            throw new ScriptRuntimeException("too many live coroutines (max " + max + ")");
         }
     }
 }

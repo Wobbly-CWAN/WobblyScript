@@ -30,7 +30,7 @@ namespace WobblyScript.GateTests
         private static void CheckEmpty(Scope s, BannerLimiter banners)
         {
             Check.That(s.Ended, s.Id + " isn't ended");
-            Check.That(s.Timers.Count == 0 && s.Handlers.Count == 0 && s.Items == 0 && s.Coroutines.Count == 0 && s.Sleepers.Count == 0 &&
+            Check.That(s.Timers.Count == 0 && s.Handlers.Count == 0 && s.Items == 0 && s.Coroutines.Count == 0 && s.Own.Count == 0 && s.Sleepers.Count == 0 &&
                 s.QueuedBanners == 0 && s.Ends.Count == 0 && banners.Count(s) == 0, "not empty: " + Counts(s));
         }
 

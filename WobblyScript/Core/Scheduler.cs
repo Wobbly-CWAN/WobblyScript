@@ -258,6 +258,17 @@ namespace WobblyScript.Core
 
         public long NextToken() => ++token;
 
+        private double collected = double.NegativeInfinity;
+
+        /// <summary>So that a 1.2 pack at its limit of coroutines gets back those nobody uses.</summary>
+        public void CollectCoroutines()
+        {
+            double now = Host.RealTime;
+            if (now - collected < Limits.CoroutineCollectSeconds) return;
+            collected = now;
+            GC.Collect();
+        }
+
         public PackRuntime Get(string id) => Packs.FirstOrDefault(p => p.Info.Id == id);
 
         /// <returns>The pack's runtime, or null when nothing started (the reason is on <paramref name="info"/>).</returns>

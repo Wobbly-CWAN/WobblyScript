@@ -215,6 +215,43 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            const string leftover = "for x in coroutine.wrap(function() for i = 1, 9 do coroutine.yield(i) end end) do break end ";
+
+            (Rig, PackRuntime) Joined(string body)
+            {
+                var rig = new Rig();
+                rig.Host.AddPlayer(2, "Bob", false);
+                var pack = Started12(rig, "case", "commands.register{ name = 'gen', who = 'everyone', run = function() " + body + " end }");
+                for (int i = 0; i < 100; i++) Cmd(rig, 2, "gen", true);
+                return (rig, pack);
+            }
+
+            // A joined player's commands leave coroutines behind: the pack's own code can still make some.
+            Add(list, "XR-co-joined", () =>
+            {
+                var (rig, pack) = Joined(leftover);
+                Keep(rig, pack, "log.info('own', (pcall(coroutine.create, function() end)))");
+                Says(rig, "[case] own true");
+                // Held ones can't be collected: they stop at the joined players' share, and the rest is the pack's.
+                var (held, other) = Joined("kept = kept or {} kept[#kept + 1] = coroutine.create(function() end)");
+                Check.Equal(32, other.OwnCoroutines(), "of joined players; " + held.LastErrors());
+                held.Expect("too many live coroutines (max 64)");
+                Keep(held, other, "own = {} for i = 1, 32 do own[i] = coroutine.create(function() end) end log.info('made')");
+                Says(held, "[case] made");
+                Refuses(held, other, "coroutine.create(function() end)", "too many live coroutines (max 64)");
+                Running(held, other);
+                return "";
+            });
+
+            Add(list, "XR-co-own", () =>
+            {
+                var rig = new Rig();
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "for i = 1, 100 do " + leftover + "end log.info('looped', 100)");
+                Says(rig, "[case] looped 100");
+                return pack.OwnCoroutines() + " left";
+            });
+
             Add(list, "XR-woken", () =>
             {
                 var rig = new Rig();

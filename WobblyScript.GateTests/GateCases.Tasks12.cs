@@ -418,7 +418,8 @@ namespace WobblyScript.GateTests
                 Sleep(rig, pack, 256, 60);
                 Check.Equal(256, pack.Paused, "asleep; " + rig.LastErrors());
                 // Kept, not Eval: the coroutines stay with their scope.
-                Keep(rig, pack, "for i = 1, 64 do coroutine.create(function() end) end log.info('made')");
+                // Held: what nobody holds can be collected.
+                Keep(rig, pack, "held = {} for i = 1, 64 do held[i] = coroutine.create(function() end) end log.info('made')");
                 Once(rig, "[case] made");
                 Refuses(rig, pack, "coroutine.create(function() end)", "too many live coroutines (max 64)");
                 Refuses(rig, pack, "coroutine.wrap(function() end)", "too many live coroutines (max 64)");

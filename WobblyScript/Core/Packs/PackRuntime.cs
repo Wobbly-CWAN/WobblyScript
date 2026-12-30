@@ -97,11 +97,14 @@ namespace WobblyScript.Core
             int n = 0;
             foreach (var scope in Scopes)
             {
-                scope.Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
-                n += scope.Coroutines.Count;
+                scope.Prune();
+                n += scope.Coroutines.Count + scope.Own.Count;
             }
             return n;
         }
+
+        /// <summary>Those of them that a joined player's cmd made.</summary>
+        public int RemoteCoroutines() => Scopes.Sum(s => s.Own.Count(o => o.Remote));
         /// <summary>The files compiled at load, by pack-relative path: all that require can reach.</summary>
         public Dictionary<string, DynValue> Chunks;
         /// <summary>What each required file returned, by the name given to require.</summary>
@@ -182,8 +185,8 @@ namespace WobblyScript.Core
             int n = 0;
             foreach (var scope in Scopes)
             {
-                scope.Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
-                n += scope.Coroutines.Count + scope.Sleepers.Count;
+                scope.Prune();
+                n += scope.Coroutines.Count + scope.Own.Count + scope.Sleepers.Count;
             }
             return n + Queue.Count(w => w.IsTask);
         }
@@ -457,6 +460,7 @@ namespace WobblyScript.Core
             scope.Ends.Clear();
             scope.Run(scope.HostScope.End);
             scope.Coroutines.Clear();
+            scope.Own.Clear();
             Scopes.Remove(scope);
         }
 

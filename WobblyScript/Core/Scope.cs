@@ -97,6 +97,11 @@ namespace WobblyScript.Core
         public readonly Dictionary<long, ScriptTimer> Timers = new Dictionary<long, ScriptTimer>();
         public readonly List<ScriptHandler> Handlers = new List<ScriptHandler>();
         public readonly List<Coroutine> Coroutines = new List<Coroutine>();
+        /// <summary>
+        /// The same for a 1.2 pack, held weakly: an unfinished one that nobody uses can be collected. With each, whether a
+        /// joined player's cmd made it.
+        /// </summary>
+        public readonly List<(WeakReference<Coroutine> Ref, bool Remote)> Own = new List<(WeakReference<Coroutine>, bool)>();
         /// <summary>Tasks in wait, not queued.</summary>
         public readonly List<WorkItem> Sleepers = new List<WorkItem>();
         public int QueuedBanners;
@@ -145,7 +150,18 @@ namespace WobblyScript.Core
 
         public void AddCoroutine(Coroutine c)
         {
-            if (!Ended) Coroutines.Add(c);
+            if (Ended) return;
+            if (Pack.Old) Coroutines.Add(c);
+            else Own.Add((new WeakReference<Coroutine>(c), Pack.FromRemote));
+        }
+
+        public bool Holds(Coroutine c) => Coroutines.Contains(c) || Own.Exists(o => o.Ref.TryGetTarget(out var x) && x == c);
+
+        /// <summary>Drops the finished and the collected coroutines.</summary>
+        public void Prune()
+        {
+            Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
+            Own.RemoveAll(o => !o.Ref.TryGetTarget(out var c) || c.State == CoroutineState.Dead);
         }
 
         /// <summary>Queue items of this scope, paused ones included.</summary>
@@ -163,6 +179,6 @@ namespace WobblyScript.Core
         public override string ToString() =>
             "scope=" + Id + " timers=" + Timers.Count + " handlers=" + Handlers.Count + " items=" + Items +
             " sleepers=" + Sleepers.Count +
-            " coroutines=" + Coroutines.Count + " banners=" + QueuedBanners + " ends=" + Ends.Count;
+            " coroutines=" + (Coroutines.Count + Own.Count) + " banners=" + QueuedBanners + " ends=" + Ends.Count;
     }
 }

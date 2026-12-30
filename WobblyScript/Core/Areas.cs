@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using MoonSharp.Interpreter;
-using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
@@ -57,52 +56,28 @@ namespace WobblyScript.Core
 
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
 
-        public DynValue Circle(CallCtx c)
+        /// <summary>The calls as 1.1 spells them. The gates call these two.</summary>
+        public DynValue Circle(CallCtx c) => OldArguments.Circle(c);
+        public DynValue Box(CallCtx c) => OldArguments.Box(c);
+
+        internal DynValue AddCircle(CallCtx c, double x, double z, double radius, double? y, double height)
         {
-            double x = c.ArgNumber(0), z = c.ArgNumber(1), radius = c.ArgNumber(2);
-            double? y = null, height = null;
-            if (!c.Args[3].IsNil())
-                foreach (var pair in c.ArgTable(3).Pairs)
-                {
-                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                    if (key == "y") y = Number(c, key, pair.Value);
-                    else if (key == "height") height = Number(c, key, pair.Value);
-                    else throw Unknown(c, pair.Key);
-                }
-            if (height.HasValue && !y.HasValue) throw new ScriptRuntimeException(c.Name + ": height needs y");
             var why = Refused(c);
             if (why != null) return None(why);
-            if (!Fits(x) || !Fits(z) || y.HasValue && !Fits(y.Value)) return None("bad position");
-            double tall = height ?? Limits.DefaultAreaHeight;
-            if (!Within(radius, Limits.MaxAreaRadius) || !Within(tall, Limits.MaxAreaSize)) return None("bad size");
-            return Add(c, new AreaRef { X = x, Z = z, Radius = radius, HasY = y.HasValue, Y = y ?? 0, Height = tall });
+            if (!Fits(x) || !Fits(z) || y.HasValue && !Fits(y.Value)) return None(Words.For(c.Pack, Refusal.BadPosition));
+            if (!Within(radius, Limits.MaxAreaRadius) || !Within(height, Limits.MaxAreaSize)) return None("bad size");
+            return Add(c, new AreaRef { X = x, Z = z, Radius = radius, HasY = y.HasValue, Y = y ?? 0, Height = height });
         }
 
-        public DynValue Box(CallCtx c)
+        internal DynValue AddBox(CallCtx c, double x, double y, double z, double sx, double sy, double sz, double yaw)
         {
-            double x = c.ArgNumber(0), y = c.ArgNumber(1), z = c.ArgNumber(2);
-            double sx = c.ArgNumber(3), sy = c.ArgNumber(4), sz = c.ArgNumber(5);
-            double yaw = 0;
-            if (!c.Args[6].IsNil())
-                foreach (var pair in c.ArgTable(6).Pairs)
-                {
-                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                    if (key == "yaw") yaw = Number(c, key, pair.Value);
-                    else throw Unknown(c, pair.Key);
-                }
             var why = Refused(c);
             if (why != null) return None(why);
-            if (!Fits(x) || !Fits(y) || !Fits(z) || double.IsNaN(yaw) || double.IsInfinity(yaw)) return None("bad position");
+            if (!Fits(x) || !Fits(y) || !Fits(z) || double.IsNaN(yaw) || double.IsInfinity(yaw)) return None(Words.For(c.Pack, Refusal.BadPosition));
             if (!Within(sx, Limits.MaxAreaSize) || !Within(sy, Limits.MaxAreaSize) || !Within(sz, Limits.MaxAreaSize)) return None("bad size");
             double turn = yaw * Math.PI / 180;
             return Add(c, new AreaRef { Box = true, X = x, Y = y, Z = z, Sx = sx, Sy = sy, Sz = sz, Cos = Math.Cos(turn), Sin = Math.Sin(turn) });
         }
-
-        private static double Number(CallCtx c, string key, DynValue value) => value.Type == DataType.Number
-            ? value.Number : throw new ScriptRuntimeException(c.Name + ": " + key + " must be a number");
-
-        private static ScriptRuntimeException Unknown(CallCtx c, DynValue key) =>
-            new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(key.ToPrintString(), Limits.TraceNameChars));
 
         private string Refused(CallCtx c) => !Host.IsAuthority ? "not the host" : c.Scope.Ended ? "stopped" : null;
 
@@ -118,7 +93,7 @@ namespace WobblyScript.Core
             area.Pack = pack;
             area.Scope = scope;
             area.Number = ++pack.AreaNumber;
-            area.Handle = UserData.Create(area, AreaDescriptor.Instance);
+            area.Handle = UserData.Create(area, OldAreaDescriptor.Instance);
             areas.Add(area);
             if (!scope.AreaUndo)
             {
@@ -225,83 +200,5 @@ namespace WobblyScript.Core
 
         private void Raise(string name, AreaRef area, uint id, PlayerInfo? info) =>
             scheduler.RaiseCore(name, area.Pack, pack => new[] { area.Handle, pack.Handles.Get(id, info) }, true);
-    }
-
-    /// <summary>What Lua sees of an area: <c>contains(player or object)</c>, <c>players()</c>, <c>remove()</c> and <c>valid()</c>.</summary>
-    internal sealed class AreaDescriptor : IUserDataDescriptor
-    {
-        public static readonly AreaDescriptor Instance = new AreaDescriptor();
-
-        private static readonly string[] Names = { "contains", "players", "remove", "valid" };
-
-        public string Name => "area";
-        public Type Type => typeof(AreaRef);
-
-        public DynValue Index(Script script, object obj, DynValue index, bool isDirectIndexing)
-        {
-            var area = (AreaRef)obj;
-            var name = index.Type == DataType.String ? index.String : null;
-            switch (name)
-            {
-                case "contains": return Method(area, "area.contains", "box:contains(p)", Contains);
-                case "players": return Method(area, "area.players", "box:players()", Players);
-                case "remove": return Method(area, "area.remove", "box:remove()", Remove);
-                case "valid": return Method(area, "area.valid", "box:valid()", (a, c) => DynValue.NewBoolean(!a.Removed));
-                default: throw Members.Unknown("area", index, Names);
-            }
-        }
-
-        // a:name(...) passes the area first; anything else is an error.
-        private static DynValue Method(AreaRef area, string name, string example, Func<AreaRef, CallCtx, DynValue> f) =>
-            DynValue.NewCallback((exec, a) =>
-            {
-                var pack = area.Pack;
-                pack.Charge();
-                if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
-                Members.Colon(a, area, example);
-                var args = new CallbackArguments(a.GetArray(1), false);
-                return f(area, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
-            }, name);
-
-        private static DynValue Contains(AreaRef area, CallCtx c)
-        {
-            var kind = c.Args.AsType(0, c.Name, DataType.UserData, false).UserData.Object;
-            if (kind is ObjectRef) return DynValue.NewBoolean(c.Pack.Scheduler.Areas.Holds(area, c.ArgObject(0)));
-            if (!(kind is PlayerRef)) throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (player or object expected)");
-            var player = c.ArgPlayer(0);
-            var info = player.Host.PlayerById(player.Id);
-            return DynValue.NewBoolean(info.HasValue && c.Pack.Scheduler.Areas.Holds(area, info.Value));
-        }
-
-        private static DynValue Players(AreaRef area, CallCtx c)
-        {
-            var list = new Table(c.Exec.GetScript());
-            foreach (var p in CoreApi.Sorted(c))
-                if (c.Pack.Scheduler.Areas.Holds(area, p)) list.Append(c.Pack.Handles.Get(p.Id, p));
-            return DynValue.NewTable(list);
-        }
-
-        private static DynValue Remove(AreaRef area, CallCtx c)
-        {
-            c.Pack.Scheduler.Areas.Remove(area);
-            return DynValue.Nil;
-        }
-
-        public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing) => false;
-
-        public string AsString(object obj) => "area#" + ((AreaRef)obj).Number.ToString(CultureInfo.InvariantCulture);
-
-        public DynValue MetaIndex(Script script, object obj, string metaname)
-        {
-            var area = (AreaRef)obj;
-            if (metaname == "__tostring")
-                return DynValue.NewCallback((c, a) => DynValue.NewString(AsString(area)), "area.__tostring");
-            if (metaname == "__eq")
-                return DynValue.NewCallback((c, a) => DynValue.NewBoolean(
-                    a[0].UserData?.Object is AreaRef x && x == a[1].UserData?.Object as AreaRef), "area.__eq");
-            return null;
-        }
-
-        public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
     }
 }

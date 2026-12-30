@@ -243,15 +243,15 @@ end, on_stop = function() log.info('mode stopped') end }
                 Check.That(rig.Host.Logs.Any(l => l.Contains("first/twice") && l.Contains("second/twice")), "no log line");
 
                 // The manifest's version is a minimum: a pack written for 0.1 still loads in 1.1.
-                Check.Equal("1.1.0", Limits.RuntimeVersion.ToString(), "runtime version");
-                foreach (var min in new[] { "0.1", "0.3", "1.0", "1.0.0", "1.1" })
+                Check.Equal("1.2.0", Limits.RuntimeVersion.ToString(), "runtime version");
+                foreach (var min in new[] { "0.1", "0.3", "1.0", "1.0.0", "1.1", "1.2" })
                 {
                     var dir = Rig.Dir("p", "", "");
                     dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(M(min: min));
                     var other = new Rig();
                     Check.That(other.Start(dir) != null, "asks for " + min + ": " + other.Last.Reason);
                 }
-                Refused(M(min: "1.2"), "needs WobblyScript 1.2");
+                Refused(M(min: "1.3"), "needs WobblyScript 1.3");
                 return "";
             });
 

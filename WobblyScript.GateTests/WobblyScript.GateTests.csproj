@@ -21,9 +21,9 @@
     <EmbeddedResource Include="../docs/lua-builtins.md" LogicalName="docs/lua-builtins.md" />
     <EmbeddedResource Include="../CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <EmbeddedResource Include="../WobblyScript/WobblyScript.csproj" LogicalName="WobblyScript.csproj" />
-    <EmbeddedResource Include="../WobblyScript/Core/HandleTable.cs" LogicalName="HandleTable.cs" />
-    <EmbeddedResource Include="../WobblyScript/Core/Areas.cs" LogicalName="Areas.cs" />
-    <EmbeddedResource Include="../WobblyScript/Core/Objects.cs" LogicalName="Objects.cs" />
+    <EmbeddedResource Include="../WobblyScript/Core/Old/OldPlayer.cs" LogicalName="HandleTable.cs" />
+    <EmbeddedResource Include="../WobblyScript/Core/Old/OldArea.cs" LogicalName="Areas.cs" />
+    <EmbeddedResource Include="../WobblyScript/Core/Old/OldObject.cs" LogicalName="Objects.cs" />
     <!-- ST1 and ST2: the spawn table, the catalog it came from, its docs page and the copy of the last release's. -->
     <EmbeddedResource Include="../WobblyScript/Data/spawnables.tsv" LogicalName="spawnables.tsv" />
     <EmbeddedResource Include="../tools/spawn-table/catalog-steam-1.2.json" LogicalName="catalog-steam-1.2.json" />

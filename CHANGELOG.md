@@ -1,5 +1,7 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
 ## 1.1.0 (unreleased)
 
 Needs BepInEx and ModdingToolkit 0.7.0 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.

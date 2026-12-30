@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using MoonSharp.Interpreter;
-using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
@@ -120,31 +119,8 @@ namespace WobblyScript.Core
 
         // ---------------------------------------------------------------- spawn
 
-        public DynValue Spawn(CallCtx c)
+        internal DynValue Spawn(CallCtx c, string id, ScriptPosition at, bool anchored, DynValue done)
         {
-            var id = c.ArgString(0);
-            double x = c.ArgNumber(1), y = c.ArgNumber(2), z = c.ArgNumber(3);
-            double yaw = 0;
-            bool fixedInPlace = false;
-            DynValue done = null;
-            if (!c.Args[4].IsNil())
-                foreach (var pair in c.ArgTable(4).Pairs)
-                {
-                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                    if (key == "yaw") yaw = Number(c, key, pair.Value);
-                    else if (key == "fixed")
-                    {
-                        if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": fixed must be true or false");
-                        fixedInPlace = pair.Value.Boolean;
-                    }
-                    else if (key == "done")
-                    {
-                        if (pair.Value.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": done must be a function");
-                        done = pair.Value;
-                    }
-                    else throw Unknown(c, pair.Key);
-                }
-
             var pack = c.Pack;
             var scope = c.Scope;
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name);
@@ -155,22 +131,22 @@ namespace WobblyScript.Core
             var found = Find(id, out bool listed);
             if (!found.HasValue) return None(listed ? "not in this game version" : "unknown thing");
             var row = found.Value;
-            if (!Fits(x) || !Fits(y) || !Fits(z) || double.IsNaN(yaw) || double.IsInfinity(yaw)) return None("bad position");
+            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || double.IsNaN(at.Yaw) || double.IsInfinity(at.Yaw)) return None(Words.For(pack, Refusal.BadPosition));
             bool vehicle = row.Kind == SpawnRow.VehicleKind;
-            if (vehicle && fixedInPlace) return None("vehicles can't be fixed");
+            if (vehicle && anchored) return None(Words.For(pack, Refusal.VehiclesAnchored));
             uint? remote = pack.CurrentRemote;
             if (CountPack(pack) >= Limits.MaxObjects || CountAll() >= Limits.MaxObjectsAll) return None("too many");
             if (vehicle && (CountPack(pack, true) >= Limits.MaxVehicles || CountAll(true) >= Limits.MaxVehiclesAll)) return None("too many");
             if (remote.HasValue && CountRemote(pack, remote.Value) >= Limits.RemoteObjects) return None("too many");
             // The answer may come before SpawnObject returns: the queue needs its own limit, as for a teleport.
             if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return None("busy");
-            if (!pack.SpawnBucket.Take(Host.RealTime)) return None("too fast");     // last: a refused call costs no token
+            if (!pack.SpawnBucket.Take(Host.RealTime)) return None(Words.For(pack, Refusal.TooFast));     // last: a refused call costs no token
 
             var o = new ObjectRef
             {
                 Number = ++pack.ObjectNumber, Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
             };
-            o.Handle = UserData.Create(o, ObjectDescriptor.Instance);
+            o.Handle = UserData.Create(o, OldObjectDescriptor.Instance);
             live.Add(o);
             if (!scope.ObjectUndo)
             {
@@ -183,7 +159,7 @@ namespace WobblyScript.Core
             long began = pack.Clock.Ticks();
             try
             {
-                o.Key = Host.SpawnObject(row, (float)x, (float)y, (float)z, (float)yaw, fixedInPlace, why =>
+                o.Key = Host.SpawnObject(row, (float)at.X, (float)at.Y, (float)at.Z, (float)at.Yaw, anchored, why =>
                 {
                     if (answered) return;
                     answered = true;
@@ -220,28 +196,19 @@ namespace WobblyScript.Core
 
         // ---------------------------------------------------------------- the handle's calls
 
-        public DynValue Move(ObjectRef o, CallCtx c)
+        internal DynValue Move(ObjectRef o, CallCtx c, ScriptPosition at, double? yaw)
         {
-            double x = c.ArgNumber(0), y = c.ArgNumber(1), z = c.ArgNumber(2);
-            double? yaw = null;
-            if (!c.Args[3].IsNil())
-                foreach (var pair in c.ArgTable(3).Pairs)
-                {
-                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                    if (key == "yaw") yaw = Number(c, key, pair.Value);
-                    else throw Unknown(c, pair.Key);
-                }
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name);
             if (denied != null) return No(denied);
             if (c.Scope.Ended) return No("stopped");
             if (o.State == ObjectRef.Life.Gone) return No("gone");
             if (o.State == ObjectRef.Life.Pending) return No("busy");
-            if (!Fits(x) || !Fits(y) || !Fits(z) || yaw.HasValue && (double.IsNaN(yaw.Value) || double.IsInfinity(yaw.Value)))
-                return No("bad position");
+            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (double.IsNaN(yaw.Value) || double.IsInfinity(yaw.Value)))
+                return No(Words.For(pack, Refusal.BadPosition));
             // A vehicle is made anew at the new place, so moving one counts as a spawn.
-            if (!(o.Vehicle ? pack.SpawnBucket : pack.MoveBucket).Take(Host.RealTime)) return No("too fast");
-            return Ask(pack, c.Name, () => Host.MoveObject(o.Key, (float)x, (float)y, (float)z, (float?)yaw));
+            if (!(o.Vehicle ? pack.SpawnBucket : pack.MoveBucket).Take(Host.RealTime)) return No(Words.For(pack, Refusal.TooFast));
+            return Ask(pack, c.Name, () => Host.MoveObject(o.Key, (float)at.X, (float)at.Y, (float)at.Z, (float?)yaw));
         }
 
         public DynValue Fix(ObjectRef o, CallCtx c, bool fix)
@@ -391,80 +358,10 @@ namespace WobblyScript.Core
 
         private int CountRemote(PackRuntime pack, uint player) => live.Count(o => o.Pack == pack && o.RemoteFrom == player);
 
-        private static double Number(CallCtx c, string key, DynValue value) => value.Type == DataType.Number
-            ? value.Number : throw new ScriptRuntimeException(c.Name + ": " + key + " must be a number");
-
-        private static ScriptRuntimeException Unknown(CallCtx c, DynValue key) =>
-            new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(key.ToPrintString(), Limits.TraceNameChars));
-
         // False for NaN.
         private static bool Fits(double v) => Math.Abs(v) <= Limits.MaxCoordinate;
 
         private void Failed(PackRuntime pack, string name, Exception e) =>
             scheduler.Once.Log(LogLevel.Warning, "object " + name, e.GetType().Name, "[" + pack.Info.Id + "] " + name + " failed: " + e);
-    }
-
-    /// <summary>
-    /// What Lua sees of a spawned thing: <c>kind</c>, <c>is_vehicle</c>, <c>valid()</c>, <c>position()</c>, <c>yaw()</c>,
-    /// <c>move(x, y, z, options)</c>, <c>fix()</c>, <c>loosen()</c> and <c>remove()</c>.
-    /// </summary>
-    internal sealed class ObjectDescriptor : IUserDataDescriptor
-    {
-        public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
-
-        private static readonly string[] Names =
-            { "kind", "is_vehicle", "valid", "position", "yaw", "move", "fix", "loosen", "remove" };
-
-        public string Name => "object";
-        public Type Type => typeof(ObjectRef);
-
-        public DynValue Index(Script script, object obj, DynValue index, bool isDirectIndexing)
-        {
-            var o = (ObjectRef)obj;
-            var name = index.Type == DataType.String ? index.String : null;
-            switch (name)
-            {
-                case "kind": return DynValue.NewString(o.Row.Id);
-                case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
-                case "valid": return Method(o, "object.valid", "thing:valid()", (t, a, c) => DynValue.NewBoolean(a.State == ObjectRef.Life.Live));
-                case "position": return Method(o, "object.position", "thing:position()", (t, a, c) => t.Position(a, c));
-                case "yaw": return Method(o, "object.yaw", "thing:yaw()", (t, a, c) => t.Yaw(a, c));
-                case "move": return Method(o, "object.move", "thing:move(x, y, z)", (t, a, c) => t.Move(a, c));
-                case "fix": return Method(o, "object.fix", "thing:fix()", (t, a, c) => t.Fix(a, c, true));
-                case "loosen": return Method(o, "object.loosen", "thing:loosen()", (t, a, c) => t.Fix(a, c, false));
-                case "remove": return Method(o, "object.remove", "thing:remove()", (t, a, c) => t.Remove(a, c));
-                default: throw Members.Unknown("object", index, Names);
-            }
-        }
-
-        // o:name(...) passes the object first; anything else is an error.
-        private static DynValue Method(ObjectRef o, string name, string example, Func<ObjectTable, ObjectRef, CallCtx, DynValue> f) =>
-            DynValue.NewCallback((exec, a) =>
-            {
-                var pack = o.Pack;
-                pack.Charge();
-                if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
-                Members.Colon(a, o, example);
-                var args = new CallbackArguments(a.GetArray(1), false);
-                return f(pack.Scheduler.Objects, o,
-                    new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
-            }, name);
-
-        public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing) => false;
-
-        public string AsString(object obj) => "object#" + ((ObjectRef)obj).Number.ToString(CultureInfo.InvariantCulture);
-
-        public DynValue MetaIndex(Script script, object obj, string metaname)
-        {
-            var o = (ObjectRef)obj;
-            if (metaname == "__tostring")
-                return DynValue.NewCallback((c, a) => DynValue.NewString(AsString(o)), "object.__tostring");
-            if (metaname == "__eq")
-                return DynValue.NewCallback((c, a) => DynValue.NewBoolean(
-                    a[0].UserData?.Object is ObjectRef x && x == a[1].UserData?.Object as ObjectRef), "object.__eq");
-            return null;
-        }
-
-        public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
     }
 }

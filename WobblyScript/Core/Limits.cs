@@ -150,6 +150,6 @@ namespace WobblyScript.Core
         public const double MinAreaSize = 0.5, MaxAreaRadius = 2000, MaxAreaSize = 4000, DefaultAreaHeight = 4;
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
-        public static readonly System.Version RuntimeVersion = new System.Version(1, 1, 0);
+        public static readonly System.Version RuntimeVersion = new System.Version(1, 2, 0);
     }
 }

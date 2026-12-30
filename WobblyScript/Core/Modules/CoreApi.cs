@@ -51,11 +51,11 @@ namespace WobblyScript.Core
             players.Functions["find"] = new ModuleFn(PlayersFind);
 
             var areas = Def("areas");
-            areas.Functions["circle"] = new ModuleFn(c => c.Pack.Scheduler.Areas.Circle(c));
-            areas.Functions["box"] = new ModuleFn(c => c.Pack.Scheduler.Areas.Box(c));
+            areas.Functions["circle"] = new ModuleFn(OldArguments.Circle);
+            areas.Functions["box"] = new ModuleFn(OldArguments.Box);
 
             var world = Def("world");
-            world.Functions["spawn"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawn(c));
+            world.Functions["spawn"] = new ModuleFn(OldArguments.Spawn);
             world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c));
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c));
             world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(c));

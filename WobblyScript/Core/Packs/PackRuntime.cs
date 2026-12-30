@@ -133,6 +133,8 @@ namespace WobblyScript.Core
             return context;
         }
 
+        /// <summary>See <see cref="PackManifest.Old"/>.</summary>
+        public bool Old => Info.Manifest.Old;
         /// <summary>Whether the pack has this module: core's, or one its manifest lists by name and major (uses or optional).</summary>
         public bool Lists(ModuleDef def) =>
             def.Fits(Side, Session) && (def.Owner == ModuleRegistry.CoreOwner

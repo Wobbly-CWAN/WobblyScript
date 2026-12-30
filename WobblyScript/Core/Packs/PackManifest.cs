@@ -40,6 +40,10 @@ namespace WobblyScript.Core
         public Version Version;
         /// <summary>The oldest runtime that runs it ("wobblyscript").</summary>
         public Version MinRuntime;
+        /// <summary>A pack that states this or a later version gets the 1.2 API.</summary>
+        public static readonly Version Break = new Version(1, 2);
+        /// <summary>Whether the pack keeps the API of 1.0 and 1.1.</summary>
+        public bool Old => MinRuntime < Break;
         /// <summary>Module name to major version.</summary>
         public readonly Dictionary<string, int> Uses = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Modules the pack can do without ("optional"), by name, like <see cref="Uses"/>. Only from "wobblyscript" 1.1 on.</summary>

@@ -1,4 +1,4 @@
-# Script calls: WobblyScript 1.1.0
+# Script calls: WobblyScript 1.2.0
 
 ## core 1
 

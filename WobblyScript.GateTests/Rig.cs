@@ -73,8 +73,8 @@ namespace WobblyScript.GateTests
         private static SpawnRow Thing(string id, string kind, string group, string label, string prefab) =>
             new SpawnRow { Id = id, Kind = kind, Group = group, Label = label, Prefab = prefab };
 
-        public static string Manifest(string id, string extra = "") =>
-            "{ \"id\": \"" + id + "\", \"name\": \"" + id + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }";
+        public static string Manifest(string id, string extra = "", string runtime = "0.1") =>
+            "{ \"id\": \"" + id + "\", \"name\": \"" + id + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"" + runtime + "\"" + extra + " }";
 
         /// <summary>What modules made with <see cref="Module"/> reported.</summary>
         public readonly List<(string What, Exception Error)> Reports = new List<(string, Exception)>();
@@ -162,6 +162,24 @@ namespace WobblyScript.GateTests
         {
             Frame();
             for (int i = 1; i < 200 && Busy; i++) Frame();
+        }
+
+        /// <summary>A pack that states 1.2 or <c>runtime</c>; <see cref="Load12"/> loads it.</summary>
+        public static PackDir Dir12(string id, string main, string manifestExtra = "", string runtime = "1.2")
+        {
+            var dir = Dir(id, main, manifestExtra);
+            dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, WithUses(manifestExtra, main,
+                new (string Path, string Text)[0]), runtime));
+            return dir;
+        }
+
+        /// <summary><see cref="Load"/> for a pack that states 1.2.</summary>
+        public PackRuntime Load12(string id, string main, string manifestExtra = "")
+        {
+            var pack = Start(Dir12(id, main, manifestExtra));
+            Check.That(pack != null, id + " didn't start: " + Last.Reason);
+            Idle();
+            return pack;
         }
 
         public static string AddOn(string code, string id = "case") =>

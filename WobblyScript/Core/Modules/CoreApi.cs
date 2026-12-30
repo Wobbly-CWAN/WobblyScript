@@ -234,6 +234,13 @@ namespace WobblyScript.Core
         internal static string Where(CallCtx c) =>
             c.Exec.CallingLocation == null ? "" : " " + c.Exec.CallingLocation.FormatLocation(c.Exec.GetScript(), true);
 
+        /// <summary>A call that gave <c>nil, reason</c> where the script's line is worth telling, once per line.</summary>
+        internal static void LogRefusal(CallCtx c, string reason)
+        {
+            var text = "[" + c.Pack.Info.Id + "] " + c.Name + ": " + reason + Where(c);
+            c.Pack.Scheduler.Once.Log(LogLevel.Warning, "refused " + c.Name, text, text);
+        }
+
         private static DynValue EventOn(CallCtx c)
         {
             var name = c.ArgString(0);

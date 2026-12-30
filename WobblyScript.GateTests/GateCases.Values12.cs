@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
 using MoonSharp.Interpreter;
 using MoonSharp.Interpreter.Interop;
+using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
@@ -71,6 +75,79 @@ namespace WobblyScript.GateTests
             return (script, d);
         }
 
+        /// <summary>A module that hands out and takes colours and positions, and a pack that lists it.</summary>
+        private sealed class ValueRig
+        {
+            public readonly Rig Rig = new Rig();
+            public readonly PackRuntime Pack;
+            /// <summary>What <c>take</c> was given, as text.</summary>
+            public readonly List<string> Took = new List<string>();
+            /// <summary>How many calls got past reading their argument.</summary>
+            public int Finished;
+
+            public ValueRig()
+            {
+                var m = Rig.Module("t.val");
+                m.Function("color", c => c.Return(ScriptValue.Of(new ScriptColor(
+                    (byte)c.Args.OptNumber(0, 255), (byte)c.Args.OptNumber(1, 136), (byte)c.Args.OptNumber(2, 0)))));
+                m.Function("position", c => c.Return(ScriptValue.Of(new ScriptPosition(
+                    c.Args.OptNumber(0, 100), c.Args.OptNumber(1, 20), c.Args.OptNumber(2, -50), c.Args.OptNumber(3, 90)))));
+                m.Function("color_table", c => c.Return(Wrapped(ScriptValue.Of(new ScriptColor(1, 2, 3)))));
+                m.Function("position_table", c => c.Return(Wrapped(ScriptValue.Of(new ScriptPosition(1, 2, 3, 45)))));
+                m.Function("take", c => Took.Add(Told(c.Args[0])));
+                m.Function("floats", c =>
+                    c.Return(ScriptValue.Of(ScriptColor.FromFloats(c.Args.Number(0), c.Args.Number(1), c.Args.Number(2)))));
+                m.Function("paint", c => { c.Args.Color(0); Finished++; });
+                m.Function("near", c => { c.Args.Position(0); Finished++; c.Return(ScriptValue.Of(true)); });
+                m.Function("near_catch", c =>
+                {
+                    try { c.Args.Position(0); }
+                    catch (Exception) { }
+                    c.Return(ScriptValue.Of(true));
+                });
+                m.Function("opt", c => c.Return(
+                    ScriptValue.Of(c.Args.OptColor(0, new ScriptColor(9, 9, 9))),
+                    ScriptValue.Of(c.Args.OptPosition(1, new ScriptPosition(9, 9, 9)))));
+                Pack = Rig.Load("case", Rig.AddOn("v = use('t.val', 1) log.info('loaded')"), Uses(("t.val", 1)));
+                Logged(Rig, "loaded");
+            }
+
+            private static ScriptValue Wrapped(ScriptValue v)
+            {
+                var t = new ScriptTable();
+                t["it"] = v;
+                return ScriptValue.Of(t);
+            }
+
+            private static string Told(ScriptValue v)
+            {
+                if (v.AsTable != null) return "table " + Told(v.AsTable["it"]);
+                var p = v.AsPosition;
+                if (p.HasValue)
+                    return v.Type + " " + string.Join(" ", new[] { p.Value.X, p.Value.Y, p.Value.Z, p.Value.Yaw }
+                        .Select(n => n.ToString(CultureInfo.InvariantCulture)));
+                return v.Type + " " + v.AsColor;
+            }
+
+            public DynValue Run(string code)
+            {
+                var r = Rig.Eval(Pack, "local v = use('t.val', 1) " + code);
+                Check.That(r != null, code + ": " + Rig.LastErrors());
+                return r;
+            }
+
+            /// <summary>The code gets as far as its last statement, which fails with this text.</summary>
+            public void Fails(string code, string text)
+            {
+                // Caught in Lua: a pack with many uncaught errors is stopped.
+                Rig.Host.Logs.Clear();
+                var r = Run("log.info('here') local ok, e = pcall(function() " + code + " end) return ok, tostring(e)").Tuple;
+                Logged(Rig, "here");
+                Check.That(!r[0].Boolean, code + " didn't fail");
+                Check.That(r[1].String.EndsWith(text, StringComparison.Ordinal), code + ": wanted \"" + text + "\", got " + r[1].String);
+            }
+        }
+
         static partial void Values12(List<GateCase> list)
         {
             Add(list, "MS1", () =>
@@ -109,6 +186,153 @@ namespace WobblyScript.GateTests
                 script.DoString("v:go()");
                 Check.That(d.MethodCall.HasValue, "the function didn't run");
                 return "a ':' call on a userdata's function: IsMethodCall is " + d.MethodCall.Value;
+            });
+            Add(list, "VA1", () =>
+            {
+                var t = new ValueRig();
+                var r = t.Run("local c = v.color() v.take(c) v.take({ it = c }) v.take(v.color_table()) " +
+                    "return tostring(c), tostring(v.color_table().it)").Tuple;
+                Check.Equal("#ff8800", r[0].String, "out, alone");
+                Check.Equal("#010203", r[1].String, "out, in a table");
+                Check.Equal("Color #ff8800 / table Color #ff8800 / table Color #010203", string.Join(" / ", t.Took), "back in");
+                return "a colour goes out and in, alone and in a table";
+            });
+            Add(list, "VA2", () =>
+            {
+                var t = new ValueRig();
+                var r = t.Run("local p = v.position() v.take(p) v.take({ it = p }) v.take(v.position_table()) " +
+                    "local q = v.position_table().it return p.x, p.y, p.z, p.yaw, q.yaw").Tuple;
+                Check.Equal("100 20 -50 90 45", string.Join(" ", r.Select(n => n.Number.ToString(CultureInfo.InvariantCulture))), "out");
+                Check.Equal("Position 100 20 -50 90 / table Position 100 20 -50 90 / table Position 1 2 3 45",
+                    string.Join(" / ", t.Took), "back in");
+                return "a position goes out and in with its yaw, alone and in a table";
+            });
+            Add(list, "VA3", () =>
+            {
+                var comma = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                comma.NumberFormat.NumberDecimalSeparator = ",";
+                Thread.CurrentThread.CurrentCulture = comma;
+                var t = new ValueRig();
+                var r = t.Run("local a, b, turned = v.position(), v.position(), v.position(100, 20, -50, 91) " +
+                    "local t = {} t[a] = 'first' " +
+                    "return a == b, a ~= turned, a == v.color(), a == 5, tostring(a), t[a], t[b] == nil").Tuple;
+                Check.That(r[0].Boolean, "two equal positions aren't ==");
+                Check.That(r[1].Boolean, "positions that differ by yaw are ==");
+                Check.That(!r[2].Boolean && !r[3].Boolean, "a position is == a colour or a number");
+                Check.Equal("(100.0, 20.0, -50.0)", r[4].String, "as text");
+                Check.Equal("first", r[5].String, "one userdata is one key");
+                Check.That(r[6].Boolean, "two equal positions are one table key");
+                r = t.Run("local a = v.position(1.5, 2, 3, 30) local b, f = a:offset(1, -1, 0.5), a:facing(180) " +
+                    "return tostring(b), b.yaw, tostring(f), f.yaw, a.x").Tuple;
+                Check.Equal("(2.5, 1.0, 3.5)", r[0].String, "offset");
+                Check.Equal(30d, r[1].Number, "offset keeps yaw");
+                Check.Equal("(1.5, 2.0, 3.0)", r[2].String, "facing");
+                Check.Equal(180d, r[3].Number, "facing sets yaw");
+                Check.Equal(1.5, r[4].Number, "the first position is as it was");
+                t.Rig.Host.Logs.Clear();
+                t.Run("log.info(v.position())");
+                Logged(t.Rig, "(100.0, 20.0, -50.0)");
+                return "== by value, two table keys, printed with a point";
+            });
+            Add(list, "VA4", () =>
+            {
+                var comma = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                comma.NumberFormat.NumberDecimalSeparator = ",";
+                Thread.CurrentThread.CurrentCulture = comma;
+                var t = new ValueRig();
+                var r = t.Run("local a, b, other = v.color(), v.color(), v.color(1, 2, 3) " +
+                    "local t = {} t[a] = 'red team' " +
+                    "return a == b, a == other, a == 'x', t[b], 'is ' .. a, a .. '!', a .. other, a .. 1.5, t[other] == nil").Tuple;
+                Check.That(r[0].Boolean && !r[1].Boolean && !r[2].Boolean, "==");
+                Check.Equal("red team", r[3].String, "equal colours are one table key");
+                Check.Equal("is #ff8800", r[4].String, "text on the left");
+                Check.Equal("#ff8800!", r[5].String, "text on the right");
+                Check.Equal("#ff8800#010203", r[6].String, "two colours");
+                Check.Equal("#ff88001.5", r[7].String, "a number");
+                Check.That(r[8].Boolean, "another colour found the entry");
+                t.Fails("local x = v.color() .. {}", "can't join a color and a table");
+                t.Fails("local x = nil .. v.color()", "can't join a color and nil");
+                return "==, '..' and one table key";
+            });
+            Add(list, "VA5", () =>
+            {
+                var t = new ValueRig();
+                t.Run("for n = 0, 255 do local c = v.color(n, 255 - n, n) v.take(v.floats(c.r, c.g, c.b)) end return 1");
+                Check.Equal(256, t.Took.Count, "colours");
+                for (int n = 0; n < 256; n++)
+                {
+                    Check.Equal("Color " + new ScriptColor((byte)n, (byte)(255 - n), (byte)n), t.Took[n], "byte " + n);
+                    // Unity's colours are floats: the same has to hold for those.
+                    var c = ScriptColor.FromFloats(n / 255f, n / 255f, n / 255f);
+                    Check.Equal(n, (int)c.R, "as a float, byte " + n);
+                }
+                Check.Equal("#00ff00", ScriptColor.FromFloats(-1, 2, double.NaN).ToString(), "clamped");
+                Check.That(ScriptColor.FromHex("#Ff8800", out var hex) && hex.Equals(new ScriptColor(255, 136, 0))
+                    && ScriptColor.FromHex("010203", out hex) && hex.Equals(new ScriptColor(1, 2, 3)), "from hex");
+                Check.That(!ScriptColor.FromHex("#ff880", out _) && !ScriptColor.FromHex("#gg8800", out _)
+                    && !ScriptColor.FromHex(" ff8800", out _) && !ScriptColor.FromHex(null, out _), "bad hex is taken");
+                return "all 256 bytes survive";
+            });
+            Add(list, "VA6", () =>
+            {
+                var t = new ValueRig();
+                t.Fails("v.paint('red')", "bad argument #1 to 'paint' (a color like color.red, not a string)");
+                t.Fails("v.paint(5)", "bad argument #1 to 'paint' (a color like color.red, not a number)");
+                t.Fails("v.paint(nil)", "bad argument #1 to 'paint' (a color like color.red, not nil)");
+                t.Fails("v.paint(v.position())", "bad argument #1 to 'paint' (a color like color.red, not a position)");
+                const string Wanted = "bad argument #1 to 'near' (a position like player.position or position.new(x, y, z))";
+                t.Fails("v.near({ x = 1, y = 2, z = 3 })", Wanted);
+                t.Fails("v.near(5)", Wanted);
+                t.Fails("v.near(v.color())", Wanted);
+                Check.Equal(0, t.Finished, "functions that went on after a bad argument");
+
+                foreach (var (code, reason) in new[]
+                {
+                    ("nil", "no position"), ("v.position(1991, 0, 0, 0)", "position out of range"),
+                    ("v.position(0, -1e9, 0, 0)", "position out of range"),
+                })
+                {
+                    t.Rig.Host.Logs.Clear();
+                    foreach (var f in new[] { "near", "near_catch" })
+                    {
+                        var r = t.Run("local function ask() return v." + f + "(" + code + ") end " +
+                            "local a, b = ask() local c, d = ask() return a, b, c, d").Tuple;
+                        Check.That(r[0].IsNil() && r[2].IsNil(), f + "(" + code + ") gave a value");
+                        Check.Equal(reason, r[1].String, f + "(" + code + ")");
+                        Check.Equal(reason, r[3].String, f + "(" + code + "), again");
+                    }
+                    Check.Equal(0, t.Finished, "near went on after " + reason);
+                }
+                var lines = new ValueRig();
+                lines.Rig.Host.Logs.Clear();
+                lines.Run("local function ask() v.near(nil) end ask() ask() return 1");
+                Check.Equal(1, lines.Rig.Host.Logs.Count(l => l.Contains("t.val.near: no position")),
+                    "log lines for two calls from one line");
+                Check.That(t.Run("return v.near(v.position(1990, -1990, 0, 0))").Boolean, "the edge is out of range");
+                Check.Equal(1, t.Finished, "near with a good position");
+
+                var o = t.Run("local c, p = v.opt() local d, q = v.opt(v.color(), v.position()) " +
+                    "return tostring(c), tostring(p), tostring(d), tostring(q)").Tuple;
+                Check.Equal("#090909 (9.0, 9.0, 9.0) #ff8800 (100.0, 20.0, -50.0)",
+                    string.Join(" ", o.Select(x => x.String)), "the Opt forms");
+                return "exact texts, and nil, reason without the function going on";
+            });
+            Add(list, "VA7", () =>
+            {
+                var t = new ValueRig();
+                const string Pos = "a position can't be changed, use pos:offset(x, y, z) or position.new(x, y, z, yaw)";
+                const string Col = "a color can't be changed, use color.rgb(r, g, b)";
+                t.Fails("v.position().x = 1", Pos);
+                t.Fails("v.position().extra = 1", Pos);
+                t.Fails("rawset(v.position(), 'x', 1)", "");
+                t.Fails("v.color().r = 1", Col);
+                t.Fails("local a = v.position().yew", "position has no member 'yew', did you mean 'yaw'?");
+                t.Fails("local a = v.position().altitude", "position has no member 'altitude'");
+                t.Fails("local a = v.color().rr", "color has no member 'rr', did you mean 'r'?");
+                t.Fails("local a = v.color()[12345]", "color has no member '12345'");
+                t.Fails("v.position().offset(1, 2, 3)", "call it with ':' like pos:offset(x, y, z)");
+                t.Fails("v.position().facing(90)", "call it with ':' like pos:facing(yaw)");
+                return "read-only and strict";
             });
         }
     }

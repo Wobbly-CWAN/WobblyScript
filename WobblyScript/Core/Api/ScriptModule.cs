@@ -149,10 +149,16 @@ namespace WobblyScript
             Exception foreign = null;
             try { run(call); }
             // ScriptArgs recorded its own; any other one is the module's, and its text isn't for the script.
-            catch (MoonSharp.Interpreter.InterpreterException e) { if (call.Problem == null) foreign = e; }
+            catch (MoonSharp.Interpreter.InterpreterException e) { if (call.Problem == null && !(e is NoPosition)) foreign = e; }
             finally { call.Ended = true; }
             if (foreign != null) throw new InvalidOperationException("a script engine error of the module's own", foreign);
             if (call.Problem != null) throw new MoonSharp.Interpreter.ScriptRuntimeException(call.Problem);
+            if (call.Refusal != null)
+            {
+                CoreApi.LogRefusal(c, call.Refusal);
+                return MoonSharp.Interpreter.DynValue.NewTuple(MoonSharp.Interpreter.DynValue.Nil,
+                    MoonSharp.Interpreter.DynValue.NewString(call.Refusal));
+            }
             return Values.Returns(c, call.Returns);
         }
 

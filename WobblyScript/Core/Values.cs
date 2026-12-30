@@ -89,6 +89,8 @@ namespace WobblyScript.Core
                 case DataType.UserData:
                     if (v.UserData.Object is PlayerRef player) return ScriptValue.PlayerWithId(player.Id);
                     if (v.UserData.Object is HandleRef handle) return ScriptValue.OfHandle(handle.Value);
+                    if (v.UserData.Object is ColorRef color) return ScriptValue.Of(color.Color);
+                    if (v.UserData.Object is PositionRef position) return ScriptValue.Of(position.At);
                     throw budget.Fail("a value of this kind can't be passed");
                 case DataType.Function:     // Lua functions only: a CLR one has a type of its own
                     return ScriptValue.Of(new ScriptFunction(c, v));
@@ -154,6 +156,10 @@ namespace WobblyScript.Core
                     return pack.Handles.Get(v.PlayerId.Value);
                 case ScriptValueType.Handle:
                     return pack.ObjectHandles.Get(v.AsHandle);
+                case ScriptValueType.Color:
+                    return ColorRef.Make(pack, v.AsColor.Value);
+                case ScriptValueType.Position:
+                    return PositionRef.Make(pack, v.AsPosition.Value);
                 case ScriptValueType.Function:
                     if (v.AsFunction.Pack != pack) throw budget.Foreign();
                     return v.AsFunction.Fn;

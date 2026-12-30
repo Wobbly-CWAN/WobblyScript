@@ -6,8 +6,8 @@ namespace WobblyScript
     public partial struct ScriptValue : IEquatable<ScriptValue>
     {
         private readonly ScriptValueType type;
-        private readonly double number;     // also a boolean, or a player's id
-        private readonly object reference;  // a string, a ScriptTable, a ScriptFunction or a handle
+        private readonly double number;     // also a boolean, a player's id or a colour's bytes
+        private readonly object reference;  // a string, a ScriptTable, a ScriptFunction, a handle or a boxed position
 
         private ScriptValue(ScriptValueType type, double number, object reference)
         {
@@ -23,6 +23,10 @@ namespace WobblyScript
         public static ScriptValue Of(ScriptTable value) => value == null ? Nil : new ScriptValue(ScriptValueType.Table, 0, value);
 
         public static ScriptValue Of(ScriptFunction value) => value == null ? Nil : new ScriptValue(ScriptValueType.Function, 0, value);
+
+        public static ScriptValue Of(ScriptColor value) => new ScriptValue(ScriptValueType.Color, value.GetHashCode(), null);
+
+        public static ScriptValue Of(ScriptPosition value) => new ScriptValue(ScriptValueType.Position, 0, value);
 
         /// <summary>A handle to an object of a registered kind; nil for null or for a kind that didn't register.</summary>
         public static ScriptValue Of<T>(ScriptHandleKind<T> kind, T item) where T : class =>
@@ -43,6 +47,11 @@ namespace WobblyScript
         public ScriptTable AsTable => reference as ScriptTable;
         /// <summary>null unless the value is a function.</summary>
         public ScriptFunction AsFunction => reference as ScriptFunction;
+        /// <summary>null unless the value is a colour.</summary>
+        public ScriptColor? AsColor => type == ScriptValueType.Color
+            ? new ScriptColor((byte)((int)number >> 16), (byte)((int)number >> 8), (byte)(int)number) : (ScriptColor?)null;
+        /// <summary>null unless the value is a position.</summary>
+        public ScriptPosition? AsPosition => reference as ScriptPosition?;
         /// <summary>The object behind a handle of this kind; null for anything else, and when the object is gone.</summary>
         public T AsHandleOf<T>(ScriptHandleKind<T> kind) where T : class
         {

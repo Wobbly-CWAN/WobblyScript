@@ -16,6 +16,8 @@ namespace WobblyScript
         internal readonly string Function;
         internal ScriptValue[] Returns;
         internal string Problem;
+        /// <summary>Why the script gets <c>nil, why</c> and not what the function returned; the first one wins.</summary>
+        internal string Refusal;
         internal bool Ended;
 
         internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values)
@@ -47,6 +49,12 @@ namespace WobblyScript
 
         /// <summary>Whether the script acts for a player, one who has left included. False: it acts for itself.</summary>
         public bool ForPlayer => ActorId.HasValue;
+
+        internal Core.NoPosition Refuse(string reason)
+        {
+            if (Refusal == null) Refusal = reason;
+            return new Core.NoPosition(call: name, reason: reason);
+        }
 
         // The first problem wins.
         internal void Fail(string text)

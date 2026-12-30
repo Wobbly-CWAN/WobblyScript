@@ -56,6 +56,44 @@ namespace WobblyScript
         public T OptHandle<T>(ScriptHandleKind<T> kind, int i, T fallback) where T : class =>
             call.Usable() && !Missing(i) ? Handle(kind, i) : fallback;
 
+        /// <summary>A colour like <c>color.red</c>.</summary>
+        public ScriptColor Color(int i)
+        {
+            if (!call.Usable()) return default;
+            var v = At(i);
+            return v.AsColor ?? throw Bad(i, "a color like color.red, not " + A(v));
+        }
+
+        public ScriptColor OptColor(int i, ScriptColor fallback) => call.Usable() && !Missing(i) ? Color(i) : fallback;
+
+        /// <summary>
+        /// A position in the world. Nil and a position out of range end the function, and the script gets
+        /// <c>nil, "no position"</c> or <c>nil, "position out of range"</c> instead of an error.
+        /// </summary>
+        public ScriptPosition Position(int i)
+        {
+            if (!call.Usable()) return default;
+            var v = At(i);
+            if (v.Type == ScriptValueType.Nil) throw call.Refuse("no position");
+            var at = v.AsPosition ?? throw Bad(i, "a position like player.position or position.new(x, y, z)");
+            return at.InRange ? at : throw call.Refuse("position out of range");
+        }
+
+        public ScriptPosition OptPosition(int i, ScriptPosition fallback) =>
+            call.Usable() && !Missing(i) ? Position(i) : fallback;
+
+        // The value's type as an error names it.
+        private static string A(ScriptValue v)
+        {
+            switch (v.Type)
+            {
+                case ScriptValueType.Nil: return "nil";
+                case ScriptValueType.Text: return "a string";
+                case ScriptValueType.Handle: return "a " + v.AsHandle.Kind.Name;
+                default: return "a " + v.Type.ToString().ToLowerInvariant();
+            }
+        }
+
         private ScriptValue At(int i) => i >= 0 && i < values.Length ? values[i] : ScriptValue.Nil;
 
         private bool Missing(int i) => At(i).Type == ScriptValueType.Nil;

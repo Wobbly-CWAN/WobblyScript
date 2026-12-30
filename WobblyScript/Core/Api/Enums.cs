@@ -7,7 +7,7 @@ namespace WobblyScript
     public enum ScriptSession { Any, CustomServers }
 
     /// <summary>What a <see cref="ScriptValue"/> holds.</summary>
-    public enum ScriptValueType { Nil, Boolean, Number, Text, Table, Function, Player, Handle }
+    public enum ScriptValueType { Nil, Boolean, Number, Text, Table, Function, Player, Handle, Color, Position }
 
     /// <summary>What happened to a call into a script.</summary>
     public enum ScriptCallResult { Queued, Stopped, Busy, Refused }

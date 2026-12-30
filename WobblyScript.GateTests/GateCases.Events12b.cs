@@ -160,6 +160,8 @@ namespace WobblyScript.GateTests
                     else SwitchTo(rig, "none");
                     Play(rig, 3);
                     Check.Equal(after == "the mode ends" ? "" : "on P2", Marks(rig), after + "; " + rig.LastErrors());
+                    // A removed area takes its connections along, as a mode that ends does.
+                    Check.Equal(after == "the player leaves" ? 1 : 0, pack.Listeners.Count, after + ": connections");
                 }
                 return "";
             });
@@ -206,8 +208,9 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/spawn");
                 var pack = rig.Start(Rig.Dir12("case",
                     "task.every(0.1, function() if o and not watched then watched = true " +
+                    "a.entered:connect(function() end) " +
                     "o.gone:connect(function(why) log.info('pack', why) end) end end) " +
-                    "modes.register{ id = 'm', on_start = function() o = world.spawn('flag', position.new(0, 0, 0)) " +
+                    "modes.register{ id = 'm', on_start = function() a = " + Near + " o = world.spawn('flag', position.new(0, 0, 0)) " +
                     "o.gone:connect(function(why) log.info('mode', why) end) end }", SpawnGrant));
                 rig.Idle();
                 SwitchTo(rig, "case:m");

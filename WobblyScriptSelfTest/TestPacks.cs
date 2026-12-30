@@ -394,10 +394,17 @@ end }
         private static readonly Dictionary<string, string> ExampleExtras = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["areas.circle"] = "events.on(\"area_entered\", function() log.info(\"ex entered\") end)\n",
-            ["task.spawn"] = "local shipped = notify\n"
+            // The countdown's numbers, whether the example shows them as banners or log lines, and its banners.
+            ["task.spawn"] = "local shipped_log, shipped_notify = log, notify\n"
+                + "local function beside(what) shipped_log.info(\"ex banner \" .. tostring(what)) end\n"
+                + "local log = { warn = shipped_log.warn, error = shipped_log.error, info = function(...)\n"
+                + "  local last = select(select(\"#\", ...), ...)\n"
+                + "  if type(last) == \"number\" then beside(last) end\n"
+                + "  return shipped_log.info(...)\n"
+                + "end }\n"
                 + "local notify = { banner = function(target, text, ...)\n"
-                + "  log.info(\"ex banner \" .. tostring(text))\n"
-                + "  return shipped.banner(target, text, ...)\n"
+                + "  beside(text)\n"
+                + "  return shipped_notify.banner(target, text, ...)\n"
                 + "end }\n",
         };
 

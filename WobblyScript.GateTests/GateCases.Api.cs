@@ -115,9 +115,9 @@ end, on_stop = function() log.info('mode stopped') end }
                 Check.Equal(1, rig.Host.LogCount("[case] after"), "after(1)");
                 Check.Equal(0, rig.Host.LogCount("cancelled ran"), "cancel");
                 var many = new Rig();
-                many.Case("for i=1,64 do timer.after(100, function() end) end log.info('64') timer.after(100, function() end)");
-                Check.That(many.Host.Logged("[case] 64"), "64 timers refused: " + many.LastErrors());
-                many.Expect("too many timers");
+                many.Case("for i=1,10000 do timer.after(100, function() end) end log.info('10000') timer.after(100, function() end)");
+                Check.That(many.Host.Logged("[case] 10000"), "10000 timers refused: " + many.LastErrors());
+                many.Expect("too many timers (10000): this backstop stops a script that makes them in an endless loop");
                 return "";
             });
 

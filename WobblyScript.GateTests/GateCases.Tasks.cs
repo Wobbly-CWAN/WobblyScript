@@ -29,6 +29,125 @@ namespace WobblyScript.GateTests
             return (error ? "error: " : "") + answer;
         }
 
+        private static double LuaNumber(PackRuntime pack, string name) => pack.Script.Globals.Get(name).CastToNumber() ?? 0;
+
+        private static void Timers(List<GateCase> list)
+        {
+            // Waiting timers: a frame looks at the next one only.
+            Add(list, "TM1", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("for i=1,10000 do timer.after(1000 + i, function() ran=(ran or 0)+1 end) end");
+                Check.Equal(10000, pack.Timers.Count, "waiting");
+                long looks = rig.S.TimerLooks;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                rig.Run(1000);
+                double frame = watch.Elapsed.TotalMilliseconds / 1000;
+                Check.Equal(1000L, rig.S.TimerLooks - looks, "looks in 1000 frames");
+                Check.That(frame < 1, "a frame took " + frame + " ms");
+                // All due in one frame (the fake clock stands still inside it, so the budget never runs out).
+                rig.Host.Time += 20000;
+                watch.Restart();
+                rig.Frame();
+                double drain = watch.Elapsed.TotalMilliseconds;
+                Check.Equal(10000.0, LuaNumber(pack, "ran"), "ran");
+                return "frame with 10000 waiting " + frame.ToString("0.0000") + " ms; 10000 due run in " + drain.ToString("0") + " ms";
+            });
+
+            // Many due at once: in the order they were made, over several frames, and another pack keeps its turn.
+            Add(list, "TM2", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("last=0 for i=1,2000 do timer.after(1 + (i % 7) * 0.001, function() " +
+                    "if i ~= last + 1 then bad = 1 end last = i end) end");
+                var other = rig.Load("other", Rig.AddOn("beats=0 timer.every(0, function() beats = beats + 1 end)", "other"));
+                rig.Idle();
+                rig.Clock.Ticks = () => rig.Clock.Now += 100;      // 0.01 ms a look, so the budget is the same on every PC
+                rig.Host.Time += 2;
+                double beats = LuaNumber(other, "beats");
+                int frames = 0;
+                do
+                {
+                    rig.Frame();
+                    frames++;
+                }
+                while (pack.Queue.Count > 0 && frames < 2000);
+                Check.That(frames > 10, "all in " + frames + " frames");
+                Check.Equal(2000.0, LuaNumber(pack, "last"), "ran");
+                Check.Equal(0.0, LuaNumber(pack, "bad"), "out of order");
+                Check.That(LuaNumber(other, "beats") - beats >= frames - 2, "the other pack: " + (LuaNumber(other, "beats") - beats) + " of " + frames);
+                return "2000 due over " + frames + " frames";
+            });
+
+            // Repeating timers: behind, they fire once and go on from now; busy, they are skipped.
+            Add(list, "TM3", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("n=0 timer.every(1, function() n = n + 1 end)");
+                rig.Host.Time += 10;
+                rig.Run(2);
+                Check.Equal(1.0, LuaNumber(pack, "n"), "behind");
+                rig.Run(55);        // 0.9 s
+                Check.Equal(1.0, LuaNumber(pack, "n"), "early");
+                rig.Run(10);
+                Check.Equal(2.0, LuaNumber(pack, "n"), "a second after the late one");
+
+                rig = new Rig();
+                pack = rig.Case("n=0 timer.every(0, function() n = n + 1 for i=1,200000 do end end)");
+                for (int i = 0; i < 40; i++)
+                {
+                    rig.Frame();
+                    Check.That(pack.Queue.Count <= 1, "queued again while busy: " + pack.Queue.Count);
+                }
+                Check.That(LuaNumber(pack, "n") >= 2, "didn't go on: " + LuaNumber(pack, "n"));
+
+                // Made in any order, each fires at its own time.
+                rig = new Rig();
+                pack = rig.Case("n=0 for _, s in ipairs({ 50, 40, 9, 30, 2, 20, 7, 1, 60, 3 }) do timer.after(s, function() n = n + 1 end) end");
+                foreach (var (at, ran) in new[] { (1.5, 1), (5.0, 3), (8.0, 4), (25.0, 6), (45.0, 8), (65.0, 10) })
+                {
+                    rig.Host.Time = at;
+                    rig.Idle();
+                    Check.Equal((double)ran, LuaNumber(pack, "n"), "after " + at + " s");
+                }
+                return "";
+            });
+
+            // Cancel and the end of a scope take timers out, whether they wait or are queued already.
+            Add(list, "TM4", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("odd=0 even=0 local t={} for i=1,10000 do t[i] = timer.after(1 + i % 5, function() " +
+                    "if i % 2 == 1 then odd = odd + 1 else even = even + 1 end end) end for i=1,10000,2 do timer.cancel(t[i]) end");
+                Check.Equal(5000, pack.Timers.Count, "waiting after cancel");
+                Check.Equal(5000, pack.TimerCount, "counted after cancel");
+                rig.Host.Time += 10;
+                rig.Idle();
+                Check.Equal(0.0, LuaNumber(pack, "odd"), "cancelled ran");
+                Check.Equal(5000.0, LuaNumber(pack, "even"), "kept");
+                Check.Equal(0, pack.Timers.Count + pack.TimerCount, "left");
+
+                rig = new Rig();
+                pack = rig.Case("local b timer.after(1, function() timer.cancel(b) end) b = timer.after(1, function() late=1 end) " +
+                    "local e e = timer.every(1, function() timer.cancel(e) end)");
+                rig.Host.Time += 2;
+                rig.Idle();
+                Check.Equal(0.0, LuaNumber(pack, "late"), "cancelled while queued");
+                Check.Equal(0, pack.Timers.Count + pack.TimerCount, "a timer that cancelled itself came back");
+
+                rig = new Rig();
+                pack = rig.Load("case", "modes.register{ id='m', on_start=function() for i=1,100 do timer.every(i, function() end) end end }",
+                    ", \"modes\": [{\"id\":\"m\",\"name\":\"M\"}]");
+                rig.S.RequestMode("case:m");
+                rig.Idle();
+                Check.Equal(100, pack.Timers.Count, "the mode's");
+                rig.S.RequestMode("none");
+                rig.Idle();
+                Check.Equal(0, pack.Timers.Count, "left after the mode");
+                return "";
+            });
+        }
+
         private static void Tasks(List<GateCase> list)
         {
             Add(list, "T1", () =>

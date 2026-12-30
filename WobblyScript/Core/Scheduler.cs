@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -38,6 +39,55 @@ namespace WobblyScript.Core
         public uint? RemoteFrom;
         public Action<DynValue> Done;
         public Action<string> Failed;
+    }
+
+    /// <summary>A pack's queue, run from the front: taking the first item off takes the same time however long the queue is.</summary>
+    internal sealed class WorkQueue : IEnumerable<WorkItem>
+    {
+        private readonly List<WorkItem> items = new List<WorkItem>();
+        private int head;       // the places before it are empty
+
+        public int Count => items.Count - head;
+        public WorkItem this[int i] => items[head + i];
+        public void Add(WorkItem w) => items.Add(w);
+
+        public void Remove(WorkItem w)
+        {
+            int i = items.IndexOf(w, head);
+            if (i < 0) return;
+            if (i != head)
+            {
+                items.RemoveAt(i);
+                return;
+            }
+            items[head++] = null;
+            if (head >= Count) Compact();
+        }
+
+        public void Clear()
+        {
+            items.Clear();
+            head = 0;
+        }
+
+        public void RemoveAll(Predicate<WorkItem> match)
+        {
+            Compact();
+            items.RemoveAll(match);
+        }
+
+        private void Compact()
+        {
+            items.RemoveRange(0, head);
+            head = 0;
+        }
+
+        public IEnumerator<WorkItem> GetEnumerator()
+        {
+            for (int i = head; i < items.Count; i++) yield return items[i];
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     internal sealed class ActiveMode
@@ -85,6 +135,10 @@ namespace WobblyScript.Core
         private string pendingMode;
         private bool noStack;
         private long token;
+        private readonly List<ScriptTimer> fired = new List<ScriptTimer>();
+        private readonly List<WorkItem> woken = new List<WorkItem>();
+        /// <summary>How often a waiting timer's time was looked at, for the gates.</summary>
+        public long TimerLooks;
         private int first;
         private long heapBase = -1;
         private double lastHeapCheck;
@@ -259,18 +313,28 @@ namespace WobblyScript.Core
             CheckHeap();
         }
 
+        // Both run every frame: nothing is allocated while nothing is due.
         private void WakeTasks()
         {
             double now = Host.RealTime;
             foreach (var pack in Packs)
             {
                 if (!pack.Live) continue;
-                foreach (var w in pack.Scopes.SelectMany(s => s.Sleepers).Where(w => now >= w.WakeAt).OrderBy(w => w.Token).ToList())
+                foreach (var scope in pack.Scopes)
+                    for (int i = scope.Sleepers.Count - 1; i >= 0; i--)      // a pack has at most MaxCoroutines
+                    {
+                        if (!(now >= scope.Sleepers[i].WakeAt)) continue;
+                        woken.Add(scope.Sleepers[i]);
+                        scope.Sleepers.RemoveAt(i);
+                    }
+                if (woken.Count == 0) continue;
+                woken.Sort((a, b) => a.Token.CompareTo(b.Token));
+                foreach (var w in woken)
                 {
-                    w.Scope.Sleepers.Remove(w);
                     w.Used = 0;
                     Enqueue(w);
                 }
+                woken.Clear();
             }
         }
 
@@ -280,26 +344,43 @@ namespace WobblyScript.Core
             foreach (var pack in Packs)
             {
                 if (!pack.Live) continue;
-                var due = pack.Scopes.SelectMany(s => s.Timers).Where(t => !t.Busy && now >= t.Due).OrderBy(t => t.Token).ToList();
-                foreach (var timer in due)
+                var waiting = pack.Timers;
+                while (waiting.Count > 0)
                 {
-                    var t = timer;
-                    if (t.Repeat)
-                    {
-                        t.Due += t.Interval;
-                        if (t.Due <= now) t.Due = now + t.Interval;   // fell behind: once now, then on from here
-                        t.Busy = true;
-                    }
-                    else t.Scope.Timers.Remove(t);
-                    Enqueue(new WorkItem
-                    {
-                        Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor,
-                        RemoteFrom = t.Repeat ? null : t.RemoteFrom,
-                        Done = _ => t.Busy = false,
-                        Failed = _ => t.Busy = false,
-                    });
+                    TimerLooks++;
+                    var first = waiting.First;
+                    if (!(now >= first.Due)) break;
+                    waiting.Remove(first);
+                    fired.Add(first);
                 }
+                if (fired.Count == 0) continue;
+                fired.Sort((a, b) => a.Token.CompareTo(b.Token));
+                foreach (var t in fired) Fire(pack, t, now);
+                fired.Clear();
             }
+        }
+
+        // A repeating timer is out of the heap until its callback ends, so it can't fire again before that.
+        private void Fire(PackRuntime pack, ScriptTimer t, double now)
+        {
+            var item = new WorkItem
+            {
+                Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor,
+                RemoteFrom = t.Repeat ? null : t.RemoteFrom,
+            };
+            if (t.Repeat)
+            {
+                t.Due += t.Interval;
+                if (t.Due <= now) t.Due = now + t.Interval;   // fell behind: once now, then on from here
+                Action again = () =>
+                {
+                    if (t.Scope.Timers.ContainsKey(t.Token)) pack.Timers.Add(t);      // not cancelled or ended meanwhile
+                };
+                item.Done = _ => again();
+                item.Failed = _ => again();
+            }
+            else t.Scope.Timers.Remove(t.Token);
+            Enqueue(item);
         }
 
         /// <summary><c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting.</summary>

@@ -279,9 +279,10 @@ namespace WobblyScript.Core
             var fn = c.ArgFunction(1);
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
             if (c.Pack.TimerCount >= Limits.MaxTimers)
-                throw new ScriptRuntimeException(c.Name + ": too many timers (max " + Limits.MaxTimers + ")");
+                throw new ScriptRuntimeException(c.Name + ": too many timers (" + Limits.MaxTimers +
+                    "): this backstop stops a script that makes them in an endless loop");
             uint? remote = c.Pack.CurrentRemote;
-            if (remote.HasValue && c.Pack.Scopes.Sum(s => s.Timers.Count(x => x.RemoteFrom.HasValue)) >= Limits.RemoteTimers)
+            if (remote.HasValue && c.Pack.Scopes.Sum(s => s.Timers.Values.Count(x => x.RemoteFrom.HasValue)) >= Limits.RemoteTimers)
                 throw new ScriptRuntimeException(c.Name + ": joined players' commands have too many timers (max " + Limits.RemoteTimers + ")");
             var t = new ScriptTimer
             {
@@ -289,7 +290,11 @@ namespace WobblyScript.Core
                 Actor = c.Pack.CurrentActor, RemoteFrom = remote,
                 Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c),
             };
-            if (!c.Scope.Ended) c.Scope.Timers.Add(t);
+            if (!c.Scope.Ended)
+            {
+                c.Scope.Timers.Add(t.Token, t);
+                c.Scope.Pack.Timers.Add(t);
+            }
             return DynValue.NewNumber(t.Token);
         }
 
@@ -297,7 +302,11 @@ namespace WobblyScript.Core
         {
             long token = (long)c.ArgNumber(0);
             foreach (var scope in c.Pack.Scopes)
-                scope.Timers.RemoveAll(t => t.Token == token);
+            {
+                if (!scope.Timers.TryGetValue(token, out var t)) continue;
+                c.Pack.Timers.Remove(t);
+                scope.Timers.Remove(token);
+            }
             c.Pack.Queue.RemoveAll(w => w.Token == token && !w.Started);
             return DynValue.Nil;
         }

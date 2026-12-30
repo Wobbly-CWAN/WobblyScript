@@ -41,9 +41,10 @@ namespace WobblyScript.Core
         public Scope LoadScope;
         /// <summary>The live scopes: load, add-ons and the active mode.</summary>
         public readonly List<Scope> Scopes = new List<Scope>();
+        public readonly TimerHeap Timers = new TimerHeap();
         public readonly List<AddOnDef> AddOns = new List<AddOnDef>();
         public readonly List<ModeDef> Modes = new List<ModeDef>();
-        public readonly List<WorkItem> Queue = new List<WorkItem>();
+        public readonly WorkQueue Queue = new WorkQueue();
         public readonly Stack<DynValue> Pool = new Stack<DynValue>();
         public readonly FaultCounter Faults = new FaultCounter();
         public readonly HandleTable Handles;
@@ -387,6 +388,7 @@ namespace WobblyScript.Core
             if (runOnStop && scope.Mode?.OnStop != null && scope.StartItem != null && scope.StartItem.Started && Script != null)
                 Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop", null);
             scope.Ended = true;
+            foreach (var t in scope.Timers.Values) Timers.Remove(t);
             scope.Timers.Clear();
             scope.Handlers.Clear();
             scope.Sleepers.Clear();

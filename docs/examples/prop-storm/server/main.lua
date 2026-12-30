@@ -35,7 +35,7 @@ addons.register{ id = "storm", name = "Prop storm", start = function()
         p:shake(0.5, 0.1) -- half a second, gently
       end
     end
-    -- One timer for the wave, not one per ball: a pack can have only 64 timers.
+    -- One timer for the wave, not one per ball: less to run.
     if #wave > 0 then
       timer.after(20, function()
         for _, ball in ipairs(wave) do ball:remove() end

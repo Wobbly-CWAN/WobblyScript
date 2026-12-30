@@ -50,7 +50,8 @@ namespace WobblyScript.Core
         /// <summary>%b scans to the end of the subject from every start: quadratic.</summary>
         public const int MaxBalanceSubject = 4_096;
         public const int MaxCoroutines = 16;
-        public const int MaxTimers = 64;
+        /// <summary>Not a design limit (what timers run is held by the frame budget): a backstop against an endless loop making them.</summary>
+        public const int MaxTimers = 10_000;
         public const int MaxHandlers = 64;
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
@@ -63,7 +64,7 @@ namespace WobblyScript.Core
         public const int RemoteFailures = 3;
         public const int RemoteShutOutSeconds = 60;
         /// <summary>What joined players' commands may have waiting per pack, together: the rest stays the pack's own.</summary>
-        public const int RemoteTasks = MaxCoroutines / 2, RemoteTimers = MaxTimers / 2;
+        public const int RemoteTasks = MaxCoroutines / 2, RemoteTimers = 128;
         /// <summary>Files being required inside one another.</summary>
         public const int MaxRequireDepth = 8;
         public const int MaxModuleName = 64;

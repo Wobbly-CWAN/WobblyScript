@@ -16,8 +16,52 @@ namespace WobblyScript.Core
         public uint? Actor;
         /// <summary>The joined player whose cmd made it, or null.</summary>
         public uint? RemoteFrom;
-        public bool Busy;       // its callback is queued or paused: it doesn't fire again until that ends
         public string What;
+        /// <summary>Its place in the pack's <see cref="TimerHeap"/>, or -1: fired (not to fire again until that ends) or removed.</summary>
+        public int Slot = -1;
+    }
+
+    /// <summary>The timers of a pack that wait for their time, the next one first: a frame with nothing due looks at one.</summary>
+    internal sealed class TimerHeap
+    {
+        private readonly List<ScriptTimer> items = new List<ScriptTimer>();
+        public int Count => items.Count;
+        public ScriptTimer First => items[0];
+
+        public void Add(ScriptTimer t)
+        {
+            items.Add(t);
+            Sift(items.Count - 1, t);
+        }
+
+        public void Remove(ScriptTimer t)
+        {
+            int i = t.Slot;
+            if (i < 0) return;
+            t.Slot = -1;
+            var last = items[items.Count - 1];
+            items.RemoveAt(items.Count - 1);
+            if (last != t) Sift(i, last);
+        }
+
+        // Puts t where it belongs, starting from the free place i.
+        private void Sift(int i, ScriptTimer t)
+        {
+            for (int up; i > 0 && t.Due < items[up = (i - 1) / 2].Due; i = up) Set(i, items[up]);
+            for (int down; (down = 2 * i + 1) < items.Count; i = down)
+            {
+                if (down + 1 < items.Count && items[down + 1].Due < items[down].Due) down++;
+                if (!(items[down].Due < t.Due)) break;
+                Set(i, items[down]);
+            }
+            Set(i, t);
+        }
+
+        private void Set(int i, ScriptTimer t)
+        {
+            items[i] = t;
+            t.Slot = i;
+        }
     }
 
     internal sealed class ScriptHandler
@@ -39,7 +83,7 @@ namespace WobblyScript.Core
     {
         public readonly string Id;
         public readonly PackRuntime Pack;
-        public readonly List<ScriptTimer> Timers = new List<ScriptTimer>();
+        public readonly Dictionary<long, ScriptTimer> Timers = new Dictionary<long, ScriptTimer>();
         public readonly List<ScriptHandler> Handlers = new List<ScriptHandler>();
         public readonly List<Coroutine> Coroutines = new List<Coroutine>();
         /// <summary>Tasks in wait, not queued.</summary>

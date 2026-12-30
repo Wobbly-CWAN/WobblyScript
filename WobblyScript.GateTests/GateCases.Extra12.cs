@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -117,8 +118,13 @@ namespace WobblyScript.GateTests
                     rig.Idle();
                     return rig.Host.Banners.Single().Text;
                 }
-                // 41 letters, each in its own colour: 984 characters.
-                Check.Equal(984, Sent("string.rep(color.text(color.red, 'a'), 41)").Length, "41 colours");
+                // 41 letters, each in its own colour, are 984 bytes; 16 more letters make exactly 1,000.
+                const string colored = "string.rep(color.text(color.red, 'a'), 41)";
+                Check.Equal(1000, Encoding.UTF8.GetByteCount(Sent(colored + " .. string.rep('a', 16)")), "1,000 bytes");
+                // An accented letter is one character and two bytes.
+                var accented = Sent(colored + " .. string.rep('\u00e9', 8)");
+                Check.Equal(992, accented.Length, "accented, characters");
+                Check.Equal(1000, Encoding.UTF8.GetByteCount(accented), "accented, bytes");
                 Check.Equal(200, Sent("string.rep('a', 5000)").Length, "long and plain is cut, no error");
                 // To one player the tags stay whole too.
                 rig.Host.Banners.Clear();
@@ -128,9 +134,16 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Banners.Single().Text.EndsWith("a\u2026</color>", System.StringComparison.Ordinal), rig.Host.Banners[0].Text);
                 rig.Host.Banners.Clear();
                 rig.Host.Time += 60;
-                foreach (var code in new[] { "string.rep(color.text(color.red, 'a'), 42)", "string.rep('<color=a>', 100000) .. 'x'", "string.rep('</color>', 126)" })
-                    Refuses(rig, pack, "notify.banner(nil, " + code + ")", "notify.banner: a banner can have 1000 characters with its color tags, " +
-                        "this one has more; the game can't send a longer one to every player. Color fewer pieces of the text");
+                foreach (var (code, bytes) in new[]
+                {
+                    (colored + " .. string.rep('a', 17)", "1,001"),
+                    (colored + " .. string.rep('\u00e9', 8) .. 'a'", "1,001"),
+                    ("string.rep(color.text(color.red, 'a'), 42)", "1,008"),
+                    ("string.rep('<color=a>', 100000) .. 'x'", "900,001"),
+                    ("string.rep('</color>', 126)", "1,008"),
+                })
+                    Refuses(rig, pack, "notify.banner(nil, " + code + ")", "notify.banner: that banner is too long to send: " + bytes +
+                        " bytes with its colour tags, at most 1,000. Shorten it or use fewer colours");
                 Check.Equal(0, rig.Host.Banners.Count, "banners");
                 return "";
             });

@@ -158,9 +158,9 @@ namespace WobblyScript.Core
         /// <summary>What a mod prints for one of its things.</summary>
         public const int MaxPrintChars = 100;
         public const int BannerChars = 200;
-        /// <summary>A 1.2 banner with its colour tags. The game's Crossplay and Game Pass receive buffer is 4,096 bytes a message
-        /// (HawkNetworking, EOSNetworkManager) and a character is up to 3 bytes: a longer text would throw in the players' games.</summary>
-        public const int BannerTagChars = 1_000;
+        /// <summary>A 1.2 banner in bytes of UTF-8, colour tags included. The game's Crossplay exe splits every message over
+        /// 1,170 bytes and sends the pieces unordered, and nobody has shown that a split banner arrives whole.</summary>
+        public const int BannerBytes = 1_000;
         public const int BannerGapSeconds = 4;
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;

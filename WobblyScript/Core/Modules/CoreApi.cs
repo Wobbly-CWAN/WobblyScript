@@ -383,10 +383,16 @@ namespace WobblyScript.Core
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
             var words = c.ArgString(1);
             // A 1.2 pack's banner may hold coloured text, whose tags must stay whole.
-            var text = c.Pack.Old ? Texts.Cut(words, Limits.BannerChars) : Texts.CutRich(words, Limits.BannerChars, Limits.BannerTagChars);
-            if (text == null)
-                throw new ScriptRuntimeException(c.Name + ": a banner can have " + Limits.BannerTagChars +
-                    " characters with its color tags, this one has more; the game can't send a longer one to every player. Color fewer pieces of the text");
+            var text = c.Pack.Old ? Texts.Cut(words, Limits.BannerChars) : Texts.CutRich(words, Limits.BannerChars, Limits.BannerBytes);
+            if (!c.Pack.Old)
+            {
+                // CutRich gives null only for a text over the limit, whose own size is told then.
+                int bytes = Encoding.UTF8.GetByteCount(text ?? words);
+                if (bytes > Limits.BannerBytes)
+                    throw new ScriptRuntimeException(c.Name + ": that banner is too long to send: " +
+                        bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
+                        Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
+            }
             var replace = ReplaceKey(c);
             if (target.HasValue && c.Pack.Host.PlayerById(target.Value) == null)
                 return DynValue.NewTuple(DynValue.False, DynValue.NewString("player left"));

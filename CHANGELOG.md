@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (unreleased)
+
+No change to the mod itself.
+
+- New manual in `docs/`: every script call with a mark for who it works for, and a page on what players without mods see and can do.
+- The list of Lua's own functions moved to `docs/lua-builtins.md`.
+- For pack authors: the call list is now checked against the code on every release, and compared with the release before.
+
 ## 1.0.0 (2026-12-30)
 
 First release. Needs BepInEx and ModdingToolkit 0.6.0 or newer. Builds for Steam and PC Game Pass.

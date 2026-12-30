@@ -1071,6 +1071,47 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "MP1", () =>
+            {
+                var w = new ThingWorld("test.things").Declare();
+                var rig = w.Rig;
+                rig.Approved.Add("things/test.things");
+                var m = w.Module;
+                int reads = 0;
+                bool broken = false;
+                m.Property("count", () =>
+                {
+                    if (broken) throw new InvalidOperationException("the mod's own");
+                    return ScriptValue.Of((double)++reads);
+                });
+                foreach (var name in new[] { "light", "thing", "get", "count" }) m.Property(name, () => ScriptValue.Nil);
+                Check.Equal("the module already has light, a part|the module already has thing, a thing|" +
+                    "the module already has get, a function|the module already has count, a fact",
+                    string.Join("|", rig.Reports.Select(r => r.Error.Message)), "clashes");
+                var pack = rig.Load12("things", "", UsesThings + Asks("test.things"));
+                Check.That(rig.Eval(pack, "lib = use('test.things', 1)") != null, rig.LastErrors());
+                Check.Equal(0, reads, "read before a script asked");
+                Says(rig, pack, "return lib.count .. ',' .. lib.count .. ',' .. lib.count", "1,2,3", "anew each time");
+                Check.Equal(3, reads, "reads");
+                Refuses(rig, pack, "lib.count = 5", "test.things can't be changed");
+                Refuses(rig, pack, "local x = lib.cont", "test.things has no member 'cont', did you mean 'count'?");
+                broken = true;
+                rig.Reports.Clear();
+                Refuses(rig, pack, "local x = lib.count", "test.things.count failed (see log)");
+                Check.That(rig.Reports.Any(r => r.What == "test.things.count" && r.Error.Message == "the mod's own"), "not reported");
+                broken = false;
+                rig.Approved.Clear();
+                Refuses(rig, pack, "local x = lib.count", "test.things.count: the host took back the permission");
+                Check.Equal(3, reads, "reads without the permission");
+
+                // A pack of 1.1 has no facts.
+                rig.Approved.Add("old/test.things");
+                var old = rig.Load("old", "", UsesThings + Asks("test.things"));
+                Check.That(rig.Eval(old, "local lib = use('test.things', 1) return lib.count").IsNil(), "an old pack got it");
+                Check.Equal(3, reads, "reads for an old pack");
+                return "";
+            });
+
             Add(list, "OF1", () =>
             {
                 // A mod keeps its declarations in one method, for the game and for its test.

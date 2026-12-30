@@ -45,6 +45,16 @@ namespace WobblyScript.Core
                 var fact = pair.Value;
                 lib.Facts.Add(pair.Key, () => fact(pack));
             }
+            foreach (var fact in def.Things.Facts)
+            {
+                var get = fact.Get;
+                var name = def.Name + "." + fact.Name;
+                lib.Facts.Add(fact.Name, () =>
+                {
+                    if (!pack.Allowed(def)) throw new ScriptRuntimeException(name + ": the host took back the permission");
+                    return CoreApi.ModuleCode(def, pack, name, () => Values.One(pack, name, get(null)));
+                });
+            }
             lib.Names = lib.Functions.Keys.Concat(lib.Facts.Keys).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             return UserData.Create(lib, LibraryDescriptor.Instance);
         }

@@ -14,6 +14,18 @@ LEFT = {'MoneyBag': 'money bag', 'RocketCar': 'gives an unlock', 'IceCreamScoop'
 SKIP = {'tnt_machine': 'spawns bombs and has no body the toolkit can hold',
         'falling_platform': 'no DynamicObject: the toolkit answers Failed',
         'jungle_cog': 'the same prefab as cog'}
+# Things the game recognises by their prefab, read from the bundles of Steam 1.2: a copy would count in a mission or a job,
+# or give a museum artifact. Listed by hand, so check a new game version's things before keeping them.
+_HANDED_IN = 'a mission takes it as its delivery item'
+_POTION = 'smashing it at its spot in the wizard area gives a museum artifact'
+_VASE = 'can drop a money bag museum artifact when broken'
+SKIP.update(dict.fromkeys(('alien_proof', 'bee_keeper_net', 'bottled_water', 'bouncy_ball_with_face', 'bread', 'cat_food', 'coffee',
+                           'floor_torch', 'fries', 'golden_bowling_ball', 'icecream_tub', 'large_cake', 'sandwich', 'shopping_trolley'), _HANDED_IN))
+SKIP.update(dict.fromkeys(('potion_big_head', 'potion_fly_away', 'potion_rainbow', 'potion_sleep', 'potion_small_head'), _POTION))
+SKIP.update(dict.fromkeys(('breakable_vase_1', 'breakable_vase_2'), _VASE))
+SKIP.update({'cog': "fills a cog slot in a mission", 'trial_hat': 'a mission takes it as the hat to hand in',
+             'resource_sack': 'the construction job takes it as building material',
+             'potion_sack': 'hands out potions and which ones is not checked'})
 def ident(asset):
     s = asset[:-len(SUFFIX)] if asset.endswith(SUFFIX) else asset
     s = s.strip('_ ')

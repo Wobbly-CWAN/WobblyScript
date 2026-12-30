@@ -1,6 +1,5 @@
 # id	kind	group	prefab	label
 # Made by tools/spawn-table/make_table.py from the Sandbox catalog of Steam 1.2. An id never changes; a row is never removed.
-alien_proof	prop	household items	3f3d08e3430e6974996ef97dc1ae76f3	Alien Proof
 ambulance	vehicle	land vehicles	058355013f92ab744a6a4f65afe4e10a	Ambulance
 anchor	prop	tv studio	09a84295a41a12d40a30b6cb1a8140bd	Anchor
 apple	prop	food	990fbad45e3b7ff4a9b0cec49c2fc896	Apple
@@ -14,20 +13,14 @@ banana_to_peel	prop	jungle	30727c3ad47c4474ba30c10cc52de3cc	Banana To Peel
 beach_ball	prop	sports	699aa1bdd52eb604c8d90e10550c36ec	BeachBall
 beach_ball_large	prop	sports	da9ef52a6c70efc4294dab6a08f956af	BeachBall Large
 bean	prop	food	1389bdaddef7be4418387ecac6ab03cc	Bean
-bee_keeper_net	prop	tools	33e5cfa46cb1aa94ea34da991dafa361	BeeKeeper Net
 blue_piece	prop	board games	f40616168e1090a4fb53b89a3a6b4a70	Blue Piece
 blue_wand	prop	wizard	dad2bba651013ec4e98fcb8dde96f363	Blue Wand
-bottled_water	prop	food	f8d2e5a6eb787674fac568e9c0718281	Bottled Water
-bouncy_ball_with_face	prop	toys	6867e64fb8a8fd44c9acd7494ae800bf	Bouncy Ball With Face
 bouncy_castle	prop	toys	47fecd2f235b49e4a9eafdadb734fb25	Bouncy Castle
 bowling_aid	prop	sports	dfb140c63bc082142ad8d466183569ae	Bowling Aid
 bowling_ball	prop	sports	69991e08243e93f47be0016526d08882	Bowling Ball
 bowling_pin	prop	sports	6a7edf2d8c92a5d42a73a709c353c97a	Bowling Pin
 bowling_pin_set	prop	sports	e138cded6df459c4fbf9f90b2c0c18bc	Bowling Pin Set
-bread	prop	food	ddadf63de2146f4449f01b135f7b935a	Bread
 breakable_crate	prop	jungle	a6384f8447cbfc142a51e5f9000410e7	Breakable crate
-breakable_vase_1	prop	jungle	63914810dcaee0f4cb951a0aade4a144	Breakable Vase 1
-breakable_vase_2	prop	jungle	8798c2ed5a383f34bab3ef56ef8a79e4	Breakable Vase 2
 brick_stack	prop	construction	60368c8419e50b442a24695d6d5491a7	Brick Stack
 bumper_boat_1	vehicle	sea vehicles	e9d628db5edcb5e42b2807c58491a3d1	BumberBoat1
 bumper_boat_2	vehicle	sea vehicles	e17c936158f5534408f997dc480dc595	BumberBoat2
@@ -41,7 +34,6 @@ cake_slice	prop	food	13af62143c51ebd4eb185e8e0048204a	Cake slice
 camper_van	vehicle	land vehicles	a61243eb5bae55c4e8c0ae1fa1e60e1c	CamperVan
 campfire	prop	tv studio	0ef1121ddbeab224b881858643e1dc21	Campfire
 carrot	prop	food	86cc0db6c7680b84791ac8741323313e	Carrot
-cat_food	prop	food	2ade65f406f5a3c4aa3224ce9771dc30	CatFood
 cauliflower	prop	food	c9110f1cdecc0e143aba7708096ef704	Cauliflower
 cauliflower_2	prop	food	868f276fc8f91e0489f7d03575303b85	Cauiflower
 caveman_car	vehicle	land vehicles	8915b31fbf1317741924c82e13e2a0a7	CavemanCar
@@ -68,8 +60,6 @@ chocolate_icecream	prop	food	a3c6a71d54dbac0488c73464354f30ea	Chocolate icecream
 clap_board	prop	tv studio	8899c238d23935b4cb974d57c8761e78	Clap Board
 claw_hammer	prop	construction	bda9a0f681cb13a45914ff1e5749c85c	Claw Hammer
 clown_car	vehicle	land vehicles	746f09d92686f5d4ba0cb5cf9a89588f	ClownCar
-coffee	prop	food	75a95539b08a8af498aa4835f1a66690	Coffee
-cog	prop	jungle	1656faabe03805d46a0b6f13a2b86356	Cog
 combine_harvester	vehicle	land vehicles	557ca0af793efae4ab0e0ccc569fe52d	Combine Harvester
 convertible	vehicle	land vehicles	1d9adae2d47ad15479f0020a9e13e7fc	Convertable
 corn	prop	food	a37a6c17325fd094c952cb1b9cc4d11b	Corn
@@ -91,7 +81,6 @@ fire_truck	vehicle	land vehicles	c5c0efc7cfbdb8445bec8e1c3195b4a7	FireTruck
 flag	prop	tv studio	24120db022d720948a0feb1e501c09b1	Flag Prop
 flat_bed	vehicle	land vehicles	e69b3299e81e4c942b5838f99bcffe71	FlatBed
 flat_bed_2	vehicle	land vehicles	c8f2414058264354f94ad5acacc1bdbb	FlatBed 2
-floor_torch	prop	jungle	7ebd4d001de6e3b439808063ea03a428	Floor Torch
 flying_car	vehicle	land vehicles	5626212383465a2499354ae142d24506	Flying Car
 foam_block_bridge	prop	building blocks	344bcf8fa3f35fd4abcf1c316210a07c	Foam Block Bridge
 foam_cube	prop	building blocks	abb4546e6ddf58b42b2baa645538c573	Foam Cube
@@ -105,11 +94,9 @@ foam_half_wedge_tall	prop	building blocks	30272e62d2701ca4e8f63a953ed4f7be	Foam 
 football_large	prop	sports	9d84aa6c43c2a9443ad6c9e2bd39906b	Football Large
 forklift	vehicle	land vehicles	f1286a6fa14e67242b3201cd4c7c80d1	Forklift
 formula_wobbly	vehicle	land vehicles	a5012231fba844f499001795e8c532ca	FormularWobbly
-fries	prop	food	8f9cf1741639184429dce81d15c747ea	Fries
 garbage_truck	vehicle	land vehicles	3176cf2bf045fa64d9c103f09291b064	Garbage Truck
 glider	vehicle	air vehicles	878e41754e976b848953448e1e067604	Glider
 go_kart	vehicle	land vehicles	ac6bc635abd4d8840ba7f27a6b434964	Go Kart
-golden_bowling_ball	prop	sports	8884efe197542894082f383881a85827	Golden Bowling ball
 golf_bag	prop	sports	8811986aa690bcf439f4b1e23cff102c	Golf Bag
 golf_ball_green	prop	sports	3732faf645cf8e44ba035dedc13336b7	Golf Ball Green
 golf_ball_orange	prop	sports	1ec8ffafb80cdc441ab74afe27ba80c4	Golf Ball Orange
@@ -140,7 +127,6 @@ ice_pick	prop	tools	bcd5c3fb4bb73784e860b96f0c84642c	IcePick
 ice_slice	prop	food	33b1e6ec724117f4a8ffba1c668748be	IceSlice
 icecream_cone	prop	food	f39c505593e722542a65b23ad837f917	Icecream Cone
 icecream_scoop_cone	prop	food	50ef74345cc49c04498f9f226199b2c3	Icecream Scoop Cone
-icecream_tub	prop	food	25e80ad8526924d4dbaaa6ee81c90690	IcecreamTub
 icelolly	prop	food	9bf6324dea511c444af1bef87c3878bc	Icelolly
 jackhammer	prop	tools	769e586d29cd8a046b352dab90cde86c	Jackhammer
 jeep	vehicle	land vehicles	5b207c266f587e947bd78d9adcb72a9c	Jeep
@@ -149,7 +135,6 @@ jet_ski	vehicle	sea vehicles	39108366795faf54dbd88f73d2025db6	JetSki
 king_of_the_jungle	prop	caves	89ba6265aaf34454e950d0f141a218ec	King Of The Jungle
 lab_race_car	vehicle	land vehicles	4f87b32d262ef9e428214f8a35c0def9	Lab Race Car
 lab_water_bottle	vehicle	land vehicles	6c279e26c51c84843b0374b32454121e	Lab Water Bottle
-large_cake	prop	food	7b65398db8a8f0f41a481f3800d0b065	Large Cake
 large_plane	vehicle	air vehicles	93a6343ca380f324ba25bdf35e863ebc	Large Plane
 lettuce	prop	food	4375f6d29d2eb5043b573f86ece7c238	Lettuce
 limo	vehicle	land vehicles	81fdb9d8b5bd96c42bf588d18824a1c4	Limo
@@ -172,34 +157,25 @@ pizza_delivery	vehicle	land vehicles	26e171dc74b1c664f88e00cd82742f2a	Pizza Deli
 police_car	vehicle	land vehicles	4837ac9ef1b5adc4ea4295a18d3328cd	Police Car
 police_super_car	vehicle	land vehicles	aa2ab64959fbfdf4d82beddd6cb13930	PoliceSuperCar
 popcorn	prop	food	5eb0ecbca89f74a4b87742102b1a5b70	Popcorn
-potion_big_head	prop	wizard	5ce966f8f5228eb4aaeb5751c586d609	Potion BigHead
 potion_big_nose	prop	wizard	3a134fb55a0d06f4e818ec37e6492d06	Potion BigNose
 potion_fart	prop	wizard	9754df4939e2ee54b8f163a35d9c43c6	Potion Fart
-potion_fly_away	prop	wizard	0bcb1d364fd03d9458e646dfb1de0e6d	Potion FlyAway
 potion_jump	prop	wizard	4147500e47cd6504c81f419b00e037ad	Potion Jump
 potion_long_arms	prop	wizard	46d9c2c2c171217479e5ae6f9970fce5	Potion LongArms
-potion_rainbow	prop	wizard	52008567d3759cc41ac3bb181b242a97	Potion Rainbow
-potion_sack	prop	wizard	3b68f5163d9fe374eb80d69419f0da8d	PotionSack
-potion_sleep	prop	wizard	29603400fb9391d41ba4d46b243de927	Potion Sleep
-potion_small_head	prop	wizard	dbcc85e1c8d64854485de2ab68b3a2f9	Potion SmallHead
 potion_speed	prop	wizard	7031ab95630176448860f227a804544d	Potion Speed
 quad_bike	vehicle	land vehicles	0529d52d672f15041832f2953d2887ca	QuadBike
 red_piece	prop	board games	852b2de9055c87a448f6ced2cfb63c65	Red Piece
 rescue_helicopter	vehicle	air vehicles	9ba48143666672a4398fcdfbdffa5aa7	Rescue Helicopter
-resource_sack	prop	construction	ef521df7089e00749b0b8c2609fa8ed8	Resource Sack
 road_roller	vehicle	land vehicles	c77b36fd23e7e104988feb04e048a0f4	Road Roller
 robot	prop	tv studio	cd892db90e185014ebbd6bf7486c1ccb	Robot Prop
 rocket_bike	vehicle	land vehicles	c88b6fbb4fa297d4ea77e18f258d9c95	Rocket Bike
 rocket_cutout	prop	tv studio	1999d68b2a6a13c458e329129624b01c	Rocket Cutout
 rocking_horse	prop	toys	0cc446dde67e5aa40b148d76b174bb8c	Rocking Horse
 saloon	vehicle	land vehicles	8b1589068157ac447bef5a0dd145aeff	Saloon
-sandwich	prop	food	19fd6e6466fe5744a95ba39087483c99	Sandwitch
 science_box	prop	tv studio	2221488550049254fbb62c2499e4eb87	Science box
 scooter	vehicle	land vehicles	e77169113a117d14cb94ebf522c9e82b	Scooter
 sea_plane	vehicle	air vehicles	9092e80e2b44687468c21f951bf321cc	Sea Plane
 sewer_bike	vehicle	land vehicles	9594dd40086e328428933f9433f4fd9a	SewerBike
 shipwreck	prop	tv studio	fc77681f172bf474c9e29c92004cb22a	Shipreck Prop
-shopping_trolley	prop	fish	599af0c348bfe1d4aa74c374f5fdf42e	Shopping Trolly
 soda	prop	food	a2726e7241fa282448904f201bae268d	Soda
 space_hopper	vehicle	land vehicles	b5fec07ab66bb1f4cbdc103443d32f4e	Space Hopper
 speed_boat	vehicle	sea vehicles	1a1103b468753534ca67f6899933f15d	Speed Boat
@@ -221,7 +197,6 @@ trampoline	prop	sports	893f5b8191ae64345ac00c51c65f7e76	trampoline
 transport_boat	vehicle	sea vehicles	795057d1ec4794245bad8e7689a5be19	Transport Boat
 treasure_chest	prop	tv studio	d8aa25404e882e64ea1cce09e89afc92	treasure Chest Prop
 tree_cutter	vehicle	land vehicles	fc59ed63ae106044ea50e184628cde69	Tree Cutter
-trial_hat	prop	jungle	618ec9f638655024f95c21ae7d15bae0	Trial Hat Prop
 tug_boat	vehicle	sea vehicles	6e6698f991345d9458e9dc07f935211f	TugBoat
 tumble_weed	prop	tv studio	22e431c1e2cfa654b802251cf7fdfc39	Tumble Weed prop
 two_sided_lolly	prop	food	a21eb4a3bee1290468970eecc3c6b923	Two Sided lolly
@@ -237,25 +212,38 @@ wrecking_ball	vehicle	land vehicles	39723f60d621c3243931b63f8f5109b8	Wrecking Ba
 yacht	vehicle	sea vehicles	4f2e53d663a0bb14e86a0014fe35c15c	Yacht
 yellow_piece	prop	board games	463d1183223073d4d8dfcfd3c73a3480	Yellow Piece
 yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
+# left out: alien_proof	3f3d08e3430e6974996ef97dc1ae76f3	a mission takes it as its delivery item
 # left out: angel_fish	a2b6e523fc9d0c4449fd9ba7ce629b1f	money bag
 # left out: angler_fish	b1e98bcda24a2874e987382440ff530d	money bag
 # left out: arctic_cod	61cfa9519675fe94d84f4e5f98099fd4	money bag
+# left out: bee_keeper_net	33e5cfa46cb1aa94ea34da991dafa361	a mission takes it as its delivery item
 # left out: blue_dragon	0585d2bf9a35ff44787b92a180e6983e	money bag
 # left out: boot	a25eb06e236874f40b50b5f89d7d6f16	money bag
+# left out: bottled_water	f8d2e5a6eb787674fac568e9c0718281	a mission takes it as its delivery item
+# left out: bouncy_ball_with_face	6867e64fb8a8fd44c9acd7494ae800bf	a mission takes it as its delivery item
+# left out: bread	ddadf63de2146f4449f01b135f7b935a	a mission takes it as its delivery item
+# left out: breakable_vase_1	63914810dcaee0f4cb951a0aade4a144	can drop a money bag museum artifact when broken
+# left out: breakable_vase_2	8798c2ed5a383f34bab3ef56ef8a79e4	can drop a money bag museum artifact when broken
 # left out: bream	2becff455a5b20c45829763763320084	money bag
 # left out: carp	5354c0ee9ce113e4784156a06cfeba4f	money bag
 # left out: cat_fish	8fec6b8a86f4d5a4c89455b1d5a4c94f	money bag
+# left out: cat_food	2ade65f406f5a3c4aa3224ce9771dc30	a mission takes it as its delivery item
 # left out: char	fd67279d92af2c541995534fcf441470	money bag
 # left out: clown_fish	46ff1b4231d9c2f4cb1d1c33fbc8b8b3	money bag
 # left out: cockle	02df7bfd8105a6442a18349933f3166b	money bag
 # left out: cod	385814bea1092f747b7599f029e7f874	money bag
+# left out: coffee	75a95539b08a8af498aa4835f1a66690	a mission takes it as its delivery item
+# left out: cog	1656faabe03805d46a0b6f13a2b86356	fills a cog slot in a mission
 # left out: eel	8baf3f2d70122854885c3ba2914bc5fc	money bag
 # left out: falling_platform	639655ffc7256284ca170593d533289e	no DynamicObject: the toolkit answers Failed
 # left out: fishing_boat	72dfd91423fb6a649a97ebef218253c9	fills the fishing book in players' saves
+# left out: floor_torch	7ebd4d001de6e3b439808063ea03a428	a mission takes it as its delivery item
 # left out: flounder	2542eb3a17fa42b4ca186ebbfaa51333	money bag
 # left out: flying_fish	c29703c684b1cf746b9c7f145f7accc5	money bag
+# left out: fries	8f9cf1741639184429dce81d15c747ea	a mission takes it as its delivery item
 # left out: frozen_boot	b50ff3ab07c785d488582f1c1df8eea9	money bag
 # left out: giant_crab	b67ec628ecba7e341a9eff3316c42dfc	money bag
+# left out: golden_bowling_ball	8884efe197542894082f383881a85827	a mission takes it as its delivery item
 # left out: grouper	cb6415ad1ed430a4f8cad03640d5e1bc	money bag
 # left out: haddock	4929f58ade4901747bb303bc5e69add2	money bag
 # left out: herring	b0e3fd480ade3de48b8d5de5105cbcba	money bag
@@ -263,21 +251,31 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: ice_cube	8826542506bd934469ae1d2580c371fd	money bag
 # left out: ice_cube_fish	fce29454b230fc64cb6bd9351f675563	money bag
 # left out: ice_fish	f32d1fdcb21575b48a822af0b90f9d82	money bag
+# left out: icecream_tub	25e80ad8526924d4dbaaa6ee81c90690	a mission takes it as its delivery item
 # left out: jelly_fish	e392628cbe102b042ad3fd7dd49520a9	money bag
 # left out: jungle_cog	1656faabe03805d46a0b6f13a2b86356	the same prefab as cog
+# left out: large_cake	7b65398db8a8f0f41a481f3800d0b065	a mission takes it as its delivery item
 # left out: lion_fish	2b529b70f1bbe1246aa14b3b98820c48	money bag
 # left out: lobster	622f60fd697646f4ca1d2e98cb5a0bc6	money bag
 # left out: marlin	4808f9681e160524ba9393130be895af	money bag
 # left out: oyster	d9cb4ee854d226d4d99b70693065cf37	money bag
 # left out: parrot_fish	ade14212463e78e48b605c1cd46a2c1e	money bag
 # left out: pike	f9ec9258f996d2f4da1425b3eb88f6c9	money bag
+# left out: potion_big_head	5ce966f8f5228eb4aaeb5751c586d609	smashing it at its spot in the wizard area gives a museum artifact
+# left out: potion_fly_away	0bcb1d364fd03d9458e646dfb1de0e6d	smashing it at its spot in the wizard area gives a museum artifact
+# left out: potion_rainbow	52008567d3759cc41ac3bb181b242a97	smashing it at its spot in the wizard area gives a museum artifact
+# left out: potion_sack	3b68f5163d9fe374eb80d69419f0da8d	hands out potions and which ones is not checked
+# left out: potion_sleep	29603400fb9391d41ba4d46b243de927	smashing it at its spot in the wizard area gives a museum artifact
+# left out: potion_small_head	dbcc85e1c8d64854485de2ab68b3a2f9	smashing it at its spot in the wizard area gives a museum artifact
 # left out: prawn	a278fc57a71931e429e2c9a116fff5d8	money bag
 # left out: pufferfish	73a5f4cb83fc67e4ea751d6135e53ee5	money bag
 # left out: pufferfish	febfbba4410104740bae8a1e536e15ae	money bag
 # left out: rainbow_trout	9a25c054c2bd4814c8c7b31d5d44987e	money bag
+# left out: resource_sack	ef521df7089e00749b0b8c2609fa8ed8	the construction job takes it as building material
 # left out: rocket_car	097ace9d039072741b667583d49e4b8c	gives an unlock
 # left out: salmon	c16798c4e69bdd04ea2f2ab5aab79d67	money bag
 # left out: salmon_pink	2203820b5f3092e4b946565b313eb623	money bag
+# left out: sandwich	19fd6e6466fe5744a95ba39087483c99	a mission takes it as its delivery item
 # left out: sardine	44e7d626286156e42b969c5bf96e162f	money bag
 # left out: sawfish	745e5caed88fe4e408cafbaeab1ae2a9	money bag
 # left out: sea_cucumber	c9971e10770d4ee4b9faffc3589f5d5e	money bag
@@ -286,6 +284,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: sea_spider	99413064c7d810045bfc68c875a78fa0	money bag
 # left out: sea_urchin	147015b197de5f346a30bc7d4739a290	money bag
 # left out: seaweed_ball	310c87933f096064a99d380ecacd7721	money bag
+# left out: shopping_trolley	599af0c348bfe1d4aa74c374f5fdf42e	a mission takes it as its delivery item
 # left out: small_fishing_boat	5c249a081a2d1214bb397963825193ad	fills the fishing book in players' saves
 # left out: snail_fish	f665c7485d3a5a6479a3ab3445fb6b00	money bag
 # left out: spidercrab	00627f4532164c24e94c988f949967b2	money bag
@@ -295,6 +294,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: sunfish	c3b84feda12cdfd499ee46102c2de2e1	money bag
 # left out: super_yacht	5377d26d8744207468fb0d6d31b82697	fills the fishing book in players' saves
 # left out: tnt_machine	b67f9f29bab4c5d45a6154371bc59558	spawns bombs and has no body the toolkit can hold
+# left out: trial_hat	618ec9f638655024f95c21ae7d15bae0	a mission takes it as the hat to hand in
 # left out: trout	4c9897bf19ff172409dfaddacfa5c72f	money bag
 # left out: tuna	a575510c5212b4f449fc91a47d7ce5c4	money bag
 # left out: wobbly_fish	c01c389155edda5478b8e85223d30172	money bag

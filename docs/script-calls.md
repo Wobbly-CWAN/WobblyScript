@@ -135,7 +135,7 @@ Puts a prop or a vehicle into the world and returns its handle at once, or nil a
 
 `id` is one of the ids on the Spawn ids page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
 
-Spawning only works where a map square is loaded, which means near some player. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `resource_sack` is what the construction job takes, a `garbage_truck` may be picked up by a running garbage job, and the ten potions and two wands act on players.
+Spawning only works where a map square is loaded, which means near some player. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
 A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. Not during load.
 

@@ -5,12 +5,11 @@ the game's own asset names, the same in every language.
 
 ## Good to know
 
-- The ten potions (`potion_big_head` and the rest; `potion_sack` is not one) and the two wands (`blue_wand`, `green_wand`) act on players.
+- The five potions (`potion_speed` and the rest) and the two wands (`blue_wand`, `green_wand`) act on players.
 - `taxi` lets its driver start the game's taxi job from the seat.
-- `resource_sack` is what the construction job takes.
 - `garbage_truck` may be picked up by a running garbage job.
 - `ice_cream_truck` sells ice creams: a player who buys one pays for it.
-- Money, and things that unlock something or write to a player's save, are left out.
+- Money, things that unlock something or write to a player's save, and things a mission or a job asks for are left out.
 
 ## Air vehicles
 
@@ -84,14 +83,7 @@ the game's own asset names, the same in every language.
 | `brick_stack` | prop | construction | Brick Stack |
 | `claw_hammer` | prop | construction | Claw Hammer |
 | `lump_hammer` | prop | construction | Lump Hammer |
-| `resource_sack` | prop | construction | Resource Sack |
 | `wood_stack` | prop | construction | Wood Stack |
-
-## Fish
-
-| Id | Kind | Group | Label |
-|---|---|---|---|
-| `shopping_trolley` | prop | fish | Shopping Trolly |
 
 ## Food
 
@@ -101,13 +93,10 @@ the game's own asset names, the same in every language.
 | `baguette` | prop | food | Baguette |
 | `banana` | prop | food | Banana |
 | `bean` | prop | food | Bean |
-| `bottled_water` | prop | food | Bottled Water |
-| `bread` | prop | food | Bread |
 | `burger` | prop | food | Burger |
 | `burrito` | prop | food | Barrito |
 | `cake_slice` | prop | food | Cake slice |
 | `carrot` | prop | food | Carrot |
-| `cat_food` | prop | food | CatFood |
 | `cauliflower` | prop | food | Cauliflower |
 | `cauliflower_2` | prop | food | Cauiflower |
 | `cereal` | prop | food | Cereal |
@@ -115,26 +104,21 @@ the game's own asset names, the same in every language.
 | `chicken` | prop | food | Chicken |
 | `chocolate` | prop | food | Chocolate |
 | `chocolate_icecream` | prop | food | Chocolate icecream |
-| `coffee` | prop | food | Coffee |
 | `corn` | prop | food | Corn |
 | `crisps` | prop | food | Crisps |
 | `croissant` | prop | food | Croissant |
 | `donut` | prop | food | Donut |
 | `eclair` | prop | food | Eclair |
-| `fries` | prop | food | Fries |
 | `ham` | prop | food | Ham |
 | `hotdog` | prop | food | Hotdog |
 | `ice_slice` | prop | food | IceSlice |
 | `icecream_cone` | prop | food | Icecream Cone |
 | `icecream_scoop_cone` | prop | food | Icecream Scoop Cone |
-| `icecream_tub` | prop | food | IcecreamTub |
 | `icelolly` | prop | food | Icelolly |
-| `large_cake` | prop | food | Large Cake |
 | `lettuce` | prop | food | Lettuce |
 | `milk` | prop | food | Milk |
 | `pizza` | prop | food | Pizza |
 | `popcorn` | prop | food | Popcorn |
-| `sandwich` | prop | food | Sandwitch |
 | `soda` | prop | food | Soda |
 | `steak` | prop | food | Steak |
 | `tomatoes` | prop | food | Tomatos |
@@ -142,25 +126,14 @@ the game's own asset names, the same in every language.
 | `veggie_sausage` | prop | food | Veggie Sausage |
 | `water_melon` | prop | food | WaterMelon |
 
-## Household items
-
-| Id | Kind | Group | Label |
-|---|---|---|---|
-| `alien_proof` | prop | household items | Alien Proof |
-
 ## Jungle
 
 | Id | Kind | Group | Label |
 |---|---|---|---|
 | `banana_to_peel` | prop | jungle | Banana To Peel |
 | `breakable_crate` | prop | jungle | Breakable crate |
-| `breakable_vase_1` | prop | jungle | Breakable Vase 1 |
-| `breakable_vase_2` | prop | jungle | Breakable Vase 2 |
-| `cog` | prop | jungle | Cog |
-| `floor_torch` | prop | jungle | Floor Torch |
 | `stone_o` | prop | jungle | Stone O |
 | `stone_x` | prop | jungle | Stone X |
-| `trial_hat` | prop | jungle | Trial Hat Prop |
 
 ## Land vehicles
 
@@ -249,7 +222,6 @@ the game's own asset names, the same in every language.
 | `bowling_pin` | prop | sports | Bowling Pin |
 | `bowling_pin_set` | prop | sports | Bowling Pin Set |
 | `football_large` | prop | sports | Football Large |
-| `golden_bowling_ball` | prop | sports | Golden Bowling ball |
 | `golf_bag` | prop | sports | Golf Bag |
 | `golf_ball_green` | prop | sports | Golf Ball Green |
 | `golf_ball_orange` | prop | sports | Golf Ball Orange |
@@ -264,7 +236,6 @@ the game's own asset names, the same in every language.
 
 | Id | Kind | Group | Label |
 |---|---|---|---|
-| `bee_keeper_net` | prop | tools | BeeKeeper Net |
 | `gong_hammer` | prop | tools | Gong Hammer |
 | `ice_chisel` | prop | tools | IceChisel |
 | `ice_pick` | prop | tools | IcePick |
@@ -279,7 +250,6 @@ the game's own asset names, the same in every language.
 | `balloon_giraffe` | prop | toys | Baloon Giraffe |
 | `balloon_snake` | prop | toys | Baloon Snake |
 | `balloon_sword` | prop | toys | Baloon Sword |
-| `bouncy_ball_with_face` | prop | toys | Bouncy Ball With Face |
 | `bouncy_castle` | prop | toys | Bouncy Castle |
 | `horse_on_stick` | prop | toys | Horse on Stick |
 | `rocking_horse` | prop | toys | Rocking Horse |
@@ -316,15 +286,9 @@ the game's own asset names, the same in every language.
 |---|---|---|---|
 | `blue_wand` | prop | wizard | Blue Wand |
 | `green_wand` | prop | wizard | Green Wand |
-| `potion_big_head` | prop | wizard | Potion BigHead |
 | `potion_big_nose` | prop | wizard | Potion BigNose |
 | `potion_fart` | prop | wizard | Potion Fart |
-| `potion_fly_away` | prop | wizard | Potion FlyAway |
 | `potion_jump` | prop | wizard | Potion Jump |
 | `potion_long_arms` | prop | wizard | Potion LongArms |
-| `potion_rainbow` | prop | wizard | Potion Rainbow |
-| `potion_sack` | prop | wizard | PotionSack |
-| `potion_sleep` | prop | wizard | Potion Sleep |
-| `potion_small_head` | prop | wizard | Potion SmallHead |
 | `potion_speed` | prop | wizard | Potion Speed |
 | `spell_book` | prop | wizard | SpellBook |

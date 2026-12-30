@@ -36,16 +36,15 @@ namespace WobblyScript.GateTests
             Add(list, "ST1", () =>
             {
                 var (rows, left) = SpawnTsv("spawnables.tsv");
-                Check.Equal(237, rows.Count, "rows");
-                Check.Equal(156, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
+                Check.Equal(212, rows.Count, "rows");
+                Check.Equal(131, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
                 Check.Equal(81, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
-                Check.Equal(62, left.Count, "left out");
+                Check.Equal(87, left.Count, "left out");
                 var bad = rows.Where(r => !Regex.IsMatch(r[0], "^[a-z][a-z0-9_]{0,39}$") || !Regex.IsMatch(r[3], "^[0-9a-f]{32}$")).ToList();
                 Check.That(bad.Count == 0, "a bad id or prefab: " + string.Join(", ", bad.Select(r => r[0])));
                 Check.Equal(rows.Count, rows.Select(r => r[3]).Distinct().Count(), "prefabs, none twice");
                 Check.That(rows.Any(r => r[0] == "beach_ball") && rows.Any(r => r[0] == "flag"), "beach_ball or flag is missing");
-                // A second asset of a listed prefab is left out as such (jungle_cog is cog); no other left out prefab is listed.
-                var both = rows.Where(r => left.Any(l => l[1] == r[3] && l[2] != "the same prefab as " + r[0])).Select(r => r[0]).ToList();
+                var both = rows.Where(r => left.Any(l => l[1] == r[3])).Select(r => r[0]).ToList();
                 Check.That(both.Count == 0, "left out and listed: " + string.Join(", ", both));
 
                 var page = Regex.Matches(Embedded("docs/spawn-ids.md").Replace("\r", ""), "^\\| `([^`]+)` \\|", RegexOptions.Multiline)

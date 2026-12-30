@@ -267,7 +267,7 @@ A player who leaves while seated raises only `player_left`. A pack with too much
 
 A player came into one of your pack's areas.
 
-The host looks ten times a second. A player inside when the area is made counts on the first look, so areas made in `on_start` tell you who starts inside. A player is inside only with a body and not dead. A pack with too much waiting misses events, for example when many players enter many areas at once; `area:players()` is always right.
+The host looks ten times a second. A player inside when the area is made counts on the first look, so areas made in `on_start` tell you who starts inside. A player is inside only with a body and not dead. A pack with too much waiting misses events, for example when many players enter many areas at once; `area:players()` is always right. It never comes before the player's `player_joined`.
 
 ### event area_left(area: area, player: player)
 - since: 1.1.0
@@ -275,7 +275,7 @@ The host looks ten times a second. A player inside when the area is made counts 
 
 A player left one of your pack's areas, died in it, or left the game in it.
 
-The handle of a player who left still gives `id` and `name`. Removing the area raises nothing. A pack with too much waiting misses events.
+The handle of a player who left still gives `id` and `name`. Removing the area raises nothing. A pack with too much waiting misses events. When a player leaves the game, it comes before `player_left`.
 
 ### event object_gone(object: object, why: string)
 - since: 1.1.0

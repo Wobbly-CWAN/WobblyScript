@@ -185,6 +185,36 @@ namespace WobblyScript.GateTests
                 rig.Host.IsAuthority = true;
                 return "";
             });
+
+            Add(list, "AR7", () =>
+            {
+                var (rig, pack, scope) = Map();
+                In(rig, pack, scope, PlayerHandlers);
+                rig.Host.Place(1, 0, 2, 0);
+                Looks(rig, () => In(rig, pack, scope, "a = areas.circle(0, 0, 5)"));
+                Check.Equal("out area#1 1 P1,left 1", Looks(rig, () => rig.Host.RemovePlayer(1)), "leaving, the poll first");
+
+                Looks(rig, () => rig.Host.AddPlayer(1, "P1", false));
+                Looks(rig, () => rig.Host.Place(1, 0, 2, 0));
+                Check.Equal("out area#1 1 P1,left 1", Looks(rig, () =>
+                {
+                    rig.Host.RemovePlayer(1);
+                    rig.Host.Time += 0.2;
+                    rig.S.Tick();       // the area look, before the poll
+                }), "leaving, the area look first");
+
+                int at = rig.Host.Logs.Count;
+                rig.Host.AddPlayer(7, "Late", false);
+                rig.Host.Place(7, 0, 2, 0);
+                for (int i = 0; i < 2; i++)
+                {
+                    rig.Host.Time += 0.2;
+                    rig.S.Tick();
+                }
+                Check.That(!rig.Host.Logs.Skip(at).Any(l => l.Contains("ev in area#1 7")), "entered before the packs were told about them");
+                Check.Equal("joined 7,in area#1 7", Looks(rig, () => { }), "joining");
+                return "";
+            });
         }
     }
 }

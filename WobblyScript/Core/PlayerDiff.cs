@@ -37,8 +37,13 @@ namespace WobblyScript.Core
                 foreach (var id in now.Keys)
                     if (!before.ContainsKey(id)) scheduler.RaisePlayer("player_joined", id, now[id]);
                 foreach (var id in before.Keys)
-                    if (!now.ContainsKey(id)) scheduler.RaisePlayer("player_left", id, before[id]);
+                    if (!now.ContainsKey(id))
+                    {
+                        scheduler.Areas.Left(id, before[id]);
+                        scheduler.RaisePlayer("player_left", id, before[id]);
+                    }
             }
+            scheduler.Areas.See(now.Keys);
             Look(scheduler, host, now);
         }
 

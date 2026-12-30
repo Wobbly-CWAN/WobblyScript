@@ -43,6 +43,8 @@ namespace WobblyScript.Core
         private readonly Scheduler scheduler;
         private readonly List<AreaRef> areas = new List<AreaRef>();
         private double next;
+        // Who the packs were told about: PlayerDiff's last look. Null until it has looked (then everyone counts).
+        private HashSet<uint> announced;
 
         public AreaTable(Scheduler scheduler) { this.scheduler = scheduler; }
 
@@ -142,6 +144,21 @@ namespace WobblyScript.Core
             foreach (var a in areas) a.Removed = true;
             areas.Clear();
             next = 0;
+            announced = null;
+        }
+
+        /// <summary>PlayerDiff's look. Areas see nobody else, so area_entered never comes before player_joined.</summary>
+        public void See(IEnumerable<uint> ids) => announced = new HashSet<uint>(ids);
+
+        /// <summary>A player left the game: area_left for every area that held them. PlayerDiff calls it before player_left.</summary>
+        public void Left(uint id, PlayerInfo info)
+        {
+            foreach (var area in areas)
+            {
+                if (!area.Inside.Remove(id)) continue;
+                var pack = area.Pack;
+                if (pack.Live && pack.Info.State == PackState.Running) Raise("area_left", area, id, info);
+            }
         }
 
         /// <summary>Whether this player is in the area now, as the next look would judge it.</summary>
@@ -182,7 +199,7 @@ namespace WobblyScript.Core
                 foreach (var player in players)
                 {
                     var p = player;
-                    if (!p.HasPosition || dead.Contains(p.Id) || !area.Contains(p.X, p.Y, p.Z)) continue;
+                    if (!p.HasPosition || dead.Contains(p.Id) || announced != null && !announced.Contains(p.Id) || !area.Contains(p.X, p.Y, p.Z)) continue;
                     here.Add(p.Id);
                     if (area.Inside.Add(p.Id)) Raise("area_entered", area, p.Id, p);
                 }

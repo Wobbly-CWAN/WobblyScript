@@ -118,13 +118,13 @@ The host's value of one of the settings your manifest declares: a boolean for a 
 
 Works while the pack loads. An id the manifest doesn't have is an error.
 
-### notify.banner(target: player | nil, text: string, options?: {replace?: string}) -> boolean, string?
+### notify.banner(target: player | nil, text: string, options?: {replace: string}) -> boolean, string?
 - since: 1.0.0
 - works for: everyone
 
 Shows the game's own banner to one player, or to everyone when `target` is nil; returns true, or false and why.
 
-The text is cut at 200 characters. A banner shows for about 3 seconds, one at a time: at most one every 4 s to everyone and one every 4 s to each player. The same text to the same target is refused for 10 s. With `replace`, a banner of yours still waiting under that key (1 to 32 characters) is replaced, and the text may repeat. Why it can fail: `not the host`, `player left`, `duplicate`, `queue full`.
+The text is cut at 200 characters. A banner shows for about 3 seconds, one at a time: at most one every 4 s to everyone and one every 4 s to each player. The same text to the same target is refused for 10 s. With `replace`, a banner of yours still waiting under that key (1 to 32 characters) is replaced, and the text may repeat. Why it can fail: `not the host`, `player left`, `duplicate`, `queue full`. A banner to one joined player is read from the code, not tested yet; a banner to everyone is tested.
 
 ### use(name: string, major: number) -> table?, string?
 - since: 1.0.0
@@ -140,7 +140,7 @@ The manifest must list that name and major under `uses`. Works while the pack lo
 
 Runs another file of your pack once and gives you what it returned (true if it returned nothing).
 
-Write the path without `.lua`, as in `require("shared/util")`. Works while the pack loads. Files can require each other 8 deep; a cycle is an error.
+Write the path without `.lua`, as in `require("shared/util")`. Works while the pack loads. Files can require each other 8 deep; a cycle is an error. The entry file can't be required.
 
 ### task.spawn(fn: function())
 - since: 1.0.0
@@ -164,7 +164,7 @@ Only in a task's own function. Anywhere else it is an error.
 
 Adds a console command, typed as `cmd <name> [words]`.
 
-Only while the pack loads. Players without mods have no console, so they can't type it; a player needs ModdingToolkit for that. `who` is `"host"` (the default, the host's first player) or `"everyone"`. With `mode`, it only works while that mode of your pack is on. `run` gets who typed it and the words, up to 16 of 200 characters. At most 32 per pack.
+Only while the pack loads. The name is up to 32 characters of a-z, 0-9, `_` and `-`, starting with a letter or digit; `help` is cut at 200. Players without mods have no console, so they can't type it; a player needs ModdingToolkit for that. `who` is `"host"` (the default, the host's first player) or `"everyone"`. With `mode`, it only works while that mode of your pack is on. `run` gets who typed it and the words, up to 16 of 200 characters. At most 32 per pack.
 
 ### event player_joined(player: player)
 - since: 1.0.0
@@ -228,6 +228,8 @@ Whether the player is dead; nil when the game can't say or the player left.
 
 Whether the player is knocked out; nil when the game can't say or the player left.
 
+Read from the code for a joined player; tested for the host's own players only.
+
 ### player.is_seated -> boolean?
 - since: 1.0.0
 - works for: everyone
@@ -239,6 +241,8 @@ Whether the player sits in a seat, a vehicle's included; nil when the game can't
 - works for: everyone
 
 Whether the player is in water; nil when the game can't say or the player left.
+
+Read from the code for a joined player; tested for the host's own players only.
 
 ### player:valid() -> boolean
 - since: 1.0.0
@@ -266,7 +270,7 @@ A pack can ask about 32 different names. For a player who left it is false.
 
 Moves the player's feet to that place; returns true, or false and why.
 
-`yaw` is in degrees. `done` is called when the game has answered; it isn't called when the call itself returned false. One move at a time per player, 16 per pack. A player without mods is moved too; their PC loads the new place a little slower. Why it can fail: `bad position`, `not the host`, `player left`, `busy`, `unavailable`. What `done` can report: `no character`, `dead`, `in a cutscene`, `still seated`, `busy`, `player left`, `not in a world`, `not arrived`, `unavailable`, `failed`.
+`yaw` is in degrees. `done` is called when the game has answered; it isn't called when the call itself returned false. One move at a time per player, 16 per pack. A player without mods is moved too; their PC loads the new place a little slower. Why it can fail: `bad position`, `not the host`, `player left`, `busy`, `unavailable`. `bad position` means a coordinate beyond 1990 either way, or one that isn't a number. What `done` can report: `no character`, `dead`, `in a cutscene`, `still seated`, `busy`, `player left`, `not in a world`, `not arrived`, `unavailable`, `failed`.
 
 ### player:free_spots(count: number) -> table?, string?
 - since: 1.0.0
@@ -282,7 +286,7 @@ Up to `count` free, level places near the player, each `{x=, y=, z=}`; or nil an
 
 Colours the player's body until `tint(nil)` or the end of your mode or add-on; returns true, or false and why.
 
-`r`, `g` and `b` run from 0 to 1. Every player sees it, on their own body too. Why it can fail: `not the host`, `stopped`, `player left`, `unavailable`.
+`r`, `g` and `b` run from 0 to 1. Give all three, or none to take the colour back; one or two is an error. Values outside 0 to 1 are cut to that range. Every player sees it, on their own body too. Why it can fail: `not the host`, `stopped`, `player left`, `unavailable`.
 
 ### player:outfit(wear: boolean) -> boolean, string?
 - since: 1.0.0

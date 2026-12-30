@@ -73,22 +73,26 @@ namespace WobblyScript.Core
             {
                 LuaFunctionOnly("coroutine.create", a);
                 CheckCoroutines(pack);
-                var r = o();
+                var r = pack.Old ? o() : pack.Scheduler.Stacks.Create(pack.Script, a[0]);
                 pack.CurrentScope?.AddCoroutine(r.Coroutine);
                 return r;
             });
+            // The original's wrapper function, which reads the coroutine from the running callback. A 1.2 pack's coroutines
+            // are its own, so the original is asked only once, for that function: each call of it makes a 2 MB coroutine.
+            CallbackFunction wrapper = null;
             Wrap(co, "wrap", "coroutine.wrap", (o, c, a) =>
             {
                 LuaFunctionOnly("coroutine.wrap", a);
                 CheckCoroutines(pack);
-                var r = o();
-                if (!(r.Callback.AdditionalData is DynValue handle)) throw new InvalidOperationException("coroutine.wrap has no coroutine");
+                var r = pack.Old || wrapper == null || !pack.Scheduler.Stacks.Small ? o() : null;
+                var inner = r == null ? wrapper : wrapper = r.Callback;
+                var handle = pack.Old || !pack.Scheduler.Stacks.Small ? inner.AdditionalData as DynValue : pack.Scheduler.Stacks.Create(pack.Script, a[0]);
+                if (handle == null) throw new InvalidOperationException("coroutine.wrap has no coroutine");
                 pack.CurrentScope?.AddCoroutine(handle.Coroutine);
-                var inner = r.Callback;
                 var guarded = DynValue.NewCallback((c2, a2) =>
                 {
                     CheckResumable(pack, handle.Coroutine);
-                    return pack.Enter(inner, c2, a2);
+                    return Watched(pack, handle.Coroutine, () => pack.Enter(inner, c2, a2));
                 }, inner.Name);
                 guarded.Callback.AdditionalData = handle;     // the original reads it from the running callback
                 return guarded;
@@ -96,8 +100,9 @@ namespace WobblyScript.Core
 
             Wrap(co, "resume", "coroutine.resume", (o, c, a) =>
             {
-                if (a[0].Type == DataType.Thread) CheckResumable(pack, a[0].Coroutine);
-                return o();
+                if (a[0].Type != DataType.Thread) return o();
+                CheckResumable(pack, a[0].Coroutine);
+                return Watched(pack, a[0].Coroutine, o);
             });
         }
 
@@ -110,6 +115,16 @@ namespace WobblyScript.Core
             if (f.Type == DataType.Function) return false;
             var call = ctx.GetMetamethod(f, "__call");
             return call != null && call.Type == DataType.ClrFunction && call.Callback.Name != "pcall" && call.Callback.Name != "xpcall";
+        }
+
+        // A script's own coroutine running out of stack is the same as the scheduler's doing it.
+        private static DynValue Watched(PackRuntime pack, Coroutine co, Func<DynValue> resume)
+        {
+            if (pack.Old) return resume();
+            string overflow = null;
+            try { return resume(); }
+            catch (Exception e) when ((overflow = pack.Scheduler.Stacks.Overflow(co, e)) != null) { }     // no throw in here
+            throw pack.StackOverflow(overflow, pack.CurrentRemote);
         }
 
         // Only a live scope's own coroutines: never the scheduler's (coroutine.running() hands it out) or an ended

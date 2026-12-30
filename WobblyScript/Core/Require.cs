@@ -37,7 +37,7 @@ namespace WobblyScript.Core
                 var value = result.ToScalar();
                 value = value.IsNil() ? DynValue.True : value.AsReadOnly();
                 if (pack.Script == null) return value;      // a module call in the file ended the world
-                pack.Pool.Push(co);
+                Scheduler.Return(pack, co);
                 return pack.Required[name] = value;
             }
             finally { pack.Requiring.RemoveAt(pack.Requiring.Count - 1); }

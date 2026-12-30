@@ -92,6 +92,9 @@ namespace WobblyScript.Core
         /// <summary>%b scans to the end of the subject from every start: quadratic.</summary>
         public const int MaxBalanceSubject = 4_096;
         public const int MaxCoroutines = 16;
+        /// <summary>The stacks of a coroutine of a 1.2 pack, the depth from which a tail call reuses its frame (half the
+        /// smaller one), and how many ended coroutines such a pack keeps for reuse.</summary>
+        public const int ValueSlots = 16_384, CallSlots = 4_096, TailCallDepth = 2_048, PoolSize = 8;
         /// <summary>Not a design limit (what timers run is held by the frame budget): a backstop against an endless loop making them.</summary>
         public const int MaxTimers = 10_000;
         public const int MaxHandlers = 64;

@@ -164,6 +164,13 @@ namespace WobblyScript.Core
             return n + Queue.Count(w => w.IsTask);
         }
 
+        /// <summary>The one place that decides what running out of stack does: it drops the pack (D164).</summary>
+        internal InterpreterException StackOverflow(string text, uint? remote)
+        {
+            if (!remote.HasValue) PendingFault = text;      // without this line it is an ordinary error
+            return new ScriptRuntimeException(text);
+        }
+
         /// <summary>A joined player's cmd ended in an error or an abort.</summary>
         public void RemoteFailed(uint player, double now) => RemoteCount(remoteFailures, player, now, Limits.RemoteFailures);
 
@@ -294,6 +301,10 @@ namespace WobblyScript.Core
             Script.AttachDebugger(Guard);
             Info.State = PackState.Loading;
             Phase = Phase.Loading;
+            var stacks = Scheduler.Stacks;
+            if (!Old && !stacks.Small)
+                Scheduler.Once.Log(LogLevel.Warning, "stacks", "missing", "scripts can have " + Limits.MaxCoroutines +
+                    " paused functions instead of 256: this MoonSharp has no " + stacks.Missing);
             StartedAt = Host.RealTime;
             LoadScope = NewScope("load");
             var entry = Side == Side.Client ? Info.Manifest.EntryClient : Info.Manifest.EntryServer;

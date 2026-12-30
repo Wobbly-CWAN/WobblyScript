@@ -132,6 +132,7 @@ namespace WobblyScript.Core
         public readonly Clock Clock;
         private readonly int thread = Thread.CurrentThread.ManagedThreadId;
         public readonly Options Options;
+        public CoStacks Stacks => Options.Stacks ?? CoStacks.Shared;
         public readonly ModuleRegistry Modules = new ModuleRegistry();
         public readonly BannerLimiter Banners;
         public readonly Tints Tints;
@@ -489,11 +490,19 @@ namespace WobblyScript.Core
                 pack.CurrentActor = w.Actor;
                 pack.CurrentItem = w;
                 w.WakeAt = null;
+                if (!pack.Old)      // making a coroutine is on the pack's time
+                {
+                    alloc = Meter();
+                    began = Clock.Ticks();
+                }
                 if (w.Co == null) w.Co = Take(pack, w.Fn);
                 w.Co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
                 pack.CurrentScope = w.Scope;
-                alloc = Meter();
-                began = Clock.Ticks();
+                if (pack.Old)
+                {
+                    alloc = Meter();
+                    began = Clock.Ticks();
+                }
                 guard.Arm(Limits.CallInstructions - w.Used, w.IsStart ? Limits.StartResumeMs : Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 result = w.Started ? w.Co.Coroutine.Resume() : w.Co.Coroutine.Resume(w.Args);
             }
@@ -522,6 +531,16 @@ namespace WobblyScript.Core
             // A module call can end the world inside the pack's own resume: the pack is stopped, nothing more to judge.
             if (pack.Script == null) return true;
 
+            if (raw != null && !pack.Old && w.Co != null)
+            {
+                var overflow = Stacks.Overflow(w.Co.Coroutine, raw);
+                if (overflow != null)
+                {
+                    error = pack.StackOverflow(overflow, w.RemoteFrom);
+                    raw = null;
+                }
+            }
+
             if (pack.PendingFault != null)
             {
                 pack.Queue.Remove(w);
@@ -547,7 +566,7 @@ namespace WobblyScript.Core
                         break;
                     default:
                         pack.Queue.Remove(w);
-                        pack.Pool.Push(w.Co);
+                        Return(pack, w.Co);
                         w.Done?.Invoke(result);
                         return true;
                 }
@@ -590,6 +609,15 @@ namespace WobblyScript.Core
             }
 
             if (pack.Script == null) return;
+            if (raw != null && !pack.Old && co != null)
+            {
+                var overflow = Stacks.Overflow(co.Coroutine, raw);
+                if (overflow != null)
+                {
+                    error = pack.StackOverflow(overflow, null);
+                    raw = null;
+                }
+            }
             if (pack.PendingFault != null)
             {
                 pack.Fault(pack.PendingFault);
@@ -602,7 +630,7 @@ namespace WobblyScript.Core
                 {
                     case CoroutineState.ForceSuspended: abort = new ScriptAbort("budget", Limits.SliceInstructions); break;
                     case CoroutineState.Suspended: error = new ScriptRuntimeException("attempt to yield out of a handler"); break;
-                    default: pack.Pool.Push(co); return;
+                    default: Return(pack, co); return;
                 }
             }
             Failure(pack, what, null, abort, error, raw, null);
@@ -610,7 +638,13 @@ namespace WobblyScript.Core
 
         // Only coroutines that ended cleanly are in the pool.
         internal static DynValue Take(PackRuntime pack, DynValue fn) =>
-            pack.Pool.Count > 0 ? pack.Script.RecycleCoroutine(pack.Pool.Pop().Coroutine, fn) : pack.Script.CreateCoroutine(fn);
+            pack.Pool.Count > 0 ? pack.Script.RecycleCoroutine(pack.Pool.Pop().Coroutine, fn)
+                : pack.Old ? pack.Script.CreateCoroutine(fn) : pack.Scheduler.Stacks.Create(pack.Script, fn);
+
+        internal static void Return(PackRuntime pack, DynValue co)
+        {
+            if (pack.Old || pack.Pool.Count < Limits.PoolSize) pack.Pool.Push(co);
+        }
 
         // An abort, a script error or a raw CLR exception: the coroutine is discarded.
         private void Failure(PackRuntime pack, string what, Action<string> failed, ScriptAbort abort, InterpreterException error, Exception raw,

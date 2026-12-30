@@ -8,6 +8,8 @@ namespace WobblyScript.Core
     {
         /// <summary>False turns packs off where only the whole-game heap meter is available.</summary>
         public bool HeapMeterAllowed = true;
+        /// <summary>How the coroutines of 1.2 packs are made; null is <see cref="CoStacks.Shared"/>.</summary>
+        public CoStacks Stacks = null;
         /// <summary>The allocation meter; null is <see cref="AllocMeter.Now"/>.</summary>
         public Func<long> Meter = null;
         /// <summary>Whether the host approved a pack's permission (pack id, permission). Null approves nothing.</summary>

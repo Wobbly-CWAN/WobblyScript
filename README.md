@@ -77,13 +77,13 @@ Clothes don't turn green, so whoever is "it" plays without their outfit and gets
 
 ## Vote Kick
 
-Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.3.0 or newer on the host's PC. Without Host Tools it isn't listed.
+Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.3.0 or newer on the host's PC. Without Host Tools it isn't listed. The window says "Vote Kick needs Host Tools." instead. One known limit: if Vote Kick is ticked and Host Tools is removed later, the feed gets a line each game and there is no box to untick.
 
 **Friends without mods** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`, and they can only start a vote if the host picks "Anyone (two thumbs down)". They get no "your vote counted" answer; the running tally is the only feedback.
 
 The pack is off until the host ticks it in the Custom Multiplayer Game window and allows "Kick joined players (they can come back)". The answer is remembered for this pack on this PC, updates included.
 
-- `cmd votekick <name>` starts a vote (F6). `cmd yes` and `cmd no` answer; a split-screen player adds `p2`, `p3` or `p4`. The host can end a vote with `cmd votecancel`.
+- `cmd votekick <name>` starts a vote (F6). `cmd yes` and `cmd no` answer; a split-screen player adds `p2`, `p3` or `p4`. The host can end a vote with `cmd votecancel`, which starts the same waits as a failed vote.
 - With two thumbs down: stand within 3 m of the player and give two thumbs down within 6 seconds.
 - Every PC has one vote, whoever on it answered last. The PC being voted on has none. Saying nothing counts as no, and starting a vote doesn't vote for you.
 - The host's own players can't be voted out. Voting out a PC's first player takes everyone on that PC.
@@ -302,7 +302,7 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 |---|---|---|
 | `spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:move`, `object:fix`, `object:loosen` |
 | `players.control` | respawn players and shake their cameras | `player:respawn`, `player:shake` |
-| `world.weather` | change the time of day and the weather | `world.set_hour`, `world.set_weather` |
+| `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
 | `players.rename` | change players' name tags | nothing yet: the name is reserved |
 
 Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of these four names for its own permission.
@@ -333,13 +333,13 @@ addons.register{ id = "ball", start = function()
 end }
 ```
 
-The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode or add-on spawns is removed when it ends. A pack can have 48 things at once (8 of them vehicles), and all packs together 96 (16 vehicles). `object:move`, `object:fix`, `object:loosen` and `object:remove` act on the handle, and `object_gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
+The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode or add-on spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:move`, `object:fix`, `object:loosen` and `object:remove` act on the handle, and `object_gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
 
-There are 212 kinds, 131 props and 81 vehicles: the [spawn ids](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
+There are 212 kinds, 131 props and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
 
 ### Areas
 
-`areas.circle` and `areas.box` make a place on the map that only your pack knows about. `area_entered` and `area_left` tell you who came and went, and `area:players()` and `area:contains(thing)` ask at any moment. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 32.
+`areas.circle` and `areas.box` make a place on the map that only your pack knows about. `area_entered` and `area_left` tell you who came and went, and `area:players()` and `area:contains(thing)` ask at any moment. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 128.
 
 ### New events
 
@@ -352,9 +352,9 @@ There are 212 kinds, 131 props and 81 vehicles: the [spawn ids](docs/spawn-ids.m
 
 ### Time and weather
 
-`world.hour()` and `world.weather()` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change per 10 s per pack). Both are kept in the world's save, like the game's own.
+`world.hour()` and `world.weather()` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change a second per pack). Both are kept in the world's save, like the game's own.
 
-A new day resets daily missions, so it is limited. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. Turning the clock back never starts one. For 10 minutes after a new day, however it started, a change that could bring the next one early answers `too soon`: an hour from 0:00 to 6:00 while the clock is before midnight, an hour from 18:00 to midnight unless the clock is already there, and an hour that leaves 18:00 closer than what is left of the 10 minutes. An hour from 6:00 to noon always works.
+A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 
 Nothing is put back when a mode ends unless you ask with `{ restore = true }`.
 
@@ -362,7 +362,7 @@ Nothing is put back when a mode ends unless you ask with `{ restore = true }`.
 
 A mod can offer a module. List it in the manifest's `uses` with the major version you were written for, and get it with `use(name, major)`. You get `nil` and a reason if the manifest doesn't list that name and version.
 
-**Modules you can do without.** List them under `optional` instead, in a manifest with `"wobblyscript": "1.1"` or newer. A name can't be in both lists. The pack loads either way, and `use` answers `nil` and why: the module isn't installed, the host didn't allow its permission, or the permission is missing from `grants`. An older WobblyScript doesn't know the key and says the module isn't in the pack's uses, so a pack that checks for `nil` works there too.
+**Modules you can do without.** List them under `optional` instead, in a manifest with `"wobblyscript": "1.1"` or newer. A name can't be in both lists. The pack loads either way, and `use` answers `nil` and why: the module isn't installed, the host didn't allow its permission, or the permission is missing from `grants`. WobblyScript 1.0 refuses a manifest that says 1.1, so a pack with optional modules needs WobblyScript 1.1.0 or newer. In a manifest that says 1.0 the key is ignored by every version, and `use` answers that the module isn't in the pack's uses.
 
 Some modules need the host's permission. Then your pack also lists the permission in `grants` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
 

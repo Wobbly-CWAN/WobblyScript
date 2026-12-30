@@ -135,7 +135,7 @@ namespace WobblyScript.GateTests
                         every.Append(code);
                         var at = entry.Key + ": ";
                         int length = code.Split('\n').Count(l => l.Length > 0);
-                        if (length < 2 || length > 8) wrong.Add(at + length + " lines");
+                        if (length < 2 || length > 10) wrong.Add(at + length + " lines");
                         if (!Uses(code, entry)) wrong.Add(at + "the example doesn't use it");
                         wrong.AddRange(Unknown(code, entries).Select(n => at + n + " is no call"));
                         foreach (Match m in Regex.Matches(code, "world\\.spawn\\(\"([a-z0-9_]+)\""))

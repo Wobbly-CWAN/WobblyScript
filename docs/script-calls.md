@@ -2,7 +2,7 @@
 
 ## core 1
 
-What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call fails with `not allowed` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`, and reading a name an area doesn't have is an error. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`, and reading a name an object doesn't have is an error.
+What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call fails with `not allowed` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`, and reading a name an area doesn't have is an error. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`, and reading a name an object doesn't have is an error. The examples are the inside of an add-on's `start` or a mode's `on_start`, unless they register something themselves: most calls can't be used while the pack loads. An example that calls `world.spawn` needs the `spawn` permission, whichever entry it stands under. Places are measured from a player, because things only spawn near one.
 
 ### log.info(...: any)
 - since: 1.0.0
@@ -243,7 +243,9 @@ A player is inside when their flat distance to (`x`, `z`) is at most `radius` an
 #### Example
 
 ```lua
-local ring, why = areas.circle(0, 0, 10)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local ring, why = areas.circle(x, z, 10)
 if ring then
   log.info("players inside: " .. #ring:players())
 else
@@ -257,12 +259,14 @@ end
 
 Makes a box-shaped area around the middle point and returns it, or nil and why.
 
-`sx`, `sy` and `sz` are its full sizes, 0.5 to 4000 each, and `yaw` turns it about the vertical, in degrees. It behaves as `areas.circle` otherwise and counts among the same 32 per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
+`sx`, `sy` and `sz` are its full sizes, 0.5 to 4000 each, and `yaw` turns it about the vertical, in degrees. It behaves as `areas.circle` otherwise and counts among the same 128 per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
 
 #### Example
 
 ```lua
-local room, why = areas.box(0, 2, 0, 8, 4, 8, { yaw = 45 })
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local room, why = areas.box(x, y, z, 8, 4, 8, { yaw = 45 })
 if not room then log.warn("no room: " .. why) end
 ```
 
@@ -273,11 +277,11 @@ if not room then log.warn("no room: " .. why) end
 
 Puts a prop or a vehicle into the world and returns its handle at once, or nil and why.
 
-`kind` is one of the kinds on the Spawn ids page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
+`kind` is one of the kinds on the Kinds you can spawn page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
 
 Spawning only works where a map square is loaded, which means near some player. On the island, a place outside the grid of map squares always counts as loaded, and a thing put there never goes with a square. In a world that isn't the island and has no such grid, every spawn answers `failed` (read from the code, not run in a game). A loose prop spawned in water answers ok and is `lost` a moment later; a fixed one stays. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
-A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. The game's own spawn pools aren't used, so the Sandbox's limit doesn't apply and these are the only limits. Not during load.
+A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 150 things per pack and 300 over all packs, of which 32 and 48 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 32 spawns at once, then 10 a second. The game's own spawn pools aren't used, so the Sandbox's limit doesn't apply and these are the only limits. Not during load.
 
 Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown thing`, `not in this game version`, `bad position`, `vehicles can't be fixed`, `too many`, `busy` (with `done`, while too much of yours is waiting), `too fast`. `done` says `blocked` (a player or a vehicle is in the way, or loose things there have no room above; the thing is removed) or `failed`. Walls, ground and fixed things never block: a spawn inside a wall or under the ground answers ok, a loose prop is pushed out or falls and is `lost`, a fixed one stays inside it. A spawn that `done` reports as `blocked` or `failed` raises no `object_gone`; one you remove before it arrived raises `removed`.
 
@@ -286,9 +290,11 @@ What a spawned thing makes by itself isn't your pack's: spells from a `spell_boo
 #### Example
 
 ```lua
-local ball, why = world.spawn("beach_ball", 0, 5, 0, {
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local ball, why = world.spawn("beach_ball", x + 2, y + 1, z, {
   done = function(ball, ok, why)
-    if ok then log.info("there it is: " .. tostring(ball)) end
+    log.info(ok and "there it is: " .. tostring(ball) or "no ball: " .. why)
   end,
 })
 if not ball then log.warn("no ball: " .. why) end
@@ -321,7 +327,9 @@ Another pack's things are never in it, and one still on the way isn't yet. Not d
 #### Example
 
 ```lua
-world.spawn("flag", 0, 1, 0)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("flag", x + 2, y, z)
 timer.after(1, function()
   for _, thing in ipairs(world.objects()) do log.info(thing.kind) end
 end)
@@ -353,11 +361,11 @@ Sets the hour of the game's day for everybody; returns true, or false and why.
 
 Turning the clock back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
 
-For 10 minutes after a new day, however it started, a change that could bring the next one early answers `too soon`: an hour from 0:00 to 6:00 while the clock is before midnight, an hour from 18:00 to midnight unless the clock is already there, and an hour that leaves 18:00 closer than what is left of the 10 minutes (an hour of the game's day takes 100 s). An hour from 6:00 to noon always works.
+There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 
-With `restore = true` your mode or add-on puts back the hour from just before its first such change when it ends, whoever changed it in between. When that hour would answer `too soon`, the hour stays and the log says so. Without it nothing is put back.
+With `restore = true` your mode or add-on puts back the hour from just before its first such change when it ends, whoever changed it in between. Putting it back is never refused by the wait between changes and doesn't count as one. It starts a new day if it takes the clock past midnight. Without it nothing is put back.
 
-One change per 10 s per pack. A change another mod refuses counts as one. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `bad hour`, `unavailable`, `too soon`, `refused` (the game's clock didn't take it, as when another mod holds the time).
+One change a second per pack. A change another mod refuses counts as one. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `bad hour`, `unavailable`, `too soon`, `refused` (the game's clock didn't take it, as when another mod holds the time).
 
 #### Example
 
@@ -408,7 +416,7 @@ Changes the weather for everybody; returns true, or false and why.
 
 With `restore = true` your mode or add-on puts back the weather from just before its first such change when it ends, whoever changed it in between; without it nothing is put back.
 
-One change per 10 s per pack. A change another mod refuses counts as one. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown weather`, `too soon`, `refused` (another mod holds the weather). On PC Game Pass a weather held by HostTools answers true and is put back within half a second.
+One change a second per pack. A change another mod refuses counts as one. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown weather`, `too soon`, `refused` (another mod holds the weather). On PC Game Pass a weather held by HostTools answers true and is put back within half a second.
 
 #### Example
 
@@ -498,9 +506,10 @@ A task counts among the 16 coroutines a pack may have alive, also while it sleep
 ```lua
 task.spawn(function()
   for i = 3, 1, -1 do
-    notify.banner(nil, tostring(i))
+    log.info("starting in", i)
     wait(1)
   end
+  notify.banner(nil, "Go!")
 end)
 ```
 
@@ -649,10 +658,13 @@ The host looks ten times a second. A player inside when the area is made counts 
 #### Example
 
 ```lua
-local ring = areas.circle(0, 0, 10)
+local ring
 events.on("area_entered", function(area, p)
   if area == ring then notify.banner(p, "You're in the ring") end
 end)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+ring = areas.circle(x, z, 10)
 ```
 
 ### event area_left(area: area, player: player)
@@ -666,10 +678,13 @@ The handle of a player who left still gives `id` and `name`. Removing the area r
 #### Example
 
 ```lua
-local ring = areas.circle(0, 0, 10)
+local ring
 events.on("area_left", function(area, p)
   if area == ring then notify.banner(p, "You left the ring") end
 end)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+ring = areas.circle(x, z, 10)
 ```
 
 ### event object_gone(object: object, why: string)
@@ -686,7 +701,9 @@ Something your pack spawned is gone.
 events.on("object_gone", function(object, why)
   log.info(object.kind .. " is gone: " .. why)
 end)
-local flag = world.spawn("flag", 0, 1, 0)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local flag = world.spawn("flag", x + 2, y, z)
 if flag then timer.after(1, function() flag:remove() end) end
 ```
 
@@ -880,8 +897,10 @@ Moves the player's feet to that place; returns true, or false and why.
 #### Example
 
 ```lua
+local x, y, z = players.all()[1]:position()
+if not x then return end
 local p = players.all()[1]
-local sent, why = p:teleport(0, 10, 0, {
+local sent, why = p:teleport(x + 5, y + 1, z, {
   done = function(p, ok, why)
     if not ok then log.warn("not moved: " .. why) end
   end,
@@ -895,7 +914,7 @@ if not sent then log.warn("no move: " .. why) end
 
 Up to `count` free, level places near the player, each `{x=, y=, z=}`; or nil and why when it can't look.
 
-`count` is a whole number from 1 to 16. An empty list means there is no room. Once a second per pack. It doesn't see water. Why it can fail: `player left`, `dead`, `no position`, `seated`, `in water`, `too soon`, `unavailable`.
+`count` is a whole number from 1 to 16. An empty list means there is no room. 4 searches at once per pack, then one a second. It doesn't see water. Why it can fail: `player left`, `dead`, `no position`, `seated`, `in water`, `too soon`, `unavailable`.
 
 #### Example
 
@@ -948,9 +967,11 @@ Give all of `x`, `y` and `z` or none of them; `yaw`, in degrees, only counts wit
 #### Example
 
 ```lua
+local x, y, z = players.all()[1]:position()
+if not x then return end
 local p = players.all()[1]
 if not p.is_dead then
-  local ok, why = p:respawn({ x = 0, y = 10, z = 0 })
+  local ok, why = p:respawn({ x = x + 5, y = y + 1, z = z })
   if not ok then log.warn("no respawn: " .. why) end
 end
 ```
@@ -962,7 +983,7 @@ end
 
 Shakes the player's camera for a moment; returns true, or false and why.
 
-`seconds` is kept between 0.1 and 5 and `strength` between 0 and 0.5. It ends by itself and shakes don't add up. One every 2 seconds per player per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `too soon`, `unavailable`.
+`seconds` is kept between 0.1 and 5 and `strength` between 0 and 0.5. It ends by itself and shakes don't add up. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `too soon`, `unavailable`.
 
 #### Example
 
@@ -983,7 +1004,9 @@ A thing counts by where it is. False for a dead player, one without a body or wh
 #### Example
 
 ```lua
-local ring = areas.circle(0, 0, 10)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local ring = areas.circle(x, z, 10)
 for _, p in ipairs(players.all()) do
   if ring:contains(p) then log.info(p.name .. " starts inside") end
 end
@@ -1000,7 +1023,9 @@ It is worked out when you call it, not taken from the last look. A removed area 
 #### Example
 
 ```lua
-local ring = areas.circle(0, 0, 10)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local ring = areas.circle(x, z, 10)
 timer.every(1, function()
   log.info("in the ring: " .. #ring:players())
 end)
@@ -1017,7 +1042,9 @@ Calling it again does nothing. Events already waiting when you remove it still a
 #### Example
 
 ```lua
-local ring = areas.circle(0, 0, 10)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local ring = areas.circle(x, z, 10)
 timer.after(30, function() ring:remove() end)
 ```
 
@@ -1032,7 +1059,9 @@ False after `area:remove()` and after the mode or add-on that made it ended. Not
 #### Example
 
 ```lua
-local ring = areas.circle(0, 0, 10)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local ring = areas.circle(x, z, 10)
 ring:remove()
 log.info("still there:", ring:valid())
 ```
@@ -1048,7 +1077,9 @@ It stays readable after the thing is gone.
 #### Example
 
 ```lua
-local cart = world.spawn("golf_cart", 0, 2, 0)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local cart = world.spawn("golf_cart", x + 4, y + 1, z)
 if cart then log.info("made a " .. cart.kind) end
 ```
 
@@ -1063,7 +1094,9 @@ It stays readable after the thing is gone.
 #### Example
 
 ```lua
-local cart = world.spawn("golf_cart", 0, 2, 0)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local cart = world.spawn("golf_cart", x + 4, y + 1, z)
 if cart and cart.is_vehicle then log.info("you can drive it") end
 ```
 
@@ -1078,7 +1111,9 @@ False until `done` reported ok, and after it's gone. Two handles of one thing ar
 #### Example
 
 ```lua
-world.spawn("flag", 0, 1, 0, { done = function(flag, ok)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("flag", x + 2, y, z, { done = function(flag, ok)
   if ok then log.info("valid:", flag:valid()) end
 end })
 ```
@@ -1094,7 +1129,9 @@ For up to a tenth of a second after the game took a thing it answers nil while `
 #### Example
 
 ```lua
-world.spawn("flag", 0, 1, 0, { done = function(flag, ok)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("flag", x + 2, y, z, { done = function(flag, ok)
   if ok then log.info("at", flag:position()) end
 end })
 ```
@@ -1110,7 +1147,9 @@ The answer is from 0 up to 360. A prop that has tumbled gives its heading only. 
 #### Example
 
 ```lua
-world.spawn("flag", 0, 1, 0, { yaw = 90, done = function(flag, ok)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("flag", x + 2, y, z, { yaw = 90, done = function(flag, ok)
   if ok then log.info("turned", flag:yaw()) end
 end })
 ```
@@ -1127,10 +1166,12 @@ A loose prop is loose again afterwards. At most 16 moves a second per pack. A ve
 #### Example
 
 ```lua
-world.spawn("beach_ball", 0, 5, 0, { done = function(thing, ok)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("beach_ball", x + 2, y + 1, z, { done = function(thing, ok)
   if not ok then return end
   timer.after(1, function()
-    local done, why = thing:move(10, 5, 0)
+    local done, why = thing:move(x + 6, y + 1, z)
     if not done then log.warn("it stays: " .. why) end
   end)
 end })
@@ -1148,7 +1189,9 @@ True also when it is fixed already. Not during load. Why it can fail: `not allow
 #### Example
 
 ```lua
-world.spawn("beach_ball", 0, 5, 0, { done = function(thing, ok)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("beach_ball", x + 2, y + 1, z, { done = function(thing, ok)
   if not ok then return end
   timer.after(1, function()
     local done, why = thing:fix()
@@ -1169,7 +1212,9 @@ True also when it is loose already. Not during load. Why it can fail: `not allow
 #### Example
 
 ```lua
-world.spawn("flag", 0, 5, 0, { fixed = true, done = function(thing, ok)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+world.spawn("flag", x + 2, y, z, { fixed = true, done = function(thing, ok)
   if not ok then return end
   timer.after(1, function()
     local done, why = thing:loosen()
@@ -1189,7 +1234,9 @@ True also when it is gone already. It needs no permission. A vehicle someone sit
 #### Example
 
 ```lua
-local cart = world.spawn("golf_cart", 0, 2, 0)
+local x, y, z = players.all()[1]:position()
+if not x then return end
+local cart = world.spawn("golf_cart", x + 4, y + 1, z)
 if cart then
   timer.after(30, function() cart:remove() end)
 end

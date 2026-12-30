@@ -3,7 +3,7 @@
 # Usage, from the repository's root: python3 -I tools/spawn-table/make_doc.py WobblyScript/Data/spawnables.tsv docs/spawn-ids.md
 import sys
 rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[1], encoding='utf-8') if l.strip() and not l.startswith('#')]
-out = ['# Spawn ids', '',
+out = ['# Kinds you can spawn', '',
        'The kinds `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are',
        "the game's own asset names, the same in every language.", '',
        '## Good to know', '',

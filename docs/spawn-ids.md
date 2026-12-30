@@ -1,4 +1,4 @@
-# Spawn ids
+# Kinds you can spawn
 
 The kinds `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are
 the game's own asset names, the same in every language.

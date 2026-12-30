@@ -90,4 +90,4 @@ Everything that says "two-PC test" was checked with a second PC that had neither
 
 ## Modules from other mods
 
-A pack can use calls that another mod adds. Since 1.1.0 a pack can also list a module as `optional` and run without it (not yet shown in a game). A mod that does so lists them on its own script calls page, with the same four marks. WobblyScript and that mod never need each other: a pack that uses a module only loads when the module's mod is installed on the host.
+A pack can use calls that another mod adds. A mod that does so lists them on its own script calls page, with the same four marks. WobblyScript and that mod never need each other: a pack that uses a module only loads when the module's mod is installed on the host. Since 1.1.0 a pack can also list a module as `optional` and run without it (not yet shown in a game).

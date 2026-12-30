@@ -144,6 +144,13 @@ namespace WobblyScript.Core
         public const float MinShakeSeconds = 0.1f, MaxShakeSeconds = 5f, MaxShakeStrength = 0.5f;
         /// <summary>One change of the hour, and one of the weather, per pack.</summary>
         public const double WorldGapSeconds = 10;
+        /// <summary>
+        /// The least time between two hour changes that start a new day, over all packs: a new day resets daily missions and
+        /// completes "come back tomorrow" steps.
+        /// </summary>
+        public const double DayGapSeconds = 600;
+        /// <summary>How far, in hours, the clock may be from the hour asked for before the change counts as refused.</summary>
+        public const double HourTolerance = 0.25;
         public const double MinAreaSize = 0.5, MaxAreaRadius = 2000, MaxAreaSize = 4000, DefaultAreaHeight = 4;
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>

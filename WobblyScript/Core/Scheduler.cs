@@ -61,6 +61,7 @@ namespace WobblyScript.Core
         public readonly Outfits Outfits;
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
+        public readonly WorldChanges World;
         public readonly LogOnce Once;
         public readonly PackCommands Commands;
         public readonly Func<long> Meter;
@@ -104,6 +105,7 @@ namespace WobblyScript.Core
             Outfits = new Outfits(host, Once);
             Areas = new AreaTable(this);
             Objects = new ObjectTable(this);
+            World = new WorldChanges(this);
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
         }
@@ -176,6 +178,7 @@ namespace WobblyScript.Core
             Outfits.Clear();
             Areas.Clear();
             Objects.Clear();
+            World.Clear();
             pendingMode = null;
             StartingMode = null;
             heapBase = -1;

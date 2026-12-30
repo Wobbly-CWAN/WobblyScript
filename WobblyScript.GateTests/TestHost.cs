@@ -124,6 +124,30 @@ namespace WobblyScript.GateTests
 
         public readonly List<(uint Id, float Seconds, float Strength)> Shakes = new List<(uint, float, float)>();
         public bool ShakeOk = true;
+
+        // The clock and the weather. A lock is another mod's: the call goes through and the value stays.
+        public double? HourNow = 12;
+        public bool HourLocked, WeatherLocked;
+        public List<string> WeatherList = new List<string> { "clear", "rain", "storm" };
+        public int WeatherNow;
+        public readonly List<double> HourSets = new List<double>();
+        public readonly List<int> WeatherSets = new List<int>();
+        public double? Hour() => HourNow;
+        public bool SetHour(double hour)
+        {
+            if (!HourNow.HasValue) return false;
+            HourSets.Add(hour);
+            if (!HourLocked) HourNow = hour;
+            return true;
+        }
+        public IReadOnlyList<string> Weathers() => WeatherList;
+        public int Weather() => WeatherNow;
+        public bool SetWeather(int index)
+        {
+            WeatherSets.Add(index);
+            if (!WeatherLocked) WeatherNow = index;
+            return true;
+        }
         public bool Shake(uint id, float seconds, float strength)
         {
             Shakes.Add((id, seconds, strength));

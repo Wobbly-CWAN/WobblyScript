@@ -157,6 +157,58 @@ Lists the things your pack spawned that are in the world now, oldest first.
 
 Another pack's things are never in it, and one still on the way isn't yet. Not during load.
 
+### world.hour() -> number?
+- since: 1.1.0
+- works for: host
+
+The hour of the game's day, from 0 up to 24, or nil where there's no clock.
+
+6 is sunrise in the game's terms, 18 the evening. The clock goes on by itself. Not during load.
+
+### world.set_hour(hour: number, options?: {restore?: boolean}) -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: world.weather
+
+Sets the hour of the game's day for everybody; returns true, or false and why.
+
+`hour` is from 0 up to, not including, 24. The game keeps it in the world's save like its own clock.
+
+The game starts the next day when the clock is between 6:00 and midnight and the new hour is past midnight or earlier than now. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody. A call that would start one is let through at most once every 10 minutes, counted over all packs; sooner it answers `too soon`. The limit counts what the call itself does: midnight passing on the game's clock starts a day as always, also after a pack turned the clock back before it.
+
+With `restore = true` your mode or add-on puts back the hour from just before its first such change when it ends. That is often an earlier hour, so it can start a new day; when that would be inside the 10 minutes, the hour stays and the log says so. Without it nothing is put back.
+
+One change per 10 s per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `bad hour`, `unavailable`, `too soon`, `refused` (the game's clock didn't take it, as when another mod holds the time).
+
+### world.weather() -> string?
+- since: 1.1.0
+- works for: host
+
+The id of the weather now, or nil where there's none to read.
+
+Not during load.
+
+### world.weathers() -> table
+- since: 1.1.0
+- works for: host
+
+Lists the ids of this game version's weathers, in the game's order.
+
+The ids come from the game's own names, so look one up here instead of guessing it. Empty where there's no weather. Not during load.
+
+### world.set_weather(id: string, options?: {restore?: boolean}) -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: world.weather
+
+Changes the weather for everybody; returns true, or false and why.
+
+`id` is one from `world.weathers()`. The game keeps it in the world's save like its own weather, and goes on changing the weather by itself later.
+
+With `restore = true` your mode or add-on puts back the weather from just before its first such change when it ends; without it nothing is put back.
+
+One change per 10 s per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown weather`, `too soon`, `refused` (another mod holds the weather). On PC Game Pass a weather held by HostTools answers true and is put back within half a second.
+
 ### settings.get(id: string) -> boolean | string
 - since: 1.0.0
 - works for: host

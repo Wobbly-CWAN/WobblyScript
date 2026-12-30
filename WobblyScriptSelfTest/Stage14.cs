@@ -1,6 +1,7 @@
 // Stage 14: spawned things, in one offline world (plan "Tier 1 calls", 5.3). T1-0 the body's identity, T1-1 the spawn table,
 // T1-2 every id through the game side, T1-3 the calls from Lua, T1-4 a thing the game takes away, T1-5 nothing left after a
-// mode stop, a reload or a fault, T1-9 nothing left after the world is loaded again.
+// mode stop, a reload or a fault, T1-8 the clock and the weather, T1-9 nothing left after the world is loaded again (and the
+// clock and the weather the game saved).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -69,6 +70,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("T1-3b refused and cancelled", Tier1Refused(), 120f);
             yield return Guard("T1-4 lost", Tier1Lost(), 180f);
             yield return Guard("T1-5 a mode stop and a reload", Tier1Stops(), 180f);
+            yield return Guard("T1-8 hour and weather", Tier1Sky(), 420f);
             yield return Guard("T1-9 the world loaded again", Tier1Saves(), 300f);
             yield return Guard("T1-5 a fault", Tier1Fault(), 120f);
         }
@@ -411,6 +413,83 @@ namespace WobblyScriptSelfTest
             UnityEngine.Object.FindObjectsOfType<WorldDynamicObject>().Where(w => w != null && (w.transform.position - at).magnitude < 20f)
                 .Select(w => w.gameObject.name).ToList();
 
+        // Sends a command and returns the words of its answer; null when none came.
+        private IEnumerator Ask(string words, string what, List<string> answer)
+        {
+            answer.Clear();
+            int from = log.Count;
+            yield return T(words);
+            var o = new Outcome();
+            yield return Until(() => Said(from, what) != null, 15f, o);
+            answer.Add(Said(from, what));
+        }
+
+        private static double? Number(string words) =>
+            double.TryParse(words?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
+
+        private static bool Near(double? a, double? b) =>
+            a.HasValue && b.HasValue && Math.Min(Math.Abs(a.Value - b.Value), 24 - Math.Abs(a.Value - b.Value)) <= 0.25;
+
+        // The game's own clock and weather through the calls: read, set, read back, every weather, and both put back when a mode
+        // that asked for it ends. The pack may change each once in 10 s.
+        private IEnumerator Tier1Sky()
+        {
+            var a = new List<string>();
+            yield return Ask("hour", "hour", a);
+            var before = Number(a[0]);
+            Check("T1-8 the hour reads", before >= 0 && before < 24, a[0] ?? "(nothing)");
+            yield return Ask("weathers", "weathers", a);
+            var ids = (a[0] ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            Info("T1-8 weather ids: " + string.Join(" ", ids));
+            Check("T1-8 there are weathers", ids.Length > 1, ids.Length.ToString());
+            yield return Ask("weather", "weather", a);
+            var weather = a[0];
+            Check("T1-8 the weather reads", ids.Contains(weather), weather ?? "(nothing)");
+            if (!before.HasValue || ids.Length < 2) yield break;
+
+            // Whether this first change starts a day decides whether the restore below may start one.
+            bool day = WorldChanges.StartsDay(before.Value, 22.5);
+            yield return Ask("set_hour 22.5", "set_hour", a);
+            Check("T1-8 the hour is set", a[0] == "true", a[0] ?? "(nothing)");
+            yield return Ask("hour", "hour", a);
+            Check("T1-8 the hour reads back", Near(Number(a[0]), 22.5), a[0] ?? "(nothing)");
+
+            yield return Wait(10.5f);
+            yield return Ask("hour", "hour", a);
+            var kept = Number(a[0]);
+            if (!kept.HasValue) yield break;
+            var other = ids.First(i => i != weather);
+            yield return Ask("sky " + ((kept.Value + 0.25) % 24).ToString("0.###", CultureInfo.InvariantCulture) + " " + other, "sky", a);
+            int from = log.Count;
+            Ws.ModeSetting.Value = TestPacks.Tier1 + ":sky";
+            yield return Expect(from, "skyhour", "true", "T1-8 the mode sets the hour");
+            yield return Expect(from, "skyweather", "true", "T1-8 the mode sets the weather");
+            yield return Wait(2f);
+            from = log.Count;
+            Ws.ModeSetting.Value = "none";
+            yield return Wait(3f);
+            yield return Ask("hour", "hour", a);
+            var after = Number(a[0]);
+            if (day)
+                Check("T1-8 the restore inside the 10 minutes leaves the hour, and says so",
+                    Near(after, kept + 0.25) && log.Since(from).Any(l => l.Contains("the hour isn't put back")), a[0] ?? "(nothing)");
+            else Check("T1-8 the mode's end puts the hour back", Near(after, kept), "was " + kept + ", now " + a[0]);
+            yield return Ask("weather", "weather", a);
+            Check("T1-8 the mode's end puts the weather back", a[0] == weather, "was " + weather + ", now " + a[0]);
+            yield return Ask("set_hour 12", "set_hour", a);
+            Check("T1-8 a second new day within 10 minutes is refused", a[0] == "false too soon", a[0] ?? "(nothing)");
+
+            foreach (var id in ids)
+            {
+                yield return Wait(10.5f);
+                yield return Ask("set_weather " + id, "set_weather", a);
+                var set = a[0];
+                yield return Wait(1f);
+                yield return Ask("weather", "weather", a);
+                Check("T1-8 weather " + id, set == "true" && a[0] == id, "set " + set + ", reads " + a[0]);
+            }
+        }
+
         // Nothing spawned is in a save: the world loaded again has only what it had before.
         private IEnumerator Tier1Saves()
         {
@@ -420,6 +499,11 @@ namespace WobblyScriptSelfTest
             var kept = Kept();
             var names = kept.Where(k => k.IsValid).Select(k => k.GameObject.name).ToList();
             var during = NamesNear(spot);
+            var a = new List<string>();
+            yield return Ask("hour", "hour", a);
+            var hour = a[0];
+            yield return Ask("weather", "weather", a);
+            var weather = a[0];
             var o = new Outcome();
             yield return ReloadWorld(o);
             if (o.Ok) yield return Until(() => Pack(TestPacks.Tier1)?.Info.State == PackState.Running, 30f, o);
@@ -427,6 +511,12 @@ namespace WobblyScriptSelfTest
             if (!o.Ok) yield break;
             yield return Place(Net.LocalPlayers[0], start);
             yield return Wait(10f);
+            // The game saves both in the world's slot itself; the clock has run on since.
+            yield return Ask("hour", "hour", a);
+            Info("T1-9 hour before the reload " + hour + ", after " + a[0]);
+            yield return Ask("weather", "weather", a);
+            Info("T1-9 weather before the reload " + weather + ", after " + a[0]);
+            Check("T1-9 the weather is the saved one", weather != null && a[0] == weather, weather + " then " + a[0]);
             yield return NothingLeft("T1-9 no handle is left after the reload", kept);
             Check("T1-9 no entry is left", Ws.Host.Objects.Count == 0, Ws.Host.Objects.Count.ToString());
             var after = NamesNear(spot);

@@ -120,6 +120,13 @@ addons.register{ id = ""t1"", name = ""T1"", start = function()
   events.on(""object_gone"", function(o, why) say(""gone"", o.id, why) end)
 end }
 
+-- The sky mode changes both and asks for them back: what it sets comes with ""cmd t1 sky <hour> <weather>"".
+local sky = {}
+modes.register{ id = ""sky"", name = ""Sky"", on_start = function()
+  say(""skyhour"", world.set_hour(sky[1], { restore = true }))
+  say(""skyweather"", world.set_weather(sky[2], { restore = true }))
+end }
+
 modes.register{ id = ""m"", name = ""M"", on_start = function()
   spawn(""modeball"", ""beach_ball"", base[1], base[2], base[3])
   spawn(""modecart"", ""golf_cart"", base[1] + 5, base[2], base[3])
@@ -150,13 +157,19 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
   elseif what == ""at_once"" then
     local o = spawn(name, args[3], n(4), n(5), n(6))
     say(""at_once"", name, o and o:remove())
+  elseif what == ""hour"" then say(""hour"", world.hour())
+  elseif what == ""set_hour"" then say(""set_hour"", world.set_hour(n(2)))
+  elseif what == ""weathers"" then say(""weathers"", table.concat(world.weathers(), "" ""))
+  elseif what == ""weather"" then say(""weather"", world.weather())
+  elseif what == ""set_weather"" then say(""set_weather"", world.set_weather(name))
+  elseif what == ""sky"" then sky = { n(2), args[3] } say(""sky"")
   elseif what == ""fault"" then timer.every(0.1, function() error(""t1 fault"") end)
   end
 end }
 ";
 
         public static void WriteTier1(string root) =>
-            Pack(root, Tier1, Manifest(Tier1, "Tier 1", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}], \"grants\": [\""
+            Pack(root, Tier1, Manifest(Tier1, "Tier 1", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}, {\"id\": \"sky\", \"name\": \"Sky\"}], \"grants\": [\""
                 + string.Join("\", \"", Tier1Grants) + "\"]"), ("server/main.lua", Tier1Main));
 
         public static void Write(string root)

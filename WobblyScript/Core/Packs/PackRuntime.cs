@@ -61,6 +61,8 @@ namespace WobblyScript.Core
         public readonly HashSet<uint> PendingMoves = new HashSet<uint>();
         /// <summary>When the pack last respawned each player, and last shook their camera.</summary>
         public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>(), ShakeAt = new Dictionary<uint, double>();
+        /// <summary>When the pack last changed the hour, and the weather.</summary>
+        public double HourAt = double.NegativeInfinity, WeatherAt = double.NegativeInfinity;
         /// <summary>Areas made so far: the next one is area#(AreaNumber + 1).</summary>
         public long AreaNumber;
         /// <summary>Things spawned so far: the next one is object#(ObjectNumber + 1).</summary>

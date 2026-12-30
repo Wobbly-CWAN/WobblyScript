@@ -58,6 +58,11 @@ namespace WobblyScript.Core
             world.Functions["spawn"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawn(c));
             world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c));
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c));
+            world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(c));
+            world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c));
+            world.Functions["weather"] = new ModuleFn(c => c.Pack.Scheduler.World.Weather(c));
+            world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c));
+            world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c));
 
             var settings = Def("settings");
             settings.Functions["get"] = new ModuleFn(SettingGet, true);

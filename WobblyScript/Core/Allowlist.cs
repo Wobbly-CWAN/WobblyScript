@@ -26,7 +26,7 @@ namespace WobblyScript.Core
             "string.match", "string.rep", "string.reverse", "string.sub", "string.unicode",
             "string.upper", "table", "table.concat", "table.insert", "table.pack", "table.remove", "table.sort",
             "table.unpack", "task", "task.spawn", "time", "time.game", "time.real", "timer", "timer.after", "timer.cancel", "timer.every",
-            "tonumber", "tostring", "type", "unpack", "use", "wait", "world", "world.objects", "world.spawn", "world.spawnables", "xpcall",
+            "tonumber", "tostring", "type", "unpack", "use", "wait", "world", "world.hour", "world.objects", "world.set_hour", "world.set_weather", "world.spawn", "world.spawnables", "world.weather", "world.weathers", "xpcall",
         };
     }
 }

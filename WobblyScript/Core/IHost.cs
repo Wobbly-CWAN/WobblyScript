@@ -114,6 +114,16 @@ namespace WobblyScript.Core
         void Respawn(uint id, Vec3? at, float? yaw, Action<string> done);
         /// <returns>False when the game couldn't shake the camera.</returns>
         bool Shake(uint id, float seconds, float strength);
+        /// <summary>0 up to 24; null where there's no clock.</summary>
+        double? Hour();
+        /// <returns>False when the game couldn't set it.</returns>
+        bool SetHour(double hour);
+        /// <summary>The game's weathers in its order, as ids (<see cref="WorldChanges.Ids"/>); empty where there are none.</summary>
+        IReadOnlyList<string> Weathers();
+        /// <summary>Index into <see cref="Weathers"/>, or -1.</summary>
+        int Weather();
+        /// <returns>False when the game couldn't set it.</returns>
+        bool SetWeather(int index);
         /// <returns>What this PC has stored for a pack's setting, unchecked; null when nothing.</returns>
         string Setting(string pack, string id);
         IHostScope BeginScope(string name);

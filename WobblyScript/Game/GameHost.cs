@@ -119,6 +119,25 @@ namespace WobblyScript
         public string FixObject(long key, bool fix) => Objects.Fix(key, fix);
         public bool RemoveObject(long key) => Objects.Remove(key);
 
+        // The clock and the weather: WorldClock's calls, each logged once when it throws.
+        private readonly HashSet<string> worldFailed = new HashSet<string>(StringComparer.Ordinal);
+
+        private T World<T>(string what, Func<T> call, T otherwise)
+        {
+            try { return call(); }
+            catch (Exception e)
+            {
+                if (worldFailed.Add(what)) Log(LogLevel.Warning, what + " failed: " + e.GetType().Name + ": " + e.Message);
+                return otherwise;
+            }
+        }
+
+        public double? Hour() => World("reading the hour", WorldClock.Hour, null);
+        public bool SetHour(double hour) => World("setting the hour", () => WorldClock.SetHour(hour), false);
+        public IReadOnlyList<string> Weathers() => World("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
+        public int Weather() => World("reading the weather", WorldClock.Weather, -1);
+        public bool SetWeather(int index) => World("setting the weather", () => WorldClock.SetWeather(index), false);
+
         public void Respawn(uint id, Vec3? at, float? yaw, Action<string> done)
         {
             var p = Net.PlayerById(id);

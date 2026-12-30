@@ -23,6 +23,9 @@ namespace WobblyScriptSelfTest
 
         internal static int GameCollections() => 0;     // the same collector
 
+        /// <summary>The class name of a game script.</summary>
+        internal static string ScriptName(UnityEngine.MonoBehaviour script) => script.GetType().Name;
+
         internal static string HostState() => KitProbe.NetProxy("state");
     }
 

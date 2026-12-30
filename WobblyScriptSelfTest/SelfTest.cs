@@ -41,7 +41,7 @@ namespace WobblyScriptSelfTest
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
 
-        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8, 11 is 9 without what passed on Game Pass; 0, the default, is the offline run.</summary>
+        /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8, 11 is 9 without what passed on Game Pass, 14 the spawned things (Stage14.cs); 0, the default, is the offline run.</summary>
         private int stage;
 
         // What Update and LateUpdate watch.
@@ -51,7 +51,7 @@ namespace WobblyScriptSelfTest
 
         private void Awake()
         {
-            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 12 and 13: the two-PC run, parts A and B; 0: the offline run.").Value;
+            stage = Config.Bind("Test", "Stage", 0, "3: host from the custom game window (Steam exe: direct IP on this PC only; Game Pass: a real friends-only session); 8: that and dev mode, commands and modules; 9: that and Tag; 10: Tag and only what it needs; 11: 9 without what has passed on Game Pass; 12 and 13: the two-PC run, parts A and B; 14: spawned things, offline; 0: the offline run.").Value;
             // The two-PC client joins: the hosting patches would bind its socket to this PC only.
             if (Hosts && !IsNetClient && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
@@ -95,6 +95,7 @@ namespace WobblyScriptSelfTest
 
         protected override IEnumerator MenuChecks()
         {
+            if (Tier1) { yield return Guard("T1 packs on disk", Sync(Tier1Packs)); yield break; }
             yield return Guard("M1 init", Sync(InitChecks));
             yield return Guard("M1b a cold start of Tag", Sync(ColdStart));
             yield return Guard("M2 stack", Sync(StackChecks));
@@ -279,6 +280,7 @@ namespace WobblyScriptSelfTest
         protected override IEnumerator WorldChecks()
         {
             log = new LogCapture(true);
+            if (Tier1) { yield return Tier1Checks(); yield break; }
             var loaded = new Outcome();
             yield return Guard("W0 switch on", SwitchOn(loaded));
             if (!loaded.Ok) yield break;
@@ -597,6 +599,7 @@ namespace WobblyScriptSelfTest
 
         protected override void Restore()
         {
+            RestoreTier1();
             RestoreTag();
             RestoreClosed();
             RestoreHostConfig();

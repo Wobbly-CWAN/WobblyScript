@@ -89,6 +89,73 @@ modes.register{
             "timer.every(3, function() local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000) end) end }\n";
 
         /// <summary>Writes every pack under <paramref name="root"/> (CWAN/scripts).</summary>
+        /// <summary>Stage 14: spawned things, driven by its command <c>cmd t1 ...</c>.</summary>
+        public const string Tier1 = "ws-test-tier1";
+        public const string Tier1Mode = Tier1 + ":m";
+        /// <summary>What the tier1 pack's manifest asks the host for.</summary>
+        public static readonly string[] Tier1Grants = { "spawn", "players.control", "world.weather" };
+
+        private const string Tier1Main = @"local made, base = {}, nil
+
+local function say(...)
+  local words = {}
+  for i = 1, select(""#"", ...) do words[#words + 1] = tostring((select(i, ...))) end
+  log.info(""t1 "" .. table.concat(words, "" ""))
+end
+
+local function spawn(name, id, x, y, z, fixed)
+  local o, why = world.spawn(id, x, y, z, { fixed = fixed, done = function(_, ok, why) say(""done"", name, ok, why) end })
+  if o then made[name] = o else say(""refused"", name, why) end
+  return o, why
+end
+
+local function position(name)
+  local o = made[name]
+  local x, y, z = o:position()
+  if not x then say(""state"", name, o:valid(), ""nowhere"") return end
+  say(""state"", name, o:valid(), string.format(""%.3f %.3f %.3f"", x, y, z))
+end
+
+addons.register{ id = ""t1"", name = ""T1"", start = function()
+  events.on(""object_gone"", function(o, why) say(""gone"", o.id, why) end)
+end }
+
+modes.register{ id = ""m"", name = ""M"", on_start = function()
+  spawn(""modeball"", ""beach_ball"", base[1], base[2], base[3])
+  spawn(""modecart"", ""golf_cart"", base[1] + 5, base[2], base[3])
+end }
+
+commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's spawned things"", run = function(player, args)
+  local what, name = args[1], args[2]
+  local function n(i) return tonumber(args[i]) end
+  if what == ""spawn"" then spawn(name, args[3], n(4), n(5), n(6), args[7] == ""fixed"")
+  elseif what == ""base"" then base = { n(2), n(3), n(4) } say(""base"")
+  elseif what == ""many"" then
+    local count, last = 0, nil
+    for i = 1, n(3) do
+      local o, why = spawn(""many"" .. i, name, n(4) + 4 * (i - 1), n(5), n(6))
+      if o then count = count + 1 else last = why end
+    end
+    say(""many"", name, count, last)
+  elseif what == ""clear"" then
+    for _, o in pairs(made) do o:remove() end
+    made = {}
+    say(""cleared"", #world.objects())
+  elseif what == ""state"" then position(name)
+  elseif what == ""move"" then say(""move"", name, made[name]:move(n(3), n(4), n(5)))
+  elseif what == ""fix"" then say(""fix"", name, made[name]:fix())
+  elseif what == ""loosen"" then say(""loosen"", name, made[name]:loosen())
+  elseif what == ""remove"" then say(""remove"", name, made[name]:remove())
+  elseif what == ""count"" then say(""count"", #world.objects(), #world.spawnables())
+  elseif what == ""fault"" then timer.every(0.1, function() error(""t1 fault"") end)
+  end
+end }
+";
+
+        public static void WriteTier1(string root) =>
+            Pack(root, Tier1, Manifest(Tier1, "Tier 1", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}], \"grants\": [\""
+                + string.Join("\", \"", Tier1Grants) + "\"]"), ("server/main.lua", Tier1Main));
+
         public static void Write(string root)
         {
             Pack(root, Hello, Manifest(Hello, "Hello"), ("server/main.lua", HelloMain));

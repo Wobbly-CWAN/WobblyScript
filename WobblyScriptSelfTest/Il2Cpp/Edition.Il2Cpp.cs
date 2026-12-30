@@ -28,6 +28,9 @@ namespace WobblyScriptSelfTest
 
         internal static int GameCollections() => Il2CppSystem.GC.CollectionCount(0);
 
+        /// <summary>The class name of a game script.</summary>
+        internal static string ScriptName(UnityEngine.MonoBehaviour script) => script.GetIl2CppType().Name;
+
         internal static string HostState() => "friends-only session, " + FriendsOnlyHost.Hosted + " hosted, " + FriendsOnlyHost.Created + " created";
     }
 

@@ -10,7 +10,7 @@
     <BepInExPluginGuid>cwan.wobblyscript.selftest</BepInExPluginGuid>
     <Nullable>disable</Nullable>
     <NoWarn>$(NoWarn);BepInEx001</NoWarn>
-    <ToolkitVersion>0.6.0</ToolkitVersion>
+    <ToolkitVersion>0.7.0</ToolkitVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <!-- The self-test kit, this edition's build: <KitDir>/net472 or <KitDir>/net6.0. -->

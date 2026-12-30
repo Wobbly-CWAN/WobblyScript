@@ -245,10 +245,22 @@ namespace WobblyScript.GateTests
 
             Add(list, "XR-co-own", () =>
             {
-                var rig = new Rig();
+                // The script holds each coroutine until core asks for a collection, so none can go before that: a collection
+                // .NET or Mono happens to make by itself frees nothing, and without core's the limit is reached every time.
+                var options = new Options();
+                var rig = new Rig(options: options);
                 var pack = Loaded12(rig, "case");
-                Keep(rig, pack, "for i = 1, 100 do " + leftover + "end log.info('looped', 100)");
+                int asked = 0;
+                options.Collect = () =>
+                {
+                    asked++;
+                    pack.Script.Globals.Get("held").Table.Clear();
+                    GC.Collect();
+                };
+                Keep(rig, pack, "held = {} for i = 1, 100 do held[i] = coroutine.wrap(function() for n = 1, 9 do " +
+                    "coroutine.yield(n) end end) for x in held[i] do break end end log.info('looped', 100)");
                 Says(rig, "[case] looped 100");
+                Check.Equal(1, asked, "collections");
                 return pack.OwnCoroutines() + " left";
             });
 

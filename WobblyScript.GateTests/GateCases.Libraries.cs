@@ -91,6 +91,9 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Module("test.lib").Function("go", c => { });
                 var pack = rig.Load12("strict", "", Uses(("test.lib", 1)));
+                // Core's libraries of 1.2 aren't in the registry, their names are core's all the same.
+                foreach (var name in new[] { "position", "color" })
+                    Check.Equal(name + " is a core name", rig.S.Modules.Register(new ModuleDef { Name = name, Major = 1, Owner = "testmod" }), name);
                 Refuses(rig, pack, "local _ = use('test.lib', 1).og", "test.lib has no member 'og', did you mean 'go'?");
                 Refuses(rig, pack, "use('test.lib', 1).x = 1", "test.lib can't be changed");
                 foreach (var name in new[] { "world", "color", "position" })

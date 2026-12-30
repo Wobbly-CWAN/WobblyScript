@@ -34,7 +34,7 @@ namespace WobblyScript.Core
                 case "fix": return Method(o, "object.fix", "thing:fix()", (t, a, c) => t.Fix(a, c, true));
                 case "loosen": return Method(o, "object.loosen", "thing:loosen()", (t, a, c) => t.Fix(a, c, false));
                 case "remove": return Method(o, "object.remove", "thing:remove()", (t, a, c) => t.Remove(a, c));
-                default: throw Members.Unknown("object", index, Names);
+                default: throw Members.Unknown("object", index, Names, old: true);
             }
         }
 

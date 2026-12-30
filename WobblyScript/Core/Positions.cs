@@ -100,6 +100,14 @@ namespace WobblyScript.Core
                     p.Pack.Charge();
                     return DynValue.NewString(p.At.ToString());
                 }, "position.__tostring");
+            if (metaname == "__call")
+                // p:position() of 1.1 finds the value and calls it.
+                return DynValue.NewCallback((c, a) =>
+                {
+                    p.Pack.Charge();
+                    throw new ScriptRuntimeException(p.Source == null ? "a position can't be called"
+                        : p.Source + ".position is a field since 1.2, no brackets");
+                }, "position.__call");
             if (metaname == "__eq")
                 return DynValue.NewCallback((c, a) =>
                 {

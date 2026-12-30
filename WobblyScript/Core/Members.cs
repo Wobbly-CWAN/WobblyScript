@@ -10,11 +10,13 @@ namespace WobblyScript.Core
     internal static class Members
     {
         // elsewhere: where else the name is, or null; asked before a suggestion is made.
-        public static ScriptRuntimeException Unknown(string type, DynValue index, string[] names, Func<string> elsewhere = null)
+        // old: asked by a pack from before 1.2, which never hears what 1.2 renamed.
+        public static ScriptRuntimeException Unknown(string type, DynValue index, string[] names, Func<string> elsewhere = null,
+            bool old = false)
         {
             var asked = index.Type == DataType.String ? index.String : index.ToPrintString();
-            var old = OldNames.Text(type, asked);
-            if (old != null) return new ScriptRuntimeException(old);
+            var renamed = old ? null : OldNames.Text(type, asked);
+            if (renamed != null) return new ScriptRuntimeException(renamed);
             var there = index.Type == DataType.String ? elsewhere?.Invoke() : null;
             if (there != null) return new ScriptRuntimeException(there);
             string near = null;

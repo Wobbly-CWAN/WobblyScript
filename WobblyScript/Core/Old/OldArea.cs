@@ -25,7 +25,7 @@ namespace WobblyScript.Core
                 case "players": return Method(area, "area.players", "box:players()", AreaDescriptor.Players);
                 case "remove": return Method(area, "area.remove", "box:remove()", AreaDescriptor.Remove);
                 case "valid": return Method(area, "area.valid", "box:valid()", (a, c) => DynValue.NewBoolean(!a.Removed));
-                default: throw Members.Unknown("area", index, Names);
+                default: throw Members.Unknown("area", index, Names, old: true);
             }
         }
 

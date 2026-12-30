@@ -124,6 +124,10 @@ namespace WobblyScript.Core
         public long PeakInstructions;
         public double PeakMs;
         public long PeakAlloc;
+        /// <summary>1.2: when a collection for its coroutines may be forced again, if the last one freed too few.</summary>
+        public double CollectAfter = double.NegativeInfinity;
+        private readonly Dictionary<string, HashSet<string>> errorTexts = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> stoppedFeed = new Dictionary<string, double>(StringComparer.Ordinal);
         public long TotalAlloc;
         public double StartedAt;
         /// <summary>How long <see cref="Start"/> took, compile and debugger attach included.</summary>
@@ -196,6 +200,28 @@ namespace WobblyScript.Core
         {
             if (!remote.HasValue) PendingFault = text;      // without this line it is an ordinary error
             return new ScriptRuntimeException(text);
+        }
+
+        /// <summary>
+        /// What the log counts an error under. A 1.2 pack isn't dropped for errors, so one whose text always changes would fill
+        /// the log: after <see cref="Limits.ErrorTexts"/> different ones the rest of a place are counted together.
+        /// </summary>
+        public string ErrorKey(string what, string message)
+        {
+            if (Old) return message;
+            if (!errorTexts.TryGetValue(what, out var texts)) errorTexts[what] = texts = new HashSet<string>(StringComparer.Ordinal);
+            if (texts.Contains(message)) return message;
+            if (texts.Count >= Limits.ErrorTexts) return "other errors";
+            texts.Add(message);
+            return message;
+        }
+
+        /// <summary>Whether the feed may say that this place was stopped: not again for a minute.</summary>
+        public bool FeedStopped(string what, double now)
+        {
+            if (stoppedFeed.TryGetValue(what, out var at) && now - at < Limits.StoppedFeedSeconds) return false;
+            stoppedFeed[what] = now;
+            return true;
         }
 
         /// <summary>A joined player's cmd ended in an error or an abort.</summary>

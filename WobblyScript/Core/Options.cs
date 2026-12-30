@@ -20,6 +20,8 @@ namespace WobblyScript.Core
         public Func<IReadOnlyList<SpawnRow>> Spawnables = null;
         /// <summary>Bytes of stack left, or -1 when unknown.</summary>
         public Func<long> StackLeft = StackInfo.Remaining;
+        /// <summary>The collection that a pack at its limit of coroutines asks for.</summary>
+        public Action Collect = () => GC.Collect();
         /// <summary>The kind of <see cref="Meter"/> when it is forced.</summary>
         public MeterKind? MeterKind = null;
         /// <summary>The managed heap's size, for the retained-memory check.</summary>

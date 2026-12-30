@@ -134,10 +134,13 @@ namespace WobblyScript
             else scheduler?.Raise(def, name, args ?? new ScriptValue[0]);
         }
 
-        /// <summary>Runs when a pack that lists this module and major has loaded.</summary>
+        /// <summary>
+        /// Runs once for each pack that lists this module and major. For a pack written for 1.2 it runs before the first line of
+        /// its main.lua, also when that then fails; for an older one, after main.lua has run.
+        /// </summary>
         public void OnScriptStart(Action<ScriptContext> a) => Hook(a, "OnScriptStart", h => def.OnStart += h);
 
-        /// <summary>Runs when a pack that <see cref="OnScriptStart"/> ran for stops.</summary>
+        /// <summary>Runs when a pack that <see cref="OnScriptStart"/> ran for stops, or fails to load.</summary>
         public void OnScriptStop(Action<ScriptContext> a) => Hook(a, "OnScriptStop", h => def.OnStop += h);
 
         private void Hook(Action<ScriptContext> a, string kind, Action<Action<ScriptCtx>> add)

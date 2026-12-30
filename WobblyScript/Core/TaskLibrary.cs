@@ -79,7 +79,10 @@ namespace WobblyScript.Core
         public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
     }
 
-    /// <summary>A <c>task.wait</c> refused because too many functions are waiting already.</summary>
+    /// <summary>
+    /// A <c>task.wait</c> refused because too many functions are waiting already, or a joined player's coroutine because of
+    /// what others left: no mistake of this run, so it counts against nobody.
+    /// </summary>
     internal sealed class PausedFull : ScriptRuntimeException
     {
         public PausedFull(string message) : base(message) { }
@@ -139,6 +142,8 @@ namespace WobblyScript.Core
 
         private static void Room(CallCtx c, WorkItem item)
         {
+            // A main chunk or an on_start before its first wait: failing here would drop the pack, or stop the mode, for what others do.
+            if (item.IsStart) return;
             var pack = c.Pack;
             bool small = pack.Scheduler.Stacks.Small;
             int max = small ? Limits.MaxPaused : Limits.FallbackPaused;

@@ -67,6 +67,9 @@ namespace WobblyScript.Core
             excused = ms;
         }
 
+        /// <summary>Time that isn't the script's at all: a collection made for it.</summary>
+        public void Forgive(long ticks) => DeadlineTicks += ticks;
+
         private ScriptAbort Trip(string kind)
         {
             Tripped = new ScriptAbort(kind, Count);

@@ -453,13 +453,15 @@ namespace WobblyScript.Core
             if (alone && pack.FromRemote)
             {
                 if (live < max && pack.RemoteCoroutines() < Limits.RemoteCoroutines) return;
+                throw new PausedFull(live >= max ? "too many live coroutines (max " + max + ")"
+                    : "joined players' commands have too many live coroutines (max " + Limits.RemoteCoroutines + ")");
             }
             else
             {
                 if (live < max) return;
                 if (alone)
                 {
-                    pack.Scheduler.CollectCoroutines();
+                    pack.Scheduler.CollectCoroutines(pack);
                     if (pack.OwnCoroutines() < max) return;
                 }
             }

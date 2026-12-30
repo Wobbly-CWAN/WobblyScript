@@ -102,6 +102,8 @@ namespace WobblyScript.Core
         public const int RemoteCoroutines = 32;
         /// <summary>A pack at its limit forces a collection at most this often, for all packs together.</summary>
         public const double CoroutineCollectSeconds = 10;
+        /// <summary>And no sooner than this for a pack whose coroutines the last one didn't free.</summary>
+        public const double CoroutineHeldSeconds = 30;
         /// <summary>The stacks of a coroutine of a 1.2 pack, the depth from which a tail call reuses its frame (half the
         /// smaller one), and how many ended coroutines such a pack keeps for reuse.</summary>
         public const int ValueSlots = 16_384, CallSlots = 4_096, TailCallDepth = 2_048, PoolSize = 8;
@@ -155,6 +157,10 @@ namespace WobblyScript.Core
         public const int FaultErrors = 5;
         /// <summary>1.2: a repeating timer or a connection that fails so often in a row is stopped.</summary>
         public const int ErrorsInARow = 5;
+        /// <summary>1.2: the different error texts of one place (a timer, a connection, a line that spawns) that are logged in
+        /// full; the rest are only counted. And how often the host's feed names the same place as stopped.</summary>
+        public const int ErrorTexts = 10;
+        public const double StoppedFeedSeconds = 60;
         public const int FaultAborts = 3;
         /// <summary>A call the clock cut off after fewer instructions than this didn't use the time itself: the PC stalled.
         /// Tag's tick is about 1,100 with 4 players and 4,000 with 16.</summary>

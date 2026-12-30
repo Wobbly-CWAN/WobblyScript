@@ -235,7 +235,7 @@ namespace WobblyScript.GateTests
                 // Held ones can't be collected: they stop at the joined players' share, and the rest is the pack's.
                 var (held, other) = Joined("kept = kept or {} kept[#kept + 1] = coroutine.create(function() end)");
                 Check.Equal(32, other.OwnCoroutines(), "of joined players; " + held.LastErrors());
-                held.Expect("too many live coroutines (max 64)");
+                held.Expect("joined players' commands have too many live coroutines (max 32)");
                 Keep(held, other, "own = {} for i = 1, 32 do own[i] = coroutine.create(function() end) end log.info('made')");
                 Says(held, "[case] made");
                 Refuses(held, other, "coroutine.create(function() end)", "too many live coroutines (max 64)");

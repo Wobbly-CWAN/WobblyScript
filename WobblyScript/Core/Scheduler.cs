@@ -261,12 +261,15 @@ namespace WobblyScript.Core
         private double collected = double.NegativeInfinity;
 
         /// <summary>So that a 1.2 pack at its limit of coroutines gets back those nobody uses.</summary>
-        public void CollectCoroutines()
+        public void CollectCoroutines(PackRuntime pack)
         {
             double now = Host.RealTime;
-            if (now - collected < Limits.CoroutineCollectSeconds) return;
+            if (now - collected < Limits.CoroutineCollectSeconds || now < pack.CollectAfter) return;
             collected = now;
-            GC.Collect();
+            long began = Clock.Ticks();
+            Options.Collect();
+            pack.Guard?.Forgive(Clock.Ticks() - began);      // the whole game's heap, not the script's time
+            if (pack.OwnCoroutines() >= Limits.MaxOwnCoroutines) pack.CollectAfter = now + Limits.CoroutineHeldSeconds;
         }
 
         public PackRuntime Get(string id) => Packs.FirstOrDefault(p => p.Info.Id == id);
@@ -767,7 +770,7 @@ namespace WobblyScript.Core
             {
                 message = Texts.Cut(error.DecoratedMessage ?? error.Message, Limits.LogLineChars);   // script text
                 var trace = Traceback(error);
-                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, message, head + what + ": " + message + trace);
+                Once.Log(LogLevel.Error, pack.Info.Id + " " + what, pack.ErrorKey(what, message), head + what + ": " + message + trace);
                 KeepError(pack.Info.Id, what + ": " + message + trace);
                 // Too many functions waiting already is no mistake of this run: it counts against nobody.
                 full = error is PausedFull;
@@ -809,8 +812,9 @@ namespace WobblyScript.Core
             else return;
             pack.Queue.RemoveAll(x => x.Token == w.Token && !x.Started);      // paused ones go on
             var text = (where.Length > 0 ? where : w.What) + ": stopped after " + Limits.ErrorsInARow + " errors in a row: " + message;
-            Host.Log(LogLevel.Error, "[" + pack.Info.Id + "] " + text);
-            Host.Feed(Texts.Cut(pack.Name + " " + text, Limits.ReasonChars));
+            // A script can keep making new ones that fail: the log counts them, the feed says it once a minute.
+            Once.Log(LogLevel.Error, pack.Info.Id + " " + w.What, "stopped after errors", "[" + pack.Info.Id + "] " + text);
+            if (pack.FeedStopped(w.What, Host.RealTime)) Host.Feed(Texts.Cut(pack.Name + " " + text, Limits.ReasonChars));
         }
 
         private static string Traceback(InterpreterException e)
@@ -939,6 +943,7 @@ namespace WobblyScript.Core
             var why = second.Type == DataType.String ? Texts.Cut(second.String, Limits.ReasonChars) : "the mode didn't start";
             bool waited = scope.StartItem.Waited;
             active.Pack.EndScope(scope, "refused", runOnStop: waited);
+            if (active.Pack.Script == null) return;      // on_stop ended the pack or the session
             if (ActiveMode == active) ActiveMode = null;
             Host.ModeChanged("none");
             ModeNotes[active.Key] = why;

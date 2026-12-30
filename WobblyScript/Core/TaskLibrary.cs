@@ -12,7 +12,6 @@ namespace WobblyScript.Core
         public PackRuntime Pack;
         /// <summary>On its timer and on each of its runs.</summary>
         public long Token;
-        public bool Cancelled;
         private DynValue cancel;
 
         public DynValue CancelMethod => cancel ?? (cancel = DynValue.NewCallback((exec, a) =>
@@ -26,8 +25,6 @@ namespace WobblyScript.Core
         // Called from inside its own run, that run goes on to its end, waits included.
         private void Cancel()
         {
-            if (Cancelled) return;
-            Cancelled = true;
             foreach (var scope in Pack.Scopes)
             {
                 if (scope.Timers.TryGetValue(Token, out var t))
@@ -130,7 +127,7 @@ namespace WobblyScript.Core
                 throw new ScriptRuntimeException(c.Name + (pack.Requiring.Count > 0
                     ? " doesn't work at the top of a required file; put it in a function and call that from main.lua"
                     : " doesn't work in a coroutine the script made; use task.spawn(fn) for a function that waits"));
-            if (pack.Nested > 0) throw new ScriptRuntimeException(c.Name + " doesn't work inside table.sort, string.gsub or __tostring");
+            if (pack.Nested > 0 || pack.Scheduler.Stacks.Entered(item.Co.Coroutine)) throw new ScriptRuntimeException(c.Name + " doesn't work inside table.sort, string.gsub or __tostring");
             Room(c, item);
             double now = pack.Host.RealTime;
             item.WakeAt = now + seconds;

@@ -327,6 +327,7 @@ namespace WobblyScript.Core
             Chunks = compiled.Chunks;
             Guard = new Guard(Clock, Scheduler.Meter);
             Script.AttachDebugger(Guard);
+            if (!Old && Scheduler.Stacks.Small) Script.Options.TailCallOptimizationThreshold = Limits.TailCallDepth;
             Info.State = PackState.Loading;
             Phase = Phase.Loading;
             var stacks = Scheduler.Stacks;

@@ -41,7 +41,7 @@ namespace WobblyScript.Core
             });
             // By hand: gsub passes changed arguments on.
             var gsubOriginal = str.Get("gsub").Callback;
-            str.Set("gsub", DynValue.NewCallback((ctx, a) => Gsub(gsubOriginal, ctx, a, pack), "string.gsub"));
+            str.Set("gsub", DynValue.NewCallback((ctx, a) => WithTailCalls(pack, int.MaxValue, () => Gsub(gsubOriginal, ctx, a, pack)), "string.gsub"));
 
             // MoonSharp calls a CLR function given to pcall directly: no callback data, no yield, and an error under a nested
             // Lua call leaves the VM's stack wrong. A Lua shim makes it an ordinary call.
@@ -67,7 +67,7 @@ namespace WobblyScript.Core
             Wrap(g, "unpack", "unpack", (o, c, a) => Unpack("unpack", o, a));
             Wrap(tab, "insert", "table.insert", (o, c, a) => Shift("table.insert", o, a, a.Count >= 3));
             Wrap(tab, "remove", "table.remove", (o, c, a) => Shift("table.remove", o, a, a.Count >= 2));
-            tab.Set("sort", DynValue.NewCallback((ctx, a) => Sort(ctx, a, pack), "table.sort"));
+            tab.Set("sort", DynValue.NewCallback((ctx, a) => WithTailCalls(pack, int.MaxValue, () => Sort(ctx, a, pack)), "table.sort"));
 
             Wrap(co, "create", "coroutine.create", (o, c, a) =>
             {
@@ -87,12 +87,13 @@ namespace WobblyScript.Core
                 var r = pack.Old || wrapper == null || !pack.Scheduler.Stacks.Small ? o() : null;
                 var inner = r == null ? wrapper : wrapper = r.Callback;
                 var handle = pack.Old || !pack.Scheduler.Stacks.Small ? inner.AdditionalData as DynValue : pack.Scheduler.Stacks.Create(pack.Script, a[0]);
+                if (!pack.Old && pack.Scheduler.Stacks.Small) inner.AdditionalData = null;
                 if (handle == null) throw new InvalidOperationException("coroutine.wrap has no coroutine");
                 pack.CurrentScope?.AddCoroutine(handle.Coroutine);
                 var guarded = DynValue.NewCallback((c2, a2) =>
                 {
                     CheckResumable(pack, handle.Coroutine);
-                    return Watched(pack, handle.Coroutine, () => pack.Enter(inner, c2, a2));
+                    return Watched(pack, handle.Coroutine, a2.Count, () => pack.Enter(inner, c2, a2));
                 }, inner.Name);
                 guarded.Callback.AdditionalData = handle;     // the original reads it from the running callback
                 return guarded;
@@ -102,7 +103,7 @@ namespace WobblyScript.Core
             {
                 if (a[0].Type != DataType.Thread) return o();
                 CheckResumable(pack, a[0].Coroutine);
-                return Watched(pack, a[0].Coroutine, o);
+                return Watched(pack, a[0].Coroutine, a.Count, o);
             });
         }
 
@@ -117,12 +118,23 @@ namespace WobblyScript.Core
             return call != null && call.Type == DataType.ClrFunction && call.Callback.Name != "pcall" && call.Callback.Name != "xpcall";
         }
 
+        // MoonSharp's frame reuse drops the mark of the frame C# entered at: no reuse while C# is calling Lua.
+        private static DynValue WithTailCalls(PackRuntime pack, int depth, Func<DynValue> run)
+        {
+            if (pack.Old || !pack.Scheduler.Stacks.Small) return run();
+            var options = pack.Script.Options;
+            int before = options.TailCallOptimizationThreshold;
+            options.TailCallOptimizationThreshold = depth;
+            try { return run(); }
+            finally { options.TailCallOptimizationThreshold = before; }
+        }
+
         // A script's own coroutine running out of stack is the same as the scheduler's doing it.
-        private static DynValue Watched(PackRuntime pack, Coroutine co, Func<DynValue> resume)
+        private static DynValue Watched(PackRuntime pack, Coroutine co, int args, Func<DynValue> resume)
         {
             if (pack.Old) return resume();
             string overflow = null;
-            try { return resume(); }
+            try { return WithTailCalls(pack, Limits.TailCallDepth + args, resume); }
             catch (Exception e) when ((overflow = pack.Scheduler.Stacks.Overflow(co, e)) != null) { }     // no throw in here
             throw pack.StackOverflow(overflow, pack.CurrentRemote);
         }

@@ -14,7 +14,7 @@ namespace WobblyScript.Core
         public static readonly CoStacks Shared = new CoStacks(null);
 
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly;
-        private readonly FieldInfo coProcessor, mainProcessor, valueStack, callStack, valueStore, valueHead, callStore, callHead, callSource;
+        private readonly FieldInfo coProcessor, mainProcessor, valueStack, callStack, valueStore, valueHead, callStore, callHead, callSource, callFlags;
         private readonly ConstructorInfo newValue, newCall;
         private readonly MethodInfo recycle;
         private readonly Type processor;
@@ -45,10 +45,17 @@ namespace WobblyScript.Core
                 callStore = Field(callStack.FieldType, asked = "m_Storage");
                 callHead = Field(callStack.FieldType, asked = "m_HeadIdx");
                 callSource = Field(callItem, asked = "CallingSourceRef");
+                callFlags = Field(callItem, asked = "Flags");
                 newValue = Need(valueStack.FieldType.GetConstructor(new[] { typeof(int) }), asked = "FastStack(int)");
                 newCall = Need(callStack.FieldType.GetConstructor(new[] { typeof(int) }), asked = "FastStack(int)");
                 recycle = Need(processor.GetMethod(asked = "Coroutine_Recycle", Any, null, new[] { processor, typeof(Closure) }, null), asked);
                 if (valueStore.FieldType != typeof(DynValue[])) Need<Type>(null, asked = "m_Storage");
+                // The members can be there and still not work together in another MoonSharp: one trial, with a wait in it.
+                asked = "Coroutine_Recycle that works";
+                var trial = new Script(CoreModules.Coroutine);
+                var co = Create(trial, trial.LoadString("local a = coroutine.yield(1) return a + 1")).Coroutine;
+                bool works = co.Resume().Number == 1 && !Entered(co) && Use(co).ValueRoom == Limits.ValueSlots && co.Resume(DynValue.NewNumber(2)).Number == 3;
+                Need(works ? trial : null, asked);
             }
             catch (Exception) { Missing = asked; }
         }
@@ -60,14 +67,23 @@ namespace WobblyScript.Core
         public DynValue Create(Script script, DynValue fn)
         {
             if (!Small || fn.Type != DataType.Function) return script.CreateCoroutine(fn);
-            // MoonSharp reuses the frame of a tail call only past this depth (65,536): it has to be under the small stack.
-            script.Options.TailCallOptimizationThreshold = Limits.TailCallDepth;
             // A processor that only carries the two stacks: MoonSharp's own recycling takes them from it, so the
             // 2 MB pair is never allocated.
             var shell = FormatterServices.GetUninitializedObject(processor);
             valueStack.SetValue(shell, newValue.Invoke(new object[] { Limits.ValueSlots }));
             callStack.SetValue(shell, newCall.Invoke(new object[] { Limits.CallSlots }));
             return (DynValue)recycle.Invoke(shell, new[] { mainProcessor.GetValue(script), fn.Function });
+        }
+
+        /// <summary>Whether C# has called Lua since the coroutine's resume: a frame above the first is an entry point.</summary>
+        public bool Entered(Coroutine co)
+        {
+            if (!Small) return false;
+            object c = callStack.GetValue(coProcessor.GetValue(co));
+            var frames = (object[])callStore.GetValue(c);
+            for (int i = (int)callHead.GetValue(c) - 1; i > 0; i--)
+                if ((Convert.ToInt32(callFlags.GetValue(frames[i])) & 1) != 0) return true;
+            return false;
         }
 
         /// <summary>Slots in use and there, of a coroutine that has a processor.</summary>

@@ -4,6 +4,8 @@
 
 Only the host needs WobblyScript. A friend who joins with a plain game plays in your game modes, sees colours, banners and outfit changes, and gets moved around like everyone else. They can't type commands, and a pack can't show them windows, markers or sounds of its own.
 
+In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, they vote with the emote wheel: thumbs up is yes, thumbs down is no. That hasn't been played in a game yet.
+
 ## What the host needs
 
 - BepInEx, ModdingToolkit 0.7.0 or newer, and WobblyScript.
@@ -16,20 +18,22 @@ Only the host needs WobblyScript. A friend who joins with a plain game plays in 
 - **Colours.** Every tinted body, their own too.
 - **Outfits.** Clothes coming off and going back on. Their saved outfit is never changed.
 - **Being moved.** A pack can teleport them. Their PC loads the new place a little slower than a PC with ModdingToolkit does.
+- **Spawned things, the time of day and the weather.** They are the game's own, so everyone has them. New in 1.1.0, read from the code and not yet shown in a game.
+- **Respawns and camera shakes.** A pack with the host's permission can do both to them. Also new and not yet shown in a game.
 - **The game mode itself.** A mode the host switches on runs for them. In Tag they can be "it", get tagged in a seat, and keep the role through a respawn.
 
 ## What they can't do or see
 
 - **Type anything.** The console (F6) belongs to ModdingToolkit. No console means no `cmd`, so a pack's commands are out of reach for them.
 - **Open the mods menu**, switch game modes or change a pack's settings. Those are the host's.
-- **See a pack's own windows, map markers or sounds.** WobblyScript has no calls for these today, because they would need a mod on every PC.
+- **See a pack's own windows, map markers, areas or sounds.** An area is only numbers on the host, and WobblyScript has no calls for the others, because they would need a mod on every PC.
 - **Run packs.** A joined player's own packs stay off in your game, whether they have the mod or not.
 
 ## If you write packs
 
 - Don't make the game depend on a command. Give players without mods another way, or let the host do it for them.
 - Say everything important in a banner. Keep it short: it stays for 3 seconds and they queue up.
-- Mark places with things that exist in the world. A zone a pack only knows as numbers is invisible to everybody.
+- Mark places with things that exist in the world. An area a pack made with `areas.circle` or `areas.box` is invisible to everybody.
 - Use calls marked **everyone** for anything a player has to notice.
 
 ## How to read the marks
@@ -43,7 +47,7 @@ Every call in the [script calls](script-calls.md) has one of four marks.
 | Modded only | `modded-only` | Only the host and players who have ModdingToolkit get it. |
 | Host | `host` | It happens on the host's PC and there's nothing for anyone to see: timers, logs, settings. |
 
-WobblyScript 1.0 has no call marked "Everyone, less" yet.
+No call is marked "Everyone, less" yet.
 
 ## Call by call
 
@@ -54,17 +58,17 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 | `player.is_dead`, `player.is_seated` | everyone | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
 | `player.is_knocked_out`, `player.is_in_water` | everyone | read for them | read from code; tested for the host's own players only |
 | `player:teleport` | everyone | they are moved | two-PC test |
-| `event player_died`, `event player_respawned` | everyone | fire for them | read from code; not yet shown on two PCs |
-| `event player_seated`, `event player_unseated` | everyone | fire for them | the seat read was tested on two PCs; the events are not yet shown on two PCs |
-| `player:respawn` | everyone | they are respawned | read from code; not yet shown on two PCs |
-| `player:shake` | everyone | their camera shakes | read from code; not yet shown on two PCs |
-| `areas.circle`, `areas.box`, `area:contains`, `area:players` | everyone | areas find them by where they stand | read from code; not yet shown on two PCs |
-| `event area_entered`, `event area_left` | everyone | fire for them | read from code; not yet shown on two PCs |
-| `area:remove`, `area:valid` | host | nothing to see | offline tests |
-| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | everyone | the things are the game's own, so they see them | read from code; not yet shown on two PCs |
-| `world.spawnables`, `world.objects`, `object.kind`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | offline tests |
-| `world.set_hour`, `world.set_weather` | everyone | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | read from code; not yet shown on two PCs |
-| `world.hour`, `world.weather`, `world.weathers` | host | nothing to see | offline tests |
+| `event player_died`, `event player_respawned` | everyone | fire for them | read from the code; not yet shown in a game |
+| `event player_seated`, `event player_unseated` | everyone | fire for them | the seat read was tested on two PCs in 1.0.0; the events are not yet shown in a game |
+| `player:respawn` | everyone | they are respawned | read from the code; not yet shown in a game |
+| `player:shake` | everyone | their camera shakes | read from the code; not yet shown in a game |
+| `areas.circle`, `areas.box`, `area:contains`, `area:players` | everyone | areas find them by where they stand | read from the code; not yet shown in a game |
+| `event area_entered`, `event area_left` | everyone | fire for them | read from the code; not yet shown in a game |
+| `area:remove`, `area:valid` | host | nothing to see | offline tests; not yet shown in a game |
+| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | everyone | the things are the game's own, so they see them | read from the code; not yet shown in a game |
+| `world.spawnables`, `world.objects`, `object.kind`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | offline tests; not yet shown in a game |
+| `world.set_hour`, `world.set_weather` | everyone | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | read from the code; not yet shown in a game |
+| `world.hour`, `world.weather`, `world.weathers` | host | nothing to see | offline tests; not yet shown in a game |
 | `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |
 | `player:outfit` | everyone | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
 | `notify.banner` | everyone | the game's banner | to everyone: two-PC test, picture from the joined PC. To one joined player: read from code |
@@ -76,6 +80,8 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 
 ## What was tested, and what wasn't
 
+The tests below ran with 1.0.0. **Nothing that is new in 1.1.0 has run in a game yet**, so its rows above say "not yet shown". "Offline tests" means automated checks outside the game.
+
 Everything that says "two-PC test" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with two small test helpers: one joins the host, one takes pictures. A test program moved the players; nobody sat at the controls.
 
 **A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
@@ -84,4 +90,4 @@ Everything that says "two-PC test" was checked with a second PC that had neither
 
 ## Modules from other mods
 
-A pack can use calls that another mod adds. A mod that does so lists them on its own script calls page, with the same four marks. WobblyScript and that mod never need each other: a pack that uses a module only loads when the module's mod is installed on the host.
+A pack can use calls that another mod adds. Since 1.1.0 a pack can also list a module as `optional` and run without it (not yet shown in a game). A mod that does so lists them on its own script calls page, with the same four marks. WobblyScript and that mod never need each other: a pack that uses a module only loads when the module's mod is installed on the host.

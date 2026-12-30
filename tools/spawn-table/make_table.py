@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# Makes spawnables.tsv from a catalog dump (dump_catalog.py). A dev tool: the committed TSV is the source of truth.
+# Ids never change and rows are never removed, so give the previous TSV as the third argument.
+# Usage: python3 -I make_table.py catalog-steam-1.2.json spawnables.tsv [previous spawnables.tsv]
+import json, re, sys, collections
+SUFFIX = 'SandboxMenuPropScriptableObject'
+WORDS = {'baloon': 'balloon', 'sandwitch': 'sandwich', 'barrito': 'burrito', 'shipreck': 'shipwreck', 'trolly': 'trolley',
+         'greeen': 'green', 'formular': 'formula', 'yaght': 'yacht', 'bumber': 'bumper', 'convertable': 'convertible',
+         'tomatos': 'tomatoes', 'cauiflower': 'cauliflower_2'}
+# Scripts on the root that leave a thing out: sold at a bank for money, or unlocks something in a player's save (money and
+# unlocks stay out of core).
+LEFT = {'MoneyBag': 'money bag', 'RocketCar': 'gives an unlock', 'IceCreamScoop': 'gives an unlock'}
+SKIP = {'tnt_machine': 'spawns bombs and has no body the toolkit can hold',
+        'falling_platform': 'no DynamicObject: the toolkit answers Failed',
+        'jungle_cog': 'the same prefab as cog'}
+def ident(asset):
+    s = asset[:-len(SUFFIX)] if asset.endswith(SUFFIX) else asset
+    s = s.strip('_ ')
+    head, _, rest = s.partition('_')
+    if rest and head.lower() in ('prop', 'props', 'vehicle'): s = rest
+    s = re.sub(r'([a-z])([A-Z0-9])', r'\1_\2', s)          # camelCase and a trailing number get their own word
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', s)
+    words = [WORDS.get(w, w) for w in re.sub(r'[^a-z0-9]+', '_', s.lower()).strip('_').split('_')]
+    if len(words) > 1 and words[-1] == 'prop': words.pop()
+    return '_'.join(words)
+def label(asset):
+    s = asset[:-len(SUFFIX)] if asset.endswith(SUFFIX) else asset
+    s = s.strip('_ ')
+    head, _, rest = s.partition('_')
+    if rest and head.lower() in ('prop', 'props', 'vehicle'): s = rest
+    return s.replace('_', ' ').strip()
+rows = json.load(open(sys.argv[1]))
+prev = {}
+if len(sys.argv) > 3:
+    for line in open(sys.argv[3]):
+        if line.startswith('#') or not line.strip(): continue
+        f = line.rstrip('\n').split('\t'); prev[f[3]] = f[0]          # guid -> id: an id never changes once released
+out, left = [], []
+for r in rows:
+    name = ident(r['asset'])            # what the rules go by: a second asset of one prefab keeps its own name here
+    why = SKIP.get(name) or next((why for script, why in LEFT.items() if script in r.get('root_scripts', [])), None)
+    i = name if why else prev.get(r['guid']) or name
+    kind = 'vehicle' if r['spawner'] == 'VehicleSpawner' else 'prop'
+    (left if why else out).append((i, kind, r['category'].lower(), r['guid'], label(r['asset']), why))
+dup = [k for k, n in collections.Counter(x[0] for x in out).items() if n > 1]
+dupg = [k for k, n in collections.Counter(x[3] for x in out).items() if n > 1]
+bad = [x[0] for x in out if not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', x[0])]
+if dup or dupg or bad: sys.exit('ids twice: %s; guids twice: %s; bad ids: %s' % (dup, dupg, bad))
+out.sort()
+with open(sys.argv[2], 'w') as f:
+    f.write('# id\tkind\tgroup\tprefab\tlabel\n# Made by tools/spawn-table/make_table.py from the Sandbox catalog of Steam 1.2. An id never changes; a row is never removed.\n')
+    for x in out: f.write('\t'.join(x[:5]) + '\n')
+    for x in sorted(left): f.write('# left out: %s\t%s\t%s\n' % (x[0], x[3], x[5]))
+print(len(out), 'ids;', collections.Counter(x[1] for x in out), '; left out', len(left))

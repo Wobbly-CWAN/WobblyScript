@@ -72,7 +72,11 @@ namespace WobblyScript.Core
         {
             var o = (ObjectRef)obj;
             if (metaname == "__tostring")
-                return DynValue.NewCallback((c, a) => DynValue.NewString(AsString(o)), "object.__tostring");
+                return DynValue.NewCallback((c, a) =>
+                {
+                    o.Pack.Charge();
+                    return DynValue.NewString(AsString(o));
+                }, "object.__tostring");
             if (metaname == "__eq")
                 return DynValue.NewCallback((c, a) => DynValue.NewBoolean(
                     a[0].UserData?.Object is ObjectRef x && x == a[1].UserData?.Object as ObjectRef), "object.__eq");

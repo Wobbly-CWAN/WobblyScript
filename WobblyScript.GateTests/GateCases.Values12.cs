@@ -394,6 +394,14 @@ namespace WobblyScript.GateTests
                     var f = Meta(pack, on, meta);
                     Check.Equal(1L, Charged(pack, 1, () => Call(f, args)), name);
                 }
+                // A player's, an area's and an object's text is charged too; comparing them is free.
+                foreach (var (name, on) in new[] { ("player", p), ("area", a), ("object", o) })
+                {
+                    var text = Meta(pack, on, "__tostring");
+                    Check.Equal(1L, Charged(pack, 1, () => Call(text, on)), name + " tostring");
+                    var equal = Meta(pack, on, "__eq");
+                    Check.Equal(0L, Charged(pack, 1, () => Call(equal, on, on)), name + " ==");
+                }
 
                 var one = DynValue.NewNumber(1);
                 foreach (var (name, on, method, args) in new[]

@@ -82,7 +82,11 @@ namespace WobblyScript.Core
         {
             var area = (AreaRef)obj;
             if (metaname == "__tostring")
-                return DynValue.NewCallback((c, a) => DynValue.NewString(AsString(area)), "area.__tostring");
+                return DynValue.NewCallback((c, a) =>
+                {
+                    area.Pack.Charge();
+                    return DynValue.NewString(AsString(area));
+                }, "area.__tostring");
             if (metaname == "__eq")
                 return DynValue.NewCallback((c, a) => DynValue.NewBoolean(
                     a[0].UserData?.Object is AreaRef x && x == a[1].UserData?.Object as AreaRef), "area.__eq");

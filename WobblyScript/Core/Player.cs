@@ -154,7 +154,11 @@ namespace WobblyScript.Core
         {
             var p = (PlayerRef)obj;
             if (metaname == "__tostring")
-                return DynValue.NewCallback((c, a) => DynValue.NewString(AsString(p)), "player.__tostring");
+                return DynValue.NewCallback((c, a) =>
+                {
+                    p.Pack.Charge();
+                    return DynValue.NewString(AsString(p));
+                }, "player.__tostring");
             if (metaname == "__eq")
                 return DynValue.NewCallback((c, a) => DynValue.NewBoolean(
                     a[0].UserData?.Object is PlayerRef x && a[1].UserData?.Object is PlayerRef y && x.Id == y.Id), "player.__eq");

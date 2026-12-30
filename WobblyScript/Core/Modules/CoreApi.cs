@@ -278,7 +278,7 @@ namespace WobblyScript.Core
             double seconds = c.ArgNumber(0);
             var fn = c.ArgFunction(1);
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
-            if (c.Pack.TimerCount >= Limits.MaxTimers)
+            if (c.Pack.TimerCount + c.Pack.Queue.Fired >= Limits.MaxTimers)
                 throw new ScriptRuntimeException(c.Name + ": too many timers (" + Limits.MaxTimers +
                     "): this backstop stops a script that makes them in an endless loop");
             uint? remote = c.Pack.CurrentRemote;

@@ -116,7 +116,7 @@ namespace WobblyScript.Core
                 error(compiled.Error);
                 return;
             }
-            if (pack.Queue.Count >= Limits.MaxQueue)
+            if (pack.Queue.Capped >= Limits.MaxQueue)
             {
                 error(id + " is busy");
                 return;

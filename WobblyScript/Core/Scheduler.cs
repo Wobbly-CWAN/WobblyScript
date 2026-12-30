@@ -15,6 +15,8 @@ namespace WobblyScript.Core
         public DynValue Fn;
         public DynValue[] Args = new DynValue[0];
         public string What;
+        /// <summary>The timer whose callback it is, or null.</summary>
+        public ScriptTimer Timer;
         /// <summary>The timer or handler it came from, or 0.</summary>
         public long Token;
         /// <summary>The player it acts for, or 0: copied from whatever created the timer, handler or function.</summary>
@@ -46,15 +48,35 @@ namespace WobblyScript.Core
     {
         private readonly List<WorkItem> items = new List<WorkItem>();
         private int head;       // the places before it are empty
+        private int timers;
 
         public int Count => items.Count - head;
+        /// <summary>
+        /// What <see cref="Limits.MaxQueue"/> counts: all but timer callbacks, however many came due at once.
+        /// </summary>
+        public int Capped => Count - timers;
+        /// <summary>Fired <c>timer.after</c> callbacks: no longer among the scopes' timers, so the backstop adds them.</summary>
+        public int Fired { get; private set; }
         public WorkItem this[int i] => items[head + i];
-        public void Add(WorkItem w) => items.Add(w);
+
+        public void Add(WorkItem w)
+        {
+            items.Add(w);
+            Tally(w, 1);
+        }
+
+        private void Tally(WorkItem w, int by)
+        {
+            if (w.Timer == null) return;
+            timers += by;
+            if (!w.Timer.Repeat) Fired += by;
+        }
 
         public void Remove(WorkItem w)
         {
             int i = items.IndexOf(w, head);
             if (i < 0) return;
+            Tally(w, -1);
             if (i != head)
             {
                 items.RemoveAt(i);
@@ -67,13 +89,18 @@ namespace WobblyScript.Core
         public void Clear()
         {
             items.Clear();
-            head = 0;
+            head = timers = Fired = 0;
         }
 
         public void RemoveAll(Predicate<WorkItem> match)
         {
             Compact();
-            items.RemoveAll(match);
+            items.RemoveAll(w =>
+            {
+                if (!match(w)) return false;
+                Tally(w, -1);
+                return true;
+            });
         }
 
         private void Compact()
@@ -365,7 +392,7 @@ namespace WobblyScript.Core
         {
             var item = new WorkItem
             {
-                Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor,
+                Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor, Timer = t,
                 RemoteFrom = t.Repeat ? null : t.RemoteFrom,
             };
             if (t.Repeat)
@@ -410,7 +437,7 @@ namespace WobblyScript.Core
         // An event dropped on a full queue is logged once per pack.
         private bool QueueFull(PackRuntime pack, string name)
         {
-            if (pack.Queue.Count < Limits.MaxQueue) return false;
+            if (pack.Queue.Capped < Limits.MaxQueue) return false;
             if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] too much waiting: event " + name + " dropped");
             pack.QueueFullLogged = true;
             return true;

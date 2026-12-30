@@ -33,6 +33,7 @@ namespace WobblyScript.GateTests
             Requires(list);
             Tasks(list);
             Timers(list);
+            TimerQueue(list);
             Dev(list);
             Review(list);
             Lifecycle(list);

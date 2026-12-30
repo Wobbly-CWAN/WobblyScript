@@ -16,7 +16,7 @@ namespace WobblyScript.Core
             if (remote.HasValue && pack.Queue.Count(w => w.IsTask && w.RemoteFrom.HasValue)
                 + pack.Scopes.Sum(s => s.Sleepers.Count(w => w.RemoteFrom.HasValue)) >= Limits.RemoteTasks)
                 throw new ScriptRuntimeException(c.Name + ": joined players' commands have too many tasks (max " + Limits.RemoteTasks + ")");
-            if (pack.Queue.Count >= Limits.MaxQueue) throw new ScriptRuntimeException(c.Name + ": too much waiting");
+            if (pack.Queue.Capped >= Limits.MaxQueue) throw new ScriptRuntimeException(c.Name + ": too much waiting");
             if (!c.Scope.Ended)
                 pack.Scheduler.Enqueue(new WorkItem
                 {

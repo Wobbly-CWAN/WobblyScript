@@ -88,7 +88,7 @@ namespace WobblyScript.Core
         /// <summary>Handles to modules' objects per pack; the dead ones are dropped at most once per gap.</summary>
         public const int MaxHandles = 1_024;
         public const int HandleSweepSeconds = 1;
-        /// <summary>Queued work per pack beyond which script callbacks and module events aren't queued.</summary>
+        /// <summary>Queued work per pack, timer callbacks aside, beyond which script callbacks and module events aren't queued.</summary>
         public const int MaxQueue = 256;
         public const int MaxScopeUndos = 1_024;
         /// <summary>A pack's script log: what a quiet pack can write at once, and how fast that allowance comes back.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MoonSharp.Interpreter;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -144,6 +145,55 @@ namespace WobblyScript.GateTests
                 rig.S.RequestMode("none");
                 rig.Idle();
                 Check.Equal(0, pack.Timers.Count, "left after the mode");
+                return "";
+            });
+        }
+
+        private static void TimerQueue(List<GateCase> list)
+        {
+            // Hundreds of timers due at once don't make the pack busy for anything else.
+            Add(list, "TM5", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "commands.register{ name='say', run=function() said = said + 1 end }\n" +
+                    Rig.AddOn("ran=0 died=0 said=0 " +
+                    "events.on('player_died', function() died = died + 1 end) " +
+                    "for i=1,400 do timer.after(1, function() ran = ran + 1 " +
+                    "if i == 1 then task.spawn(function() spawned = 1 end) " +
+                    "local ok = players.all()[1]:teleport(1, 2, 3, { done = function() end }) moved = ok and 1 or 0 end end) end"));
+                rig.Idle();
+                rig.Clock.Ticks = () => rig.Clock.Now += 100;
+                rig.Host.Time += 2;
+                rig.Frame();
+                Check.That(pack.Queue.Count > 300, "queued: " + pack.Queue.Count);
+                rig.S.RaiseCore("player_died", pack, p => new DynValue[0], true);
+                var answer = rig.S.Commands.Run(new[] { "say" }, 1, false, true, out bool error);
+                Check.That(!error, "the command: " + answer);
+                for (int i = 0; i < 2000 && pack.Queue.Count > 0; i++) rig.Frame();
+                Check.Equal(400.0, LuaNumber(pack, "ran"), "timers");
+                Check.Equal(1.0, LuaNumber(pack, "died"), "the event");
+                Check.Equal(1.0, LuaNumber(pack, "said"), "the command ran");
+                Check.Equal(1.0, LuaNumber(pack, "spawned"), "the task: " + rig.LastErrors());
+                Check.Equal(1.0, LuaNumber(pack, "moved"), "teleport with done");
+                Check.Equal(PackState.Running, pack.Info.State, pack.Info.Reason);
+                Check.Equal(0, pack.Queue.Capped, "counted");
+                Check.Equal(0, pack.Queue.Fired, "fired");
+                return "";
+            });
+
+            // Fired callbacks still waiting count towards the backstop: a timer that makes two can't grow the queue for ever.
+            Add(list, "TM6", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Case("for i=1,10000 do timer.after(1, function() " +
+                    "if i == 1 then more = pcall(timer.after, 100, function() end) and 1 or 0 end end) end");
+                rig.Clock.Ticks = () => rig.Clock.Now += 100;
+                rig.Host.Time += 2;
+                rig.Frame();
+                Check.Equal(0.0, LuaNumber(pack, "more"), "a timer past the backstop");
+                for (int i = 0; i < 2000 && pack.Queue.Count > 0; i++) rig.Frame();
+                rig.NextCallWorks(pack);
+                Check.That(rig.Eval(pack, "return timer.after(1, function() end)") != null, "after the drain: " + rig.LastErrors());
                 return "";
             });
         }

@@ -91,7 +91,7 @@ namespace WobblyScript.Core
             // One at a time: heavy commands typed faster than they run would hold up the pack's events.
             if (remote && pack.Queue.Any(w => w.IsCommand && w.RemoteFrom == player))
                 return pack.Info.Id + " is still running your last command";
-            if (pack.Queue.Count >= Limits.MaxQueue) return pack.Info.Id + " is busy";
+            if (pack.Queue.Capped >= Limits.MaxQueue) return pack.Info.Id + " is busy";
             var info = scheduler.Host.PlayerById(player);
             if (info == null) return "join a world first";
 

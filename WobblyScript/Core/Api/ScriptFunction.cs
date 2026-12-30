@@ -38,7 +38,7 @@ namespace WobblyScript
         public ScriptCallResult Call(params ScriptValue[] args)
         {
             if (!Alive) return ScriptCallResult.Stopped;
-            if (Pack.Queue.Count >= Limits.MaxQueue) return ScriptCallResult.Busy;
+            if (Pack.Queue.Capped >= Limits.MaxQueue) return ScriptCallResult.Busy;
             DynValue[] converted;
             try { converted = Values.Queued(Pack, what, args ?? new ScriptValue[0]); }
             catch (InvalidOperationException e)

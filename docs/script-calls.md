@@ -250,7 +250,7 @@ if sam then log.info(sam.name .. " has id " .. sam.id) end
 
 Makes a round area on the map and returns it, or nil and why.
 
-A player is inside when their flat distance to (`x`, `z`) is at most `radius` and, with `y`, their height is from `y` to `y + height` (4 without `height`; `height` without `y` is an error). The area is only numbers on the host: nobody sees it, so mark it with something in the world. It goes away without events when your mode or add-on ends. `radius` is 0.5 to 2000 and `height` 0.5 to 4000; at most 32 areas per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
+A player is inside when their flat distance to (`x`, `z`) is at most `radius` and, with `y`, their height is from `y` to `y + height` (4 without `height`; `height` without `y` is an error). The area is only numbers on the host: nobody sees it, so mark it with something in the world. It goes away without events when your mode or add-on ends. `radius` is 0.5 to 2000 and `height` 0.5 to 4000; at most 128 areas per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
 
 #### Example
 

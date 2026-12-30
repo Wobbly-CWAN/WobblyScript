@@ -39,7 +39,7 @@ No test has covered these yet:
 - TODO(launch): spawning, moving, fixing and removing things, on one PC and with a joined player watching
 - TODO(launch): areas and the new events, with a joined player
 - TODO(launch): respawn and camera shake on a joined player
-- TODO(launch): hour of day, the new-day limit and weather, and what a joined player sees
+- TODO(launch): hour of day, new days and weather, and what a joined player sees
 - TODO(launch): Vote Kick in a game, with its banners and the emote wheel
 - TODO(launch): PC Game Pass
 - TODO(launch): what is still not tested

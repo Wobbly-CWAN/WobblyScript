@@ -163,7 +163,7 @@ namespace WobblyScript.Core
             if (vehicle && (CountPack(pack, true) >= Limits.MaxVehicles || CountAll(true) >= Limits.MaxVehiclesAll)) return None("too many");
             if (remote.HasValue && CountRemote(pack, remote.Value) >= Limits.RemoteObjects) return None("too many");
             // The answer may come before SpawnObject returns: the queue needs its own limit, as for a teleport.
-            if (done != null && pack.Queue.Count >= Limits.MaxQueue) return None("busy");
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return None("busy");
             if (!pack.SpawnBucket.Take(Host.RealTime)) return None("too fast");     // last: a refused call costs no token
 
             var o = new ObjectRef

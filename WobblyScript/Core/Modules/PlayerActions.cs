@@ -61,7 +61,7 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             uint id = p.Id;
             // The game may answer before Teleport returns, which frees the slot: the queue needs its own limit.
-            if (done != null && pack.Queue.Count >= Limits.MaxQueue) return No("busy");
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return No("busy");
             if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return No("busy");
             var scope = c.Scope;
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
@@ -139,7 +139,7 @@ namespace WobblyScript.Core
 
             uint id = p.Id;
             // As in Teleport: one move at a time per player, and the queue has its own limit.
-            if (done != null && pack.Queue.Count >= Limits.MaxQueue) return No("busy");
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return No("busy");
             if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || pack.PendingMoves.Contains(id)) return No("busy");
             double now = p.Host.RealTime;
             if (pack.RespawnAt.TryGetValue(id, out var last) && now - last < Limits.RespawnGapSeconds) return No("too soon");

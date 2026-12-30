@@ -101,7 +101,7 @@ modes.register{
         public static readonly string[] Tier1Grants = { "spawn", "players.control", "world.weather" };
 
         private const string Tier1Main = @"local made, base = {}, nil
-local ring = {}     -- areas by name, and the ones made in a row
+local ring = {}     -- areas by name
 
 local function say(...)
   local words = {}
@@ -129,12 +129,13 @@ end
 
 addons.register{ id = ""t1"", name = ""T1"", start = function()
   events.on(""object_gone"", function(o, why) say(""gone"", o.kind, why) end)
-  for _, e in ipairs({ ""player_joined"", ""player_died"", ""player_respawned"", ""player_seated"", ""player_unseated"" }) do
-    events.on(e, function(p) say(""ev"", e, p.id) end)
+  for _, e in ipairs({ ""died"", ""respawned"", ""seated"", ""unseated"" }) do
+    events.on(""player_"" .. e, function(p) say(e, p.id) end)
   end
-  events.on(""player_left"", function(p) say(""ev"", ""player_left"", p.id) end)
-  events.on(""area_entered"", function(a, p) say(""ev"", ""area_entered"", named(a), p.id) end)
-  events.on(""area_left"", function(a, p) say(""ev"", ""area_left"", named(a), p.id) end)
+  events.on(""player_joined"", function(p) say(""joined"", p.id) end)
+  events.on(""player_left"", function(p) say(""playerleft"", p.id) end)
+  events.on(""area_entered"", function(a, p) say(""entered"", named(a), p.id) end)
+  events.on(""area_left"", function(a, p) say(""left"", named(a), p.id) end)
 end }
 
 -- The sky mode changes both and asks for them back: what it sets comes with ""cmd t1 sky <hour> <weather>"".
@@ -156,14 +157,16 @@ end }
 commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's spawned things"", run = function(player, args)
   local what, name = args[1], args[2]
   local function n(i) return tonumber(args[i]) end
-  local function who()
-    local p = players.find(name)
-    if not p then say(what, ""no player"", name) end
+  local function target(id)     -- the one who typed, or the player of that id
+    if not id then return player end
+    local p = players.find(id)
+    if not p then say(what, ""no player"", id) end
     return p
   end
-  local function area(made_area, why)
-    ring[name] = made_area
-    say(what, name, made_area ~= nil, why)
+  local function respawn(p, to)
+    if not p then return end
+    to.done = function(_, ok, why) say(""respawndone"", ok, why) end
+    say(""respawn"", p:respawn(to))
   end
   if what == ""spawn"" then spawn(name, args[3], n(4), n(5), n(6), args[7] == ""fixed"")
   elseif what == ""base"" then base = { n(2), n(3), n(4) } say(""base"")
@@ -201,51 +204,55 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
     local text = table.concat(args, "" "", 3)
     if name == ""all"" then say(""tell"", name, notify.banner(nil, text))
     else
-      local p = who()
+      local p = target(name)
       if p then say(""tell"", name, notify.banner(p, text)) end
     end
-  elseif what == ""circle"" then area(areas.circle(n(3), n(4), n(5)))
-  elseif what == ""box"" then area(areas.box(n(3), n(4), n(5), n(6), n(7), n(8), { yaw = n(9) }))
-  elseif what == ""circles"" then
+  elseif what == ""area"" then
+    -- area circle <name> x z r, or area box <name> x y z sx sy sz yaw
+    local a, why
+    if name == ""circle"" then a, why = areas.circle(n(4), n(5), n(6))
+    else a, why = areas.box(n(4), n(5), n(6), n(7), n(8), n(9), { yaw = n(10) }) end
+    if a then
+      ring[args[3]] = a
+      say(""area"", args[3], true)
+    else say(""area"", args[3], why) end
+  elseif what == ""inside"" then say(""inside"", name, #ring[name]:players())
+  elseif what == ""who"" then
+    local ids = {}
+    for i, p in ipairs(ring[name]:players()) do ids[i] = p.id end
+    say(""who"", name, table.concat(ids, "" ""))
+  elseif what == ""unarea"" then
+    for _, a in pairs(ring) do a:remove() end
+    ring = {}
+    say(""unarea"")
+  elseif what == ""areafill"" then
     local count, last = 0, nil
     for i = 1, n(2) do
-      local a, why = areas.circle(n(3), n(4), n(5))
+      local a, why = areas.circle(1900, 1900, 1)        -- far from everyone
       if a then
         count = count + 1
         ring[""#"" .. i] = a
       else last = why end
     end
-    say(""circles"", count, last)
-  elseif what == ""inside"" then
-    local ids = {}
-    for i, p in ipairs(ring[name]:players()) do ids[i] = p.id end
-    say(""inside"", name, #ids, table.concat(ids, "" ""))
-  elseif what == ""respawn"" then
-    local p = who()
-    if p then
-      local to = { done = function(_, ok, why) say(""respawn_done"", name, ok, why) end }
-      if args[3] then to.x, to.y, to.z = n(3), n(4), n(5) end
-      say(""respawn"", name, p:respawn(to))
-    end
-  elseif what == ""shake"" then
-    local p = who()
-    if p then
-      local answers = {}
-      for i = 1, n(5) or 1 do
-        local ok, why = p:shake(n(3), n(4))
-        answers[i] = tostring(ok) .. "" "" .. tostring(why)
-      end
-      say(""shake"", name, table.concat(answers, "" ""))
-    end
+    say(""areafill"", count, last)
   elseif what == ""spots"" then
-    local p = who()
+    local count, last = 0, nil
+    for i = 1, n(2) do
+      local list, why = player:free_spots(1)
+      if list then count = count + 1 else last = why end
+    end
+    say(""spots"", count, last)
+  elseif what == ""respawn"" then respawn(target(name), {})
+  elseif what == ""respawnat"" then respawn(target(args[5]), { x = n(2), y = n(3), z = n(4) })
+  elseif what == ""shake"" then
+    local p = target(args[4])
+    if p then say(""shake"", p:shake(n(2), n(3))) end
+  elseif what == ""shake2"" then
+    local p = target(args[4])
     if p then
-      local count, last = 0, nil
-      for i = 1, n(3) do
-        local list, why = p:free_spots(4)
-        if list then count = count + 1 else last = why end
-      end
-      say(""spots"", name, count, last)
+      local a, b = p:shake(n(2), n(3))
+      local c, d = p:shake(n(2), n(3))
+      say(""shake2"", a, b, c, d)
     end
   elseif what == ""hourtwice"" then
     -- both in this one call: two console commands could be further apart than the pack's gap
@@ -262,22 +269,22 @@ end }
 
         // ---- 1.1.0's launch tests: the small packs, the Vote Kick copy, the manual's examples and the load
 
-        public const string Strict = "ws-test-strict", Bridge = "ws-test-bridge", Vote = "ws-test-vote",
-            Example = "ws-test-example", LoadPack = "ws-test-load";
+        // Strict and Example are declared with the sections that use them (Stage15.cs), which the offline gates don't compile.
+        public const string Bridge = "ws-test-bridge", Vote = "ws-test-vote", LoadPack = "ws-test-load",
+            StrictId = "ws-test-strict", ExampleId = "ws-test-example";
         public const string LoadKey = LoadPack + ":load";
 
-        // Each line that must raise ends in "-- strict:<which>": StrictLine finds it.
-        private const string StrictMain = @"local ball
-local ticks = 0
+        // T1-11 finds each line that must raise by its mark: "-- in timer", "-- in handler", "-- in command".
+        private const string StrictMain = @"local ticks = 0
 
 addons.register{ id = ""strict"", start = function()
   local area = areas.circle(0, 0, 10)
   local told = false
-  timer.after(1, function() log.info(area.nonsense) end) -- strict:timer
+  timer.after(1, function() log.info(area.nonsense) end) -- in timer
   events.on(""player_respawned"", function()
     if told then return end
     told = true
-    log.info(area.nonsense) -- strict:handler
+    log.info(area.nonsense) -- in handler
   end)
   timer.every(1, function()
     ticks = ticks + 1
@@ -285,28 +292,19 @@ addons.register{ id = ""strict"", start = function()
   end)
 end }
 
-commands.register{ name = ""strict"", who = ""everyone"", run = function(player, args)
-  if args[1] == ""clear"" then
-    if ball then ball:remove() end
-  elseif args[1] == ""dot"" then
-    local x, y, z = player:position()
-    ball = world.spawn(""beach_ball"", x + 3, y + 2, z)
-    ball.move(1, 2, 3) -- strict:dot
-  end
+commands.register{ name = ""tstrict"", who = ""everyone"", run = function(player, args)
+  world.spawn(""beach_ball"", tonumber(args[1]), tonumber(args[2]), tonumber(args[3]), { done = function(ball, ok)
+    if ok then ball.move(1, 2, 3) end -- in command
+  end })
 end }
 ";
 
-        /// <summary>The line of ws-test-strict's main.lua that raises: "timer", "handler" or "dot".</summary>
-        public static int StrictLine(string which)
+        /// <summary>Writes ws-test-strict and returns its server/main.lua.</summary>
+        public static string WriteStrictPack(string root)
         {
-            var lines = StrictMain.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
-                if (lines[i].TrimEnd().EndsWith("-- strict:" + which, StringComparison.Ordinal)) return i + 1;
-            throw new ArgumentException("no strict line " + which);
+            Pack(root, StrictId, Manifest11(StrictId, "Strict", ", \"grants\": [\"spawn\"]"), ("server/main.lua", StrictMain));
+            return StrictMain;
         }
-
-        public static void WriteStrict(string root) =>
-            Pack(root, Strict, Manifest11(Strict, "Strict", ", \"grants\": [\"spawn\"]"), ("server/main.lua", StrictMain));
 
         private const string BridgeMain = @"local info = use(""hosttools.info"", 1)
 local emotes = use(""hosttools.emotes"", 1)
@@ -385,22 +383,25 @@ end }
             return null;
         }
 
-        /// <summary>
-        /// The manual's examples the game run tries, by the headings of docs/script-calls.md whose first Lua block each one is.
-        /// </summary>
-        public static readonly (string Name, string[] Headings)[] Examples =
+        /// <summary>The headings of docs/script-calls.md whose first Lua block T1-13 runs.</summary>
+        public static readonly string[] ExampleHeadings =
         {
-            ("spawn", new[] { "world.spawn(" }),
-            ("area", new[] { "areas.circle(", "event area_entered(" }),
-            ("move", new[] { "object:move(" }),
-            ("shake", new[] { "player:shake(" }),
-            ("respawn", new[] { "player:respawn(" }),
-            ("hour", new[] { "world.set_hour(" }),
-            ("weather", new[] { "world.set_weather(" }),
-            ("task", new[] { "task.spawn(" }),
+            "world.spawn", "areas.circle", "object:move", "player:shake", "player:respawn", "world.set_hour", "world.set_weather",
+            "task.spawn",
         };
 
-        /// <summary>The first Lua block under "### heading" in the manual built into this DLL, or null.</summary>
+        // What T1-13 reads from the log and the example doesn't say itself. It goes before the example, whose text stays.
+        private static readonly Dictionary<string, string> ExampleExtras = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["areas.circle"] = "events.on(\"area_entered\", function() log.info(\"ex entered\") end)\n",
+            ["task.spawn"] = "local shipped = notify\n"
+                + "local notify = { banner = function(target, text, ...)\n"
+                + "  log.info(\"ex banner \" .. tostring(text))\n"
+                + "  return shipped.banner(target, text, ...)\n"
+                + "end }\n",
+        };
+
+        /// <summary>The first Lua block under the call's heading in the manual built into this DLL, or null.</summary>
         public static string ExampleCode(string heading)
         {
             string text;
@@ -409,7 +410,7 @@ end }
                 if (stream == null) return null;
                 using (var reader = new StreamReader(stream, Encoding.UTF8)) text = reader.ReadToEnd().Replace("\r\n", "\n");
             }
-            int at = text.IndexOf("\n### " + heading, StringComparison.Ordinal);
+            int at = text.IndexOf("\n### " + heading + "(", StringComparison.Ordinal);
             if (at < 0) return null;
             int next = text.IndexOf("\n### ", at + 1, StringComparison.Ordinal);
             if (next < 0) next = text.Length;
@@ -422,27 +423,29 @@ end }
         }
 
         /// <summary>
-        /// Writes ws-test-example with one of <see cref="Examples"/>, each block run the way the gate DOC2 runs it: in an add-on's
-        /// start unless it registers something itself. It asks for <see cref="Tier1Grants"/>. Null, or why it couldn't be made.
+        /// Writes ws-test-example with one example, in an add-on's start as the gate DOC2 runs it; "" for one that does nothing.
+        /// It asks for <see cref="Tier1Grants"/>. Null, or why the example isn't in it (the pack then warns so).
         /// </summary>
-        public static string WriteExample(string root, string name)
+        public static string WriteExamplePack(string root, string heading)
         {
-            foreach (var example in Examples)
+            string why = null, main = Rig.AddOn("", "idle");
+            if (heading.Length > 0)
             {
-                if (example.Name != name) continue;
-                var main = new StringBuilder();
-                for (int i = 0; i < example.Headings.Length; i++)
+                var code = ExampleCode(heading);
+                if (code == null)
                 {
-                    var code = ExampleCode(example.Headings[i]);
-                    if (code == null) return "no Lua example under " + example.Headings[i];
-                    bool registers = code.Contains("addons.register{") || code.Contains("modes.register{") || code.Contains("commands.register{");
-                    main.Append(registers ? code : Rig.AddOn(code, "example" + i));
+                    why = "no Lua example under " + heading;
+                    main = Rig.AddOn("log.warn(\"" + why + "\")", "idle");
                 }
-                Pack(root, Example, Manifest11(Example, "Example", ", \"grants\": [\"" + string.Join("\", \"", Tier1Grants) + "\"]"),
-                    ("server/main.lua", main.ToString()));
-                return null;
+                else
+                {
+                    ExampleExtras.TryGetValue(heading, out var extra);
+                    main = Rig.AddOn(extra + code, "example");
+                }
             }
-            return "no example called " + name;
+            Pack(root, ExampleId, Manifest11(ExampleId, "Example", ", \"grants\": [\"" + string.Join("\", \"", Tier1Grants) + "\"]"),
+                ("server/main.lua", main));
+            return why;
         }
 
         // Vehicles on a grid 8 wide and 6 m apart from the base, then loose balls 29 wide and 1.5 m apart (as wide as the

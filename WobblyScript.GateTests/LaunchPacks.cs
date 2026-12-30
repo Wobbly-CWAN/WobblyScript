@@ -197,25 +197,33 @@ namespace WobblyScript.GateTests
                     Check.Equal("t1 many golf_cart " + nine + " nil", T("many golf_cart " + nine + " 100 1 200", "many"), "many");
                     Check.Equal(string.Join(" ", Enumerable.Range(0, nine).Select(i => (100 + 5 * (i % 8)) + "," + (200 + 5 * (i / 8)))),
                         string.Join(" ", host.Objects.Values.Where(o => o.Alive).Select(o => o.X + "," + o.Z)), "rows of 8, 5 m apart");
-                    T("circle yard 1 3 5", "circle yard true");
-                    T("box room 100 2 0 4 4 4 45", "box room true");
-                    Check.Equal("t1 inside yard 1 1", T("inside yard", "inside"), "inside");
+                    // The words and answers Stage14.cs and Stage15.cs ask for.
+                    T("area circle yard 1 3 5", "area yard true");
+                    T("area box room 100 2 0 4 4 4 45", "area room true");
+                    Check.Equal("t1 inside yard 1", T("inside yard", "inside"), "inside");
+                    Check.Equal("t1 who yard 1", T("who yard", "who"), "who");
                     host.Logs.Clear();
                     host.Place(1, 100, 2, 0);
                     Advance(rig, 1);
-                    Check.That(host.Logged("t1 ev area_left yard 1") && host.Logged("t1 ev area_entered room 1"), "area events: " + rig.LastErrors());
-                    Check.Equal("t1 circles 3 nil", T("circles 3 0 0 5", "circles"), "circles");
+                    Check.That(host.Logged("t1 left yard 1") && host.Logged("t1 entered room 1"), "area events: " + rig.LastErrors());
+                    T("unarea", "unarea");
+                    Check.Equal("t1 areafill " + Limits.MaxAreas + " too many", T("areafill " + (Limits.MaxAreas + 1), "areafill"), "areafill");
                     Check.Equal("t1 cleared 0", T("clear", "cleared"), "clear");
-                    T("circles " + (Limits.MaxAreas + 1) + " 0 0 5", "circles " + Limits.MaxAreas + " too many");
                     host.RespawnAnswers.Enqueue(null);
-                    T("respawn 1 5 2 5", "respawn_done 1 true");
-                    Check.Equal(5f, host.Respawns.Single().At.Value.X, "where");
+                    Check.Equal("t1 respawn true", T("respawn", "respawn "), "respawn");
+                    Check.That(host.Logged("t1 respawndone true nil"), "respawndone: " + rig.LastErrors());
+                    Advance(rig, Limits.RespawnGapSeconds);
+                    host.RespawnAnswers.Enqueue(null);
+                    Check.Equal("t1 respawn true", T("respawnat 5 2 5 1", "respawn "), "respawnat");
+                    Check.Equal(5f, host.Respawns.Last().At.Value.X, "where");
                     Check.Equal("t1 tell 1 true", T("tell 1 WS2 3 up 8", "tell"), "tell");
                     Advance(rig, 5);
                     Check.Equal("WS2 3 up 8", host.Banners.Last(b => b.Target == 1).Text, "the order");
                     T("tell all hello there", "tell all true");
-                    T("shake 1 1 0.2", "shake 1 true nil");
-                    T("spots 1 2", "spots 1");
+                    Check.Equal("t1 shake true", T("shake 1 0.2", "shake "), "shake");
+                    Advance(rig, 3);        // past the gap between shakes, where there still is one
+                    T("shake2 1 0.2", "shake2 true nil ");
+                    Check.Equal("t1 spots 1 nil", T("spots 1", "spots"), "spots");
                     T("hourtwice 11 12", "hourtwice true nil false too soon");
                     Check.Equal(11.0, host.HourNow.Value, "the hour");
                     Check.Equal(PackState.Running, pack.Info.State, "tier1");
@@ -224,11 +232,16 @@ namespace WobblyScript.GateTests
 
                 Written(root =>
                 {
-                    TestPacks.WriteStrict(root);
+                    var main = TestPacks.WriteStrictPack(root).Split('\n').ToList();
+                    int Line(string mark)
+                    {
+                        Check.Equal(1, main.Count(l => l.Contains(mark)), mark);
+                        return main.FindIndex(l => l.Contains(mark)) + 1;
+                    }
                     var rig = new Rig();
-                    var pack = Started(rig, root, TestPacks.Strict);
+                    var pack = Started(rig, root, TestPacks.StrictId);
                     Advance(rig, 2);
-                    rig.Expect("server/main.lua:" + TestPacks.StrictLine("timer"));
+                    rig.Expect("server/main.lua:" + Line("-- in timer"));
                     rig.Expect("has no member");
                     rig.Host.BodyIds[1] = 1;
                     Advance(rig, 1);
@@ -237,10 +250,10 @@ namespace WobblyScript.GateTests
                     rig.Host.States[(1, PlayerState.Dead)] = false;
                     rig.Host.BodyIds[1] = 2;
                     Advance(rig, 1);
-                    rig.Expect("server/main.lua:" + TestPacks.StrictLine("handler"));
-                    rig.S.Commands.Run(new[] { "strict", "dot" }, 1, false, true, out bool error);
+                    rig.Expect("server/main.lua:" + Line("-- in handler"));
+                    rig.S.Commands.Run(new[] { "tstrict", "1", "2", "3" }, 1, false, true, out bool error);
                     Advance(rig, 1);
-                    rig.Expect("server/main.lua:" + TestPacks.StrictLine("dot"));
+                    rig.Expect("server/main.lua:" + Line("-- in command"));
                     rig.Expect("call it with ':' like thing:move(x, y, z)");
                     int ticks = rig.Host.LogCount("strict tick");
                     Advance(rig, 3);
@@ -285,20 +298,37 @@ namespace WobblyScript.GateTests
                     Started(rig, root, TestPacks.Vote);
                 });
 
-                foreach (var example in TestPacks.Examples)
+                foreach (var heading in new[] { "" }.Concat(TestPacks.ExampleHeadings))
                     Written(root =>
                     {
-                        var why = TestPacks.WriteExample(root, example.Name);
+                        var why = TestPacks.WriteExamplePack(root, heading);
                         Check.That(why == null, why);
                         var rig = new Rig();
-                        rig.Host.BodyIds[1] = 1;
-                        rig.Host.NewBody(1);
-                        rig.Host.RespawnAnswers.Enqueue(null);
-                        var pack = Started(rig, root, TestPacks.Example);
-                        Advance(rig, 5);
-                        Check.Equal(PackState.Running, pack.Info.State, example.Name);
-                        Quiet(rig, example.Name);
+                        var host = rig.Host;
+                        host.BodyIds[1] = 1;
+                        host.NewBody(1);
+                        host.RespawnAnswers.Enqueue(null);
+                        var pack = Started(rig, root, TestPacks.ExampleId);
+                        var at = host.PlayerList[0];
+                        Advance(rig, 3);
+                        if (heading == "areas.circle")
+                        {
+                            host.Place(1, at.X + 500, at.Y, at.Z);
+                            Advance(rig, 1);
+                            host.Place(1, at.X, at.Y, at.Z);
+                            Advance(rig, 1);
+                            Check.That(host.Logged("ex entered"), "no ex entered: " + rig.LastErrors());
+                        }
+                        Advance(rig, 2);
+                        if (heading == "task.spawn")
+                            Check.That(new[] { 3, 2, 1 }.All(i => host.Logged("ex banner " + i)), "no countdown lines");
+                        Check.Equal(PackState.Running, pack.Info.State, heading);
+                        Quiet(rig, heading);
                     });
+                Written(root =>
+                {
+                    Check.That(TestPacks.WriteExamplePack(root, "no.such") != null, "a missing example passed");
+                });
 
                 // The load, at what a pack may have, and then with a blocked place.
                 int cars = Limits.MaxVehicles, balls = Math.Min(Limits.MaxObjects, Limits.MaxObjectsAll) - cars;
@@ -326,7 +356,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(PackState.Running, pack.Info.State, "load");
                     Quiet(rig, "load");
                 });
-                return "tier1's words, strict, bridge, tag, vote, " + TestPacks.Examples.Length + " examples, load " + cars + " + " + balls;
+                return "tier1's words, strict, bridge, tag, vote, " + TestPacks.ExampleHeadings.Length + " examples, load " + cars + " + " + balls;
             });
 
             Add(list, "LT3", () =>
@@ -335,12 +365,12 @@ namespace WobblyScript.GateTests
                 Written(root =>
                 {
                     TestPacks.WriteTier1(root);
-                    TestPacks.WriteStrict(root);
+                    TestPacks.WriteStrictPack(root);
                     TestPacks.WriteBridge(root);
                     Check.That(TestPacks.WriteTag(root) == null && TestPacks.WriteVote(root) == null, "a copy wasn't written");
                     Check.That(TestPacks.WriteLoad(root, 1, 1) == null, "the load pack wasn't written");
                     var texts = Directory.GetFiles(root, "*", SearchOption.AllDirectories).Select(File.ReadAllText).ToList();
-                    texts.AddRange(TestPacks.Examples.SelectMany(e => e.Headings).Select(TestPacks.ExampleCode));
+                    texts.AddRange(TestPacks.ExampleHeadings.Select(TestPacks.ExampleCode));
                     foreach (var text in texts)
                     {
                         var ban = Regex.Match(text, @"hosttools\.ban\b|[.:]ban\s*\(");

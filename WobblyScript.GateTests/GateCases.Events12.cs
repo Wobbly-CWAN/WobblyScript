@@ -172,7 +172,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "PL1", () =>
+            Add(list, "PL1-count", () =>
             {
                 var rig = With(2, 3);
                 var pack = Loaded12(rig, "case");
@@ -190,7 +190,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "PL2", () =>
+            Add(list, "PL2-count", () =>
             {
                 var rig = With(3);
                 var pack = rig.Load12("case", "players.died:connect(function(p) " +
@@ -220,7 +220,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "PL3", () =>
+            Add(list, "PL3-count", () =>
             {
                 const string raises = "local e = use('t.ev', 1) ";
                 var shapes = new (string Name, string Run, string Extra)[]
@@ -259,7 +259,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "PL4", () =>
+            Add(list, "PL4-count", () =>
             {
                 var rig = new Rig();
                 rig.Host.RemovePlayer(1);
@@ -282,7 +282,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "PL5", () =>
+            Add(list, "PL5-count", () =>
             {
                 foreach (var leaves in new[] { true, false })
                 {
@@ -306,7 +306,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "PL6", () =>
+            Add(list, "PL6-count", () =>
             {
                 var rig = With(Enumerable.Range(2, 40).Select(i => (uint)i).ToArray());
                 var pack = Loaded12(rig, "case");

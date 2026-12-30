@@ -517,7 +517,7 @@ namespace WobblyScript.GateTests
                 g.Run(30);
                 Check.Equal(1, g.Count("waiting"), "said once");
                 Check.Equal(0, g.Count("wins with") + g.Count("tie"), "scores without a round");
-                g.Add(1);
+                g.Add(2);
                 g.Run(10);
                 g.It();
                 Check.Equal(2, g.Count("seconds to run"), "it starts by itself");
@@ -540,19 +540,19 @@ namespace WobblyScript.GateTests
                 g.Heard("Tag is waiting for another player", "alone");
                 Check.Equal(0, g.Host.SpotCalls, "gathered alone");
                 g.Put(0, 100);
-                g.Add(1);
+                g.Add(2);
                 g.Run(1);
                 Check.Equal(1, g.Host.SpotCalls, "no gather");
                 Check.Equal(16, g.Host.SpotsAsked, "spots asked");
-                Check.Equal((1u, 103f), (g.Host.Teleports.Single().Id, g.Host.Teleports.Single().X), "the move");
-                g.Put(1, 130);
+                Check.Equal((2u, 103f), (g.Host.Teleports.Single().Id, g.Host.Teleports.Single().X), "the move");
+                g.Put(2, 130);
                 g.Run(12);
                 Check.Equal(1, g.Host.Teleports.Count, "the area isn't round the host");
 
                 // after waiting it gathers again
-                g.Host.RemovePlayer(1);
+                g.Host.RemovePlayer(2);
                 g.Run(6);
-                g.Add(1);
+                g.Add(3);
                 g.Run(3);
                 Check.Equal(2, g.Host.SpotCalls, "no second gather");
                 g.Clean();
@@ -839,15 +839,15 @@ namespace WobblyScript.GateTests
 
                 // two players with one name, and a name with rich text in it
                 g = new TagGame(0);
-                g.Add(1, "<b>Ann");
-                g.Add(2, "bAnn");
+                g.Add(3, "<b>Ann");
+                g.Add(4, "bAnn");
                 g.Start();
                 g.Run(10);
-                uint first = g.It(), second = first == 1 ? 2u : 1u;
+                uint first = g.It(), second = first == 3 ? 4u : 3u;
                 g.Put(second, g.X(first) + 1);
                 g.Run(0.5);
-                g.Heard("<b>bAnn</b> is it!" + (first == 1 ? " 5 seconds to run" : ""), "the first Ann");
-                g.Heard("<b>bAnn (2)</b> is it!" + (first == 2 ? " 5 seconds to run" : ""), "the second Ann");
+                g.Heard("<b>bAnn</b> is it!" + (first == 3 ? " 5 seconds to run" : ""), "the first Ann");
+                g.Heard("<b>bAnn (2)</b> is it!" + (first == 4 ? " 5 seconds to run" : ""), "the second Ann");
                 // and both names in the scores, at the round's end and when the mode goes off
                 g.Run(130);
                 bool Both(string text) => text.Contains("bAnn (2)") && text.Replace("bAnn (2)", "").Contains("bAnn");
@@ -1170,7 +1170,7 @@ namespace WobblyScript.GateTests
                 foreach (bool room in new[] { true, false })
                 {
                     g = new TagGame(0, gather: true);
-                    for (uint i = 0; i < 13; i++) g.Add(i, wide);
+                    for (uint i = 0; i < 13; i++) g.Add(i == 1 ? 13u : i, wide);
                     if (room) for (int i = 0; i < 16; i++) g.Host.FreeSpots.Add(new Vec3 { X = 10 * i, Y = 1, Z = 5 });
                     g.Start();
                     g.Run(200);      // into the second round, far enough for "Tag is over" to have the scores

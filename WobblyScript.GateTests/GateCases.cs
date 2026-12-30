@@ -45,6 +45,7 @@ namespace WobblyScript.GateTests
             Fixtures12(list);
             Values12(list);
             Break12(list);
+            Stays(list);
             VoteKick(list);
             Permissions(list);
             ObjectCases(list);

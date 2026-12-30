@@ -17,6 +17,8 @@ namespace WobblyScript.Core
 
         private Dictionary<uint, PlayerInfo> known;
         private Dictionary<uint, Seen> seen = new Dictionary<uint, Seen>();
+        // The numbers of the players who left. Reset keeps them: the game's counter isn't reset either.
+        private readonly HashSet<uint> left = new HashSet<uint>();
 
         /// <summary>Forget who was there; the next poll only records.</summary>
         public void Reset()
@@ -32,6 +34,11 @@ namespace WobblyScript.Core
                 now[p.Id] = p;
             var before = known;
             known = now;
+            // The game never hands a number out twice (handles rest on that), so say so if it ever does.
+            foreach (var id in now.Keys)
+                if (left.Remove(id))
+                    scheduler.Once.Log(LogLevel.Error, "player number", "reused", "player number " + id +
+                        " came back after its player left; scripts may take the new player for the old one. Please report this.");
             if (before != null)
             {
                 foreach (var id in now.Keys)
@@ -39,6 +46,7 @@ namespace WobblyScript.Core
                 foreach (var id in before.Keys)
                     if (!now.ContainsKey(id))
                     {
+                        left.Add(id);
                         scheduler.Areas.Left(id, before[id]);
                         scheduler.RaisePlayer("player_left", id, before[id]);
                     }

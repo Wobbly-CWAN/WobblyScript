@@ -110,6 +110,8 @@ namespace WobblyScript.Core
         /// <summary>Not a design limit (what timers run is held by the frame budget): a backstop against an endless loop making them.</summary>
         public const int MaxTimers = 10_000;
         public const int MaxHandlers = 64;
+        /// <summary>The same for a 1.2 pack, where every player may have their own.</summary>
+        public const int MaxConnections = 1_024;
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
         public const int MaxCommands = 32;

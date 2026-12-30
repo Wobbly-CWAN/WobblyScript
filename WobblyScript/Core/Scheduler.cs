@@ -23,6 +23,11 @@ namespace WobblyScript.Core
         public long Token;
         /// <summary>The player it acts for, or 0: copied from whatever created the timer, handler or function.</summary>
         public uint? Actor;
+        /// <summary>
+        /// The player this run is about, or null: the one in its event, else the one the function that raised it was about.
+        /// A connection counts its errors by it.
+        /// </summary>
+        public uint? About;
         /// <summary>Null until the first resume.</summary>
         public DynValue Co;
         /// <summary>Instructions over all resumes.</summary>
@@ -470,35 +475,63 @@ namespace WobblyScript.Core
         }
 
         /// <summary><c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting.</summary>
-        public void RaisePlayer(string name, uint id, PlayerInfo info) =>
-            RaiseCore(name, null, pack => new[] { pack.Handles.Get(id, info) }, false);
+        /// <param name="newOnly">Only packs of 1.2 hear it.</param>
+        public void RaisePlayer(string name, uint id, PlayerInfo info, bool newOnly = false)
+        {
+            // Nobody joins "a player": player_joined has the library's form only.
+            object target = name == "player_joined" ? null : (object)id;
+            RaiseCore(name, target, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, false, newOnly);
+        }
+
+        // A pack of 1.2 hears events while it loads too: what it connected runs after the chunk that is at the front of its queue.
+        private static bool Hears(PackRuntime pack) => pack.Live && (!pack.Old || pack.Info.State == PackState.Running);
 
         /// <summary>
-        /// One of core's events, for one pack's handlers or (with <c>only</c> null) every running pack's. <c>args</c> makes each
-        /// handler's own arguments. With <c>capped</c>, a pack with too much waiting misses it, as with a module's event.
+        /// One of core's events, for one pack's connections or (with <c>only</c> null) every pack's: first those to
+        /// <c>target</c> with <c>own</c>, then the library's with <c>any</c>. Each makes a connection's own arguments; null
+        /// leaves that form out. With <c>capped</c>, a pack with too much waiting misses it, as with a module's event.
         /// </summary>
-        public void RaiseCore(string name, PackRuntime only, Func<PackRuntime, DynValue[]> args, bool capped)
+        /// <param name="about">The player the event is about, or null: then the player the running function is about.</param>
+        public void RaiseCore(string name, object target, uint? about, PackRuntime only,
+            Func<PackRuntime, DynValue[]> own, Func<PackRuntime, DynValue[]> any, bool capped, bool newOnly = false)
         {
             foreach (var pack in Packs)
             {
-                if (only != null && pack != only || !pack.Live || pack.Info.State != PackState.Running) continue;
-                foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == name).OrderBy(h => h.Token).ToList())
-                {
-                    if (capped && QueueFull(pack, name)) break;
-                    Enqueue(new WorkItem
-                    {
-                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor, Args = args(pack), Handler = h,
-                        FromRemote = h.FromRemote,
-                    });
-                }
+                if (only != null && pack != only || newOnly && pack.Old || !Hears(pack)) continue;
+                if (target != null && own != null && !Deliver(pack, new EventKey(name, target), about, own, capped)) continue;
+                if (any != null) Deliver(pack, new EventKey(name), about, any, capped);
             }
         }
 
-        // An event dropped on a full queue is logged once per pack.
+        // False once the pack has too much waiting.
+        private bool Deliver(PackRuntime pack, EventKey key, uint? about, Func<PackRuntime, DynValue[]> args, bool capped)
+        {
+            foreach (var h in pack.Listeners.For(key))
+            {
+                if (capped && QueueFull(pack, key.Name)) return false;
+                Queue1(pack, h, args(pack), about);
+            }
+            return true;
+        }
+
+        // One run of a connection. A "once" leaves the table only here, so an event dropped before leaves it connected.
+        private void Queue1(PackRuntime pack, ScriptHandler h, DynValue[] args, uint? about)
+        {
+            if (h.Once) pack.Listeners.Remove(h);
+            Enqueue(new WorkItem
+            {
+                Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = args, What = h.What, Token = h.Token, Actor = h.Actor, Handler = h,
+                FromRemote = h.FromRemote, About = about,
+            });
+        }
+
+        // An event dropped on a full queue is logged once per pack; for 1.2, further ones are counted and summed up.
         private bool QueueFull(PackRuntime pack, string name)
         {
             if (pack.Queue.Capped < Limits.MaxQueue) return false;
-            if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] too much waiting: event " + name + " dropped");
+            var text = "[" + pack.Info.Id + "] too much waiting: event " + name + " dropped";
+            if (!pack.Old) Once.Log(LogLevel.Warning, pack.Info.Id + " queue", name, text);
+            else if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, text);
             pack.QueueFullLogged = true;
             return true;
         }
@@ -507,10 +540,11 @@ namespace WobblyScript.Core
         public void Raise(ModuleDef def, string name, ScriptValue[] args)
         {
             var full = def.Name + "." + name;
+            uint? about = args.Select(a => a.PlayerId).FirstOrDefault(id => id.HasValue);
             foreach (var pack in Packs)
             {
-                if (!pack.Live || pack.Info.State != PackState.Running || !pack.Lists(def) || !pack.Allowed(def)) continue;
-                foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == full).OrderBy(h => h.Token).ToList())
+                if (!Hears(pack) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                foreach (var h in pack.Listeners.For(new EventKey(full)))
                 {
                     if (QueueFull(pack, full)) break;
                     DynValue[] converted;
@@ -527,8 +561,7 @@ namespace WobblyScript.Core
                             "[" + pack.Info.Id + "] event " + full + " dropped: " + e.Message);
                         break;
                     }
-                    Enqueue(new WorkItem { Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = converted, What = h.What, Token = h.Token, Actor = h.Actor,
-                        FromRemote = h.FromRemote, Handler = h });
+                    Queue1(pack, h, converted, about);
                 }
             }
         }
@@ -808,7 +841,7 @@ namespace WobblyScript.Core
             else if (h != null)
             {
                 h.Failures = how == RunEnd.Ended ? 0 : h.Failures + 1;
-                if (h.Failures < Limits.ErrorsInARow || !w.Scope.Handlers.Remove(h)) return;
+                if (h.Failures < Limits.ErrorsInARow || !pack.Listeners.Remove(h)) return;
                 where = h.Where;
             }
             else return;

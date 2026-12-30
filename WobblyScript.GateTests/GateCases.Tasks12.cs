@@ -303,7 +303,7 @@ namespace WobblyScript.GateTests
                 for (int i = 1; i <= 100; i++)
                 {
                     int n = i;
-                    rig.S.RaiseCore("player_died", null, p => new[] { DynValue.NewNumber(n) }, true);
+                    rig.S.RaiseCore("player_died", null, null, null, null, p => new[] { DynValue.NewNumber(n) }, true);
                 }
                 rig.Idle();
                 Check.Equal(100, pack.Paused, "asleep; " + rig.LastErrors());
@@ -365,7 +365,7 @@ namespace WobblyScript.GateTests
             Add(list, "TK11", () =>
             {
                 var rig = new Rig();
-                rig.Module("test.lib").Function("raise", c => rig.S.RaiseCore("player_died", null, p => new DynValue[0], true));
+                rig.Module("test.lib").Function("raise", c => rig.S.RaiseCore("player_died", null, null, null, null, p => new DynValue[0], true));
                 var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
                 // Runs of a handler, not of a timer: the queue's cap leaves fired timers out anyway. The first to wake raises the
                 // event while the 255 others are still in the queue.

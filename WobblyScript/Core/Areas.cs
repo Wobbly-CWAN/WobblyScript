@@ -203,6 +203,6 @@ namespace WobblyScript.Core
         }
 
         private void Raise(string name, AreaRef area, uint id, PlayerInfo? info) =>
-            scheduler.RaiseCore(name, area.Pack, pack => new[] { area.Handle, pack.Handles.Get(id, info) }, true);
+            scheduler.RaiseCore(name, null, id, area.Pack, null, pack => new[] { area.Handle, pack.Handles.Get(id, info) }, true);
     }
 }

@@ -32,6 +32,18 @@ namespace WobblyScript.Core
         /// </summary>
         internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make() };
 
+        /// <summary>Core's values that only a pack of 1.2 has, by "library.name": not in the registry either.</summary>
+        internal static readonly Dictionary<string, Func<PackRuntime, DynValue>> NewFacts =
+            new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal)
+            {
+                { "players.joined", p => EventDescriptor.Make(p, "player_joined", "players.joined") },
+                { "players.left", p => EventDescriptor.Make(p, "player_left", "players.left") },
+                { "players.died", p => EventDescriptor.Make(p, "player_died", "players.died") },
+                { "players.respawned", p => EventDescriptor.Make(p, "player_respawned", "players.respawned") },
+                { "players.seated", p => EventDescriptor.Make(p, "player_seated", "players.seated") },
+                { "players.unseated", p => EventDescriptor.Make(p, "player_unseated", "players.unseated") },
+            };
+
         public static void Register(ModuleRegistry reg)
         {
             var log = Def("log");
@@ -281,15 +293,31 @@ namespace WobblyScript.Core
             if (dot >= 0) ModuleEvent(c, name, name.Substring(0, dot), name.Substring(dot + 1));
             else if (!EventNames.Contains(name))
                 throw new ScriptRuntimeException("unknown event '" + name + "' (known: " + string.Join(", ", EventNames) + ")");
-            if (c.Pack.HandlerCount >= Limits.MaxHandlers)
-                throw new ScriptRuntimeException(c.Name + ": too many handlers (max " + Limits.MaxHandlers + ")");
-            var h = new ScriptHandler
-            {
-                Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Event = name, Fn = fn, Actor = c.Pack.CurrentActor,
-                FromRemote = c.Pack.FromRemote, What = "events." + name + Where(c), Where = Where(c).TrimStart(),
-            };
-            if (!c.Scope.Ended) c.Scope.Handlers.Add(h);
+            var h = Connect(c, new EventKey(name), fn, "events." + name);
+            if (!c.Scope.Ended) c.Pack.Listeners.Add(h);
             return DynValue.NewNumber(h.Token);
+        }
+
+        /// <summary>A new connection, not yet in the table; refused when the pack has as many as it may.</summary>
+        internal static ScriptHandler Connect(CallCtx c, EventKey key, DynValue fn, string what)
+        {
+            var pack = c.Pack;
+            if (pack.Old)
+            {
+                if (pack.HandlerCount >= Limits.MaxHandlers)
+                    throw new ScriptRuntimeException(c.Name + ": too many handlers (max " + Limits.MaxHandlers + ")");
+            }
+            else if (pack.HandlerCount >= Limits.MaxConnections)
+            {
+                pack.Listeners.EndInvalid();
+                if (pack.HandlerCount >= Limits.MaxConnections)
+                    throw new ScriptRuntimeException(c.Name + ": too many connections (max " + Limits.MaxConnections + ")");
+            }
+            return new ScriptHandler
+            {
+                Token = pack.Scheduler.NextToken(), Scope = c.Scope, Key = key, Fn = fn, Actor = pack.CurrentActor,
+                FromRemote = pack.FromRemote, What = what + Where(c), Where = Where(c).TrimStart(),
+            };
         }
 
         // "<module>.<event>": only of a module the pack lists, in the listed major.
@@ -306,8 +334,8 @@ namespace WobblyScript.Core
         private static DynValue EventOff(CallCtx c)
         {
             long token = (long)c.ArgNumber(0);
-            foreach (var scope in c.Pack.Scopes)
-                scope.Handlers.RemoveAll(h => h.Token == token);
+            foreach (var h in c.Pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Token == token).ToList())
+                c.Pack.Listeners.Remove(h);
             c.Pack.Queue.RemoveAll(w => w.Token == token && !w.Started);
             return DynValue.Nil;
         }

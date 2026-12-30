@@ -49,6 +49,8 @@ namespace WobblyScript.Core
         public readonly WorkQueue Queue = new WorkQueue();
         public readonly Stack<DynValue> Pool = new Stack<DynValue>();
         public readonly FaultCounter Faults = new FaultCounter();
+        /// <summary>The connections of every scope.</summary>
+        public readonly Listeners Listeners = new Listeners();
         public readonly HandleTable Handles;
         public readonly ObjectHandles ObjectHandles;
         /// <summary>What modules counted for this pack (ScriptCall.Quota).</summary>
@@ -184,7 +186,7 @@ namespace WobblyScript.Core
         public bool Live => Script != null && (Info.State == PackState.Loading || Info.State == PackState.Running);
 
         public int TimerCount => Scopes.Sum(s => s.Timers.Count);
-        public int HandlerCount => Scopes.Sum(s => s.Handlers.Count);
+        public int HandlerCount => Listeners.Count;
 
         /// <summary>The coroutines Lua created that aren't finished; finished ones are dropped here.</summary>
         public int LiveCoroutines()
@@ -494,7 +496,8 @@ namespace WobblyScript.Core
             scope.Ended = true;
             foreach (var t in scope.Timers.Values) Timers.Remove(t);
             scope.Timers.Clear();
-            scope.Handlers.Clear();
+            // Ahead of the ends: what those remove raises events, which this scope's own connections mustn't hear.
+            for (int i = scope.Handlers.Count - 1; i >= 0; i--) Listeners.Remove(scope.Handlers[i]);
             scope.Sleepers.Clear();
             Queue.RemoveAll(w => w.Scope == scope);
             Scheduler.Banners.DropScope(scope);
@@ -519,7 +522,7 @@ namespace WobblyScript.Core
             }
             if (runLua && Info.State == PackState.Running)
             {
-                var handlers = Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == "world_unloading").OrderBy(h => h.Token).ToList();
+                var handlers = Listeners.For(new EventKey("world_unloading"));
                 foreach (var h in handlers)
                 {
                     if (Info.State == PackState.Faulted || Script == null) break;
@@ -533,6 +536,7 @@ namespace WobblyScript.Core
             started.Clear();
             foreach (var context in contexts.Values) context.Drop();
             Queue.Clear();
+            Listeners.Clear();
             Handles.Clear();
             ObjectHandles.Clear();
             Pool.Clear();

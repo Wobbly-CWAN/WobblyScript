@@ -40,6 +40,12 @@ namespace WobblyScript.Core
                 pack.Charged.Add(function.Callback);
                 lib.Functions.Add(pair.Key, function);
             }
+            if (def.Owner == ModuleRegistry.CoreOwner)
+                foreach (var pair in CoreApi.NewFacts.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
+                {
+                    var make = pair.Value;
+                    lib.Facts.Add(pair.Key.Substring(def.Name.Length + 1), () => make(pack));
+                }
             foreach (var pair in def.Facts)
             {
                 var fact = pair.Value;
@@ -83,6 +89,8 @@ namespace WobblyScript.Core
         {
             var lib = (LibraryRef)obj;
             lib.Pack.Charge();
+            if (index.Type == DataType.String && CoreApi.NewFacts.ContainsKey(lib.Name + "." + index.String))
+                throw new ScriptRuntimeException(lib.Name + "." + index.String + " can't be set");
             throw new ScriptRuntimeException(lib.Name + " can't be changed");
         }
 

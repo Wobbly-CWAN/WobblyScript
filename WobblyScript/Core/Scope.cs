@@ -74,7 +74,9 @@ namespace WobblyScript.Core
     {
         public long Token;
         public Scope Scope;
-        public string Event;
+        public EventKey Key;
+        /// <summary>Taken out as soon as one run is queued.</summary>
+        public bool Once;
         public DynValue Fn;
         /// <summary>The player the script acts for, or null.</summary>
         public uint? Actor;

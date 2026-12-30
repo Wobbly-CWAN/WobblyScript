@@ -42,6 +42,9 @@ namespace WobblyScript.Core
         private readonly List<ObjectRef> live = new List<ObjectRef>();
         private readonly List<Leaving> leaving = new List<Leaving>();
         private double next;
+        // Each look's working lists, kept so that looking allocates nothing while nothing changes.
+        private readonly List<ObjectRef> looked = new List<ObjectRef>();
+        private readonly List<Leaving> due = new List<Leaving>();
 
         public ObjectTable(Scheduler scheduler) { this.scheduler = scheduler; }
 
@@ -334,7 +337,10 @@ namespace WobblyScript.Core
             double now = Host.RealTime;
             if (now < next) return;
             next = now + Limits.LookSeconds;
-            foreach (var o in live.Where(o => o.State == ObjectRef.Life.Live).ToList())
+            looked.Clear();
+            foreach (var o in live)
+                if (o.State == ObjectRef.Life.Live) looked.Add(o);
+            foreach (var o in looked)
             {
                 bool lost;
                 try { lost = Host.ObjectPosition(o.Key) == null; }
@@ -348,7 +354,10 @@ namespace WobblyScript.Core
                 live.Remove(o);
                 Raise(o, "lost");
             }
-            foreach (var l in leaving.Where(l => now >= l.NextTry).ToList())
+            due.Clear();
+            foreach (var l in leaving)
+                if (now >= l.NextTry) due.Add(l);
+            foreach (var l in due)
                 if (TryRemove(l.Ref)) leaving.Remove(l);
                 else l.NextTry = now + Limits.LeavingRetrySeconds;
         }

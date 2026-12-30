@@ -20,7 +20,8 @@ namespace WobblyScript
         internal string Refusal;
         internal bool Ended;
 
-        internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values)
+        // shown: what errors call it; "module.fn" when null.
+        internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values, string shown = null)
         {
             this.module = module;
             pack = c.Pack;
@@ -28,7 +29,7 @@ namespace WobblyScript
             ActorId = pack.CurrentActor;
             Script = pack.ContextFor(c.Def);
             Function = function;
-            name = module.Name + "." + function;
+            name = shown ?? module.Name + "." + function;
             args = new ScriptArgs(this, values);
         }
 

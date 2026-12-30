@@ -48,6 +48,7 @@ namespace WobblyScript
             if (!call.Usable()) return null;
             Core.IHandleKind wanted = kind;
             var handle = Need(i, ScriptValueType.Handle, wanted.Name).AsHandle;
+            if (handle.Kind is Core.PartKind) throw Bad(i, wanted.Name + " expected; use .thing");
             if (handle.Kind != wanted) throw Bad(i, wanted.Name + " expected");
             if (!wanted.IsValid(handle.Item)) throw Bad(i, wanted.Name + " is gone");
             return (T)handle.Item;

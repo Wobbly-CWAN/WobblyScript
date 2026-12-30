@@ -89,6 +89,7 @@ namespace WobblyScript.Core
                 case DataType.UserData:
                     if (v.UserData.Object is PlayerRef player) return ScriptValue.PlayerWithId(player.Id);
                     if (v.UserData.Object is HandleRef handle) return ScriptValue.OfHandle(handle.Value);
+                    if (v.UserData.Object is PartRef part) return ScriptValue.OfHandle(new HandleValue(part.Part.Kind, part));
                     if (v.UserData.Object is ColorRef color) return ScriptValue.Of(color.Color);
                     if (v.UserData.Object is PositionRef position) return ScriptValue.Of(position.At);
                     throw budget.Fail("a value of this kind can't be passed");
@@ -125,6 +126,10 @@ namespace WobblyScript.Core
             var list = List(c.Pack, c.Exec.GetScript(), values, new Budget(c.Name, false));
             return list.Length == 1 ? list[0] : DynValue.NewTuple(list);
         }
+
+        /// <summary>One value a mod's member gave.</summary>
+        public static DynValue One(PackRuntime pack, string name, ScriptValue value) =>
+            List(pack, pack.Script, new[] { value }, new Budget(name, false))[0];
 
         /// <summary>A module's arguments for a call that is queued into a pack.</summary>
         public static DynValue[] Queued(PackRuntime pack, string what, ScriptValue[] values) =>

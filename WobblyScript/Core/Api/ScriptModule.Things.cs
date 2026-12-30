@@ -1,4 +1,5 @@
 using System;
+using MoonSharp.Interpreter;
 using WobblyScript.Core;
 
 namespace WobblyScript
@@ -52,6 +53,31 @@ namespace WobblyScript
 
         /// <summary>What this module has declared. Empty lists for one that didn't register.</summary>
         public ScriptDeclared Declared() => new ScriptDeclared(def);
+
+        // Runs inside CoreApi.ModuleCode, like Invoke: a method of a thing or part.
+        internal DynValue Method(CallCtx c, ThingMember member, object item)
+        {
+            var call = new ScriptCall(this, c, member.Name, Values.Arguments(c), c.Name);
+            return Finish(call, c, () => member.Run(item, call));
+        }
+
+        // What a module's function and a method share: run the mod's code, then give the script what it came to.
+        private DynValue Finish(ScriptCall call, CallCtx c, Action run)
+        {
+            Exception foreign = null;
+            try { run(); }
+            // ScriptArgs recorded its own; any other one is the module's, and its text isn't for the script.
+            catch (InterpreterException e) { if (call.Problem == null && !(e is NoPosition)) foreign = e; }
+            finally { call.Ended = true; }
+            if (foreign != null) throw new InvalidOperationException("a script engine error of the module's own", foreign);
+            if (call.Problem != null) throw new ScriptRuntimeException(call.Problem);
+            if (call.Refusal != null)
+            {
+                CoreApi.LogRefusal(c, call.Refusal);
+                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(call.Refusal));
+            }
+            return Values.Returns(c, call.Returns);
+        }
 
         private const string NoFunction = "no function was given";
 

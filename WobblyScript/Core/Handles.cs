@@ -59,6 +59,8 @@ namespace WobblyScript.Core
         public readonly HandleValue Value;
         public readonly PackRuntime Pack;
         private readonly long number;
+        /// <summary>For a thing: what the mod printed for it last, or null.</summary>
+        public string Text;
 
         public HandleRef(HandleValue value, PackRuntime pack, long number)
         {
@@ -68,6 +70,10 @@ namespace WobblyScript.Core
         }
 
         public override string ToString() => Value.Kind.Name + "#" + number.ToString(CultureInfo.InvariantCulture);
+
+        // MoonSharp compares userdata, table keys too, by these: a thing has a new HandleRef at each hand-out.
+        public override bool Equals(object obj) => obj is HandleRef h && Value.Equals(h.Value);
+        public override int GetHashCode() => Value.GetHashCode();
     }
 
     /// <summary>One pack's handles to modules' objects: the same object gives the same handle, at most 1,024 at a time.</summary>
@@ -91,6 +97,15 @@ namespace WobblyScript.Core
 
         public DynValue Get(HandleValue value)
         {
+            // A mod's things have members and no cache: the number in their name is the object's hash.
+            if (value.Kind is IThingKind) return ThingDescriptor.Make(new HandleRef(value, pack, value.GetHashCode()));
+            if (value.Kind is PartKind)
+            {
+                var part = (PartRef)value.Item;
+                var thing = part.Thing.Value;
+                return PartDescriptor.Make(new PartRef(new HandleRef(thing, pack, thing.GetHashCode()) { Text = part.Thing.Text },
+                    part.Part));
+            }
             if (!maps.TryGetValue(value.Kind, out var map)) maps[value.Kind] = map = new Dictionary<object, DynValue>(new Items(value.Kind));
             bool cache = true;
             try

@@ -146,34 +146,38 @@ namespace WobblyScript.Core
         }
 
         // A module core doesn't own: its code may be slow, and may throw anything.
-        private static DynValue ModuleCall(ModuleDef def, ModuleFn f, CallCtx c)
+        private static DynValue ModuleCall(ModuleDef def, ModuleFn f, CallCtx c) => ModuleCode(def, c.Pack, c.Name, () => f.Fn(c));
+
+        /// <summary>
+        /// Every call into a mod's code goes through here: its functions, and what reads its things. It is timed, the pack is
+        /// charged after it, and an exception is reported under the mod and reaches the script as "name failed".
+        /// </summary>
+        internal static T ModuleCode<T>(ModuleDef def, PackRuntime pack, string name, Func<T> f)
         {
-            var pack = c.Pack;
-            DynValue result = null;
+            T result = default;
             Exception error = null;
             long began = pack.Clock.Ticks();
-            try { result = f.Fn(c); }
+            try { result = f(); }
             catch (Exception e) { error = e; }      // no throw in here: see PackRuntime.Enter
-            finally { Timed(def, c, (pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs); }
+            finally { Timed(def, pack, name, (pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs); }
             if (error != null && !(error is ScriptAbort || error is InterpreterException))
             {
-                Complain(def, pack, c.Name, c.Name, error);
-                error = new ScriptRuntimeException(c.Name + " failed (see log)");
+                Complain(def, pack, name, name, error);
+                error = new ScriptRuntimeException(name + " failed (see log)");
             }
             pack.Charge();      // the call may have used up the time or the memory
             if (error != null) throw error;
             return result;
         }
 
-        private static void Timed(ModuleDef def, CallCtx c, double ms)
+        private static void Timed(ModuleDef def, PackRuntime pack, string name, double ms)
         {
-            var pack = c.Pack;
             pack.Guard?.Excuse(ms);
             if (ms <= Limits.SlowCallMs) return;
-            Complain(def, pack, c.Name, "slow " + c.Name, new TimeoutException("took " + (long)ms + " ms; the game froze for that long"));
+            Complain(def, pack, name, "slow " + name, new TimeoutException("took " + (long)ms + " ms; the game froze for that long"));
             uint? remote = pack.CurrentRemote;
             if (remote.HasValue) pack.RemoteSlow(remote.Value, pack.Host.RealTime);
-            else if (pack.Faults.Slow(pack.Host.RealTime)) pack.PendingFault = "too many slow calls to " + c.Name;
+            else if (pack.Faults.Slow(pack.Host.RealTime)) pack.PendingFault = "too many slow calls to " + name;
         }
 
         private static void Complain(ModuleDef def, PackRuntime pack, string name, string what, Exception e)

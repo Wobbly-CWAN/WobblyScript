@@ -41,7 +41,10 @@ namespace WobblyScript.Core
 
     internal sealed class PartDef : MemberSet
     {
-        public PartDef(string name) : base(name) { }
+        /// <summary>The kind of its parts as values that go to a module.</summary>
+        public readonly PartKind Kind;
+
+        public PartDef(string name) : base(name) { Kind = new PartKind(name); }
     }
 
     /// <summary>A part one sort of thing can have, and the mod's function that gives it, or null.</summary>

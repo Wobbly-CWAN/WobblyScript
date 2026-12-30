@@ -116,6 +116,8 @@ namespace WobblyScript.Core
         /// <summary>A pack's reason on the Mods page, the feed and the log.</summary>
         public const int ReasonChars = 300;
         public const int TraceNameChars = 100;
+        /// <summary>What a mod prints for one of its things.</summary>
+        public const int MaxPrintChars = 100;
         public const int BannerChars = 200;
         public const int BannerGapSeconds = 4;
         public const int BannerQueue = 3;

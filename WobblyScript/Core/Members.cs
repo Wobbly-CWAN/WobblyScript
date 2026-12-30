@@ -9,11 +9,14 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class Members
     {
-        public static ScriptRuntimeException Unknown(string type, DynValue index, string[] names)
+        // elsewhere: where else the name is, or null; asked before a suggestion is made.
+        public static ScriptRuntimeException Unknown(string type, DynValue index, string[] names, Func<string> elsewhere = null)
         {
             var asked = index.Type == DataType.String ? index.String : index.ToPrintString();
             var old = OldNames.Text(type, asked);
             if (old != null) return new ScriptRuntimeException(old);
+            var there = index.Type == DataType.String ? elsewhere?.Invoke() : null;
+            if (there != null) return new ScriptRuntimeException(there);
             string near = null;
             int best = 3;       // a suggestion is at most two edits away; the first of equals wins
             if (asked.Length <= Limits.TraceNameChars)

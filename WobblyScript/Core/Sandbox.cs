@@ -26,6 +26,7 @@ namespace WobblyScript.Core
 
             Wrappers.Install(s, pack);
             CoreApi.Install(s, pack);
+            if (!pack.Old) pack.NilParts = MissingParts.Install(s, pack);
 
             // math.randomseed is a CLR function, so this runs no Lua.
             long seed = Hash(pack.Info.Id) ^ pack.Clock.Ticks();

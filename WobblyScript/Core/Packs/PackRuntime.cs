@@ -34,6 +34,8 @@ namespace WobblyScript.Core
         public readonly Side Side;
         public readonly SessionKind Session;
         public Script Script;
+        /// <summary>The nil metatable's state, for a pack of 1.2; else null.</summary>
+        public MissingParts NilParts;
         public Guard Guard;
         public Phase Phase = Phase.Loading;
         /// <summary>The message of the first call refused during load.</summary>
@@ -438,6 +440,7 @@ namespace WobblyScript.Core
             Required.Clear();
             Script.DetachDebugger();
             Script = null;
+            NilParts = null;
             Guard = null;
             if (Info.State != PackState.Faulted) Info.State = PackState.Stopped;
             Host.Log(LogLevel.Info, "[" + Info.Id + "] stopped: " + why);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MoonSharp.Interpreter;
 using System.Linq;
 using WobblyScript.Core;
 
@@ -213,6 +214,54 @@ namespace WobblyScript.GateTests
                 }
                 Check.That(!rig.Host.Logs.Skip(at).Any(l => l.Contains("ev in area#1 7")), "entered before the packs were told about them");
                 Check.Equal("joined 7,in area#1 7", Looks(rig, () => { }), "joining");
+                return "";
+            });
+
+            Add(list, "AR8", () =>
+            {
+                // A mode switched off and a pack that faults take their areas with them.
+                var (rig, pack, scope) = Map();
+                var modes = rig.Load("modes", "modes.register{ id = 'm', on_start = function() areas.circle(0, 0, 1) end }\n");
+                var addon = Open(modes, "addon");
+                In(rig, modes, addon, "kept = areas.circle(0, 0, 1)");
+                rig.S.RequestMode("modes:m");
+                rig.Run(10);
+                Check.Equal(2, rig.S.Areas.Count, "with the mode on");
+                rig.S.RequestMode("none");
+                rig.Run(10);
+                Check.Equal(1, rig.S.Areas.Count, "after the mode");
+                Says(rig, modes, "kept:valid()", "true");
+                In(rig, pack, scope, "areas.circle(0, 0, 1)");
+                In(rig, pack, Open(pack, "more"), "areas.circle(0, 0, 1)");
+                pack.Fault("test");
+                rig.Run(5);
+                Check.Equal(1, rig.S.Areas.Count, "after the fault");
+
+                // Nothing is made for a scope that has ended.
+                var over = modes.NewScope("addon:over");
+                modes.EndScope(over, "over", false);
+                string Refused(Func<CallCtx, DynValue> make, params int[] args)
+                {
+                    var answer = make(new CallCtx
+                    {
+                        Pack = modes, Scope = over, Name = "areas",
+                        Args = new CallbackArguments(args.Select(a => DynValue.NewNumber(a)).ToList(), false),
+                    });
+                    return answer.Type == DataType.Tuple ? answer.Tuple[1].String : "made";
+                }
+                Check.Equal("stopped", Refused(rig.S.Areas.Circle, 0, 0, 5), "areas.circle");
+                Check.Equal("stopped", Refused(rig.S.Areas.Box, 0, 0, 0, 5, 5, 5), "areas.box");
+                Check.Equal(1, rig.S.Areas.Count, "after the refusals");
+
+                // Removed by its own handler, with a second player's event already waiting: it still arrives.
+                (rig, pack, scope) = Map();
+                rig.Host.Place(0, 0, 2, 0);
+                rig.Host.Place(1, 1, 2, 0);
+                In(rig, pack, scope, "events.on('area_entered', function(a, p) a:remove() log.info('removed in ' .. p.id, a:valid()) end)");
+                Check.Equal("in area#1 0,in area#1 1", Looks(rig, () => In(rig, pack, scope, "areas.circle(0, 0, 5)")), "entered");
+                Check.That(rig.Host.Logged("removed in 0 false") && rig.Host.Logged("removed in 1 false"), "the handler: " + rig.LastErrors());
+                Check.Equal(0, rig.S.Areas.Count, "removed");
+                Check.Equal("", Looks(rig, () => rig.Host.Place(1, 500, 2, 500)), "no event after");
                 return "";
             });
         }

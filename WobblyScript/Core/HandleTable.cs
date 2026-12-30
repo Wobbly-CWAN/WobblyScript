@@ -39,6 +39,9 @@ namespace WobblyScript.Core
             return v;
         }
 
+        /// <summary>The player's name as last seen, or null.</summary>
+        public string LastName(uint id) => handles.TryGetValue(id, out var v) ? ((PlayerRef)v.UserData.Object).Last?.Name : null;
+
         public void Clear() => handles.Clear();
     }
 }

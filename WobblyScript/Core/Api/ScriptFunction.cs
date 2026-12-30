@@ -14,6 +14,7 @@ namespace WobblyScript
         private readonly Scope scope;
         private readonly uint? actor;
         private readonly bool fromRemote;
+        private readonly uint? about;
         private readonly string what;
         private readonly ModuleDef def;
 
@@ -24,6 +25,7 @@ namespace WobblyScript
             scope = c.Scope;
             actor = c.Pack.CurrentActor;
             fromRemote = c.Pack.FromRemote;
+            about = c.Pack.CurrentAbout;
             what = c.Name + " callback" + CoreApi.Where(c);
             def = c.Def;
         }
@@ -53,7 +55,7 @@ namespace WobblyScript
                 Pack.Scheduler.Once.Log(LogLevel.Warning, Pack.Info.Id + " " + what, e.Message, "[" + Pack.Info.Id + "] " + what + " not queued: " + e.Message);
                 return ScriptCallResult.Refused;
             }
-            Pack.Scheduler.Enqueue(new WorkItem { Pack = Pack, Scope = scope, Fn = Fn, Args = converted, What = what, Actor = actor, FromRemote = fromRemote });
+            Pack.Scheduler.Enqueue(new WorkItem { Pack = Pack, Scope = scope, Fn = Fn, Args = converted, What = what, Actor = actor, FromRemote = fromRemote, About = about });
             return ScriptCallResult.Queued;
         }
 

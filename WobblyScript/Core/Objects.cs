@@ -158,6 +158,7 @@ namespace WobblyScript.Core
             }
             uint? actor = pack.CurrentActor;
             bool fromRemote = pack.FromRemote;
+            uint? about = pack.CurrentAbout;
             var what = c.Name + " done" + CoreApi.Where(c);
             bool answered = false;
             long began = pack.Clock.Ticks();
@@ -178,7 +179,7 @@ namespace WobblyScript.Core
                     // Always queued: the game may answer before SpawnObject returns.
                     pack.Scheduler.Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote,
+                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
                         Args = new[]
                         {
                             o.Handle, DynValue.NewBoolean(why == null), why == null ? DynValue.Nil : DynValue.NewString(why),

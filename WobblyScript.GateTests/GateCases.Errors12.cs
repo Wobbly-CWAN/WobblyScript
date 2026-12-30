@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
 
         private static void Raises(Rig rig, int n)
         {
-            for (int i = 0; i < n; i++) rig.S.RaisePlayer("player_joined", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
+            for (int i = 0; i < n; i++) rig.S.RaisePlayer("player_joined", 1000, new PlayerInfo { Name = "P" });
         }
 
         private static void Errors12(List<GateCase> list)

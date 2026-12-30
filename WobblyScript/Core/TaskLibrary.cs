@@ -104,7 +104,7 @@ namespace WobblyScript.Core
                 pack.Scheduler.Enqueue(new WorkItem
                 {
                     Pack = pack, Scope = c.Scope, Fn = fn, IsTask = true, Actor = pack.CurrentActor, RemoteFrom = pack.CurrentRemote,
-                    FromRemote = pack.FromRemote, Token = token, What = c.Name + CoreApi.Where(c),
+                    FromRemote = pack.FromRemote, About = pack.CurrentAbout, Token = token, What = c.Name + CoreApi.Where(c),
                 });
             return Handle(pack, token);
         }

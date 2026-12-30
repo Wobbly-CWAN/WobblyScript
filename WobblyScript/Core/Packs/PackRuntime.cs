@@ -85,6 +85,8 @@ namespace WobblyScript.Core
         public uint? CurrentRemote => CurrentItem?.RemoteFrom;
         /// <summary>See <see cref="WorkItem.FromRemote"/>: copied to everything the running item makes.</summary>
         public bool FromRemote => CurrentItem != null && CurrentItem.FromRemote;
+        /// <summary>See <see cref="WorkItem.About"/>: copied to what the running item makes, but not to a connection.</summary>
+        public uint? CurrentAbout => CurrentItem?.About;
         /// <summary>
         /// How many C# calls that may call Lua the running resume is inside: no wait there. MoonSharp's own refusal can't be
         /// relied on, since after one nested call has returned it lets the outer one yield, which ends in a raw exception.
@@ -244,6 +246,17 @@ namespace WobblyScript.Core
             at.Clear();
             remoteShutOut[player] = now + Limits.RemoteShutOutSeconds;
         }
+
+        /// <summary>A player who left takes along what their cmds did wrong: the number isn't used again.</summary>
+        public void ForgetRemote(uint player)
+        {
+            remoteFailures.Remove(player);
+            remoteSlow.Remove(player);
+            remoteShutOut.Remove(player);
+        }
+
+        /// <summary>The entries of the three lists of joined players, for the gates.</summary>
+        public int RemoteEntries => remoteFailures.Count + remoteSlow.Count + remoteShutOut.Count;
 
         /// <summary>Whether this player's cmd to the pack is refused for now.</summary>
         public bool ShutOut(uint player, double now) => remoteShutOut.TryGetValue(player, out var until) && now < until;

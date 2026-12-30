@@ -101,7 +101,7 @@ namespace WobblyScript.Core
             scheduler.Enqueue(new WorkItem
             {
                 Pack = pack, Scope = scope, Fn = command.Fn, IsCommand = true, What = "command " + command.Name, Actor = player,
-                RemoteFrom = remote ? player : (uint?)null, FromRemote = remote,
+                RemoteFrom = remote ? player : (uint?)null, FromRemote = remote, About = player,
                 Args = new[] { pack.Handles.Get(player, info), DynValue.NewTable(args) },
             });
             error = false;

@@ -195,6 +195,10 @@ namespace WobblyScript.Core
 
         /// <summary>The mode to switch on once every started pack has loaded.</summary>
         public string StartingMode;
+        /// <summary>
+        /// The item being resumed, of whichever pack, or null: one pack's call can raise an event that another hears.
+        /// </summary>
+        public WorkItem Running;
         /// <summary>What knows who is there; null: nobody is known.</summary>
         public PlayerDiff Diff;
         /// <summary>Runs before a mode switch changes anything.</summary>
@@ -459,7 +463,7 @@ namespace WobblyScript.Core
             var item = new WorkItem
             {
                 Pack = pack, Scope = t.Scope, Fn = t.Fn, What = t.What, Token = t.Token, Actor = t.Actor, Timer = t,
-                RemoteFrom = t.Repeat ? null : t.RemoteFrom, FromRemote = t.FromRemote,
+                RemoteFrom = t.Repeat ? null : t.RemoteFrom, FromRemote = t.FromRemote, About = t.About,
             };
             if (t.Repeat)
             {
@@ -497,6 +501,7 @@ namespace WobblyScript.Core
         public void RaiseCore(string name, object target, uint? about, PackRuntime only,
             Func<PackRuntime, DynValue[]> own, Func<PackRuntime, DynValue[]> any, bool capped, bool newOnly = false)
         {
+            about = about ?? Running?.About;
             foreach (var pack in Packs)
             {
                 if (only != null && pack != only || newOnly && pack.Old || !Hears(pack)) continue;
@@ -510,10 +515,26 @@ namespace WobblyScript.Core
         {
             foreach (var h in pack.Listeners.For(key))
             {
+                if (StoppedFor(h, about)) continue;
                 if (capped && QueueFull(pack, key.Name)) return false;
                 Queue1(pack, h, args(pack), about);
             }
             return true;
+        }
+
+        // Five errors in a row with this player: it doesn't run for them any more, and uses no place in the queue.
+        private static bool StoppedFor(ScriptHandler h, uint? about) =>
+            about.HasValue && h.Fails != null && h.Fails.TryGetValue(about.Value, out var n) && n >= Limits.ErrorsInARow;
+
+        /// <summary>A player left the game: their connections end, and what was counted for them goes.</summary>
+        public void PlayerGone(uint id)
+        {
+            foreach (var pack in Packs)
+            {
+                pack.Listeners.EndTarget(id);
+                foreach (var h in pack.Scopes.SelectMany(s => s.Handlers)) h.Fails?.Remove(id);
+                pack.ForgetRemote(id);
+            }
         }
 
         /// <summary>
@@ -557,12 +578,13 @@ namespace WobblyScript.Core
         public void Raise(ModuleDef def, string name, ScriptValue[] args)
         {
             var full = def.Name + "." + name;
-            uint? about = args.Select(a => a.PlayerId).FirstOrDefault(id => id.HasValue);
+            uint? about = args.Select(a => a.PlayerId).FirstOrDefault(id => id.HasValue) ?? Running?.About;
             foreach (var pack in Packs)
             {
                 if (!Hears(pack) || !pack.Lists(def) || !pack.Allowed(def)) continue;
                 foreach (var h in pack.Listeners.For(new EventKey(full)))
                 {
+                    if (StoppedFor(h, about)) continue;
                     if (QueueFull(pack, full)) break;
                     DynValue[] converted;
                     try { converted = Values.Queued(pack, full, args); }      // a copy of its own for each listener
@@ -602,11 +624,13 @@ namespace WobblyScript.Core
             long alloc = 0, began = 0;
             uint? previousActor = pack.CurrentActor;
             var previousItem = pack.CurrentItem;
+            var previousRunning = Running;
             int nested = pack.Nested;
             try
             {
                 pack.CurrentActor = w.Actor;
                 pack.CurrentItem = w;
+                Running = w;
                 pack.Nested = 0;
                 bool woken = w.Woken;
                 if (woken) pack.Queue.Unwoke(w);
@@ -641,6 +665,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = null;
                 pack.CurrentActor = previousActor;
                 pack.CurrentItem = previousItem;
+                Running = previousRunning;
                 pack.Nested = nested;
                 w.Used += used;
                 pack.FrameMs += (Clock.Ticks() - began) / (double)Clock.TicksPerMs;
@@ -721,6 +746,7 @@ namespace WobblyScript.Core
             var previous = pack.CurrentScope;
             uint? previousActor = pack.CurrentActor;
             var previousItem = pack.CurrentItem;
+            var previousRunning = Running;
             int nested = pack.Nested;
             DynValue co = null;
             ScriptAbort abort = null;
@@ -733,6 +759,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = scope;
                 pack.CurrentActor = actor;
                 pack.CurrentItem = null;
+                Running = null;
                 pack.Nested = 0;
                 guard.Arm(Limits.CallInstructions, Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 co.Coroutine.Resume(args);
@@ -746,6 +773,7 @@ namespace WobblyScript.Core
                 pack.CurrentScope = previous;
                 pack.CurrentActor = previousActor;
                 pack.CurrentItem = previousItem;
+                Running = previousRunning;
                 pack.Nested = nested;
             }
 
@@ -844,7 +872,7 @@ namespace WobblyScript.Core
         {
             var pack = w.Pack;
             if (pack.Old || pack.Script == null || how == RunEnd.Skipped) return;
-            string where;
+            string where, only = "";
             var t = w.Timer;
             var h = w.Handler;
             if (t != null && t.Repeat)
@@ -853,17 +881,41 @@ namespace WobblyScript.Core
                 // Not there: cancelled meanwhile, or stopped already.
                 if (t.Failures < Limits.ErrorsInARow || !w.Scope.Timers.Remove(t.Token)) return;
                 pack.Timers.Remove(t);
+                pack.Queue.RemoveAll(x => x.Token == w.Token && !x.Started);      // paused ones go on
                 where = t.Where;
+            }
+            else if (h != null && w.About.HasValue)
+            {
+                // Counted for each player by themselves, so that one player can't switch it off for the others.
+                uint id = w.About.Value;
+                // A run that was paused when they left would bring back a count that was just let go.
+                if (Diff != null && Diff.HasLeft(id) || StoppedFor(h, id)) return;
+                if (how == RunEnd.Ended)
+                {
+                    h.Fails?.Remove(id);
+                    return;
+                }
+                if (h.Fails == null) h.Fails = new Dictionary<uint, int>();
+                h.Fails.TryGetValue(id, out int failed);
+                h.Fails[id] = ++failed;
+                if (failed < Limits.ErrorsInARow || !pack.Listeners.Has(h)) return;
+                pack.Queue.RemoveAll(x => x.Handler == h && x.About == id && !x.Started);      // paused ones go on
+                var name = pack.Handles.LastName(id);
+                only = ", only for " + (string.IsNullOrEmpty(name) ? "player " + id : Texts.Cut(name, Limits.TraceNameChars));
+                where = h.Where;
             }
             else if (h != null)
             {
                 h.Failures = how == RunEnd.Ended ? 0 : h.Failures + 1;
                 if (h.Failures < Limits.ErrorsInARow || !pack.Listeners.Remove(h)) return;
+                pack.Queue.RemoveAll(x => x.Token == w.Token && !x.Started);
                 where = h.Where;
             }
             else return;
-            pack.Queue.RemoveAll(x => x.Token == w.Token && !x.Started);      // paused ones go on
-            var text = (where.Length > 0 ? where : w.What) + ": stopped after " + Limits.ErrorsInARow + " errors in a row: " + message;
+            if (where.Length == 0) where = w.What;
+            // Most messages start with the line that made it: not twice.
+            if (message.StartsWith(where + ": ", StringComparison.Ordinal)) message = message.Substring(where.Length + 2);
+            var text = where + ": stopped after " + Limits.ErrorsInARow + " errors in a row" + only + ": " + message;
             // A script can keep making new ones that fail: the log counts them, the feed says it once a minute.
             Once.Log(LogLevel.Error, pack.Info.Id + " " + w.What, "stopped after errors", "[" + pack.Info.Id + "] " + text);
             if (pack.FeedStopped(w.What, Host.RealTime)) Host.Feed(Texts.Cut(pack.Name + " " + text, Limits.ReasonChars));

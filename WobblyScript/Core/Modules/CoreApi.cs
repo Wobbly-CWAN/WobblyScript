@@ -359,7 +359,7 @@ namespace WobblyScript.Core
             var t = new ScriptTimer
             {
                 Token = c.Pack.Scheduler.NextToken(), Scope = c.Scope, Fn = fn, Interval = seconds, Repeat = repeat,
-                Actor = c.Pack.CurrentActor, RemoteFrom = remote, FromRemote = c.Pack.FromRemote,
+                Actor = c.Pack.CurrentActor, RemoteFrom = remote, FromRemote = c.Pack.FromRemote, About = c.Pack.CurrentAbout,
                 Due = c.Pack.Host.RealTime + seconds, What = c.Name + Where(c), Where = Where(c).TrimStart(),
             };
             if (!c.Scope.Ended)

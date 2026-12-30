@@ -20,7 +20,7 @@ namespace WobblyScript.Core
             if (!c.Scope.Ended)
                 pack.Scheduler.Enqueue(new WorkItem
                 {
-                    Pack = pack, Scope = c.Scope, Fn = fn, IsTask = true, Actor = pack.CurrentActor, RemoteFrom = remote, FromRemote = pack.FromRemote,
+                    Pack = pack, Scope = c.Scope, Fn = fn, IsTask = true, Actor = pack.CurrentActor, RemoteFrom = remote, FromRemote = pack.FromRemote, About = pack.CurrentAbout,
                     Token = pack.Scheduler.NextToken(), What = c.Name + CoreApi.Where(c),
                 });
             return DynValue.Nil;

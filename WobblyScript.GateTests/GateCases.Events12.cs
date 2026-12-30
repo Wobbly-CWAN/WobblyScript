@@ -172,6 +172,208 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "PL1", () =>
+            {
+                var rig = With(2, 3);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "n = {} players.died:connect(function(p) n[p.id] = (n[p.id] or 0) + 1 if p.id == '2' then error('x') end end)");
+                for (int i = 0; i < 8; i++)
+                    foreach (uint id in new uint[] { 2, 3, 1 })
+                    {
+                        Happens(rig, "player_died", id);
+                        rig.Idle();
+                    }
+                var n = pack.Script.Globals.Get("n").Table;
+                Check.Equal("5 8 8", string.Join(" ", new[] { "2", "3", "1" }.Select(id => n.Get(id).CastToNumber())), "runs; " + rig.LastErrors());
+                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
+                Check.That(rig.Host.Feeds[0].Contains("stopped after 5 errors in a row, only for P2: "), rig.Host.Feeds[0]);
+                return "";
+            });
+
+            Add(list, "PL2", () =>
+            {
+                var rig = With(3);
+                var pack = rig.Load12("case", "players.died:connect(function(p) " +
+                    "if p.name == 'P3' then good = (good or 0) + 1 else bad = (bad or 0) + 1 error('x') end end) " +
+                    "commands.register{ name = 'bad', who = 'everyone', run = function() error('y') end }");
+                uint number = 2;
+                for (int round = 0; round < 10; round++, number = number == 2 ? 4 : number + 1)
+                {
+                    rig.Host.AddPlayer(number, "Bob", false);
+                    rig.Run(1);
+                    Cmd(rig, number, "bad", true);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        Happens(rig, "player_died", number);
+                        Happens(rig, "player_died", 3);
+                        rig.Idle();
+                    }
+                    Check.Equal(1, pack.RemoteEntries, "what is kept about them");
+                    rig.Host.RemovePlayer(number);
+                    rig.Run(1);
+                }
+                Check.Equal(50.0, LuaNumber(pack, "bad"), "runs that failed; " + rig.LastErrors());
+                Check.Equal(70.0, LuaNumber(pack, "good"), "the other player's runs");
+                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
+                Check.Equal(0, pack.Scopes.SelectMany(x => x.Handlers).Sum(h => h.Fails?.Count ?? 0), "counts kept");
+                Check.Equal(0, pack.RemoteEntries, "joined players' lists");
+                return "";
+            });
+
+            Add(list, "PL3", () =>
+            {
+                const string raises = "local e = use('t.ev', 1) ";
+                var shapes = new (string Name, string Run, string Extra)[]
+                {
+                    ("direct", "e.raise()", ""),
+                    ("task.spawn", "task.spawn(function() e.raise() end)", ""),
+                    ("task.delay", "task.delay(0.1, function() e.raise() end)", ""),
+                    ("task.every", "local t t = task.every(0.1, function() t:cancel() e.raise() end)", ""),
+                    ("a handler", "e.poke()", "events.on('t.ev.poked', function() e.raise() end) "),
+                    ("another pack", "e.raise()", ""),
+                };
+                foreach (var (name, run, extra) in shapes)
+                {
+                    var rig = With(2);
+                    var module = rig.Module("t.ev");
+                    module.Event("hit");
+                    module.Event("poked");
+                    module.Function("raise", c => module.Raise("hit"));
+                    module.Function("poke", c => module.Raise("poked"));
+                    bool other = name == "another pack";
+                    const string listens = "events.on('t.ev.hit', function() n = (n or 0) + 1 error('x') end) ";
+                    var pack = rig.Load12("case", raises + (other ? "" : listens) + extra +
+                        "commands.register{ name = 'go', who = 'everyone', run = function() " + run + " end }", Uses(("t.ev", 1)));
+                    var hears = other ? rig.Load12("b", listens, Uses(("t.ev", 1))) : pack;
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var sent = Cmd(rig, 2, "go", true);
+                        Check.That(sent == "sent to case", name + ": " + sent + "; " + i + " " + rig.LastErrors());
+                        Play(rig, 0.3);
+                    }
+                    Check.Equal(5.0, LuaNumber(hears, "n"), name + ", the joined player's; " + rig.LastErrors());
+                    Cmd(rig, 1, "go", isHost: true);
+                    Play(rig, 0.3);
+                    Check.Equal(6.0, LuaNumber(hears, "n"), name + ", then the host's; " + rig.LastErrors());
+                }
+                return "";
+            });
+
+            Add(list, "PL4", () =>
+            {
+                var rig = new Rig();
+                rig.Host.RemovePlayer(1);
+                rig.Host.AddPlayer(0, "Alice", true, primary: true);
+                rig.Run(1);
+                var module = rig.Module("t.ev");
+                module.Event("hit");
+                var pack = Started12(rig, "case", "", Uses(("t.ev", 1)));
+                Keep(rig, pack, "events.on('t.ev.hit', function() n = (n or 0) + 1 error('x') end)");
+                for (int i = 0; i < 7; i++)
+                {
+                    module.Raise("hit");
+                    rig.Idle();
+                }
+                Check.Equal(5.0, LuaNumber(pack, "n"), "runs; " + rig.LastErrors());
+                Check.Equal(0, pack.Listeners.Count, "connections");
+                // The line stands once: the message starts with it too.
+                Check.Equal(1, rig.Host.Logs.Count(l => l.EndsWith("[case] keep:1: stopped after 5 errors in a row: x")),
+                    "today's text; " + rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "PL5", () =>
+            {
+                foreach (var leaves in new[] { true, false })
+                {
+                    var rig = With(2);
+                    var pack = Loaded12(rig, "case");
+                    Keep(rig, pack, "local waits = { 1, 1.1, 1.2, 1.3, 1.4, 2 } players.died:connect(function() seq = (seq or 0) + 1 " +
+                        "local n = seq task.wait(waits[n] or 0) ended = (ended or 0) + 1 if n <= 5 then error('x') end end)");
+                    for (int i = 0; i < 6; i++) Happens(rig, "player_died", 2);
+                    rig.Idle();
+                    if (leaves) rig.Host.RemovePlayer(2);
+                    Play(rig, 3);
+                    Check.Equal(6.0, LuaNumber(pack, "ended"), "ended; " + rig.LastErrors());
+                    var counts = pack.Scopes.SelectMany(x => x.Handlers).Sum(h => h.Fails?.Count ?? 0);
+                    Check.Equal(leaves ? 0 : 1, counts, "counts, left: " + leaves);
+                    Check.Equal(leaves ? 0 : 1, Stops(rig), "stopped, left: " + leaves);
+                    if (leaves) continue;
+                    Happens(rig, "player_died", 2);
+                    rig.Idle();
+                    Check.Equal(6.0, LuaNumber(pack, "seq"), "runs after it was stopped");
+                }
+                return "";
+            });
+
+            Add(list, "PL6", () =>
+            {
+                var rig = With(Enumerable.Range(2, 40).Select(i => (uint)i).ToArray());
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "players.died:connect(function(p) error('no ' .. p.name) end)");
+                for (uint id = 2; id <= 41; id++)
+                    for (int i = 0; i < 5; i++)
+                    {
+                        Happens(rig, "player_died", id);
+                        rig.Idle();
+                    }
+                int lines = rig.Host.Logs.Count(l => l.StartsWith("Error"));
+                Check.That(lines < 20, lines + " error lines; " + rig.LastErrors());
+                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
+                Check.Equal(PackState.Running, pack.Info.State, rig.LastErrors());
+                return "";
+            });
+
+            // TK1, TK11 and ER5 with a connection.
+            Add(list, "TK1-event", () =>
+            {
+                var rig = new Rig();
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "players.died:connect(function() task.wait(0.1) log.info('went on') end)");
+                Happens(rig, "player_died");
+                Play(rig, 1);
+                Once(rig, "[case] went on");
+                return "";
+            });
+
+            Add(list, "TK11-event", () =>
+            {
+                var rig = new Rig();
+                rig.Module("test.lib").Function("raise", c => Happens(rig, "player_died"));
+                var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
+                Keep(rig, pack, "players.died:connect(function() log.info('heard') end) " +
+                    "players.seated:connect(function() task.wait(5) if not raised then raised = true use('test.lib', 1).raise() end " +
+                    "woke = (woke or 0) + 1 end)");
+                // Never dropped, so that all of them get to sleep.
+                for (int i = 0; i < 256; i++)
+                    rig.S.RaiseCore("player_seated", null, null, null, null, p => new DynValue[0], false);
+                rig.Run(10);
+                Check.Equal(256, pack.Paused, "asleep; " + rig.LastErrors());
+                Play(rig, 6);
+                Check.Equal(256.0, LuaNumber(pack, "woke"), "woke; " + rig.LastErrors());
+                Once(rig, "[case] heard");
+                return "";
+            });
+
+            Add(list, "ER5-event", () =>
+            {
+                // The good run starts fifth and ends first: five errors follow it. The seventh is asleep when that happens.
+                var rig = new Rig();
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "local waits = { 2, 2.1, 2.2, 2.3, 1, 2.4, 3 } players.died:connect(function() seq = (seq or 0) + 1 " +
+                    "local n = seq task.wait(waits[n]) ended = (ended or 0) + 1 if n ~= 5 and n <= 6 then error('x') end log.info('went on') end)");
+                for (int i = 0; i < 7; i++) Happens(rig, "player_died");
+                rig.Idle();
+                Play(rig, 4);
+                Check.Equal(7.0, LuaNumber(pack, "ended"), "ended; " + rig.LastErrors());
+                Check.Equal(1, Stops(rig), "stopped; " + rig.LastErrors());
+                Check.Equal(2, rig.Host.LogCount("[case] went on"), "the good run and the one that was asleep");
+                Happens(rig, "player_died");
+                rig.Idle();
+                Check.Equal(7.0, LuaNumber(pack, "seq"), "runs after it was stopped");
+                return "";
+            });
+
             Add(list, "EV1", () =>
             {
                 var rig = new Rig();

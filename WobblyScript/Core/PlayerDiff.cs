@@ -23,6 +23,9 @@ namespace WobblyScript.Core
         /// <summary>Who was there at the last look; null before the first.</summary>
         public IReadOnlyDictionary<uint, PlayerInfo> Known => known;
 
+        /// <summary>Whether a player of this number was there and has left.</summary>
+        public bool HasLeft(uint id) => left.Contains(id);
+
         /// <summary>Forget who was there; the next poll is a first look again.</summary>
         public void Reset()
         {
@@ -55,6 +58,7 @@ namespace WobblyScript.Core
                         left.Add(id);
                         scheduler.Areas.Left(id, before[id]);
                         scheduler.RaisePlayer("player_left", id, before[id]);
+                        scheduler.PlayerGone(id);
                     }
             }
             scheduler.Areas.See(now.Keys);

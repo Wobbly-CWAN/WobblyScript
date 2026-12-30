@@ -18,6 +18,8 @@ namespace WobblyScript.Core
         public uint? RemoteFrom;
         /// <summary>Made, however indirectly, by a joined player's cmd.</summary>
         public bool FromRemote;
+        /// <summary>See <see cref="WorkItem.About"/>.</summary>
+        public uint? About;
         public string What;
         /// <summary>1.2, a repeating one: how many runs in a row ended in an error.</summary>
         public int Failures;
@@ -83,8 +85,10 @@ namespace WobblyScript.Core
         /// <summary>See <see cref="ScriptTimer.FromRemote"/>.</summary>
         public bool FromRemote;
         public string What;
-        /// <summary>See <see cref="ScriptTimer.Failures"/> and <see cref="ScriptTimer.Where"/>.</summary>
+        /// <summary>See <see cref="ScriptTimer.Failures"/> and <see cref="ScriptTimer.Where"/>: for runs about nobody.</summary>
         public int Failures;
+        /// <summary>The errors in a row of the runs about each player; null until one fails.</summary>
+        public Dictionary<uint, int> Fails;
         public string Where;
     }
 

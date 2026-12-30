@@ -9,7 +9,8 @@ the game's own asset names, the same in every language.
 - `taxi` lets its driver start the game's taxi job from the seat.
 - `resource_sack` is what the construction job takes.
 - `garbage_truck` may be picked up by a running garbage job.
-- Money, and things that unlock something in a player's save, are left out.
+- `ice_cream_truck` sells ice creams: a player who buys one pays for it.
+- Money, and things that unlock something or write to a player's save, are left out.
 
 ## Air vehicles
 
@@ -230,12 +231,9 @@ the game's own asset names, the same in every language.
 | `bumper_boat_1` | vehicle | sea vehicles | BumberBoat1 |
 | `bumper_boat_2` | vehicle | sea vehicles | BumberBoat2 |
 | `bumper_boat_3` | vehicle | sea vehicles | BumberBoat3 |
-| `fishing_boat` | vehicle | sea vehicles | Fishing Boat |
 | `jet_ski` | vehicle | sea vehicles | JetSki |
 | `motor_boat` | vehicle | sea vehicles | MotorBoat |
-| `small_fishing_boat` | vehicle | sea vehicles | Small Fishing Boat |
 | `speed_boat` | vehicle | sea vehicles | Speed Boat |
-| `super_yacht` | vehicle | sea vehicles | Super yaght |
 | `transport_boat` | vehicle | sea vehicles | Transport Boat |
 | `tug_boat` | vehicle | sea vehicles | TugBoat |
 | `yacht` | vehicle | sea vehicles | Yacht |

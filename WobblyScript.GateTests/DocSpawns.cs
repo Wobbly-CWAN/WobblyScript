@@ -10,13 +10,15 @@ namespace WobblyScript.GateTests
     // Not named GateCases*, as DocCalls: the in-game self-test has none of these files.
     internal static partial class GateCases
     {
-        // Scripts that give money or an unlock: a thing with one of them, on the root or a child, is left out of the table.
+        // Scripts that give money or an unlock, or write a save: a thing with one of them, on the root or a child, is left out of the table.
         private static readonly string[] RewardScripts =
         {
             "MoneyBag", "RocketCar", "IceCreamScoop", "UnlockWhenEnterActionEnterExitInteract", "UnlockClothesActionInteract",
             "ActionInteractLocalReward", "ActionInteractMissionDialogReward", "MissionCommonComponentReward", "Present",
             "CrabIslandCrab", "GardenGnomeReal", "LabGlobe", "SwordStonePlatform", "PuzzleTempleGoldenBanana", "QuizMasterPrize",
             "RespawnRewardTrigger", "Chicken",
+            // These write players' saves.
+            "FishingRod", "Wardrobe",
         };
 
         /// <summary>The table's rows as id, kind, group, prefab, label, and its "left out" lines as id, prefab, why.</summary>
@@ -34,10 +36,10 @@ namespace WobblyScript.GateTests
             Add(list, "ST1", () =>
             {
                 var (rows, left) = SpawnTsv("spawnables.tsv");
-                Check.Equal(240, rows.Count, "rows");
+                Check.Equal(237, rows.Count, "rows");
                 Check.Equal(156, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
-                Check.Equal(84, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
-                Check.Equal(59, left.Count, "left out");
+                Check.Equal(81, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
+                Check.Equal(62, left.Count, "left out");
                 var bad = rows.Where(r => !Regex.IsMatch(r[0], "^[a-z][a-z0-9_]{0,39}$") || !Regex.IsMatch(r[3], "^[0-9a-f]{32}$")).ToList();
                 Check.That(bad.Count == 0, "a bad id or prefab: " + string.Join(", ", bad.Select(r => r[0])));
                 Check.Equal(rows.Count, rows.Select(r => r[3]).Distinct().Count(), "prefabs, none twice");

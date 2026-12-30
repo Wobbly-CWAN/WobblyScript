@@ -7,9 +7,10 @@ SUFFIX = 'SandboxMenuPropScriptableObject'
 WORDS = {'baloon': 'balloon', 'sandwitch': 'sandwich', 'barrito': 'burrito', 'shipreck': 'shipwreck', 'trolly': 'trolley',
          'greeen': 'green', 'formular': 'formula', 'yaght': 'yacht', 'bumber': 'bumper', 'convertable': 'convertible',
          'tomatos': 'tomatoes', 'cauiflower': 'cauliflower_2'}
-# Scripts on the root that leave a thing out: sold at a bank for money, or unlocks something in a player's save (money and
-# unlocks stay out of core).
-LEFT = {'MoneyBag': 'money bag', 'RocketCar': 'gives an unlock', 'IceCreamScoop': 'gives an unlock'}
+# Scripts that leave a thing out, on the root or a child: sold at a bank for money, unlocks something or writes a player's
+# save (money, unlocks and saves stay out of core).
+LEFT = {'MoneyBag': 'money bag', 'RocketCar': 'gives an unlock', 'IceCreamScoop': 'gives an unlock',
+        'FishingRod': "fills the fishing book in players' saves", 'Wardrobe': "writes players' saves"}
 SKIP = {'tnt_machine': 'spawns bombs and has no body the toolkit can hold',
         'falling_platform': 'no DynamicObject: the toolkit answers Failed',
         'jungle_cog': 'the same prefab as cog'}
@@ -38,7 +39,8 @@ if len(sys.argv) > 3:
 out, left = [], []
 for r in rows:
     name = ident(r['asset'])            # what the rules go by: a second asset of one prefab keeps its own name here
-    why = SKIP.get(name) or next((why for script, why in LEFT.items() if script in r.get('root_scripts', [])), None)
+    why = SKIP.get(name) or next((why for script, why in LEFT.items() 
+                                  if script in r.get('all_scripts', r.get('root_scripts', []))), None)
     i = name if why else prev.get(r['guid']) or name
     kind = 'vehicle' if r['spawner'] == 'VehicleSpawner' else 'prop'
     (left if why else out).append((i, kind, r['category'].lower(), r['guid'], label(r['asset']), why))

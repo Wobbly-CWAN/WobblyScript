@@ -11,7 +11,8 @@ out = ['# Spawn ids', '',
        "- `taxi` lets its driver start the game's taxi job from the seat.",
        '- `resource_sack` is what the construction job takes.',
        '- `garbage_truck` may be picked up by a running garbage job.',
-       '- Money, and things that unlock something in a player\'s save, are left out.']
+       '- `ice_cream_truck` sells ice creams: a player who buys one pays for it.',
+       '- Money, and things that unlock something or write to a player\'s save, are left out.']
 for group in sorted({r[2] for r in rows}):
     out += ['', '## ' + group.capitalize(), '', '| Id | Kind | Group | Label |', '|---|---|---|---|']
     out += ['| `%s` | %s | %s | %s |' % (r[0], r[1], r[2], r[4]) for r in sorted(rows) if r[2] == group]

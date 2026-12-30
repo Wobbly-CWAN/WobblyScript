@@ -129,8 +129,8 @@ namespace WobblyScriptSelfTest
         {
             var rows = SpawnTable.All;
             Check("T1-1 world objects are available", Ws.Host.ObjectsAvailable);
-            Check("T1-1 240 rows: 156 props and 84 vehicles",
-                rows.Count == 240 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 156 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 84,
+            Check("T1-1 237 rows: 156 props and 81 vehicles",
+                rows.Count == 237 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 156 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 81,
                 rows.Count + " rows, " + rows.Count(r => r.Kind == SpawnRow.PropKind) + " props");
             var unknown = rows.GroupBy(r => r.Id).Where(g => !g.Any(r => Ws.Host.PrefabKnown(r.Prefab))).Select(g => g.Key).ToList();
             Info("T1-1 ids this game version lacks (" + unknown.Count + "): " + string.Join(" ", unknown));

@@ -88,7 +88,6 @@ fbi	vehicle	land vehicles	814182ece1f384b4a9e035374805c0a8	FBI
 fighter_jet	vehicle	air vehicles	63924788145dd4640a4afdaf6197df56	Fighter jet
 fighter_plane	vehicle	air vehicles	5c31396d91474b943990ea4298192db5	Fighter Plane
 fire_truck	vehicle	land vehicles	c5c0efc7cfbdb8445bec8e1c3195b4a7	FireTruck
-fishing_boat	vehicle	sea vehicles	72dfd91423fb6a649a97ebef218253c9	Fishing Boat
 flag	prop	tv studio	24120db022d720948a0feb1e501c09b1	Flag Prop
 flat_bed	vehicle	land vehicles	e69b3299e81e4c942b5838f99bcffe71	FlatBed
 flat_bed_2	vehicle	land vehicles	c8f2414058264354f94ad5acacc1bdbb	FlatBed 2
@@ -201,7 +200,6 @@ sea_plane	vehicle	air vehicles	9092e80e2b44687468c21f951bf321cc	Sea Plane
 sewer_bike	vehicle	land vehicles	9594dd40086e328428933f9433f4fd9a	SewerBike
 shipwreck	prop	tv studio	fc77681f172bf474c9e29c92004cb22a	Shipreck Prop
 shopping_trolley	prop	fish	599af0c348bfe1d4aa74c374f5fdf42e	Shopping Trolly
-small_fishing_boat	vehicle	sea vehicles	5c249a081a2d1214bb397963825193ad	Small Fishing Boat
 soda	prop	food	a2726e7241fa282448904f201bae268d	Soda
 space_hopper	vehicle	land vehicles	b5fec07ab66bb1f4cbdc103443d32f4e	Space Hopper
 speed_boat	vehicle	sea vehicles	1a1103b468753534ca67f6899933f15d	Speed Boat
@@ -210,7 +208,6 @@ sports_car	vehicle	land vehicles	f74dc388a74792c438b9b71dcfe06d69	Sports Car
 steak	prop	food	67609c5f04aefc240a9427af1f51db0f	Steak
 stone_o	prop	jungle	36d9c7060e195a54684002546d23199e	Stone O
 stone_x	prop	jungle	d594bc901b3b143448711f25a34e846d	Stone X
-super_yacht	vehicle	sea vehicles	5377d26d8744207468fb0d6d31b82697	Super yaght
 talking_sofa	vehicle	land vehicles	82c617f00f0b1b24e9f79dfc960c1453	TalkingSofa
 taxi	vehicle	land vehicles	6634b964e3194184f866e2263c8c3d10	Taxi
 temple_segway	vehicle	land vehicles	c6e1de8663691024eb15a23449d1a2fa	TempleSegway
@@ -254,6 +251,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: cod	385814bea1092f747b7599f029e7f874	money bag
 # left out: eel	8baf3f2d70122854885c3ba2914bc5fc	money bag
 # left out: falling_platform	639655ffc7256284ca170593d533289e	no DynamicObject: the toolkit answers Failed
+# left out: fishing_boat	72dfd91423fb6a649a97ebef218253c9	fills the fishing book in players' saves
 # left out: flounder	2542eb3a17fa42b4ca186ebbfaa51333	money bag
 # left out: flying_fish	c29703c684b1cf746b9c7f145f7accc5	money bag
 # left out: frozen_boot	b50ff3ab07c785d488582f1c1df8eea9	money bag
@@ -288,12 +286,14 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: sea_spider	99413064c7d810045bfc68c875a78fa0	money bag
 # left out: sea_urchin	147015b197de5f346a30bc7d4739a290	money bag
 # left out: seaweed_ball	310c87933f096064a99d380ecacd7721	money bag
+# left out: small_fishing_boat	5c249a081a2d1214bb397963825193ad	fills the fishing book in players' saves
 # left out: snail_fish	f665c7485d3a5a6479a3ab3445fb6b00	money bag
 # left out: spidercrab	00627f4532164c24e94c988f949967b2	money bag
 # left out: squid	5afdc25830f37a24cb3d698302045eaa	money bag
 # left out: starfish	0c99cbdf01497cf43998a05362a63302	money bag
 # left out: stingray	62d659b423e19c743acbbfc8a854aeee	money bag
 # left out: sunfish	c3b84feda12cdfd499ee46102c2de2e1	money bag
+# left out: super_yacht	5377d26d8744207468fb0d6d31b82697	fills the fishing book in players' saves
 # left out: tnt_machine	b67f9f29bab4c5d45a6154371bc59558	spawns bombs and has no body the toolkit can hold
 # left out: trout	4c9897bf19ff172409dfaddacfa5c72f	money bag
 # left out: tuna	a575510c5212b4f449fc91a47d7ce5c4	money bag

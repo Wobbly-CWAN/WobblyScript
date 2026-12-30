@@ -189,6 +189,7 @@ namespace WobblyScript
                     return null;
                 }
                 o.CancelHold();     // back where it was, loose or fixed as it was
+                if (vehicle && !o.IsHeld) o.Loosen();     // made anew there: let it settle, or the game pins it until a player is near
                 return result == ModRespawnResult.Blocked ? "blocked" : "failed";
             }
             catch (Exception e)
@@ -249,12 +250,23 @@ namespace WobblyScript
             catch (Exception e) { Failed("remove", e); }
         }
 
-        /// <summary>Once a frame.</summary>
+        private float nextPump;
+
+        /// <summary>Called once a frame; asks again four times a second.</summary>
         public void Pump()
         {
-            if (doomed.Count == 0) return;
+            if (doomed.Count == 0 || Time.realtimeSinceStartup < nextPump) return;
+            nextPump = Time.realtimeSinceStartup + 0.25f;
             try { doomed.RemoveAll(o => !o.IsValid || o.Delete()); }
             catch (Exception e) { Failed("remove", e); }
+        }
+
+        /// <summary>Every pack has stopped and the world stays: nobody has a key any more, so what is here goes as soon as it can.</summary>
+        public void Orphan()
+        {
+            foreach (var entry in entries.Values)
+                if (entry.Obj != null) Doom(entry.Obj);
+            entries.Clear();      // one still on the way is deleted when it arrives (Arrived, PutDown)
         }
 
         /// <summary>The world is going, and everything in it.</summary>

@@ -228,6 +228,7 @@ namespace WobblyScript
                     break;
                 case FlowAction.Stop:
                     ModSafe.Run(this, "stop packs", () => Scheduler.StopAll(Flow.StopReason, false));
+                    Host.Objects.Orphan();
                     break;
             }
         }
@@ -297,6 +298,7 @@ namespace WobblyScript
         {
             Logger.LogInfo("reloading the script packs: " + why);
             ModSafe.Run(this, "stop packs", () => Scheduler.UnloadAll("reload"));
+            Host.Objects.Orphan();
             Rescan(newWorld: true);
             SetModeSetting("none");
             diff.Reset();

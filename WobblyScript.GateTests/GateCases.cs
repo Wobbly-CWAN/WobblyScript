@@ -57,6 +57,7 @@ namespace WobblyScript.GateTests
             Main12(list);
             Modes12(list);
             Remote12(list);
+            Review12(list);
             LibraryCases(list);
             ThingCases(list);
             VoteKick(list);

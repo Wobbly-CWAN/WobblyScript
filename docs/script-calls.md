@@ -2,7 +2,7 @@
 
 ## core 1
 
-What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`.
+What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing.
 
 ### log.info(...: any)
 - since: 1.0.0
@@ -182,6 +182,38 @@ A player left the world.
 
 The handle still gives `id`, `name`, `is_local` and `is_host` as last seen.
 
+### event player_died(player: player)
+- since: 1.1.0
+- works for: everyone
+
+A player died.
+
+The host looks about four times a second at 60 frames a second, so a death and a respawn that both fit between two looks raise no event. A player seen for the first time raises none, so a joining player doesn't. A pack with too much waiting misses it.
+
+### event player_respawned(player: player)
+- since: 1.1.0
+- works for: everyone
+
+A player has a new body, after a death or a `player:respawn`.
+
+A player seen for the first time raises none. A pack with too much waiting misses it.
+
+### event player_seated(player: player)
+- since: 1.1.0
+- works for: everyone
+
+A player sat down in a seat, a vehicle's included.
+
+A player seen for the first time raises none, also when they are already seated. A pack with too much waiting misses it.
+
+### event player_unseated(player: player)
+- since: 1.1.0
+- works for: everyone
+
+A player got up from a seat.
+
+A player who leaves while seated raises only `player_left`. A pack with too much waiting misses it.
+
 ### event world_unloading()
 - since: 1.0.0
 - works for: host
@@ -295,3 +327,21 @@ Colours the player's body until `tint(nil)` or the end of your mode or add-on; r
 `false` takes off the player's outfit and keeps it off; `true` gives it back; returns true, or false and why.
 
 The end of your mode or add-on also gives their saved outfit back. The saved outfit is never changed. Every player sees the clothes come off and back. Why it can fail: `not the host`, `stopped`, `player left`, `unavailable`.
+
+### player:respawn(options?: {x?: number, y?: number, z?: number, yaw?: number, done?: function(player: player, ok: boolean, why?: string)}) -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: players.control
+
+Respawns the player, at the game's own spot or at `x`, `y`, `z`; returns true, or false and why.
+
+Give all of `x`, `y` and `z` or none of them; `yaw`, in degrees, only counts with them. `done` is called when the game has answered; it isn't called when the call itself returned false, or after your mode or add-on ended. One move at a time per player, teleports included, 16 per pack, and one respawn a second per player. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `bad position`, `busy`, `too soon`, `unavailable`. What `done` can report: `respawn not allowed` (a job, a mission, sleep, or a mode without respawns), `no character`, `dead`, `in a cutscene`, `still seated`, `busy`, `player left`, `not in a world`, `not arrived`, `unavailable`, `failed`.
+
+### player:shake(seconds: number, strength: number) -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: players.control
+
+Shakes the player's camera for a moment; returns true, or false and why.
+
+`seconds` is kept between 0.1 and 5 and `strength` between 0 and 0.5. It ends by itself and shakes don't add up. One every 2 seconds per player per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `too soon`, `unavailable`.

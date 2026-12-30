@@ -77,7 +77,9 @@ namespace WobblyScript
             foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
             {
                 page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
-                page.Note("Needed to load. Switched off, its calls stop at once. Switched on, a pack that isn't running loads with the next game.");
+                page.Note(Grants.IsCore(grant)
+                    ? "Switched off, those calls do nothing. It takes effect at once."
+                    : "Needed to load. Switched off, its calls stop at once. Switched on, a pack that isn't running loads with the next game.");
             }
         }
 

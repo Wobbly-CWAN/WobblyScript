@@ -4,7 +4,7 @@ using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What a script does to a player: <c>p:teleport</c>, <c>p:free_spots</c>, <c>p:tint</c> and <c>p:outfit</c>.</summary>
+    /// <summary>What a script does to a player: <c>p:teleport</c>, <c>p:free_spots</c>, <c>p:tint</c>, <c>p:outfit</c>, <c>p:respawn</c> and <c>p:shake</c>.</summary>
     internal static class PlayerActions
     {
         // Lua's words for the toolkit's statuses: its enum names may change, these can't.
@@ -12,7 +12,7 @@ namespace WobblyScript.Core
         {
             { "NotAuthority", "not the host" }, { "NoCharacter", "no character" }, { "Dead", "dead" }, { "InCutscene", "in a cutscene" },
             { "StillSeated", "still seated" }, { "Busy", "busy" }, { "TargetLeft", "player left" }, { "NotInWorld", "not in a world" },
-            { "NotArrived", "not arrived" }, { "Unavailable", "unavailable" },
+            { "NotArrived", "not arrived" }, { "Unavailable", "unavailable" }, { "RespawnNotAllowed", "respawn not allowed" },
         };
 
         internal static string Why(string status) => Whys.TryGetValue(status, out var why) ? why : "failed";
@@ -96,6 +96,113 @@ namespace WobblyScript.Core
             return DynValue.True;
         }
 
+        public static DynValue Respawn(PlayerRef p, CallCtx c)
+        {
+            double? x = null, y = null, z = null;
+            float? yaw = null;
+            DynValue done = null;
+            if (!c.Args[0].IsNil())
+                foreach (var pair in c.ArgTable(0).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "x" || key == "y" || key == "z" || key == "yaw")
+                    {
+                        if (pair.Value.Type != DataType.Number) throw new ScriptRuntimeException(c.Name + ": " + key + " must be a number");
+                        if (key == "x") x = pair.Value.Number;
+                        else if (key == "y") y = pair.Value.Number;
+                        else if (key == "z") z = pair.Value.Number;
+                        else yaw = (float)pair.Value.Number;
+                    }
+                    else if (key == "done")
+                    {
+                        if (pair.Value.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": done must be a function");
+                        done = pair.Value;
+                    }
+                    else throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
+                }
+            var pack = c.Pack;
+            var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
+            if (denied != null) return No(denied);
+            Vec3? at = null;
+            if (x.HasValue || y.HasValue || z.HasValue)
+            {
+                if (!x.HasValue || !y.HasValue || !z.HasValue || !Fits(x.Value) || !Fits(y.Value) || !Fits(z.Value)) return No("bad position");
+                at = new Vec3 { X = (float)x.Value, Y = (float)y.Value, Z = (float)z.Value };
+            }
+            if (yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value))) return No("bad position");
+
+            if (!p.Host.IsAuthority) return No("not the host");
+            if (p.Host.PlayerById(p.Id) == null) return No("player left");
+
+            uint id = p.Id;
+            // As in Teleport: one move at a time per player, and the queue has its own limit.
+            if (done != null && pack.Queue.Count >= Limits.MaxQueue) return No("busy");
+            if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || pack.PendingMoves.Contains(id)) return No("busy");
+            double now = p.Host.RealTime;
+            if (pack.RespawnAt.TryGetValue(id, out var last) && now - last < Limits.RespawnGapSeconds) return No("too soon");
+            pack.PendingMoves.Add(id);
+            pack.RespawnAt[id] = now;
+            var scope = c.Scope;
+            uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
+            var what = c.Name + " done" + CoreApi.Where(c);
+            bool answered = false;
+            long began = pack.Clock.Ticks();
+            try
+            {
+                p.Host.Respawn(id, at, yaw, status =>
+                {
+                    if (answered) return;
+                    answered = true;
+                    pack.PendingMoves.Remove(id);
+                    if (done == null || scope.Ended || !pack.Live) return;
+                    pack.Scheduler.Enqueue(new WorkItem
+                    {
+                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote,
+                        Args = new[]
+                        {
+                            pack.Handles.Get(id), DynValue.NewBoolean(status == null),
+                            status == null ? DynValue.Nil : DynValue.NewString(Why(status)),
+                        },
+                    });
+                });
+            }
+            catch (Exception e)
+            {
+                answered = true;
+                pack.PendingMoves.Remove(id);
+                Failed(pack, c.Name, e);
+                return No("unavailable");
+            }
+            finally { Excuse(pack, began); }
+            return DynValue.True;
+        }
+
+        public static DynValue Shake(PlayerRef p, CallCtx c)
+        {
+            float seconds = Number(c, 0, Limits.MinShakeSeconds, Limits.MaxShakeSeconds);
+            float strength = Number(c, 1, 0f, Limits.MaxShakeStrength);
+            var pack = c.Pack;
+            var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
+            if (denied != null) return No(denied);
+            if (!p.Host.IsAuthority) return No("not the host");
+            if (p.Host.PlayerById(p.Id) == null) return No("player left");
+            double now = p.Host.RealTime;
+            if (pack.ShakeAt.TryGetValue(p.Id, out var last) && now - last < Limits.ShakeGapSeconds) return No("too soon");
+            long began = pack.Clock.Ticks();
+            try
+            {
+                if (!p.Host.Shake(p.Id, seconds, strength)) return No("unavailable");
+            }
+            catch (Exception e)
+            {
+                Failed(pack, c.Name, e);
+                return No("unavailable");
+            }
+            finally { Excuse(pack, began); }
+            pack.ShakeAt[p.Id] = now;
+            return DynValue.True;
+        }
+
         // False for NaN too.
         private static bool Fits(double v) => Math.Abs(v) <= Limits.MaxCoordinate;
 
@@ -163,11 +270,14 @@ namespace WobblyScript.Core
             return why == null ? DynValue.True : No(why);
         }
 
-        private static float Part(CallCtx c, int i)
+        private static float Part(CallCtx c, int i) => Number(c, i, 0f, 1f);
+
+        // A number argument clamped to the range; NaN throws.
+        private static float Number(CallCtx c, int i, float min, float max)
         {
             double v = c.ArgNumber(i);
             if (double.IsNaN(v)) throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + c.Name + "' (not a number)");
-            return (float)Math.Max(0, Math.Min(1, v));
+            return (float)Math.Max(min, Math.Min(max, v));
         }
     }
 }

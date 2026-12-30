@@ -82,6 +82,12 @@ namespace WobblyScript.Core
         void TakeOffOutfit(uint id);
         /// <summary>Loads the player's saved outfit onto the body, as the game does at a spawn. Nothing without a body.</summary>
         void GiveBackOutfit(uint id);
+        /// <summary>The body's identity, changing with every new body; null without one or when it can't be read.</summary>
+        int? BodyId(uint id);
+        /// <summary>done as in Teleport. Null place: the game's own spot, and then yaw isn't used.</summary>
+        void Respawn(uint id, Vec3? at, float? yaw, Action<string> done);
+        /// <returns>False when the game couldn't shake the camera.</returns>
+        bool Shake(uint id, float seconds, float strength);
         /// <returns>What this PC has stored for a pack's setting, unchecked; null when nothing.</returns>
         string Setting(string pack, string id);
         IHostScope BeginScope(string name);

@@ -86,6 +86,32 @@ namespace WobblyScript
                 r => done(r.Status == ModMoveStatus.Done ? null : r.Status.ToString()));
         }
 
+        public int? BodyId(uint id)
+        {
+            try { return Bodies.Id(Net.PlayerById(id)); }
+            catch (Exception) { return null; }
+        }
+
+        public void Respawn(uint id, Vec3? at, float? yaw, Action<string> done)
+        {
+            var p = Net.PlayerById(id);
+            if (p == null)
+            {
+                done(ModMoveStatus.TargetLeft.ToString());
+                return;
+            }
+            Action<ModMoveResult> answer = r => done(r.Status == ModMoveStatus.Done ? null : r.Status.ToString());
+            if (!at.HasValue) p.Respawn(plugin, answer);
+            else p.Respawn(plugin, new Vector3(at.Value.X, at.Value.Y, at.Value.Z),
+                yaw.HasValue ? Quaternion.Euler(0f, yaw.Value, 0f) : (Quaternion?)null, answer);
+        }
+
+        public bool Shake(uint id, float seconds, float strength)
+        {
+            var p = Net.PlayerById(id);
+            return p != null && p.IsValid && p.ShakeCamera(seconds, strength);
+        }
+
         public List<Vec3> Spots(uint id, int count)
         {
             var p = Net.PlayerById(id);

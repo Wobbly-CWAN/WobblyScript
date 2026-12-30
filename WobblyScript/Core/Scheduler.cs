@@ -291,18 +291,37 @@ namespace WobblyScript.Core
             }
         }
 
-        public void RaisePlayer(string name, uint id, PlayerInfo info)
+        /// <summary><c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting.</summary>
+        public void RaisePlayer(string name, uint id, PlayerInfo info) =>
+            RaiseCore(name, null, pack => new[] { pack.Handles.Get(id, info) }, false);
+
+        /// <summary>
+        /// One of core's events, for one pack's handlers or (with <c>only</c> null) every running pack's. <c>args</c> makes each
+        /// handler's own arguments. With <c>capped</c>, a pack with too much waiting misses it, as with a module's event.
+        /// </summary>
+        public void RaiseCore(string name, PackRuntime only, Func<PackRuntime, DynValue[]> args, bool capped)
         {
             foreach (var pack in Packs)
             {
-                if (!pack.Live || pack.Info.State != PackState.Running) continue;
+                if (only != null && pack != only || !pack.Live || pack.Info.State != PackState.Running) continue;
                 foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == name).OrderBy(h => h.Token).ToList())
+                {
+                    if (capped && QueueFull(pack, name)) break;
                     Enqueue(new WorkItem
                     {
-                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor,
-                        Args = new[] { pack.Handles.Get(id, info) },
+                        Pack = pack, Scope = h.Scope, Fn = h.Fn, What = h.What, Token = h.Token, Actor = h.Actor, Args = args(pack),
                     });
+                }
             }
+        }
+
+        // An event dropped on a full queue is logged once per pack.
+        private bool QueueFull(PackRuntime pack, string name)
+        {
+            if (pack.Queue.Count < Limits.MaxQueue) return false;
+            if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] too much waiting: event " + name + " dropped");
+            pack.QueueFullLogged = true;
+            return true;
         }
 
         /// <summary>A module's event: queued for every listener in the running packs that list the module and major.</summary>
@@ -314,12 +333,7 @@ namespace WobblyScript.Core
                 if (!pack.Live || pack.Info.State != PackState.Running || !pack.Lists(def) || !pack.Allowed(def)) continue;
                 foreach (var h in pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Event == full).OrderBy(h => h.Token).ToList())
                 {
-                    if (pack.Queue.Count >= Limits.MaxQueue)
-                    {
-                        if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] too much waiting: event " + full + " dropped");
-                        pack.QueueFullLogged = true;
-                        break;
-                    }
+                    if (QueueFull(pack, full)) break;
                     DynValue[] converted;
                     try { converted = Values.Queued(pack, full, args); }      // a copy of its own for each listener
                     catch (Values.ForeignFunction) { break; }                  // only the function's own pack gets it

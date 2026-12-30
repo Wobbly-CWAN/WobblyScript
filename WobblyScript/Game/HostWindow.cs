@@ -89,7 +89,8 @@ namespace WobblyScript
                     page.AddCheckbox("Allow " + info.Manifest.Name + ": " + label, AllowIcon,
                         () => draft.Allowed(key, stored.Value),
                         on => draft.Grants[key] = on);
-                    page.AddNote(info.Manifest.Name + " won't load without this. Your answer is remembered on this PC.");
+                    page.AddNote(info.Manifest.Name + (Grants.IsCore(grant) ? " runs without this, but those calls do nothing." : " won't load without this.") +
+                        " Your answer is remembered on this PC.");
                 }
             }
             foreach (var id in draft.Picks.Packs.Where(id => plugin.Registry.Get(id) == null))

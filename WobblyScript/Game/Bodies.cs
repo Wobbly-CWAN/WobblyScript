@@ -18,6 +18,16 @@ namespace WobblyScript
             if (p != null && p.IsValid) Write(p.GameController, colour, smooth);
         }
 
+        /// <summary>The body's identity; null without one.</summary>
+        public static int? Id(ModPlayer p) => p != null && p.IsValid ? ReadId(p.GameController) : null;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int? ReadId(object controller)
+        {
+            var customize = Customize(controller);
+            return customize == null ? (int?)null : customize.GetInstanceID();
+        }
+
         internal static CharacterCustomize Customize(object controller)
         {
             var character = ((PlayerController)controller).GetPlayerCharacter();

@@ -101,6 +101,35 @@ namespace WobblyScript.GateTests
             else Moves.Add(done);
         }
 
+        /// <summary>Body identities by player id; a player without one here has none to read.</summary>
+        public readonly Dictionary<uint, int> BodyIds = new Dictionary<uint, int>();
+        public bool BodyIdThrows;
+        public int? BodyId(uint id)
+        {
+            if (BodyIdThrows) throw new InvalidOperationException("no bodies here");
+            return BodyIds.TryGetValue(id, out var body) ? body : (int?)null;
+        }
+
+        public readonly List<(uint Id, Vec3? At, float? Yaw)> Respawns = new List<(uint, Vec3?, float?)>();
+        /// <summary>One answer per respawn, given before Respawn returns; with none left the answer waits in <see cref="Moves"/>.</summary>
+        public readonly Queue<string> RespawnAnswers = new Queue<string>();
+        public bool RespawnThrows;
+        public void Respawn(uint id, Vec3? at, float? yaw, Action<string> done)
+        {
+            if (RespawnThrows) throw new InvalidOperationException("no respawn here");
+            Respawns.Add((id, at, yaw));
+            if (RespawnAnswers.Count > 0) done(RespawnAnswers.Dequeue());
+            else Moves.Add(done);
+        }
+
+        public readonly List<(uint Id, float Seconds, float Strength)> Shakes = new List<(uint, float, float)>();
+        public bool ShakeOk = true;
+        public bool Shake(uint id, float seconds, float strength)
+        {
+            Shakes.Add((id, seconds, strength));
+            return ShakeOk;
+        }
+
         public readonly List<Vec3> FreeSpots = new List<Vec3>();
         public int SpotCalls, SpotsAsked;
         public bool SpotsThrow;

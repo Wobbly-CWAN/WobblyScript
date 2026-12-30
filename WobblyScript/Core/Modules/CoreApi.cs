@@ -14,7 +14,8 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class CoreApi
     {
-        private static readonly string[] EventNames = { "world_unloading", "player_joined", "player_left" };
+        private static readonly string[] EventNames =
+            { "world_unloading", "player_joined", "player_left", "player_died", "player_respawned", "player_seated", "player_unseated" };
         private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
 
         public static void Register(ModuleRegistry reg)

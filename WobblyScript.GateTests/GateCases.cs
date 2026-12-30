@@ -39,6 +39,8 @@ namespace WobblyScript.GateTests
             Docs(list);
             Actions(list);
             Tag(list);
+            Permissions(list);
+            PlayerEvents(list);
             return list;
         }
 

@@ -6,7 +6,8 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// The permissions the host has to approve. A module can name one; a pack that uses such a module asks for it in its
-    /// manifest ("grants") and doesn't load until the host said yes on this PC.
+    /// manifest ("grants") and doesn't load until the host said yes on this PC. WobblyScript's own
+    /// (<see cref="CorePermissions"/>) never stop a load.
     /// </summary>
     internal static class Grants
     {
@@ -24,13 +25,16 @@ namespace WobblyScript.Core
             return null;
         }
 
-        /// <summary>The permissions a pack asks for that no installed module names; they are ignored.</summary>
+        /// <summary>One of WobblyScript's own permissions.</summary>
+        public static bool IsCore(string grant) => CorePermissions.IsCore(grant);
+
+        /// <summary>The permissions a pack asks for that neither WobblyScript nor an installed module names; they are ignored.</summary>
         public static List<string> Unnamed(PackManifest m, ModuleRegistry reg) =>
-            m.Grants.Where(g => !reg.All.Any(d => d.Grant == g)).ToList();
+            m.Grants.Where(g => !IsCore(g) && !reg.All.Any(d => d.Grant == g)).ToList();
 
         /// <summary>
         /// What the host is asked for a pack: each permission it lists that an installed module names, with the label of the
-        /// modules the pack uses, or else of every module that names it.
+        /// modules the pack uses, or else of every module that names it. WobblyScript's own come after the modules'.
         /// </summary>
         public static List<(string Grant, string Label)> Asked(PackManifest m, ModuleRegistry reg)
         {
@@ -42,6 +46,7 @@ namespace WobblyScript.Core
                 var used = named.Where(d => m.Uses.TryGetValue(d.Name, out int major) && major == d.Major).ToList();
                 asked.Add((grant, string.Join(", ", (used.Count > 0 ? used : named).Select(d => d.Label).Distinct())));
             }
+            asked.AddRange(m.Grants.Where(IsCore).Select(g => (g, CorePermissions.Label(g))));
             return asked;
         }
     }

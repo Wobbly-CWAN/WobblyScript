@@ -58,6 +58,8 @@ namespace WobblyScript
             var prefix = name.Substring(0, name.IndexOf('.') + 1);
             if (grant != null && !grant.StartsWith(prefix, StringComparison.Ordinal))
                 return Refused(report, name, "the permission's name must start with " + prefix + " like the module's");
+            if (grant != null && CorePermissions.IsCore(grant))
+                return Refused(report, name, "the permission " + grant + " is WobblyScript's own");
             if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
                 return Refused(report, name, "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own");
             var def = new ModuleDef

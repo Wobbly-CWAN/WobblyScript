@@ -13,7 +13,8 @@ call is followed by a look, never by a second slow one.
 budget, memory or deadline. `Sandbox.NewScript` wraps everything reachable from `_G`; module functions, the sort's
 comparator calls, gsub's replacement calls, the `gmatch` iterator and the `coroutine.wrap` callbacks charge themselves.
 A handle to a module's object has its own `__tostring` and `__eq`, which charge and run no Lua.
-The player handle's `valid`, `position` and `has_perm` charge too: each runs the game's or another mod's code.
+The player handle's methods (`teleport`, `free_spots`, `tint`, `outfit`, `respawn`, `shake`) and its `valid`, `position` and `has_perm`
+charge too: each runs the game's or another mod's code.
 Not charged: the player handle's `__tostring` and `__eq` and the iterators that `pairs` and `ipairs` return, which call
 nothing.
 

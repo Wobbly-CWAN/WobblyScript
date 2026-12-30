@@ -59,6 +59,8 @@ namespace WobblyScript.Core
         public bool PermCapLogged;
         /// <summary>The players this pack is teleporting.</summary>
         public readonly HashSet<uint> PendingMoves = new HashSet<uint>();
+        /// <summary>When the pack last respawned each player, and last shook their camera.</summary>
+        public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>(), ShakeAt = new Dictionary<uint, double>();
         /// <summary>When the pack last looked for free spots.</summary>
         public double SpotsAt = double.NegativeInfinity;
         /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>

@@ -1,14 +1,29 @@
+using System;
 using System.Collections.Generic;
 
 namespace WobblyScript.Core
 {
-    /// <summary>Raises player_joined and player_left by comparing the player ids with the last look.</summary>
+    /// <summary>
+    /// Raises the player events by comparing each look at the players with the last one: player_joined and player_left, then
+    /// for each player player_died, player_respawned, player_seated and player_unseated.
+    /// </summary>
     internal sealed class PlayerDiff
     {
+        private struct Seen
+        {
+            public bool? Dead, Seated;
+            public int? Body;
+        }
+
         private Dictionary<uint, PlayerInfo> known;
+        private Dictionary<uint, Seen> seen = new Dictionary<uint, Seen>();
 
         /// <summary>Forget who was there; the next poll only records.</summary>
-        public void Reset() => known = null;
+        public void Reset()
+        {
+            known = null;
+            seen.Clear();
+        }
 
         public void Poll(Scheduler scheduler, IHost host)
         {
@@ -17,11 +32,55 @@ namespace WobblyScript.Core
                 now[p.Id] = p;
             var before = known;
             known = now;
-            if (before == null) return;
-            foreach (var id in now.Keys)
-                if (!before.ContainsKey(id)) scheduler.RaisePlayer("player_joined", id, now[id]);
-            foreach (var id in before.Keys)
-                if (!now.ContainsKey(id)) scheduler.RaisePlayer("player_left", id, before[id]);
+            if (before != null)
+            {
+                foreach (var id in now.Keys)
+                    if (!before.ContainsKey(id)) scheduler.RaisePlayer("player_joined", id, now[id]);
+                foreach (var id in before.Keys)
+                    if (!now.ContainsKey(id)) scheduler.RaisePlayer("player_left", id, before[id]);
+            }
+            Look(scheduler, host, now);
+        }
+
+        // A player seen for the first time is only recorded, and a read that failed changes nothing.
+        private void Look(Scheduler scheduler, IHost host, Dictionary<uint, PlayerInfo> now)
+        {
+            var next = new Dictionary<uint, Seen>();
+            foreach (var pair in now)
+            {
+                uint id = pair.Key;
+                var read = new Seen
+                {
+                    Dead = Read(scheduler, () => host.State(id, PlayerState.Dead)),
+                    Seated = Read(scheduler, () => host.State(id, PlayerState.Seated)),
+                    Body = Read(scheduler, () => host.BodyId(id)),
+                };
+                if (seen.TryGetValue(id, out var was))
+                {
+                    var info = pair.Value;
+                    void Raise(string name) => scheduler.RaiseCore(name, null, pack => new[] { pack.Handles.Get(id, info) }, true);
+                    if (was.Dead == false && read.Dead == true) Raise("player_died");
+                    if (was.Body.HasValue && read.Body.HasValue && was.Body != read.Body) Raise("player_respawned");
+                    if (was.Seated == false && read.Seated == true) Raise("player_seated");
+                    if (was.Seated == true && read.Seated == false) Raise("player_unseated");
+                    read.Dead = read.Dead ?? was.Dead;
+                    read.Seated = read.Seated ?? was.Seated;
+                    read.Body = read.Body ?? was.Body;
+                }
+                next[id] = read;
+            }
+            seen = next;
+        }
+
+        private static T? Read<T>(Scheduler scheduler, Func<T?> read) where T : struct
+        {
+            try { return read(); }
+            catch (Exception e)
+            {
+                scheduler.Once.Log(LogLevel.Warning, "player events", e.GetType().Name,
+                    "reading a player's state failed: " + e.GetType().Name + ": " + e.Message);
+                return null;
+            }
         }
     }
 }

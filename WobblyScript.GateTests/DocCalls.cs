@@ -129,8 +129,9 @@ namespace WobblyScript.GateTests
                 var doc = Calls("docs/script-calls.md");
                 Check.Equal("WobblyScript", doc.ModName, "the title's name");
                 Check.Equal(ProductVersion(), doc.Version, "the title's version");
-                var needing = doc.Sections.SelectMany(s => s.Entries).Where(e => e.Needs != null).Select(e => e.Key).ToList();
-                Check.That(needing.Count == 0, "core asks for no permission: " + string.Join(", ", needing));
+                var unknown = doc.Sections.SelectMany(s => s.Entries).Where(e => e.Needs != null && !CorePermissions.IsCore(e.Needs))
+                    .Select(e => e.Key + " needs " + e.Needs).ToList();
+                Check.That(unknown.Count == 0, "not one of core's permissions: " + string.Join(", ", unknown));
                 return doc.Sections.Sum(s => s.Entries.Count) + " entries parsed";
             });
 

@@ -88,8 +88,9 @@ namespace WobblyScript.Core
             if (scope == null) return command.Name + " only works in game mode " + pack.Info.Id + ":" + command.Mode;
             if (remote && pack.ShutOut(player, scheduler.Host.RealTime))
                 return pack.Info.Id + " refuses your commands for a while: too many of them failed";
-            // One at a time: heavy commands typed faster than they run would hold up the pack's events.
-            if (remote && pack.Queue.Any(w => w.IsCommand && w.RemoteFrom == player))
+            // One at a time: heavy commands typed faster than they run would hold up the pack's events. One that waits is still running.
+            if (remote && (pack.Queue.Any(w => w.IsCommand && w.RemoteFrom == player)
+                    || pack.Scopes.Any(s => s.Sleepers.Any(w => w.IsCommand && w.RemoteFrom == player))))
                 return pack.Info.Id + " is still running your last command";
             if (pack.Queue.Capped >= Limits.MaxQueue) return pack.Info.Id + " is busy";
             var info = scheduler.Host.PlayerById(player);

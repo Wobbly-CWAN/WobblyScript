@@ -283,7 +283,7 @@ The handle of a player who left still gives `id` and `name`. Removing the area r
 
 Something your pack spawned is gone.
 
-`why` is `removed` (your own `object:remove()`), `stopped` (the mode or add-on that spawned it ended; only handlers of your other scopes hear it) or `lost` (the game took it: its map square unloaded, it broke, it fell in water, a wand ate it). Only your pack's things raise it. The game is looked at ten times a second, so `lost` can be that late.
+`why` is `removed` (your own `object:remove()`), `stopped` (the mode or add-on that spawned it ended; only handlers of your other scopes hear it) or `lost` (the game took it: its map square unloaded, it broke, it fell in water, a wand ate it). Only your pack's things raise it. A pack with too much waiting misses events. The game is looked at ten times a second, so `lost` can be that late.
 
 ### event world_unloading()
 - since: 1.0.0
@@ -496,7 +496,7 @@ Not during load.
 
 Picks the thing up and puts it down at another place; returns true, or false and why.
 
-A loose prop is loose again afterwards. At most 16 moves a second per pack. Not during load. Why it can fail: `not allowed`, `stopped`, `gone`, `busy` (not put down yet, only just appeared, grabbed by the game, or a vehicle someone sits in), `bad position`, `too fast`, `blocked` (it stays where it was; also when no map square is loaded at the new place), `failed`.
+A loose prop is loose again afterwards. At most 16 moves a second per pack. Not during load. Why it can fail: `not allowed`, `stopped`, `gone`, `busy` (not put down yet, only just appeared, the game is replacing it, or a vehicle someone sits in), `bad position`, `too fast`, `blocked` (it stays where it was; also when no map square is loaded at the new place), `failed`.
 
 ### object:fix() -> boolean, string?
 - since: 1.1.0

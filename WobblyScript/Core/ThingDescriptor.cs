@@ -184,13 +184,17 @@ namespace WobblyScript.Core
             }
             var set = new ScriptSet(module, pack, name, v, pack.CurrentActor);
             // Held inside: the check after the mod's code may stop the script, and the change is made by then.
-            Code(name, () =>
+            try
             {
-                try { member.Set(on, set); }
-                finally { set.Ended = true; }
-                if (set.Problem == null) holds.Set(scope, item, member, on, before, v);
-                return true;
-            });
+                Code(name, () =>
+                {
+                    try { member.Set(on, set); }
+                    finally { set.Ended = true; }
+                    if (set.Problem == null) holds.Set(scope, item, member, on, before, v);
+                    return true;
+                });
+            }
+            finally { set.TellWarnings(); }
             if (set.Problem != null) throw new ScriptRuntimeException(set.Problem);
         }
 

@@ -121,7 +121,7 @@ namespace WobblyScript.Core
                 if (on != null && (!empty || member.Reset == null))
                 {
                     var value = empty ? hold.Before : hold.Entries[hold.Entries.Count - 1].Value;
-                    var set = new ScriptSet(module, pack, what, value, null);
+                    var set = new ScriptSet(module, pack, what, value, null, putBack: true);
                     try { member.Set(on, set); }
                     finally { set.Ended = true; }
                     if (set.Problem != null) module.Report(what + " put back", new InvalidOperationException(set.Problem));

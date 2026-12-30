@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using WobblyScript.Core;
 
@@ -17,10 +18,13 @@ namespace WobblyScript
         private readonly uint? actor;
         internal string Problem;
         internal bool Ended;
+        private readonly bool putBack;
+        private List<string> warnings;
 
         // actor: the player the script acts for; null also when core puts a value back.
-        internal ScriptSet(ScriptModule module, PackRuntime pack, string name, ScriptValue value, uint? actor)
+        internal ScriptSet(ScriptModule module, PackRuntime pack, string name, ScriptValue value, uint? actor, bool putBack = false)
         {
+            this.putBack = putBack;
             this.module = module;
             this.pack = pack;
             this.name = name;
@@ -42,7 +46,22 @@ namespace WobblyScript
             return allowed;
         }
 
-        public void Warn(string text) { }
+        /// <summary>As on <see cref="ScriptCall"/>; when core puts a value back there is no line.</summary>
+        public void Warn(string text)
+        {
+            if (!Usable()) return;
+            if (text == null) module.Complain(name + " Warn", "no text was given");
+            else if (putBack) pack.Warn(null, name + " put back: " + text);
+            else (warnings ?? (warnings = new List<string>())).Add(text);
+        }
+
+        // MoonSharp gives a property write no line: the guard learns it from the next instruction, or from the error.
+        internal void TellWarnings()
+        {
+            if (warnings == null) return;
+            var from = pack;
+            foreach (var text in warnings) from.Guard.AtLine(from.Script, line => from.Warn(line, text));
+        }
 
         /// <summary>The value as it is; never nil when a script sets it.</summary>
         public ScriptValue Value => Usable() ? value : ScriptValue.Nil;

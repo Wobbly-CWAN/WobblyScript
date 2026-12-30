@@ -53,6 +53,8 @@ namespace WobblyScript.Core
         public readonly ObjectHandles ObjectHandles;
         /// <summary>What modules counted for this pack (ScriptCall.Quota).</summary>
         public readonly Dictionary<string, int> Quotas = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>What modules warned this pack's host about, with the line.</summary>
+        private readonly HashSet<string> warned = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The player the running resume acts for, or 0.</summary>
         public uint? CurrentActor;
         /// <summary>A module event was dropped on a full queue: it is logged once.</summary>
@@ -300,6 +302,15 @@ namespace WobblyScript.Core
             }
             logAllowance--;
             Host.Log(level, line);
+        }
+
+        /// <summary>A module's warning, once per line and text.</summary>
+        public void Warn(string line, string text)
+        {
+            var full = Texts.Cut(line == null ? text : line + ": " + text, Limits.ReasonChars);
+            if (!warned.Add(full)) return;
+            ScriptLog(LogLevel.Warning, "[" + Info.Id + "] " + full);
+            Host.Feed(full);
         }
 
         /// <summary>Gives back the log allowance for the time passed, and says what was dropped, at most once a second.</summary>

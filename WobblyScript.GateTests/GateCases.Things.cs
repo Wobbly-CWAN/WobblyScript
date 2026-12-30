@@ -1112,6 +1112,56 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "WA1", () =>
+            {
+                var w = Settable(new ThingWorld());
+                var rig = w.Rig;
+                ScriptCall kept = null;
+                w.Module.Function("warn", c =>
+                {
+                    kept = c;
+                    c.Warn(c.Args.Text(0));
+                });
+                w.Door.Method("knock", (d, call) => call.Warn("knocked"));
+                w.Light.Property("tag", l => ScriptValue.Of("start"), (l, set) =>
+                {
+                    var text = set.Value.AsText;
+                    set.Warn("careful " + text);
+                    if (text == "no") set.Error("not that");
+                });
+                w.Put("a", "Stage lamp");
+                var pack = Holding(w, "a");
+                string Fed(string code)
+                {
+                    int feeds = rig.Host.Feeds.Count, logs = rig.Host.Logs.Count;
+                    Check.That(rig.Eval(pack, code) != null, code + ": " + rig.LastErrors());
+                    var fed = rig.Host.Feeds.Skip(feeds).ToList();
+                    foreach (var line in fed)
+                        Check.Equal(1, rig.Host.Logs.Skip(logs).Count(l => l.StartsWith("Warning") && l.EndsWith("[things] " + line)),
+                            "log of " + line);
+                    return string.Join("|", fed);
+                }
+
+                Check.Equal("eval:1: a|eval:2: a|eval:2: b", Fed("for i = 1, 2 do lib.warn('a') end\nlib.warn('a') lib.warn('b')"), "function");
+                Check.Equal("", Fed("for i = 1, 2 do lib.warn('a') end\nlib.warn('a')"), "said already");
+                Check.Equal("eval:3: knocked", Fed("\n\na.door:knock()"), "method");
+                Check.Equal("eval:1: careful x|eval:2: careful x", Fed("for i = 1, 2 do a.light.tag = 'x' end\na.light.tag = 'x'")
+                    .Replace("|light.tag put back: careful start", ""), "setter");
+                Check.That(rig.Host.Feeds.Contains("light.tag put back: careful start"), "put back: " + string.Join("|", rig.Host.Feeds));
+                Check.Equal("eval:2: careful y", Fed("local function f()\n a.light.tag = 'y' end coroutine.wrap(f)()"), "coroutine");
+                Check.Equal("eval:3: careful no", Fed("local x\nlocal ok = pcall(function()\n a.light.tag = 'no' end)\nx = 1"),
+                    "a refused write in pcall");
+                Refuses(rig, pack, "a.light.tag = 'no'", "not that");
+                Check.That(rig.Host.Feeds.Contains("eval:1: careful no"), "a refused write: " + string.Join("|", rig.Host.Feeds));
+                Check.Equal(1, Fed("lib.warn(string.rep('z', 400))").Split('|').Count(f => f.Length == Limits.ReasonChars), "cut");
+
+                int reports = rig.Reports.Count, before = rig.Host.Feeds.Count;
+                kept.Warn("late");
+                Check.Equal(before, rig.Host.Feeds.Count, "said after the call");
+                Check.Equal("test.things.warn used after it returned", rig.Reports.Skip(reports).Single().What, "report");
+                return "";
+            });
+
             Add(list, "OF1", () =>
             {
                 // A mod keeps its declarations in one method, for the game and for its test.

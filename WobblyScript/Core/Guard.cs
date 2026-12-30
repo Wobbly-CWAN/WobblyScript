@@ -25,6 +25,7 @@ namespace WobblyScript.Core
         public ScriptAbort Tripped;
         public bool Armed;
         private double excused;
+        private List<(Script Script, Action<string> Tell)> lineWanted;
 
         public Guard(Clock clock, Func<long> meter)
         {
@@ -52,8 +53,29 @@ namespace WobblyScript.Core
             DeadlineTicks = (long)(ms * Clock.TicksPerMs);
         }
 
+        /// <summary>
+        /// <paramref name="tell"/> gets the script's line, as <c>main.lua:12</c>, before the next instruction runs: a
+        /// property write has no other way to it. Null when the run ends first.
+        /// </summary>
+        public void AtLine(Script script, Action<string> tell) =>
+            (lineWanted ?? (lineWanted = new List<(Script, Action<string>)>())).Add((script, tell));
+
+        // Inside MoonSharp's loop: nothing may get out of here.
+        private void TellLine(Func<Script, string> line)
+        {
+            var wanted = lineWanted;
+            if (wanted == null) return;
+            lineWanted = null;
+            foreach (var w in wanted)
+            {
+                try { w.Tell(line(w.Script)); }
+                catch (Exception) { }
+            }
+        }
+
         public void Disarm()
         {
+            TellLine(_ => null);
             Armed = false;
             Tripped = null;
         }
@@ -87,7 +109,7 @@ namespace WobblyScript.Core
             // Every instruction: one can take ms by itself (two long strings compared, #t recounted), and a short resume
             // would end before any sparser look.
             if (Clock.Ticks() - StartTicks > DeadlineTicks) throw Trip("deadline");
-            return false;
+            return lineWanted != null;      // true has MoonSharp call GetAction with where it is
         }
 
         /// <summary>A check from C#: one budget unit, and stack, memory and deadline on every call.</summary>
@@ -116,10 +138,22 @@ namespace WobblyScript.Core
         {
             int y;
             if (Armed && SpBase - (long)&y - Limits.UnwindBytes > MaxStack) throw Tripped ?? Trip("stack");
+            // A failing write leaves no next instruction of its own: the line is in front of the message. Nothing is made of
+            // the message unless a line is waited for: this runs at every level, and a message can be long.
+            if (lineWanted != null)
+            {
+                var full = ex.DecoratedMessage;
+                var end = ": " + ex.Message;
+                TellLine(_ => full != null && full.EndsWith(end, StringComparison.Ordinal) ? full.Substring(0, full.Length - end.Length) : null);
+            }
             return false;
         }
 
-        public DebuggerAction GetAction(int ip, SourceRef sourceref) => new DebuggerAction { Action = DebuggerAction.ActionType.Run };
+        public DebuggerAction GetAction(int ip, SourceRef sourceref)
+        {
+            TellLine(script => sourceref?.FormatLocation(script, true));
+            return new DebuggerAction { Action = DebuggerAction.ActionType.Run };
+        }
         public void SignalExecutionEnded() { }
         public void Update(WatchType watchType, IEnumerable<WatchItem> items, int stackFrameIndex) { }
         public List<DynamicExpression> GetWatchItems() => new List<DynamicExpression>();

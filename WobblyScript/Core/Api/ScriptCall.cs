@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using MoonSharp.Interpreter;
 using WobblyScript.Core;
 
 namespace WobblyScript
@@ -14,6 +15,7 @@ namespace WobblyScript
         private readonly Scope scope;       // the calling add-on's or mode's
         private readonly HandleValue thing; // the thing and the part whose method this is; null for a module's function
         private readonly PartDef part;
+        private readonly ScriptExecutionContext exec;   // for the script's line
         internal readonly uint? ActorId;    // the player the script is acting for, or null; 0 is a player
         internal readonly string Function;
         internal ScriptValue[] Returns;
@@ -30,6 +32,7 @@ namespace WobblyScript
             this.thing = thing;
             this.part = part;
             pack = c.Pack;
+            exec = c.Exec;
             scope = c.Scope;
             ActorId = pack.CurrentActor;
             Script = pack.ContextFor(c.Def);
@@ -51,6 +54,16 @@ namespace WobblyScript
         public void Error(string text)
         {
             if (Usable()) Fail(text ?? name + " failed");
+        }
+
+        /// <summary>
+        /// Writes <c>main.lua:12: text</c>, with the script's line, to the log and the host's feed, once per pack, line and text.
+        /// </summary>
+        public void Warn(string text)
+        {
+            if (!Usable()) return;
+            if (text == null) module.Complain(name + " Warn", "no text was given");
+            else pack.Warn(exec?.CallingLocation?.FormatLocation(exec.GetScript(), true), text);
         }
 
         /// <summary>Whether the script acts for a player, one who has left included. False: it acts for itself.</summary>

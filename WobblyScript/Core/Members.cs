@@ -26,7 +26,7 @@ namespace WobblyScript.Core
                 (near == null ? "" : ", did you mean '" + near + "'?"));
         }
 
-        /// <param name="example">The call as it is written, like <c>box:contains(p)</c>.</param>
+        /// <summary>Refuses a call without <paramref name="self"/> first; the example is the call as written, like <c>box:contains(p)</c>.</summary>
         public static void Colon(CallbackArguments a, object self, string example)
         {
             if (a.Count == 0 || !ReferenceEquals(a[0].UserData?.Object, self))

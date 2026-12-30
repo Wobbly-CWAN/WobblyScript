@@ -266,6 +266,8 @@ namespace WobblyScript.GateTests
                     var c = ScriptColor.FromFloats(n / 255f, n / 255f, n / 255f);
                     Check.Equal(n, (int)c.R, "as a float, byte " + n);
                 }
+                // Every byte divided by 255 comes back even when cut off, so the rounding shows only between two bytes.
+                Check.Equal("#656464", ScriptColor.FromFloats(100.6 / 255, 100.4 / 255, 99.5 / 255).ToString(), "to the nearest");
                 Check.Equal("#00ff00", ScriptColor.FromFloats(-1, 2, double.NaN).ToString(), "clamped");
                 Check.That(ScriptColor.FromHex("#Ff8800", out var hex) && hex.Equals(new ScriptColor(255, 136, 0))
                     && ScriptColor.FromHex("010203", out hex) && hex.Equals(new ScriptColor(1, 2, 3)), "from hex");

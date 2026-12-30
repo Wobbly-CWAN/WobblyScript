@@ -28,7 +28,7 @@ namespace WobblyScript
             var modes = new Dictionary<string, string>(StringComparer.Ordinal) { ["none"] = "None (free roam)" };
             foreach (var pack in plugin.Scheduler.Packs.Where(p => p.Live && p.Info.State == PackState.Running))
                 foreach (var mode in pack.Modes)
-                    modes[pack.Info.Id + ":" + mode.Id] = mode.Name + " (" + pack.Name + ")";
+                    modes[pack.Info.Id + ":" + mode.Id] = mode.Name + plugin.Scheduler.ModeNote(pack.Info.Id + ":" + mode.Id) + " (" + pack.Name + ")";
             var keys = new List<string> { "none" };
             keys.AddRange(modes.Keys.Where(k => k != "none").OrderBy(k => modes[k], StringComparer.CurrentCultureIgnoreCase));
 
@@ -99,7 +99,7 @@ namespace WobblyScript
                     var pack = plugin.Scheduler.Get(info.Id);
                     var text = "Running";
                     if (pack != null && pack.AddOns.Count > 0) text += ", add-ons: " + string.Join(", ", pack.AddOns.Select(a => a.Name));
-                    if (pack != null && pack.Modes.Count > 0) text += ", modes: " + string.Join(", ", pack.Modes.Select(m => m.Name));
+                    if (pack != null && pack.Modes.Count > 0) text += ", modes: " + string.Join(", ", pack.Modes.Select(m => m.Name + plugin.Scheduler.ModeNote(info.Id + ":" + m.Id)));
                     return text;
                 case PackState.Faulted:
                     const string earlier = "stopped earlier in this session: ";

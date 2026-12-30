@@ -182,6 +182,8 @@ namespace WobblyScript.Core
         public readonly MeterKind MeterKind;
         public readonly List<PackRuntime> Packs = new List<PackRuntime>();
         public ActiveMode ActiveMode;
+        /// <summary>1.2: why a mode refused or ended itself, by its key: shown behind its name until it starts again.</summary>
+        public readonly Dictionary<string, string> ModeNotes = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>How far below the resume point a script may take the stack.</summary>
         public long StackCap = Limits.StackBytes;
 
@@ -299,6 +301,7 @@ namespace WobblyScript.Core
             World.Clear();
             pendingMode = null;
             StartingMode = null;
+            ModeNotes.Clear();
             heapBase = -1;
             lastForced = double.NegativeInfinity;
             forcedLogged = false;
@@ -832,6 +835,9 @@ namespace WobblyScript.Core
             return null;
         }
 
+        /// <summary>The note of <see cref="ModeNotes"/> in brackets, or nothing.</summary>
+        public string ModeNote(string key) => ModeNotes.TryGetValue(key, out var why) ? " (" + why + ")" : "";
+
         public void SwitchMode(string key)
         {
             string activeKey = ActiveMode?.Key ?? "none";
@@ -892,18 +898,42 @@ namespace WobblyScript.Core
             scope.Mode = mode;
             var active = new ActiveMode { Pack = pack, Mode = mode, Scope = scope };
             ActiveMode = active;
+            ModeNotes.Remove(active.Key);
             scope.StartItem = new WorkItem
             {
                 Pack = pack, Scope = scope, Fn = mode.OnStart, What = "mode:" + mode.Id + " on_start", IsStart = true,
-                Failed = _ =>
+                Failed = message =>
                 {
                     if (scope.Ended) return;
-                    pack.EndScope(scope, "on_start failed", false);
+                    // 1.2: a mode that had waited was running, so it gets its on_stop.
+                    pack.EndScope(scope, "on_start failed", !pack.Old && scope.StartItem.Waited);
                     if (ActiveMode == active) ActiveMode = null;
                     Host.ModeChanged("none");
+                    if (!pack.Old) Host.Feed(Texts.Cut(mode.Name + " stopped: " + message, Limits.ReasonChars));
                 },
             };
+            if (!pack.Old) scope.StartItem.Done = result => Answered(active, result);
             Enqueue(scope.StartItem);
+        }
+
+        // 1.2: on_start refuses, or ends a mode that was running, with "false, why". Anything else than false goes on.
+        private void Answered(ActiveMode active, DynValue result)
+        {
+            var scope = active.Scope;
+            if (scope.Ended) return;
+            var values = result.Type == DataType.Tuple ? result.Tuple : new[] { result };
+            var first = values.Length > 0 ? values[0].ToScalar() : DynValue.Nil;
+            if (first.Type != DataType.Boolean || first.Boolean) return;
+            var second = values.Length > 1 ? values[1].ToScalar() : DynValue.Nil;
+            var why = second.Type == DataType.String ? Texts.Cut(second.String, Limits.ReasonChars) : "the mode didn't start";
+            bool waited = scope.StartItem.Waited;
+            active.Pack.EndScope(scope, "refused", runOnStop: waited);
+            if (ActiveMode == active) ActiveMode = null;
+            Host.ModeChanged("none");
+            ModeNotes[active.Key] = why;
+            var text = active.Mode.Name + (waited ? " ended: " : " didn't start: ") + why;
+            Host.Log(LogLevel.Info, "[" + active.Pack.Info.Id + "] " + text);
+            Host.Feed(text);
         }
 
         // ---- retained memory

@@ -6,7 +6,7 @@ Only the host needs WobblyScript. A friend who joins with a plain game plays in 
 
 ## What the host needs
 
-- BepInEx, ModdingToolkit 0.6.0 or newer, and WobblyScript.
+- BepInEx, ModdingToolkit 0.7.0 or newer, and WobblyScript.
 - To host from the "Custom Multiplayer Game" window (World, then Custom Game). A game started with the game's own Host button runs no packs.
 - Nothing else. Friends install nothing, and they don't need the pack's files.
 

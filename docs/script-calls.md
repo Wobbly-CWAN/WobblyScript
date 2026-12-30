@@ -174,11 +174,13 @@ Sets the hour of the game's day for everybody; returns true, or false and why.
 
 `hour` is from 0 up to, not including, 24. The game keeps it in the world's save like its own clock.
 
-The game starts the next day when the clock is between 6:00 and midnight and the new hour is past midnight or earlier than now. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody. A call that would start one is let through at most once every 10 minutes, counted over all packs; sooner it answers `too soon`. The limit counts what the call itself does: midnight passing on the game's clock starts a day as always, also after a pack turned the clock back before it.
+Turning the clock back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
 
-With `restore = true` your mode or add-on puts back the hour from just before its first such change when it ends. That is often an earlier hour, so it can start a new day; when that would be inside the 10 minutes, the hour stays and the log says so. Without it nothing is put back.
+For 10 minutes after a new day, however it started, a change that could bring the next one early answers `too soon`: an hour from 0:00 to 6:00 while the clock is before midnight, an hour from 18:00 to midnight unless the clock is already there, and an hour that leaves 18:00 closer than what is left of the 10 minutes (an hour of the game's day takes 100 s). An hour from 6:00 to noon always works.
 
-One change per 10 s per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `bad hour`, `unavailable`, `too soon`, `refused` (the game's clock didn't take it, as when another mod holds the time).
+With `restore = true` your mode or add-on puts back the hour from just before its first such change when it ends, whoever changed it in between. When that hour would answer `too soon`, the hour stays and the log says so. Without it nothing is put back.
+
+One change per 10 s per pack. A change another mod refuses counts as one. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `bad hour`, `unavailable`, `too soon`, `refused` (the game's clock didn't take it, as when another mod holds the time).
 
 ### world.weather() -> string?
 - since: 1.1.0
@@ -205,9 +207,9 @@ Changes the weather for everybody; returns true, or false and why.
 
 `id` is one from `world.weathers()`. The game keeps it in the world's save like its own weather, and goes on changing the weather by itself later.
 
-With `restore = true` your mode or add-on puts back the weather from just before its first such change when it ends; without it nothing is put back.
+With `restore = true` your mode or add-on puts back the weather from just before its first such change when it ends, whoever changed it in between; without it nothing is put back.
 
-One change per 10 s per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown weather`, `too soon`, `refused` (another mod holds the weather). On PC Game Pass a weather held by HostTools answers true and is put back within half a second.
+One change per 10 s per pack. A change another mod refuses counts as one. Not during load. Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown weather`, `too soon`, `refused` (another mod holds the weather). On PC Game Pass a weather held by HostTools answers true and is put back within half a second.
 
 ### settings.get(id: string) -> boolean | string
 - since: 1.0.0

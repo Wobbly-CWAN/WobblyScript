@@ -2,7 +2,7 @@
 
 ## core 1
 
-What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`.
+What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`, and reading a name an area doesn't have is an error. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`, and reading a name an object doesn't have is an error.
 
 ### log.info(...: any)
 - since: 1.0.0
@@ -126,14 +126,14 @@ Makes a box-shaped area around the middle point and returns it, or nil and why.
 
 `sx`, `sy` and `sz` are its full sizes, 0.5 to 4000 each, and `yaw` turns it about the vertical, in degrees. It behaves as `areas.circle` otherwise and counts among the same 32 per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
 
-### world.spawn(id: string, x: number, y: number, z: number, options?: {yaw?: number, fixed?: boolean, done?: function(object: object, ok: boolean, why?: string)}) -> object?, string?
+### world.spawn(kind: string, x: number, y: number, z: number, options?: {yaw?: number, fixed?: boolean, done?: function(object: object, ok: boolean, why?: string)}) -> object?, string?
 - since: 1.1.0
 - works for: everyone
 - needs: spawn
 
 Puts a prop or a vehicle into the world and returns its handle at once, or nil and why.
 
-`id` is one of the ids on the Spawn ids page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
+`kind` is one of the kinds on the Spawn ids page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
 
 Spawning only works where a map square is loaded, which means near some player. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
@@ -145,11 +145,11 @@ Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unkno
 - since: 1.1.0
 - works for: host
 
-Lists what can be spawned on this game version, sorted by id.
+Lists what can be spawned on this game version, sorted by kind.
 
-Each row is `{id =, kind =, group =, label =}`, with `kind` either `prop` or `vehicle`. With `filter`, only ids that contain that text. Not during load.
+Each row is `{kind =, is_vehicle =, group =, label =}`: `kind` is what `world.spawn` takes, and `is_vehicle` is true for a vehicle, false for a prop. With `filter`, only kinds that contain that text. Not during load.
 
-### world.objects() -> table
+### world.objects() -> object[]
 - since: 1.1.0
 - works for: host
 
@@ -479,7 +479,7 @@ Whether this player or spawned thing is inside the area right now.
 
 A thing counts by where it is. False for a dead player, one without a body or who left, for a thing that isn't valid, and for a removed area. Not during load.
 
-### area:players() -> table
+### area:players() -> player[]
 - since: 1.1.0
 - works for: everyone
 
@@ -503,11 +503,11 @@ Whether the area still exists.
 
 False after `area:remove()` and after the mode or add-on that made it ended. Not during load.
 
-### object.id -> string
+### object.kind -> string
 - since: 1.1.0
 - works for: host
 
-The id the thing was spawned by.
+What the thing is: the kind `world.spawn` made it from.
 
 It stays readable after the thing is gone.
 

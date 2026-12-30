@@ -52,7 +52,7 @@ namespace WobblyScript.GateTests
             var source = Embedded(file);
             int from = source.IndexOf("public DynValue Index(", StringComparison.Ordinal);
             Check.That(from >= 0, file + " has no Index");
-            int to = source.IndexOf("default: return DynValue.Nil;", from, StringComparison.Ordinal);
+            int to = source.IndexOf("default: ", from, StringComparison.Ordinal);
             Check.That(to >= 0, file + ": Index has no default");
             var body = source.Substring(from, to - from);
             var labels = Regex.Matches(body, "case \"([a-z_]+)\":").Cast<Match>().ToList();

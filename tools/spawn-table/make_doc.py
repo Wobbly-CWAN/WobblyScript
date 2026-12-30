@@ -4,7 +4,7 @@
 import sys
 rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[1], encoding='utf-8') if l.strip() and not l.startswith('#')]
 out = ['# Spawn ids', '',
-       'The ids `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are',
+       'The kinds `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are',
        "the game's own asset names, the same in every language.", '',
        '## Good to know', '',
        '- The five potions (`potion_speed` and the rest) and the two wands (`blue_wand`, `green_wand`) act on players.',
@@ -13,6 +13,6 @@ out = ['# Spawn ids', '',
        '- `ice_cream_truck` sells ice creams: a player who buys one pays for it.',
        '- Money, things that unlock something or write to a player\'s save, and things a mission or a job asks for are left out.']
 for group in sorted({r[2] for r in rows}):
-    out += ['', '## ' + group.capitalize(), '', '| Id | Kind | Group | Label |', '|---|---|---|---|']
+    out += ['', '## ' + group.capitalize(), '', '| Kind | Prop or vehicle | Group | Label |', '|---|---|---|---|']
     out += ['| `%s` | %s | %s | %s |' % (r[0], r[1], r[2], r[4]) for r in sorted(rows) if r[2] == group]
 open(sys.argv[2], 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')

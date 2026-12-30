@@ -1,6 +1,6 @@
 # Spawn ids
 
-The ids `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are
+The kinds `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are
 the game's own asset names, the same in every language.
 
 ## Good to know
@@ -13,7 +13,7 @@ the game's own asset names, the same in every language.
 
 ## Air vehicles
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `fighter_jet` | vehicle | air vehicles | Fighter jet |
 | `fighter_plane` | vehicle | air vehicles | Fighter Plane |
@@ -33,7 +33,7 @@ the game's own asset names, the same in every language.
 
 ## Board games
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `blue_piece` | prop | board games | Blue Piece |
 | `checker_red` | prop | board games | Checker Red |
@@ -58,7 +58,7 @@ the game's own asset names, the same in every language.
 
 ## Building blocks
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `foam_block_bridge` | prop | building blocks | Foam Block Bridge |
 | `foam_cube` | prop | building blocks | Foam Cube |
@@ -72,13 +72,13 @@ the game's own asset names, the same in every language.
 
 ## Caves
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `king_of_the_jungle` | prop | caves | King Of The Jungle |
 
 ## Construction
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `brick_stack` | prop | construction | Brick Stack |
 | `claw_hammer` | prop | construction | Claw Hammer |
@@ -87,7 +87,7 @@ the game's own asset names, the same in every language.
 
 ## Food
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `apple` | prop | food | Apple |
 | `baguette` | prop | food | Baguette |
@@ -128,7 +128,7 @@ the game's own asset names, the same in every language.
 
 ## Jungle
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `banana_to_peel` | prop | jungle | Banana To Peel |
 | `breakable_crate` | prop | jungle | Breakable crate |
@@ -137,7 +137,7 @@ the game's own asset names, the same in every language.
 
 ## Land vehicles
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `ambulance` | vehicle | land vehicles | Ambulance |
 | `bus` | vehicle | land vehicles | Bus |
@@ -199,7 +199,7 @@ the game's own asset names, the same in every language.
 
 ## Sea vehicles
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `bumper_boat_1` | vehicle | sea vehicles | BumberBoat1 |
 | `bumper_boat_2` | vehicle | sea vehicles | BumberBoat2 |
@@ -213,7 +213,7 @@ the game's own asset names, the same in every language.
 
 ## Sports
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `beach_ball` | prop | sports | BeachBall |
 | `beach_ball_large` | prop | sports | BeachBall Large |
@@ -234,7 +234,7 @@ the game's own asset names, the same in every language.
 
 ## Tools
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `gong_hammer` | prop | tools | Gong Hammer |
 | `ice_chisel` | prop | tools | IceChisel |
@@ -244,7 +244,7 @@ the game's own asset names, the same in every language.
 
 ## Toys
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `balloon_dog` | prop | toys | Baloon Dog |
 | `balloon_giraffe` | prop | toys | Baloon Giraffe |
@@ -257,7 +257,7 @@ the game's own asset names, the same in every language.
 
 ## Tv studio
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `anchor` | prop | tv studio | Anchor |
 | `cactus` | prop | tv studio | Cactus |
@@ -282,7 +282,7 @@ the game's own asset names, the same in every language.
 
 ## Wizard
 
-| Id | Kind | Group | Label |
+| Kind | Prop or vehicle | Group | Label |
 |---|---|---|---|
 | `blue_wand` | prop | wizard | Blue Wand |
 | `green_wand` | prop | wizard | Green Wand |

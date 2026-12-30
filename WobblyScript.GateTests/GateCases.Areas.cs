@@ -141,7 +141,7 @@ namespace WobblyScript.GateTests
                 Order("0 2");
                 rig.Host.Place(1, 0, 2, 0);
                 Order("0 1 2");     // at the call, not from the last look
-                Says(rig, pack, "a:contains(p), a.contains(p), a:players()[2] == p", "true true true");
+                Says(rig, pack, "a:contains(p), a.contains(a, p), a:players()[2] == p", "true true true");
                 Errors(rig, pack, "a:contains(1)", "bad argument #1");
                 Errors(rig, pack, "a:contains(a)", "player or object expected");
                 Errors(rig, pack, "a:contains()", "bad argument #1");
@@ -153,7 +153,7 @@ namespace WobblyScript.GateTests
                 In(rig, pack, scope, "o = world.spawn('flag', 1, 2, 0) far = world.spawn('flag', 9, 2, 0)");
                 Says(rig, pack, "a:contains(o)", "false");
                 rig.Host.AnswerSpawns();
-                Says(rig, pack, "a:contains(o), a.contains(o), a:contains(far)", "true true false");
+                Says(rig, pack, "a:contains(o), a.contains(a, o), a:contains(far)", "true true false");
                 In(rig, pack, scope, "o:move(9, 2, 0) far:move(0, 2, 1)");
                 Says(rig, pack, "a:contains(o), a:contains(far)", "false true");
                 In(rig, pack, scope, "far:remove()");
@@ -248,6 +248,22 @@ namespace WobblyScript.GateTests
                     }), "joins");
                     Check.Equal("out area#1 " + joins + " Late" + joins + ",left " + joins, Later(() => rig.Host.RemovePlayer(joins)), "goes");
                 }
+                return "";
+            });
+
+            Add(list, "AR10", () =>
+            {
+                // A name an area doesn't have is an error; its methods want ':'.
+                var (rig, pack, scope) = Map();
+                In(rig, pack, scope, "a = areas.circle(0, 0, 5) b = areas.circle(0, 0, 5) p = players.find('1')");
+                Errors(rig, pack, "return a.contain", "area has no member 'contain', did you mean 'contains'?");
+                Errors(rig, pack, "return a.radius_of_it", "area has no member 'radius_of_it'");
+                Errors(rig, pack, "a.contains(p)", "call it with ':' like box:contains(p)");
+                Errors(rig, pack, "a.contains(b, p)", "call it with ':' like box:contains(p)");
+                Errors(rig, pack, "a.players()", "call it with ':' like box:players()");
+                Errors(rig, pack, "a.valid()", "call it with ':' like box:valid()");
+                Errors(rig, pack, "a.remove()", "call it with ':' like box:remove()");
+                Says(rig, pack, "a:valid(), b:valid()", "true true");
                 return "";
             });
 

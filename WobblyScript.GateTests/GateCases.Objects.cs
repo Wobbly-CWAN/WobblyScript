@@ -54,18 +54,18 @@ namespace WobblyScript.GateTests
                 rig.Host.HoldSpawns = true;
                 In(rig, pack, scope, "a = world.spawn('flag', 1, 2, 3, {yaw = 90, done = function(o, ok, why) " +
                     "log.info('done', o == a, ok, why, o:valid()) end})");
-                Says(rig, pack, "a:valid(), a:position(), a:yaw(), a.id, a.is_vehicle, tostring(a), #world.objects()",
+                Says(rig, pack, "a:valid(), a:position(), a:yaw(), a.kind, a.is_vehicle, tostring(a), #world.objects()",
                     "false nil nil flag false object#1 0");
                 rig.Run(20);
                 Check.That(!rig.Host.Logged("ev gone"), "a pending thing was taken for lost");
                 rig.Host.AnswerSpawns();
                 rig.Idle();
                 Check.That(rig.Host.Logged("] done true true nil true"), "done: " + rig.LastErrors());
-                Says(rig, pack, "a:valid(), a.id, a:yaw(), #world.objects(), world.objects()[1] == a", "true flag 90 1 true");
+                Says(rig, pack, "a:valid(), a.kind, a:yaw(), #world.objects(), world.objects()[1] == a", "true flag 90 1 true");
                 Says(rig, pack, "a:position()", "1 2 3");
                 rig.Host.HoldSpawns = false;
                 In(rig, pack, scope, "b = world.spawn('golf_cart', 4, 5, 6) c = world.spawn('flag', 0, 0, 0, {fixed = true})");
-                Says(rig, pack, "b.is_vehicle, b.id, b == a, b:valid(), tostring(b), tostring(c)", "true golf_cart false true object#2 object#3");
+                Says(rig, pack, "b.is_vehicle, b.kind, b == a, b:valid(), tostring(b), tostring(c)", "true golf_cart false true object#2 object#3");
                 var made = rig.Host.Objects.Values.ToList();
                 Check.Equal("f1 g1 f1", string.Join(" ", made.Select(o => o.Row.Prefab)), "prefabs");
                 Check.That(!made[0].Fixed && made[2].Fixed && made[0].Yaw == 90 && made[1].Yaw == 0, "options reached the host");
@@ -245,7 +245,7 @@ namespace WobblyScript.GateTests
                 var ball = rig.Host.Objects.Values.First();
                 Says(rig, pack, "a:move(1, 2, 3)", "true");
                 Says(rig, pack, "a:position()", "1 2 3");
-                Says(rig, pack, "a.move(4, 5, 6, {yaw = 45})", "true");
+                Says(rig, pack, "a:move(4, 5, 6, {yaw = 45})", "true");
                 Check.That(ball.X == 4 && ball.Yaw == 45 && !ball.Fixed, "where the host put it");
                 Check.Equal("|45", string.Join("|", rig.Host.ObjectMoves.Select(m => m.Yaw.ToString())), "yaw only when given");
                 rig.Host.BlockMoves = true;
@@ -316,7 +316,7 @@ namespace WobblyScript.GateTests
                 In(rig, other, Open(other, "o"), "events.on('object_gone', function() log.info('not mine') end)");
                 In(rig, pack, scope, "a = world.spawn('flag', 0, 0, 0)");
                 Check.Equal("gone object#1 removed", Looks(rig, () => In(rig, pack, scope, "r = a:remove()")), "removed");
-                Says(rig, pack, "r, last_gone == a, a:remove(), a:valid(), a.id", "true true true false flag");
+                Says(rig, pack, "r, last_gone == a, a:remove(), a:valid(), a.kind", "true true true false flag");
                 Check.Equal("", Looks(rig, () => { }), "once");
                 Check.Equal("", Looks(rig, () => In(rig, pack, scope, "r2 = a:remove()")), "removed twice");
                 Says(rig, pack, "r2", "true");
@@ -412,13 +412,13 @@ namespace WobblyScript.GateTests
             Add(list, "ST3", () =>
             {
                 var (rig, pack, scope) = Yard();
-                const string Ids = "(function(f) local t = {} for _, r in ipairs(world.spawnables(f)) do t[#t + 1] = r.id end return table.concat(t, ' ') end)";
+                const string Ids = "(function(f) local t = {} for _, r in ipairs(world.spawnables(f)) do t[#t + 1] = r.kind end return table.concat(t, ' ') end)";
                 Says(rig, pack, Ids + "()", "apple beach_ball flag golf_cart taxi");
                 Says(rig, pack, Ids + "('A')", "apple beach_ball flag golf_cart taxi");
                 Says(rig, pack, Ids + "('_')", "beach_ball golf_cart");
                 Says(rig, pack, Ids + "('.')", "");
-                Says(rig, pack, "(function() local r = world.spawnables('golf')[1] return r.kind, r.group, r.label, r.prefab end)()",
-                    "vehicle land vehicles GolfCart nil");
+                Says(rig, pack, "(function() local r = world.spawnables('golf')[1] return r.kind, r.is_vehicle, r.group, r.label, r.prefab, r.id end)()",
+                    "golf_cart true land vehicles GolfCart nil nil");
                 rig.Host.KnownPrefabs = new HashSet<string> { "a2", "t1" };
                 Says(rig, pack, Ids + "()", "apple taxi");
                 In(rig, pack, scope, "assert(world.spawn('apple', 0, 0, 0))");
@@ -426,6 +426,41 @@ namespace WobblyScript.GateTests
                 Check.Equal("apple (prop, food) Apple\ntaxi (vehicle, land vehicles) Taxi", Ws(rig, "ws spawnables", false), "ws spawnables");
                 Check.Equal("taxi (vehicle, land vehicles) Taxi", Ws(rig, "ws spawnables TAX", false), "ws spawnables, filtered");
                 Check.Equal("nothing to spawn matches", Ws(rig, "ws spawnables zzz", false), "ws spawnables, nothing");
+                return "";
+            });
+
+            Add(list, "OB13", () =>
+            {
+                // A name an object doesn't have is an error on the pack's own line; its methods want ':'.
+                var (rig, pack, scope) = Yard();
+                In(rig, pack, scope, "a = world.spawn('flag', 0, 0, 0) b = world.spawn('flag', 1, 0, 0)");
+                Errors(rig, pack, "return a.id", "object has no member 'id', did you mean 'kind'?");
+                Errors(rig, pack, "return a.psition", "object has no member 'psition', did you mean 'position'?");
+                Errors(rig, pack, "return a.Position_of_it", "object has no member 'Position_of_it'");
+                Says(rig, pack, "select(2, pcall(function() return a.Position_of_it end)):find('did you mean') == nil", "true");
+                Errors(rig, pack, "return a[1]", "object has no member '1'");
+                Errors(rig, pack, "a:explode()", "object has no member 'explode'");
+                Says(rig, pack, "select(2, pcall(function()\n\nreturn a.psition end)):match(':%(?3[:,]') ~= nil", "true");
+                foreach (var name in new[] { "valid", "position", "yaw", "move", "fix", "loosen", "remove" })
+                {
+                    string like = "call it with ':' like thing:" + name + "(" + (name == "move" ? "x, y, z" : "") + ")";
+                    Errors(rig, pack, "a." + name + "()", like);
+                    Errors(rig, pack, "a." + name + "(b)", like);
+                }
+                Says(rig, pack, "a:valid(), b:valid(), a.valid(a)", "true true true");
+                return "";
+            });
+
+            Add(list, "OB14", () =>
+            {
+                // Nothing can be set on the three handles, so that a settable property later is an addition.
+                var (rig, pack, scope) = Yard();
+                Ids(rig, 1);
+                In(rig, pack, scope, "o = world.spawn('flag', 0, 0, 0) a = areas.circle(0, 0, 5) p = players.all()[1]");
+                foreach (var (handle, key) in new[] { ("o", "kind"), ("o", "extra"), ("a", "valid"), ("a", "extra"), ("p", "name"), ("p", "extra") })
+                    Says(rig, pack, "pcall(function() " + handle + "." + key + " = 1 end) == false", "true");
+                Says(rig, pack, "o.kind, a:valid(), p.id", "flag true 0");
+                Says(rig, pack, "p.extra", "nil");     // player stays as 1.0 had it
                 return "";
             });
         }

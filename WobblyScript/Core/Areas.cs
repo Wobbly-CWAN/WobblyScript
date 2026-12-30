@@ -232,6 +232,8 @@ namespace WobblyScript.Core
     {
         public static readonly AreaDescriptor Instance = new AreaDescriptor();
 
+        private static readonly string[] Names = { "contains", "players", "remove", "valid" };
+
         public string Name => "area";
         public Type Type => typeof(AreaRef);
 
@@ -241,23 +243,23 @@ namespace WobblyScript.Core
             var name = index.Type == DataType.String ? index.String : null;
             switch (name)
             {
-                case "contains": return Method(area, "area.contains", Contains);
-                case "players": return Method(area, "area.players", Players);
-                case "remove": return Method(area, "area.remove", Remove);
-                case "valid": return Method(area, "area.valid", (a, c) => DynValue.NewBoolean(!a.Removed));
-                default: return DynValue.Nil;
+                case "contains": return Method(area, "area.contains", "box:contains(p)", Contains);
+                case "players": return Method(area, "area.players", "box:players()", Players);
+                case "remove": return Method(area, "area.remove", "box:remove()", Remove);
+                case "valid": return Method(area, "area.valid", "box:valid()", (a, c) => DynValue.NewBoolean(!a.Removed));
+                default: throw Members.Unknown("area", index, Names);
             }
         }
 
-        // a:name(...) passes the area first, a.name(...) doesn't; either way it acts on a.
-        private static DynValue Method(AreaRef area, string name, Func<AreaRef, CallCtx, DynValue> f) =>
+        // a:name(...) passes the area first; anything else is an error.
+        private static DynValue Method(AreaRef area, string name, string example, Func<AreaRef, CallCtx, DynValue> f) =>
             DynValue.NewCallback((exec, a) =>
             {
                 var pack = area.Pack;
                 pack.Charge();
                 if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
-                bool self = a.Count > 0 && a[0].UserData?.Object is AreaRef;
-                var args = self ? new CallbackArguments(a.GetArray(1), false) : a;
+                Members.Colon(a, area, example);
+                var args = new CallbackArguments(a.GetArray(1), false);
                 return f(area, new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
             }, name);
 

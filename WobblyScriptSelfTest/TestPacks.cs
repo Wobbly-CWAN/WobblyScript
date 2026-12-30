@@ -117,7 +117,7 @@ local function position(name)
 end
 
 addons.register{ id = ""t1"", name = ""T1"", start = function()
-  events.on(""object_gone"", function(o, why) say(""gone"", o.id, why) end)
+  events.on(""object_gone"", function(o, why) say(""gone"", o.kind, why) end)
 end }
 
 -- The sky mode changes both and asks for them back: what it sets comes with ""cmd t1 sky <hour> <weather>"".

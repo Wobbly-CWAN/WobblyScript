@@ -101,8 +101,8 @@ namespace WobblyScript.Core
             foreach (var row in Listed(c.OptString(0, "")))
             {
                 var entry = new Table(c.Exec.GetScript());
-                entry["id"] = row.Id;
-                entry["kind"] = row.Kind;
+                entry["kind"] = row.Id;
+                entry["is_vehicle"] = row.Kind == SpawnRow.VehicleKind;
                 entry["group"] = row.Group;
                 entry["label"] = row.Label;
                 list.Append(DynValue.NewTable(entry));
@@ -405,12 +405,15 @@ namespace WobblyScript.Core
     }
 
     /// <summary>
-    /// What Lua sees of a spawned thing: <c>id</c>, <c>is_vehicle</c>, <c>valid()</c>, <c>position()</c>, <c>yaw()</c>,
+    /// What Lua sees of a spawned thing: <c>kind</c>, <c>is_vehicle</c>, <c>valid()</c>, <c>position()</c>, <c>yaw()</c>,
     /// <c>move(x, y, z, options)</c>, <c>fix()</c>, <c>loosen()</c> and <c>remove()</c>.
     /// </summary>
     internal sealed class ObjectDescriptor : IUserDataDescriptor
     {
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
+
+        private static readonly string[] Names =
+            { "kind", "is_vehicle", "valid", "position", "yaw", "move", "fix", "loosen", "remove" };
 
         public string Name => "object";
         public Type Type => typeof(ObjectRef);
@@ -421,28 +424,28 @@ namespace WobblyScript.Core
             var name = index.Type == DataType.String ? index.String : null;
             switch (name)
             {
-                case "id": return DynValue.NewString(o.Row.Id);
+                case "kind": return DynValue.NewString(o.Row.Id);
                 case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
-                case "valid": return Method(o, "object.valid", (t, a, c) => DynValue.NewBoolean(a.State == ObjectRef.Life.Live));
-                case "position": return Method(o, "object.position", (t, a, c) => t.Position(a, c));
-                case "yaw": return Method(o, "object.yaw", (t, a, c) => t.Yaw(a, c));
-                case "move": return Method(o, "object.move", (t, a, c) => t.Move(a, c));
-                case "fix": return Method(o, "object.fix", (t, a, c) => t.Fix(a, c, true));
-                case "loosen": return Method(o, "object.loosen", (t, a, c) => t.Fix(a, c, false));
-                case "remove": return Method(o, "object.remove", (t, a, c) => t.Remove(a, c));
-                default: return DynValue.Nil;
+                case "valid": return Method(o, "object.valid", "thing:valid()", (t, a, c) => DynValue.NewBoolean(a.State == ObjectRef.Life.Live));
+                case "position": return Method(o, "object.position", "thing:position()", (t, a, c) => t.Position(a, c));
+                case "yaw": return Method(o, "object.yaw", "thing:yaw()", (t, a, c) => t.Yaw(a, c));
+                case "move": return Method(o, "object.move", "thing:move(x, y, z)", (t, a, c) => t.Move(a, c));
+                case "fix": return Method(o, "object.fix", "thing:fix()", (t, a, c) => t.Fix(a, c, true));
+                case "loosen": return Method(o, "object.loosen", "thing:loosen()", (t, a, c) => t.Fix(a, c, false));
+                case "remove": return Method(o, "object.remove", "thing:remove()", (t, a, c) => t.Remove(a, c));
+                default: throw Members.Unknown("object", index, Names);
             }
         }
 
-        // o:name(...) passes the object first, o.name(...) doesn't; either way it acts on o.
-        private static DynValue Method(ObjectRef o, string name, Func<ObjectTable, ObjectRef, CallCtx, DynValue> f) =>
+        // o:name(...) passes the object first; anything else is an error.
+        private static DynValue Method(ObjectRef o, string name, string example, Func<ObjectTable, ObjectRef, CallCtx, DynValue> f) =>
             DynValue.NewCallback((exec, a) =>
             {
                 var pack = o.Pack;
                 pack.Charge();
                 if (pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
-                bool self = a.Count > 0 && a[0].UserData?.Object is ObjectRef;
-                var args = self ? new CallbackArguments(a.GetArray(1), false) : a;
+                Members.Colon(a, o, example);
+                var args = new CallbackArguments(a.GetArray(1), false);
                 return f(pack.Scheduler.Objects, o,
                     new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name });
             }, name);

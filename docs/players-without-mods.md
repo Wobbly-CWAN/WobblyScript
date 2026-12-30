@@ -62,7 +62,7 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 | `event area_entered`, `event area_left` | everyone | fire for them | read from code; not yet shown on two PCs |
 | `area:remove`, `area:valid` | host | nothing to see | offline tests |
 | `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | everyone | the things are the game's own, so they see them | read from code; not yet shown on two PCs |
-| `world.spawnables`, `world.objects`, `object.id`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | offline tests |
+| `world.spawnables`, `world.objects`, `object.kind`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | offline tests |
 | `world.set_hour`, `world.set_weather` | everyone | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | read from code; not yet shown on two PCs |
 | `world.hour`, `world.weather`, `world.weathers` | host | nothing to see | offline tests |
 | `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |

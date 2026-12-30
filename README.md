@@ -79,7 +79,7 @@ The pack is off until the host ticks it in the Custom Multiplayer Game window an
 - The host's own players can't be voted out. Voting out a PC's first player takes everyone on that PC.
 - The voted-out player is told so and can join again. Nobody is banned.
 - After a failed vote the one who started it waits 5 minutes, the same target is safe for 10, and any new vote waits 30 seconds.
-- Banners: one when the vote starts, the tally when it changes (at most every 5 seconds), and the result. A banner shows for about 3 seconds. All packs share the banner queue, so with another chatty pack running a banner can come late.
+- Banners: one when the vote starts, the running tally every 5 seconds while it runs, and the result. A banner shows for about 3 seconds. All packs share the banner queue, so with another chatty pack running a banner can come late.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -360,7 +360,7 @@ These work without dev mode, for the host:
 | `ws errors [pack]` | the last 20 errors of each pack, with the time |
 | `ws budget <pack>` | what the pack cost in the last frame, and its peak since it loaded; the peak in ms is usually its first start, when .NET compiles |
 | `ws modules` | the installed modules and the permission each needs |
-| `ws spawnables [filter]` | the ids `world.spawn` takes on this game version, with their kind, group and name |
+| `ws spawnables [filter]` | the kinds `world.spawn` takes on this game version, each as prop or vehicle, with group and name |
 
 ## Building
 

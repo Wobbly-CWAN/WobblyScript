@@ -8,6 +8,25 @@ set -u
 cd "$(dirname "$0")/.." || exit 2
 out=${1:-WobblyScript.GateTests/bin/gates}
 mkdir -p "$out"
+# CALLS3 and LUA2 compare with a copy of the last release's files. Where its tag is at hand, the copy has to be the tag's.
+check_baseline() {
+    local copy=WobblyScript.GateTests/baseline/script-calls.md version names
+    version=$(head -n 1 "$copy" | tr -d '\r' | awk '{ print $NF }')
+    names=$(head -n 1 WobblyScript.GateTests/baseline/lua-names.txt | tr -d '\r')
+    [ "$names" = "$version" ] || { echo "baseline: lua-names.txt is $names, script-calls.md is $version" >&2; exit 1; }
+    if ! git rev-parse -q --verify "v$version^{commit}" >/dev/null 2>&1; then
+        echo "baseline: not compared with a tag (no git here)"
+    elif git cat-file -e "v$version:docs/script-calls.md" 2>/dev/null; then
+        git show "v$version:docs/script-calls.md" | diff - "$copy" || { echo "baseline: not the file of v$version" >&2; exit 1; }
+        echo "baseline $version: the same as at its tag"
+    elif [ "$version" = 1.0.0 ]; then
+        echo "baseline 1.0.0: written after the release from the 1.0.0 code"
+    else
+        echo "baseline: v$version has no docs/script-calls.md" >&2; exit 1
+    fi
+}
+check_baseline
+
 dotnet build WobblyScript.GateTests -c Release -m:2 || exit 2
 
 bin=WobblyScript.GateTests/bin/Release

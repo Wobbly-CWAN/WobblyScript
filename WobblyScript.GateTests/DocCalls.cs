@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using ScriptCalls;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // Groups CALLS, LUA and FMT: the docs' script calls against the code and the last release. Not named GateCases*, so
+    // that the in-game self-test, which has no docs, doesn't compile it.
+    internal static partial class GateCases
+    {
+        /// <summary>D151: WobblyScript's calls are frozen from 2.0.0.</summary>
+        private const int FreezeMajor = 2;
+
+        // As bytes, so that a byte order mark reaches the parser.
+        private static string Embedded(string name)
+        {
+            using (var stream = typeof(Rig).Assembly.GetManifestResourceStream(name))
+            {
+                Check.That(stream != null, "not embedded: " + name);
+                var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                return Encoding.UTF8.GetString(copy.ToArray());
+            }
+        }
+
+        private static CallsDoc Calls(string resource)
+        {
+            var problems = new List<string>();
+            var doc = CallsDoc.Parse(Embedded(resource), problems);
+            Check.That(problems.Count == 0, resource + ": " + string.Join(" | ", problems));
+            return doc;
+        }
+
+        private static Version ProductVersion() =>
+            Version.Parse(Regex.Match(Embedded("WobblyScript.csproj"), "<Version>([^<]+)</Version>").Groups[1].Value);
+
+        private static List<ModuleDef> CoreModules(Rig rig) =>
+            rig.S.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner).ToList();
+
+        // A function with its module's name is a global: use, require, wait.
+        private static string CoreKey(string module, string function) => function == module ? module : module + "." + function;
+
+        /// <summary>The player handle's members as HandleTable.cs has them: name, and whether it is a method.</summary>
+        private static List<(string Name, bool Method)> PlayerMembers()
+        {
+            var source = Embedded("HandleTable.cs");
+            int from = source.IndexOf("public DynValue Index(", StringComparison.Ordinal);
+            Check.That(from >= 0, "HandleTable.cs has no Index");
+            int to = source.IndexOf("default: return DynValue.Nil;", from, StringComparison.Ordinal);
+            Check.That(to >= 0, "HandleTable.cs: Index has no default");
+            var body = source.Substring(from, to - from);
+            var labels = Regex.Matches(body, "case \"([a-z_]+)\":").Cast<Match>().ToList();
+            var members = labels.Select((label, i) =>
+            {
+                int start = label.Index + label.Length;
+                var text = body.Substring(start, (i + 1 < labels.Count ? labels[i + 1].Index : body.Length) - start);
+                return (label.Groups[1].Value, text.Contains("NewCallback") || text.Contains("Method("));
+            }).ToList();
+            Check.That(members.Count >= 15 && members.Any(m => m.Item1 == "teleport"), "only " + members.Count + " player members read");
+            return members;
+        }
+
+        // Lua's own names: the allowlist without WobblyScript's.
+        private static SortedSet<string> LuaNames()
+        {
+            var core = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var m in CoreModules(new Rig()))
+            {
+                core.Add(m.Name);
+                foreach (var f in m.Functions.Keys) core.Add(CoreKey(m.Name, f));
+            }
+            return new SortedSet<string>(Allowlist.Names.Where(n => !core.Contains(n)), StringComparer.Ordinal);
+        }
+
+        static partial void CallsDocs(List<GateCase> list)
+        {
+            Add(list, "CALLS1", () =>
+            {
+                var doc = Calls("docs/script-calls.md");
+                Check.That(doc.Sections.Count == 1 && doc.Sections[0].Module == CallsDoc.CoreModule && doc.Sections[0].Major == 1,
+                    "the file has one section, core 1");
+                var entries = doc.Sections[0].Entries;
+                var rig = new Rig();
+                var modules = CoreModules(rig);
+                Check.That(modules.All(m => m.Major == 1), "a core module isn't major 1");
+
+                var code = new List<string>();
+                foreach (var m in modules)
+                {
+                    code.AddRange(m.Functions.Keys.Select(f => "call " + CoreKey(m.Name, f)));
+                    code.AddRange(m.Events.Select(e => "event event " + e));
+                }
+                var members = PlayerMembers();
+                code.AddRange(members.Select(m => m.Method ? "call player:" + m.Name : "field player." + m.Name));
+                var written = entries.Select(e => e.Kind.ToString().ToLowerInvariant() + " " + e.Key).ToList();
+                var absent = code.Except(written).ToList();
+                var extra = written.Except(code).ToList();
+                Check.That(absent.Count == 0 && extra.Count == 0,
+                    "not in the file: " + string.Join(", ", absent) + "; not in the code: " + string.Join(", ", extra));
+
+                var lua = new StringBuilder("local p = players.all()[1]\n");
+                foreach (var m in members) lua.Append("log.info('kind " + m.Name + " ' .. type(p['" + m.Name + "']))\n");
+                rig.Case(lua.ToString());
+                foreach (var m in members)
+                {
+                    Check.That(rig.Host.Logged("kind " + m.Name + " "), "no kind read for " + m.Name);
+                    Check.Equal(m.Method, rig.Host.Logged("kind " + m.Name + " function"), m.Name + " is a function");
+                }
+
+                int functions = 0;
+                foreach (var m in modules)
+                    foreach (var f in m.Functions)
+                    {
+                        functions++;
+                        var key = CoreKey(m.Name, f.Key);
+                        bool says = entries.First(e => e.Key == key).Text.Contains("while the pack loads");
+                        Check.Equal(f.Value.LoadSafe, says, key + " says it can be called while the pack loads");
+                    }
+                return written.Count + " entries, " + functions + " functions, " + members.Count + " player members";
+            });
+
+            Add(list, "CALLS2", () =>
+            {
+                var doc = Calls("docs/script-calls.md");
+                Check.Equal("WobblyScript", doc.ModName, "the title's name");
+                Check.Equal(ProductVersion(), doc.Version, "the title's version");
+                var needing = doc.Sections.SelectMany(s => s.Entries).Where(e => e.Needs != null).Select(e => e.Key).ToList();
+                Check.That(needing.Count == 0, "core asks for no permission: " + string.Join(", ", needing));
+                return doc.Sections.Sum(s => s.Entries.Count) + " entries parsed";
+            });
+
+            Add(list, "CALLS3", () =>
+            {
+                var baseline = Calls("baseline/script-calls.md");
+                var verdict = CallsCompare.Judge(baseline, Calls("docs/script-calls.md"), FreezeMajor, Embedded("CHANGELOG.md"));
+                Check.That(verdict.Failures.Count == 0, string.Join(" | ", verdict.Failures));
+                return verdict.Report + " against " + baseline.Version;
+            });
+
+            Add(list, "CALLS4", () =>
+            {
+                var entries = Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
+                var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+                var wrong = new List<string>();
+                bool inside = false;
+                foreach (var line in Embedded("docs/players-without-mods.md").Replace("\r", "").Split('\n'))
+                {
+                    if (line.StartsWith("## ", StringComparison.Ordinal)) inside = line.Trim() == "## Call by call";
+                    if (!inside || !line.StartsWith("|", StringComparison.Ordinal)) continue;
+                    var cells = line.Split('|');
+                    if (cells.Length < 4) continue;
+                    foreach (Match key in Regex.Matches(cells[1], "`([^`]+)`"))
+                    {
+                        var name = key.Groups[1].Value;
+                        if (rows.ContainsKey(name)) wrong.Add(name + " is in two rows");
+                        rows[name] = cells[2].Trim();
+                    }
+                }
+                foreach (var entry in entries)
+                    if (!rows.TryGetValue(entry.Key, out var mark)) wrong.Add(entry.Key + " has no row");
+                    else if (mark != entry.WorksFor) wrong.Add(entry.Key + ": the row says " + mark + ", the file " + entry.WorksFor);
+                wrong.AddRange(rows.Keys.Where(k => entries.All(e => e.Key != k)).Select(k => k + " is no call"));
+                Check.That(wrong.Count == 0, string.Join(" | ", wrong));
+                return rows.Count + " keys, each with its mark";
+            });
+
+            Add(list, "LUA1", Builtins);
+
+            Add(list, "LUA2", () =>
+            {
+                var lines = Embedded("baseline/lua-names.txt").Replace("\r", "").Split('\n').Where(l => l.Length > 0).ToList();
+                var verdict = CallsCompare.JudgeNames(Version.Parse(lines[0]), ProductVersion(), lines.Skip(1), LuaNames(),
+                    FreezeMajor, Embedded("CHANGELOG.md"));
+                Check.That(verdict.Failures.Count == 0, string.Join(" | ", verdict.Failures));
+                return verdict.Report + " against " + lines[0];
+            });
+
+            Add(list, "FMT1", Format);
+        }
+
+        private static string Builtins()
+        {
+            var prefixes = new Dictionary<string, string>
+            {
+                ["Basic"] = "", ["Global constants"] = "", ["TableIterators"] = "", ["Metatables"] = "", ["ErrorHandling"] = "",
+                ["String"] = "string.", ["Table"] = "table.", ["Coroutine"] = "coroutine.",
+            };
+            var headings = new HashSet<string>();
+            var has = new HashSet<string>(StringComparer.Ordinal);
+            var removed = new HashSet<string>(StringComparer.Ordinal);
+            var besides = new HashSet<string>(StringComparer.Ordinal);
+            string section = "";
+            foreach (var line in Embedded("docs/lua-builtins.md").Replace("\r", "").Split('\n'))
+            {
+                if (line.StartsWith("## ", StringComparison.Ordinal))
+                {
+                    section = line.Substring(3).Trim();
+                    headings.Add(section);
+                    continue;
+                }
+                if (section == "Removed besides the above")
+                    foreach (Match word in Regex.Matches(line, "`([^`]+)`"))
+                        if (!word.Groups[1].Value.Contains(" ")) besides.Add(word.Groups[1].Value);
+                if (!prefixes.TryGetValue(section, out var prefix)) continue;
+
+                var parts = new List<(string Names, string Other)>();
+                if (line.StartsWith("|", StringComparison.Ordinal))
+                {
+                    var cells = line.Split('|');
+                    parts.Add((cells[1], string.Join("|", cells.Skip(2))));
+                }
+                else
+                    foreach (var sentence in line.Split(new[] { ". " }, StringSplitOptions.None))
+                    {
+                        int colon = sentence.IndexOf(':');
+                        if (colon >= 0) parts.Add((sentence.Substring(0, colon), sentence.Substring(colon + 1)));
+                    }
+                foreach (var part in parts)
+                    foreach (Match m in Regex.Matches(part.Names, @"`(\w+)`(\s*\(also global\))?"))
+                    {
+                        var into = part.Other.Contains("removed") ? removed : has;
+                        into.Add(prefix + m.Groups[1].Value);
+                        if (m.Groups[2].Success) into.Add(m.Groups[1].Value);
+                    }
+            }
+
+            var names = LuaNames();
+            var tables = new[] { "string", "table", "math", "bit32", "coroutine", "<string>", "<string>.__index" };
+            var wrong = new List<string>();
+            wrong.AddRange(has.Where(n => !names.Contains(n)).Select(n => n + " is documented and not there"));
+            wrong.AddRange(removed.Concat(besides).Where(names.Contains).Select(n => n + " is documented as removed and is there"));
+            wrong.AddRange(names.Where(n => (n.StartsWith("string.", StringComparison.Ordinal) ||
+                    n.StartsWith("table.", StringComparison.Ordinal) || n.StartsWith("coroutine.", StringComparison.Ordinal) ||
+                    !n.Contains(".")) && !tables.Contains(n) && !has.Contains(n))
+                .Select(n => n + " is there and not documented"));
+            wrong.AddRange(new[] { "Math", "Bit32", "Removed besides the above" }.Where(h => !headings.Contains(h))
+                .Select(h => "no section " + h));
+            Check.That(wrong.Count == 0, string.Join(" | ", wrong));
+            return has.Count + " documented, " + (removed.Count + besides.Count) + " removed";
+        }
+
+        private static string Format()
+        {
+            const string Root = "fixtures/calls/";
+            var rows = Embedded(Root + "expect.tsv").Replace("\r", "").Split('\n').Skip(1).Where(l => l.Length > 0)
+                .Select(l => l.Split('\t')).ToList();
+            var files = typeof(Rig).Assembly.GetManifestResourceNames()
+                .Where(n => n.StartsWith(Root, StringComparison.Ordinal) && n.EndsWith(".md", StringComparison.Ordinal))
+                .Select(n => n.Substring(Root.Length)).ToList();
+            var listed = rows.Select(r => r[0]).ToList();
+            Check.That(files.Count == listed.Count && !files.Except(listed).Any(), "expect.tsv and the fixtures differ");
+
+            foreach (var row in rows)
+            {
+                string file = row[0], gate = row[1];
+                var problems = new List<string>();
+                var doc = CallsDoc.Parse(Embedded(Root + file), problems);
+                if (gate == "accept")
+                {
+                    Check.That(problems.Count == 0, file + ": " + string.Join(" | ", problems));
+                    var keys = string.Join(",", doc.Sections.SelectMany(s => s.Entries)
+                        .Select(e => e.Kind.ToString().ToLowerInvariant() + "=" + e.Key));
+                    Check.Equal(row[3], keys, file + ": the entries");
+                }
+                else
+                {
+                    var rule = Path.GetFileNameWithoutExtension(file).Substring("bad-".Length);
+                    Check.That(problems.Count == 1 && problems[0].Contains(": " + rule + ": "),
+                        file + ": wanted one " + rule + " problem, got " + problems.Count + ": " + string.Join(" | ", problems));
+                }
+            }
+            Check.That(Embedded(Root + "good-crlf.md").Contains("\r\n"), "good-crlf.md lost its CRLF");
+            Check.That(Embedded(Root + "good-bom.md").StartsWith("\uFEFF", StringComparison.Ordinal), "good-bom.md lost its mark");
+
+            int judged = Judging(Embedded(Root + "good-basic.md"));
+            return rows.Count + " fixtures, " + judged + " judgements";
+        }
+
+        private static string Swap(string text, string from, string to)
+        {
+            int at = text.IndexOf(from, StringComparison.Ordinal);
+            Check.That(at >= 0 && text.IndexOf(from, at + 1, StringComparison.Ordinal) < 0, "not there once: " + from);
+            return text.Substring(0, at) + to + text.Substring(at + from.Length);
+        }
+
+        private static int Judging(string good)
+        {
+            const string Count = "### test.thing.count() -> number\n- since: 1.0.0\n- works for: host\n- needs: test.thing\n\nHow many pokes there were.\n\n";
+            const string Extra = "### test.thing.reset()\n- since: {since}\n- works for: host\n- needs: test.thing\n\nForgets the pokes.\n\n";
+            const string Poke = "test.thing.poke", CountKey = "test.thing.count";
+            good = good.Replace("\r", "");
+
+            var module = CallsCheck.Module(CallsDoc.Parse(good, new List<string>()), "test.thing", 1, "test.thing",
+                new[] { "poke", "count" }, new[] { "poked" });
+            Check.That(module.Count == 2 && module.Any(w => w.StartsWith("a module has no fields", StringComparison.Ordinal)),
+                "the module check: " + string.Join(" | ", module));
+
+            // What changes, the key, whether the changelog lists it, and pass (+) or fail (-) for each step.
+            var cases = new (string What, Func<string, string> Old, Func<string, string, string> Now, string Key, bool Listed, string Want)[]
+            {
+                ("none", null, null, null, false, "++++"),
+                ("new entry", null, (t, c) => Swap(t, Count, Count + Extra.Replace("{since}", c)), "test.thing.reset", false, "-+++"),
+                ("new entry, since wrong", null, (t, c) => Swap(t, Count, Count + Extra.Replace("{since}", "0.9.0")), "test.thing.reset", false, "----"),
+                ("entry removed", null, (t, c) => Swap(t, Count, ""), CountKey, false, "----"),
+                ("entry removed, listed", null, (t, c) => Swap(t, Count, ""), CountKey, true, "-++-"),
+                ("argument renamed", null, (t, c) => Swap(t, "strength?: number", "force?: number"), Poke, true, "-++-"),
+                ("new optional argument", null, (t, c) => Swap(t, "why?: string)}) ->", "why?: string)}, extra?: number) ->"), Poke, false, "-+++"),
+                ("new optional key", null, (t, c) => Swap(t, "{reason?: string, ", "{reason?: string, loud?: boolean, "), Poke, false, "-+++"),
+                ("key removed", null, (t, c) => Swap(t, "{reason?: string, ", "{"), Poke, true, "-++-"),
+                ("everyone to modded-only", null, (t, c) => Swap(t, "- works for: everyone\n- needs: test.thing\n\nPokes",
+                    "- works for: modded-only\n- needs: test.thing\n\nPokes"), Poke, true, "-++-"),
+                ("host to everyone", null, (t, c) => Swap(t, Count, Count.Replace("works for: host", "works for: everyone")), CountKey, false, "-+++"),
+                ("needs added", t => Swap(t, Count, Count.Replace("- needs: test.thing\n", "")), null, CountKey, true, "-++-"),
+                ("description changed", null, (t, c) => Swap(t, "How many pokes there were.", "The pokes so far."), null, false, "++++"),
+            };
+            var steps = new[] { ("1.0.0", "1.0.1"), ("1.0.0", "1.1.0"), ("1.3.0", "2.0.0"), ("2.0.0", "2.1.0") };
+
+            int judged = 0;
+            foreach (var row in cases)
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    var (before, after) = steps[i];
+                    string at = row.What + ", " + before + " to " + after;
+                    var oldText = Swap(good, "Test Mod 1.0.0", "Test Mod " + before);
+                    var newText = Swap(good, "Test Mod 1.0.0", "Test Mod " + after);
+                    if (row.Old != null) oldText = row.Old(oldText);
+                    if (row.Now != null) newText = row.Now(newText, after);
+                    var problems = new List<string>();
+                    var changelog = "## " + after + " (unreleased)\n\n" + CallsCompare.ChangelogHeading + "\n\n" +
+                        (row.Listed ? "- `" + row.Key + "` changed.\n" : "- Nothing named.\n");
+                    var verdict = CallsCompare.Judge(CallsDoc.Parse(oldText, problems), CallsDoc.Parse(newText, problems), FreezeMajor, changelog);
+                    Check.That(problems.Count == 0, at + ": " + string.Join(" | ", problems));
+                    bool pass = row.Want[i] == '+';
+                    Check.That((verdict.Failures.Count == 0) == pass,
+                        at + ": wanted " + (pass ? "no failure, got " + string.Join(" | ", verdict.Failures) : "a failure"));
+                    if (pass && row.Key != null) Check.That(verdict.Report.Contains(row.Key), at + ": not reported: " + verdict.Report);
+                    judged++;
+                }
+            return judged;
+        }
+    }
+}

@@ -95,6 +95,8 @@ namespace WobblyScript.GateTests
             Check.That(wrong.Count == 0 && rig.Reports.Count == 0, at + string.Join(" | ", wrong.Take(3)));
         }
 
+        static partial void CallsDocs(List<GateCase> list);
+
         static partial void Docs(List<GateCase> list)
         {
             Add(list, "DOC1", () =>
@@ -108,6 +110,7 @@ namespace WobblyScript.GateTests
                 for (int i = 0; i < examples.Count; i++) RunExample(examples[i], i + 1);
                 return examples.Count + " examples ran";
             });
+            CallsDocs(list);
         }
     }
 }

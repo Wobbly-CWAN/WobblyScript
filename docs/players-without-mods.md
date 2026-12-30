@@ -61,6 +61,8 @@ WobblyScript 1.0 has no call marked "Everyone, less" yet.
 | `areas.circle`, `areas.box`, `area:contains`, `area:players` | everyone | areas find them by where they stand | read from code; not yet shown on two PCs |
 | `event area_entered`, `event area_left` | everyone | fire for them | read from code; not yet shown on two PCs |
 | `area:remove`, `area:valid` | host | nothing to see | offline tests |
+| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | everyone | the things are the game's own, so they see them | read from code; not yet shown on two PCs |
+| `world.spawnables`, `world.objects`, `object.id`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | offline tests |
 | `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |
 | `player:outfit` | everyone | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
 | `notify.banner` | everyone | the game's banner | to everyone: two-PC test, picture from the joined PC. To one joined player: read from code |

@@ -98,8 +98,11 @@ namespace WobblyScript.GateTests
                 Check.That(members.Count >= 17 && members.Any(m => m.Name == "teleport"), "only " + members.Count + " player members read");
                 var areaMembers = Members("Areas.cs");
                 Check.That(areaMembers.Count >= 4 && areaMembers.Any(m => m.Name == "contains"), "only " + areaMembers.Count + " area members read");
+                var objectMembers = Members("Objects.cs");
+                Check.That(objectMembers.Count >= 9 && objectMembers.Any(m => m.Name == "move"), "only " + objectMembers.Count + " object members read");
                 code.AddRange(members.Select(m => m.Method ? "call player:" + m.Name : "field player." + m.Name));
                 code.AddRange(areaMembers.Select(m => m.Method ? "call area:" + m.Name : "field area." + m.Name));
+                code.AddRange(objectMembers.Select(m => m.Method ? "call object:" + m.Name : "field object." + m.Name));
                 var written = entries.Select(e => e.Kind.ToString().ToLowerInvariant() + " " + e.Key).ToList();
                 var absent = code.Except(written).ToList();
                 var extra = written.Except(code).ToList();
@@ -110,7 +113,12 @@ namespace WobblyScript.GateTests
                 foreach (var m in members) lua.Append("log.info('kind " + m.Name + " ' .. type(p['" + m.Name + "']))\n");
                 lua.Append("local a = areas.circle(0, 0, 5)\n");
                 foreach (var m in areaMembers) lua.Append("log.info('area " + m.Name + " ' .. type(a['" + m.Name + "']))\n");
-                rig.Case(lua.ToString());
+                lua.Append("local o = world.spawn('flag', 0, 0, 0)\n");
+                foreach (var m in objectMembers) lua.Append("log.info('object " + m.Name + " ' .. type(o['" + m.Name + "']))\n");
+                rig.Approved.Add("case/spawn");
+                rig.Load("case", Rig.AddOn(lua.ToString()), SpawnGrant);
+                foreach (var m in objectMembers)
+                    Check.That(rig.Host.Logged("object " + m.Name + " " + (m.Method ? "function" : "")), "object " + m.Name + " isn't what the file says");
                 foreach (var m in areaMembers)
                     Check.That(rig.Host.Logged("area " + m.Name + " " + (m.Method ? "function" : "")), "area " + m.Name + " isn't what the file says");
                 foreach (var m in members)
@@ -128,7 +136,7 @@ namespace WobblyScript.GateTests
                         bool says = entries.First(e => e.Key == key).Text.Contains("while the pack loads");
                         Check.Equal(f.Value.LoadSafe, says, key + " says it can be called while the pack loads");
                     }
-                return written.Count + " entries, " + functions + " functions, " + members.Count + " player members, " + areaMembers.Count + " area members";
+                return written.Count + " entries, " + functions + " functions, " + members.Count + " player members, " + areaMembers.Count + " area members, " + objectMembers.Count + " object members";
             });
 
             Add(list, "CALLS2", () =>

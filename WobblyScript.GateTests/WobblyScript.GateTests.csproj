@@ -23,6 +23,7 @@
     <EmbeddedResource Include="../WobblyScript/WobblyScript.csproj" LogicalName="WobblyScript.csproj" />
     <EmbeddedResource Include="../WobblyScript/Core/HandleTable.cs" LogicalName="HandleTable.cs" />
     <EmbeddedResource Include="../WobblyScript/Core/Areas.cs" LogicalName="Areas.cs" />
+    <EmbeddedResource Include="../WobblyScript/Core/Objects.cs" LogicalName="Objects.cs" />
     <EmbeddedResource Include="baseline/script-calls.md" LogicalName="baseline/script-calls.md" />
     <EmbeddedResource Include="baseline/lua-names.txt" LogicalName="baseline/lua-names.txt" />
     <EmbeddedResource Include="fixtures/calls/*.md;fixtures/calls/expect.tsv" LogicalName="fixtures/calls/%(Filename)%(Extension)" />

@@ -2,7 +2,7 @@
 
 ## core 1
 
-What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`.
+What every pack can call with WobblyScript alone. Only the host's PC runs packs. A call marked `host` changes nothing that anyone sees. A player handle prints as `player#<id>`, and two handles of the same player are equal with `==`. Player methods are called with `:`. A call with a `needs` line wants that permission: the manifest lists it in `grants` and the host ticks it once on their PC. Without both the pack still loads, the call answers `false, "not allowed"` and the log says which of the two is missing. An area handle prints as `area#<n>`, counted per pack, and `==` tells two areas apart. Area methods are called with `:`. An object handle, one spawned thing, prints as `object#<n>`, counted per pack, and `==` tells two apart. Object methods are called with `:`.
 
 ### log.info(...: any)
 - since: 1.0.0
@@ -126,6 +126,37 @@ Makes a box-shaped area around the middle point and returns it, or nil and why.
 
 `sx`, `sy` and `sz` are its full sizes, 0.5 to 4000 each, and `yaw` turns it about the vertical, in degrees. It behaves as `areas.circle` otherwise and counts among the same 32 per pack. Not during load. Why it can fail: `not the host`, `stopped`, `bad position`, `bad size`, `too many`.
 
+### world.spawn(id: string, x: number, y: number, z: number, options?: {yaw?: number, fixed?: boolean, done?: function(object: object, ok: boolean, why?: string)}) -> object?, string?
+- since: 1.1.0
+- works for: everyone
+- needs: spawn
+
+Puts a prop or a vehicle into the world and returns its handle at once, or nil and why.
+
+`id` is one of the ids on the Spawn ids page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
+
+Spawning only works where a map square is loaded, which means near some player. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `resource_sack` is what the construction job takes, a `garbage_truck` may be picked up by a running garbage job, and the ten potions and two wands act on players.
+
+A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. Limits: 48 things per pack and 96 over all packs, of which 8 and 16 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 8 spawns at once, then 2 a second. Not during load.
+
+Why it can fail: `not allowed`, `not the host`, `stopped`, `unavailable`, `unknown thing`, `not in this game version`, `bad position`, `vehicles can't be fixed`, `too many`, `busy` (with `done`, while too much of yours is waiting), `too fast`. `done` says `blocked` (something is in the way; the thing is removed) or `failed`. `done` isn't called when the call returned nil, when you removed the thing before it arrived, or after your mode or add-on ended.
+
+### world.spawnables(filter?: string) -> table
+- since: 1.1.0
+- works for: host
+
+Lists what can be spawned on this game version, sorted by id.
+
+Each row is `{id =, kind =, group =, label =}`, with `kind` either `prop` or `vehicle`. With `filter`, only ids that contain that text. Not during load.
+
+### world.objects() -> table
+- since: 1.1.0
+- works for: host
+
+Lists the things your pack spawned that are in the world now, oldest first.
+
+Another pack's things are never in it, and one still on the way isn't yet. Not during load.
+
 ### settings.get(id: string) -> boolean | string
 - since: 1.0.0
 - works for: host
@@ -245,6 +276,14 @@ The host looks ten times a second. A player inside when the area is made counts 
 A player left one of your pack's areas, died in it, or left the game in it.
 
 The handle of a player who left still gives `id` and `name`. Removing the area raises nothing. A pack with too much waiting misses events.
+
+### event object_gone(object: object, why: string)
+- since: 1.1.0
+- works for: host
+
+Something your pack spawned is gone.
+
+`why` is `removed` (your own `object:remove()`), `stopped` (the mode or add-on that spawned it ended; only handlers of your other scopes hear it) or `lost` (the game took it: its map square unloaded, it broke, it fell in water, a wand ate it). Only your pack's things raise it. The game is looked at ten times a second, so `lost` can be that late.
 
 ### event world_unloading()
 - since: 1.0.0
@@ -378,13 +417,13 @@ Shakes the player's camera for a moment; returns true, or false and why.
 
 `seconds` is kept between 0.1 and 5 and `strength` between 0 and 0.5. It ends by itself and shakes don't add up. One every 2 seconds per player per pack. Not during load. Why it can fail: `not allowed`, `not the host`, `player left`, `too soon`, `unavailable`.
 
-### area:contains(target: player) -> boolean
+### area:contains(target: player | object) -> boolean
 - since: 1.1.0
 - works for: everyone
 
-Whether this player is inside the area right now.
+Whether this player or spawned thing is inside the area right now.
 
-False for a dead player, one without a body or who left, and for a removed area. Not during load.
+A thing counts by where it is. False for a dead player, one without a body or who left, for a thing that isn't valid, and for a removed area. Not during load.
 
 ### area:players() -> table
 - since: 1.1.0
@@ -409,3 +448,78 @@ Calling it again does nothing. Not during load.
 Whether the area still exists.
 
 False after `area:remove()` and after the mode or add-on that made it ended. Not during load.
+
+### object.id -> string
+- since: 1.1.0
+- works for: host
+
+The id the thing was spawned by.
+
+It stays readable after the thing is gone.
+
+### object.is_vehicle -> boolean
+- since: 1.1.0
+- works for: host
+
+True for a vehicle, false for a prop.
+
+It stays readable after the thing is gone.
+
+### object:valid() -> boolean
+- since: 1.1.0
+- works for: host
+
+Whether the thing is in the world now.
+
+False until `done` reported ok, and after it's gone. Two handles of one thing are equal with `==`; a handle prints as `object#<n>`, counted per pack. Not during load.
+
+### object:position() -> number?, number?, number?
+- since: 1.1.0
+- works for: host
+
+Where the thing is now, or nil when it isn't valid.
+
+Not during load.
+
+### object:yaw() -> number?
+- since: 1.1.0
+- works for: host
+
+The thing's turn about the vertical in degrees, or nil when it isn't valid.
+
+Not during load.
+
+### object:move(x: number, y: number, z: number, options?: {yaw?: number}) -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: spawn
+
+Picks the thing up and puts it down at another place; returns true, or false and why.
+
+A loose prop is loose again afterwards. At most 16 moves a second per pack. Not during load. Why it can fail: `not allowed`, `stopped`, `gone`, `busy` (not put down yet, only just appeared, grabbed by the game, or a vehicle someone sits in), `bad position`, `too fast`, `blocked` (it stays where it was; also when no map square is loaded at the new place), `failed`.
+
+### object:fix() -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: spawn
+
+Holds a prop where it is, so that it can't be pushed or dragged.
+
+True also when it is fixed already. Not during load. Why it can fail: `not allowed`, `gone`, `not for vehicles`, `busy`, `failed`.
+
+### object:loosen() -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+- needs: spawn
+
+Lets a fixed prop go, so that physics has it again.
+
+True also when it is loose already. Not during load. Why it can fail: `not allowed`, `gone`, `not for vehicles`, `busy`, `failed`.
+
+### object:remove() -> boolean, string?
+- since: 1.1.0
+- works for: everyone
+
+Takes the thing out of the world and returns true.
+
+True also when it is gone already. It needs no permission. A vehicle someone sits in can't be deleted yet: the handle stops being valid at once and the vehicle goes when the seat is empty. Not during load.

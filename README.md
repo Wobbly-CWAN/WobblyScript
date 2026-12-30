@@ -307,7 +307,7 @@ admin.Event("frozen");
 - Some steps work through everything they are given: comparing two long strings, using one as a table key, and `#t`, which is counted again after every new entry. So `t[#t + 1] = v` and `table.insert(t, v)` get slower as a list grows (building a list of 2,000 that way takes about half of a call's 100 ms, and at 3,000 the call can be cut). For long lists keep your own count: `n = n + 1; t[n] = v`.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
-- `load`, `dofile`, `io`, `os` and `package` aren't there. MoonSharp's own `string.startsWith`, `endsWith` and `contains` aren't either: calling one fails with "attempt to call a nil value". Use `s:sub(1, #p) == p`, `s:sub(-#p) == p` (for a `p` that isn't empty) and `s:find(p, 1, true) ~= nil`. See `WobblyScript/Core/BUILTINS.md` for every builtin.
+- `load`, `dofile`, `io`, `os` and `package` aren't there. MoonSharp's own `string.startsWith`, `endsWith` and `contains` aren't either: calling one fails with "attempt to call a nil value". Use `s:sub(1, #p) == p`, `s:sub(-#p) == p` (for a `p` that isn't empty) and `s:find(p, 1, true) ~= nil`. See `docs/lua-builtins.md` for every builtin.
 
 ### Dev mode
 

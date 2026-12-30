@@ -2,7 +2,7 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// The exact names a pack can reach by raw access from _G and the string metatable. Gate A1 checks it both ways, so a
-    /// new builtin (a MoonSharp update) or a new core call fails until it's listed here and in BUILTINS.md.
+    /// new builtin (a MoonSharp update) or a new core call fails until it's listed here and in docs/lua-builtins.md.
     /// </summary>
     internal static class Allowlist
     {

@@ -350,6 +350,17 @@ namespace WobblyScriptSelfTest
             Check("J1 the three things are there before the client is", things.Count == 3 && Client() == null,
                 things.Count + " things, client " + (Client() == null ? "out" : "already back in"));
             if (things.Count != 3) yield break;
+            // One more fixed flag, moved while the client is out: a late joiner has to see it at its new place.
+            var more = new List<ModWorldObject>();
+            yield return SpawnThing("j1moved", "flag", Ground(centre + Right * 4f), true, more);
+            if (more.Count != 1) { Check("J1 the flag to move spawns", false, more.Count.ToString()); yield break; }
+            var old = Things(more);
+            var before = more[0].GameObject.transform.position;
+            var answer = new List<string>();
+            yield return Ask("move j1moved " + N(Ground(centre + Right * 4f + ahead * 10f) + Vector3.up * 0.2f), "move", answer);
+            yield return Wait(3f);
+            Check("J1 the fixed flag moved 10 m on the host while the client is out",
+                more[0].IsValid && Flat(more[0].GameObject.transform.position, before) > 8f && Client() == null, old + " -> " + Things(more));
             yield return NeedClient("J1", o);
             if (!o.Ok) yield break;
             var client = Client();
@@ -358,11 +369,11 @@ namespace WobblyScriptSelfTest
             Check("J1 the client is put 5 m from them", o.Ok, F(Feet(client)));
             var still = new Outcome();
             yield return Ready(client, still);
-            Step("J1", "placed things=" + Things(things) + " fixed=" + Things(things.Take(2)));
+            Step("J1", "placed things=" + Things(things.Concat(more)) + " fixed=" + Things(things.Take(2).Concat(more)) + " old=" + old);
             yield return Order("J1", "picture", 0, null, 10f, o);
             Check("J1 the client is told to take a picture", o.Ok, o.Detail);
             yield return Wait(8f);
-            Check("J1 the client stayed, the things too", Client() != null && things.All(t => t.IsValid), Things(things));
+            Check("J1 the client stayed, the things too", Client() != null && things.Concat(more).All(t => t.IsValid), Things(things.Concat(more)));
             if (Client() != null) yield return Place(Client(), was);
         }
 

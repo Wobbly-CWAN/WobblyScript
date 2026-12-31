@@ -51,7 +51,9 @@ commands.register{ id = ""st"", who = ""everyone"", run = function(player, a)
   elseif what == ""cam"" then log.info(""camera"", p:set_camera(""fixed"", pos(a, 3), pos(a, 6)))
   elseif what == ""own"" then log.info(""camera"", p:set_camera(""player""))
   elseif what == ""watch"" then log.info(""camera"", p:set_camera(""player"", players.find(a[3])))
-  elseif what == ""stop"" then modes.stop()
+  elseif what == ""stop"" then
+    modes.stop()
+    for _, o in ipairs(world.objects()) do o:remove() end
   elseif what == ""setrace"" then eyes.one, eyes.two, eyes.yaw = pos(a, 3), pos(a, 6), tonumber(a[9])
   elseif what == ""setview"" then eyes.from, eyes.at = pos(a, 3), pos(a, 6)
   elseif what == ""save"" then

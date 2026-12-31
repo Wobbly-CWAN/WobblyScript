@@ -22,7 +22,7 @@ namespace WobblyScriptSelfTest
         {
             yield return Cleared();
             yield return Until(() => Ws.Host.Objects.Count == 0, 20f, o);
-            Info("objects left " + Ws.Host.Objects.Count);
+            Check("the test's things and cars are gone", o.Ok, "objects left " + Ws.Host.Objects.Count);
         }
 
         private IEnumerator FarRows(ModPlayer c)
@@ -217,6 +217,10 @@ namespace WobblyScriptSelfTest
             yield return Wait(1f);
             mark = log.Count;
             var body = ball.GameObject.GetComponentInChildren<Rigidbody>();
+            // Without gravity and drag the ball can't drop under the box while the test waits.
+            bool hadGravity = body && body.useGravity;
+            float hadDrag = body ? body.drag : 0f;
+            if (body) { body.useGravity = false; body.drag = 0f; }
             for (int i = 0; i < 10 && body; i++)
             {
                 body.position = high - way * 4f;
@@ -230,6 +234,7 @@ namespace WobblyScriptSelfTest
                 yield return Wait(0.45f);
                 Info("J9b pass " + (i + 1) + " from " + F(from) + ", 0.15 s " + F(mid) + ", 0.6 s " + F(body.position) + "; events so far " + BoxSaid(mark).Split(',').Length);
             }
+            if (body) { body.useGravity = hadGravity; body.drag = hadDrag; }
             yield return Wait(1f);
             text = BoxSaid(mark);
             int ins = text.Split(',').Count(s => s.StartsWith("in ")), outs = text.Split(',').Count(s => s.StartsWith("out "));

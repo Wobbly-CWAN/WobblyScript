@@ -45,10 +45,10 @@ namespace WobblyScript.GateTests
                 Says(rig, spawns, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
                 Says(rig, unlisted, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned without the tick");
-                rig.Approved.Add("spawns/spawn");
+                rig.Approved.Add("spawns/world.spawn");
                 In(rig, spawns, scope, "a = world.spawn('flag', 0, 0, 0)");
                 Says(rig, spawns, "a:move(1, 1, 1), a:fix()", "true true");
-                rig.Approved.Remove("spawns/spawn");
+                rig.Approved.Remove("spawns/world.spawn");
                 foreach (var call in new[] { "a:move(2, 2, 2)", "a:fix()", "a:loosen()" }) Says(rig, spawns, call, NotAllowed);
                 Check.Equal(1, rig.Host.ObjectMoves.Count, "moved without the tick");
                 Says(rig, spawns, "a:remove()", "true");
@@ -79,7 +79,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(PackState.Running, pack.Info.State, "only the module's ticked");
 
                 var asked = Grants.Asked(pack.Info.Manifest, rig.S.Modules);
-                Check.Equal("test.perm,spawn,players.control", string.Join(",", asked.Select(a => a.Grant)), "asked");
+                Check.Equal("test.perm,world.spawn,players.control", string.Join(",", asked.Select(a => a.Grant)), "asked");
                 Check.Equal("Do it", asked[0].Label, "the module's label");
                 Check.That(asked.Skip(1).All(a => a.Label == CorePermissions.Label(a.Grant)), "core labels");
                 Check.Equal("nothing.here", string.Join(",", Grants.Unnamed(pack.Info.Manifest, rig.S.Modules)), "unnamed");

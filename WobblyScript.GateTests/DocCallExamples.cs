@@ -62,7 +62,7 @@ namespace WobblyScript.GateTests
             };
 
             var rig = new Rig();
-            foreach (var need in needs) rig.Approved.Add("example/" + need);
+            foreach (var need in needs) rig.Approved.Add("example/" + Renamed(need));
             var host = rig.Host;
             host.AddPlayer(2, "Sam", true);
             host.AddPlayer(3, "Rio", false);
@@ -175,13 +175,13 @@ namespace WobblyScript.GateTests
                 {
                     var needs = entries.First(e => e.Key == call.Key).Needs;
                     var rig = new Rig();
-                    rig.Approved.Add("case/spawn");
+                    rig.Approved.Add("case/world.spawn");
                     var pack = rig.Load("case", "", ", \"grants\": [\"spawn\"]");
                     var scope = Open(pack, "yard");
                     In(rig, pack, scope, "thing = world.spawn('flag', 0, 0, 0)");
-                    if (needs == "spawn") rig.Approved.Remove("case/spawn");
+                    if (needs == "spawn") rig.Approved.Remove("case/world.spawn");
                     Says(rig, pack, call.Code, "not allowed");
-                    rig.Expect("needs \"" + needs + "\"");
+                    rig.Expect("needs \"" + Renamed(needs) + "\"");
                 }
                 return calls.Length + " gated calls";
             });

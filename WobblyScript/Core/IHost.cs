@@ -66,6 +66,8 @@ namespace WobblyScript.Core
         double RealTime { get; }
         double GameTime { get; }
         bool IsAuthority { get; }
+        /// <summary>Whether cheats are on in the loaded world.</summary>
+        bool CheatsOn { get; }
         SessionKind Session { get; }
         IReadOnlyList<PlayerInfo> Players();
         PlayerInfo? PlayerById(uint id);

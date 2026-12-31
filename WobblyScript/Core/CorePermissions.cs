@@ -5,7 +5,7 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class CorePermissions
     {
-        public const string Spawn = "spawn", PlayersControl = "players.control", WorldWeather = "world.weather",
+        public const string Spawn = "world.spawn", PlayersControl = "players.control", WorldWeather = "world.weather",
             PlayersRename = "players.rename";
 
         /// <summary><c>players.rename</c> has no call yet; a manifest may already list it.</summary>
@@ -35,7 +35,7 @@ namespace WobblyScript.Core
             pack.Scheduler.Once.Log(LogLevel.Warning, "permission " + pack.Info.Id, permission,
                 "[" + pack.Info.Id + "] " + call + (listed
                     ? " needs \"" + permission + "\": the host hasn't allowed \"" + permission + "\""
-                    : " needs \"" + permission + "\" in the manifest's grants"));
+                    : " needs \"" + permission + "\" in the manifest's " + (pack.Old ? "grants" : "\"permissions\"")));
             return Reasons.NotAllowed;
         }
     }

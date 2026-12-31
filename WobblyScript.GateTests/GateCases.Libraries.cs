@@ -24,14 +24,18 @@ namespace WobblyScript.GateTests
         private static (Rig, PackRuntime) Libraries()
         {
             var rig = new Rig();
-            rig.Approved.Add("strict/spawn");
-            return (rig, rig.Load12("strict", "", Asks("spawn")));
+            rig.Approved.Add("strict/world.spawn");
+            return (rig, rig.Load12("strict", "", Asks("world.spawn")));
         }
 
         private static List<ModuleDef> CoreLibraries(Rig rig) => rig.S.Modules.All
             .Where(d => d.Owner == ModuleRegistry.CoreOwner && !d.Functions.ContainsKey(d.Name) && d.Fits(Side.Server, rig.Host.Session))
             .Concat(CoreApi.NewLibraries)
             .ToList();
+
+        // The functions a 1.2 pack has of a library: in core a value takes the place of the function of its name.
+        private static IEnumerable<KeyValuePair<string, ModuleFn>> In12(ModuleDef def) =>
+            def.Functions.Where(f => !CoreApi.NewFacts.ContainsKey(def.Name + "." + f.Key));
 
         // Core's libraries that are still there for a 1.2 pack but have no functions any more.
         private static bool GoneIn12(string library) => library == "events" || library == "timer" || library == "addons";
@@ -81,8 +85,8 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 int ran = 0;
                 rig.Module("test.lib").Function("go", c => ran++);
-                rig.Approved.Add("strict/spawn");
-                var pack = rig.Load12("strict", "", Uses(("test.lib", 1)) + Asks("spawn"));
+                rig.Approved.Add("strict/world.spawn");
+                var pack = rig.Load12("strict", "", Uses(("test.lib", 1)) + Asks("world.spawn"));
                 Refuses(rig, pack, "players:all()", "call it with '.' like players.all(...)");
                 Refuses(rig, pack, "world:spawn('flag', 0, 0, 0)", "call it with '.' like world.spawn(...)");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned");
@@ -115,7 +119,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack) = Libraries();
                 int functions = 0;
                 foreach (var def in CoreLibraries(rig).Where(d => !GoneIn12(d.Name)))
-                    foreach (var name in def.Functions.Keys)
+                    foreach (var name in In12(def).Select(f => f.Key))
                     {
                         var f = rig.Eval(pack, "return " + def.Name + "." + name);
                         Check.That(f != null && pack.Charged.Contains(f.Callback), def.Name + "." + name + " isn't among the charged");

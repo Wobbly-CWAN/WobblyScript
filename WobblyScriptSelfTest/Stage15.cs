@@ -401,7 +401,7 @@ namespace WobblyScriptSelfTest
             answer.Clear();
             int from = log.Count;
             string yes, no, what;
-            if (grant == "spawn")
+            if (grant == "world.spawn")
             {
                 yield return T("spawn " + name + " beach_ball " + N(Beside(-3f)));
                 yield return Until(() => Said(from, "done " + name) != null || Said(from, "refused " + name) != null, 30f);

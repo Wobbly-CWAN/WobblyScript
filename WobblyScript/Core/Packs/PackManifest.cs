@@ -95,7 +95,8 @@ namespace WobblyScript.Core
                 foreach (var x in g)
                 {
                     if (!(x is string grant) || !GrantRule.IsMatch(grant)) return "grants: each one must match [a-z0-9_.-]{1,64}";
-                    if (!Grants.Contains(grant)) Grants.Add(grant);
+                    var named = Old && grant == "spawn" ? CorePermissions.Spawn : grant;
+                    if (!Grants.Contains(named)) Grants.Add(named);
                 }
             }
             if (o.TryGetValue("modes", out var modes))

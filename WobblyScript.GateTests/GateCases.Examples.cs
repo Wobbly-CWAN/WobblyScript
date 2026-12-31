@@ -32,7 +32,7 @@ namespace WobblyScript.GateTests
             var dir = ExamplePack(id);
             var manifest = Rig.Info(dir).Manifest;
             Check.That(manifest != null, id + ": bad manifest");
-            foreach (var grant in new[] { "spawn", "players.control", "world.weather" }) rig.Approved.Add(id + "/" + grant);
+            foreach (var grant in new[] { "world.spawn", "players.control", "world.weather" }) rig.Approved.Add(id + "/" + grant);
             var pack = rig.Start(dir);
             Check.That(pack != null, id + " didn't start: " + rig.Last.Reason);
             rig.Idle();

@@ -229,13 +229,13 @@ namespace WobblyScript.GateTests
             Add(list, "TK6", () =>
             {
                 var rig = new Rig();
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 rig.Module("test.lib").Function("end_mode", c => rig.S.SwitchMode("none"));
                 var pack = rig.Load12("case",
                     "modes.register{ id = 'm', on_start = function() world.spawn('flag', position.new(0, 0, 0)) task.wait(1) log.info('mode went on') end } " +
                     "modes.register{ id = 'n', on_start = function() " +
                     "task.spawn(function() task.wait(1) use('test.lib').end_mode() end) " +
-                    "task.spawn(function() task.wait(1) log.info('woken went on') end) end }", Asks("spawn") + Uses(("test.lib", 1)));
+                    "task.spawn(function() task.wait(1) log.info('woken went on') end) end }", Asks("world.spawn") + Uses(("test.lib", 1)));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.Equal(1, rig.Host.AliveObjects, "spawned; " + rig.LastErrors());

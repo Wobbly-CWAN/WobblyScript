@@ -26,7 +26,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = With(2);
                 Watch(rig, 2);
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 var pack = Loaded12(rig, "case", SpawnGrant);
                 // The library's first, so that the order of connecting isn't the order of running.
                 Keep(rig, pack, "local function say(t) return function(a) log.info(t, a and a.name or '-') end end " +
@@ -121,7 +121,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig(options: new Options { DevMode = () => true });
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Run(1);
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 var pack = Loaded12(rig, "case", SpawnGrant);
                 Keep(rig, pack, "local b = players.find('2') local function f() log.info('heard') end " +
                     "task.delay(0, function() task.wait(1) " +
@@ -205,7 +205,7 @@ namespace WobblyScript.GateTests
             Add(list, "EC9", () =>
             {
                 var rig = new Rig();
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 var pack = rig.Start(Rig.Dir12("case",
                     "task.every(0.1, function() if o and not watched then watched = true " +
                     "a.entered:connect(function() end) " +
@@ -225,7 +225,7 @@ namespace WobblyScript.GateTests
             Add(list, "EC10", () =>
             {
                 var rig = With(2);
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 var pack = rig.Start(Rig.Dir12("case", "commands.register{ name = 'rm', who = 'everyone', run = function() first:remove() end } " +
                     "task.delay(1, function() second:remove() end)", SpawnGrant));
                 rig.Idle();
@@ -244,7 +244,7 @@ namespace WobblyScript.GateTests
             {
                 // A spawn that fails raises no gone, and its connections go.
                 var rig = new Rig();
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 var pack = Loaded12(rig, "case", SpawnGrant);
                 rig.Host.HoldSpawns = true;
                 rig.Host.SpawnAnswers.Enqueue("blocked");

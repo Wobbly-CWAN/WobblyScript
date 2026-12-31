@@ -32,7 +32,7 @@ namespace WobblyScript.GateTests
                     ("a:remove(1)", "area.remove takes no arguments, got 1"),
                     ("o:teleport(" + at + ", 90)", "object.teleport takes 1 argument, got 2"),
                     ("o:teleport(" + at + ", { yaw = 90 })", "object.teleport" + YawHint),
-                    ("o:fix(1)", "object.fix takes no arguments, got 1"), ("o:loosen(1)", "object.loosen takes no arguments, got 1"),
+                    ("o:anchor(1)", "object.anchor takes no arguments, got 1"), ("o:release(1)", "object.release takes no arguments, got 1"),
                     ("o:remove(1)", "object.remove takes no arguments, got 1"),
                     ("o:distance_to(p, 1)", "object.distance_to takes 1 argument, got 2"),
                     (at + ":offset(1, 2, 3, 4)", "position.offset takes 3 arguments, got 4"),
@@ -56,7 +56,7 @@ namespace WobblyScript.GateTests
                 // Every other function of core: one more than its Max.
                 int plain = 0;
                 foreach (var def in rig.S.Modules.All.Where(d => d.Owner == ModuleRegistry.CoreOwner && !GoneIn12(d.Name) && d.Name != "wait").Concat(CoreApi.NewLibraries))
-                    foreach (var pair in def.Functions)
+                    foreach (var pair in In12(def))
                     {
                         var name = def.Name == pair.Key ? pair.Key : def.Name + "." + pair.Key;
                         int max = (CoreApi.New.TryGetValue(def.Name + "." + pair.Key, out var newer) ? newer : pair.Value).Max;
@@ -65,7 +65,7 @@ namespace WobblyScript.GateTests
                         Refuses(rig, pack, name + "(" + string.Join(", ", Enumerable.Repeat("1", max + 1)) + ")", ", got " + (max + 1));
                         plain++;
                     }
-                Check.That(plain >= 21, "only " + plain + " functions");
+                Check.That(plain >= 19, "only " + plain + " functions");
                 // A 1.1 pack may go on passing more.
                 rig.Host.AddPlayer(2, "Bob", false);
                 var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
@@ -78,11 +78,11 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Host.TeleportsNow = true;
                 rig.Approved.Add("opts/" + CorePermissions.PlayersControl);
-                rig.Approved.Add("opts/spawn");
+                rig.Approved.Add("opts/world.spawn");
                 var pack = rig.Load12("opts", "p = players.all()[1] task.spawn(function() " +
                     "p:teleport(position.new(1, 2, 3), { done = function(who, ok) log.info('moved', who == p, ok) end }) " +
                     "made = world.spawn('flag', position.new(1, 2, 3), { done = function(o, ok) log.info('made', o == made, ok) end }) end)",
-                    Asks("spawn", CorePermissions.PlayersControl));
+                    Asks("world.spawn", CorePermissions.PlayersControl));
                 rig.Run(60);
                 Check.Equal(1, rig.Host.LogCount("moved true true"), "teleport's done: " + rig.LastErrors());
                 Check.Equal(1, rig.Host.LogCount("made true true"), "spawn's done: " + rig.LastErrors());

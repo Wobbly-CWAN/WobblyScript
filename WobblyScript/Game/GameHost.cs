@@ -32,6 +32,7 @@ namespace WobblyScript
         public double RealTime => Time.unscaledTimeAsDouble;
         public double GameTime => Time.timeAsDouble;
         public bool IsAuthority => Net.IsAuthority;
+        public bool CheatsOn => ModCheats.On;
         public SessionKind Session => plugin.Flow.Kind ?? SessionKind.Vanilla;
 
         public IReadOnlyList<PlayerInfo> Players()

@@ -54,7 +54,7 @@ namespace WobblyScript.GateTests
             admin.Function("freeze", c => frozen.Add(c.Args.PlayerId(0).Value));
             admin.Event("frozen");
             rig.Approved.Add(id + "/mymod.admin.manage");
-            rig.Approved.Add(id + "/spawn");
+            rig.Approved.Add(id + "/world.spawn");
             rig.Host.AddPlayer(2, "Bob", true);
             string at = "example " + number + " (" + id + "): ";
 

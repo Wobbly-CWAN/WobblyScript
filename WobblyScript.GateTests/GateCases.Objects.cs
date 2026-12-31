@@ -10,14 +10,14 @@ namespace WobblyScript.GateTests
     // use, OB12 a joined player's share, ST3 the list packs see.
     internal static partial class GateCases
     {
-        private const string SpawnGrant = ", \"grants\": [\"spawn\"]";
+        private const string SpawnGrant = ", \"grants\": [\"world.spawn\"]";
 
         private const string GoneHandler =
             "events.on('object_gone', function(o, why) last_gone = o log.info('ev gone ' .. tostring(o) .. ' ' .. why) end)\n";
 
         private static PackRuntime Spawner(Rig rig, string id, string main = "")
         {
-            rig.Approved.Add(id + "/spawn");
+            rig.Approved.Add(id + "/world.spawn");
             return rig.Load(id, main, SpawnGrant);
         }
 
@@ -111,7 +111,7 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "world.spawn('beach_ball', 0, 0)", "number expected");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned by a refused call");
 
-                rig.Approved.Add("loads/spawn");
+                rig.Approved.Add("loads/world.spawn");
                 var loads = rig.Start(Rig.Dir("loads", "world.spawn('beach_ball', 0, 0, 0)", SpawnGrant));
                 rig.Idle();
                 Check.That(rig.Last.State != PackState.Running && rig.Last.Reason.Contains("can't be called while the pack loads"),
@@ -171,7 +171,7 @@ namespace WobblyScript.GateTests
             Add(list, "OB5", () =>
             {
                 var (rig, pack, scope) = Yard();
-                rig.Approved.Add("modes/spawn");
+                rig.Approved.Add("modes/world.spawn");
                 var modes = rig.Load("modes", "modes.register{ id = 'm', on_start = function() " +
                     "world.spawn('flag', 0, 0, 0) world.spawn('golf_cart', 0, 0, 0) end }\n", SpawnGrant);
                 var addon = Open(modes, "addon");

@@ -46,10 +46,10 @@ namespace WobblyScript.GateTests
                 var module = rig.Module("test.val");
                 module.Function("color", c => c.Return(ScriptValue.Of(new ScriptColor(255, 136, 0))));
                 module.Function("position", c => c.Return(ScriptValue.Of(new ScriptPosition(1, 2, 3))));
-                rig.Approved.Add("older/spawn");
+                rig.Approved.Add("older/world.spawn");
                 var pack = rig.Start(Rig.Dir12("older", Rig.AddOn(
                     "v = use('test.val', 1) p = players.all()[1] a = areas.circle(0, 0, 5) o = world.spawn('flag', 0, 0, 0)"),
-                    Uses(("test.val", 1)) + Asks("spawn"), "1.1"));
+                    Uses(("test.val", 1)) + Asks("world.spawn"), "1.1"));
                 Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                 rig.Idle();
                 Says(rig, pack, "return tostring(p.valid()) .. tostring(a:valid()) .. tostring(o:valid()) .. tostring(o:yaw()) " +

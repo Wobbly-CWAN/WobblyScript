@@ -82,10 +82,10 @@ namespace WobblyScriptSelfTest
                 hostNoted = true;
             }
             Approve(TestPacks.Tier1, TestPacks.Tier1Grants);
-            Approve(TestPacks.Strict, "spawn");
+            Approve(TestPacks.Strict, "world.spawn");
             Approve("votekick", "hosttools.kick");
             Approve(TestPacks.Vote, "hosttools.kick");
-            if (loadWritten) Approve(TestPacks.LoadPack, "spawn");
+            if (loadWritten) Approve(TestPacks.LoadPack, "world.spawn");
             // The test copy of Vote Kick has the shipped pack's name, so its row can't be told from the other by its label:
             // the picks are loaded, not pressed, and the copy joins them after the window has been looked at.
             Ws.Draft.Load(string.Join(",", HostedIds.Where(id => id != TestPacks.Vote)), "none");

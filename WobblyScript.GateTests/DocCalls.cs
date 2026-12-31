@@ -17,6 +17,9 @@ namespace WobblyScript.GateTests
         /// <summary>D151: WobblyScript's calls are frozen from 2.0.0.</summary>
         private const int FreezeMajor = 2;
 
+        // The page is 1.1.0's until part 6, and calls the permission what it was called then.
+        private static string Renamed(string permission) => permission == "spawn" ? CorePermissions.Spawn : permission;
+
         // As bytes, so that a byte order mark reaches the parser.
         private static string Embedded(string name)
         {
@@ -115,7 +118,7 @@ namespace WobblyScript.GateTests
                 foreach (var m in areaMembers) lua.Append("log.info('area " + m.Name + " ' .. type(a['" + m.Name + "']))\n");
                 lua.Append("local o = world.spawn('flag', 0, 0, 0)\n");
                 foreach (var m in objectMembers) lua.Append("log.info('object " + m.Name + " ' .. type(o['" + m.Name + "']))\n");
-                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/world.spawn");
                 rig.Load("case", Rig.AddOn(lua.ToString()), SpawnGrant);
                 foreach (var m in objectMembers)
                     Check.That(rig.Host.Logged("object " + m.Name + " " + (m.Method ? "function" : "")), "object " + m.Name + " isn't what the file says");
@@ -144,7 +147,7 @@ namespace WobblyScript.GateTests
                 var doc = Calls("docs/script-calls.md");
                 Check.Equal("WobblyScript", doc.ModName, "the title's name");
                 Check.Equal(ProductVersion(), doc.Version, "the title's version");
-                var unknown = doc.Sections.SelectMany(s => s.Entries).Where(e => e.Needs != null && !CorePermissions.IsCore(e.Needs))
+                var unknown = doc.Sections.SelectMany(s => s.Entries).Where(e => e.Needs != null && !CorePermissions.IsCore(Renamed(e.Needs)))
                     .Select(e => e.Key + " needs " + e.Needs).ToList();
                 Check.That(unknown.Count == 0, "not one of core's permissions: " + string.Join(", ", unknown));
                 return doc.Sections.Sum(s => s.Entries.Count) + " entries parsed";

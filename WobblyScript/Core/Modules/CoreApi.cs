@@ -25,6 +25,7 @@ namespace WobblyScript.Core
             { "areas.circle", new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader) },
             { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
             { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
+            { "world.kinds", new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1) },
             { "players.find", new ModuleFn(PlayersNamed, max: 1) },
             { "use.use", new ModuleFn(UseNamed, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
@@ -40,6 +41,9 @@ namespace WobblyScript.Core
         internal static readonly Dictionary<string, Func<PackRuntime, DynValue>> NewFacts =
             new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal)
             {
+                { "world.hour", p => p.Scheduler.World.Hour() },
+                { "world.weather", p => p.Scheduler.World.Weather() },
+                { "world.is_cheats_on", p => DynValue.NewBoolean(p.Host.CheatsOn) },
                 { "players.joined", p => EventDescriptor.Make(p, "player_joined", "players.joined") },
                 { "players.left", p => EventDescriptor.Make(p, "player_left", "players.left") },
                 { "players.died", p => EventDescriptor.Make(p, "player_died", "players.died") },
@@ -87,9 +91,9 @@ namespace WobblyScript.Core
             world.Functions["spawn"] = new ModuleFn(OldArguments.Spawn);
             world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
-            world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(c), max: 0);
+            world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(), max: 0);
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
-            world.Functions["weather"] = new ModuleFn(c => c.Pack.Scheduler.World.Weather(c), max: 0);
+            world.Functions["weather"] = new ModuleFn(c => c.Pack.Scheduler.World.Weather(), max: 0);
             world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);
             world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c), max: 2);
 

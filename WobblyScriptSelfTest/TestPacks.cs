@@ -98,7 +98,7 @@ modes.register{
         /// <summary>Sets the hour to 23 with restore and logs what set_hour answered.</summary>
         public const string NightKey = Tier1 + ":night";
         /// <summary>What the tier1 pack's manifest asks the host for.</summary>
-        public static readonly string[] Tier1Grants = { "spawn", "players.control", "world.weather" };
+        public static readonly string[] Tier1Grants = { "world.spawn", "players.control", "world.weather" };
 
         private const string Tier1Main = @"local made, base = {}, nil
 local ring = {}     -- areas by name

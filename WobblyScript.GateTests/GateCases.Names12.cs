@@ -205,18 +205,18 @@ namespace WobblyScript.GateTests
                 })
                 {
                     var rig = new Rig();
-                    rig.Approved.Add("case/spawn");
-                    var pack = rig.Start(Rig.Dir12("case", "", Asks("spawn"), api));
+                    rig.Approved.Add("case/world.spawn");
+                    var pack = rig.Start(Rig.Dir12("case", "", Asks(api == "1.1" ? "spawn" : "world.spawn"), api));
                     string Spawn(string kind, string options = "") => spawn.Replace("%s", kind) + options + ")";
                     const string fix = "local ok, why = o:%s() return tostring(why)";
-                    var anchor = fix.Replace("%s", "fix");
+                    var anchor = fix.Replace("%s", api == "1.1" ? "fix" : "anchor");
 
                     rig.Host.HoldSpawns = true;
                     Keep(rig, pack, "o = " + Spawn("flag"));
                     Says(rig, pack, anchor, busy, api + " not there yet");
                     rig.Host.AnswerSpawns();
                     rig.Host.HoldSpawns = false;
-                    Says(rig, pack, "o:remove() local ok, why = o:loosen() return why", gone, api + " removed");
+                    Says(rig, pack, "o:remove() " + fix.Replace("%s", api == "1.1" ? "loosen" : "release"), gone, api + " removed");
                     Keep(rig, pack, "o = " + Spawn("taxi"));
                     Says(rig, pack, anchor, vehicle, api + " a vehicle");
                     rig.Host.SpawnAnswers.Enqueue("failed");
@@ -225,6 +225,75 @@ namespace WobblyScript.GateTests
                     rig.Host.Available = false;
                     Says(rig, pack, "local o, why = " + Spawn("flag") + " return why", stopped, api + " no objects");
                 }
+                return "";
+            });
+
+            Add(list, "WO1", () =>
+            {
+                var (rig, pack) = Two12();
+                const string read = "return world.hour .. ' ' .. world.weather";
+                Says(rig, pack, read, rig.Host.HourNow + " " + rig.Host.Weathers()[rig.Host.Weather()], "now");
+                rig.Host.HourNow = 7;
+                Says(rig, pack, "return world.hour", "7", "read at each access");
+                Refuses(rig, pack, "local _ = world.wether", "world has no member 'wether', did you mean 'weather'?");
+                Refuses(rig, pack, "world.hour()", "attempt to call a number value");
+                Refuses(rig, pack, "world.hour = 3", "world.hour can't be set");
+                return "";
+            });
+
+            Add(list, "WO2", () =>
+            {
+                var rig = new Rig();
+                rig.Approved.Add("case/world.spawn");
+                var pack = rig.Load12("case", "", Asks("world.spawn"));
+                rig.Host.KnownPrefabs = new HashSet<string> { "f1" };
+                const string spawn = "local o, why = world.spawn('%s', position.new(0, 0, 0)) return why or o.kind";
+                Says(rig, pack, "local k = world.kinds() return #k .. ' ' .. k[1].kind", "1 flag", "kinds of this version");
+                Says(rig, pack, "return #world.kinds('zz')", "0", "filtered");
+                Says(rig, pack, spawn.Replace("%s", "flag"), "flag", "known");
+                Says(rig, pack, spawn.Replace("%s", "taxi"), "not in this game version", "other version");
+                Refuses(rig, pack, "world.spawn('flagg', position.new(0, 0, 0))", "no kind 'flagg', did you mean 'flag'?");
+                return "";
+            });
+
+            Add(list, "OA1", () =>
+            {
+                var rig = new Rig();
+                rig.Approved.Add("case/world.spawn");
+                var pack = rig.Load12("case", "", Asks("world.spawn"));
+                Keep(rig, pack, "o = world.spawn('flag', position.new(0, 0, 0)) v = world.spawn('taxi', position.new(5, 0, 0))");
+                Says(rig, pack, "return tostring(o:anchor()) .. tostring(o:release())", "truetrue", "a prop");
+                Says(rig, pack, "local ok, why = v:anchor() return why", "vehicles can't be anchored", "a vehicle");
+                Says(rig, pack, "return select('#', o:remove())", "0", "remove gives nothing");
+                Says(rig, pack, "local ok, why = o:anchor() return why", "it's gone", "gone");
+                return "";
+            });
+
+            Add(list, "PM1", () =>
+            {
+                const string spawn = "local o, why = world.spawn('flag', position.new(0, 0, 0)) return why or o.kind";
+                foreach (var (listed, ticked, wanted, log) in new[]
+                {
+                    (true, true, "flag", null),
+                    (true, false, "not allowed", "the host hasn't allowed \"world.spawn\""),
+                    (false, true, "not allowed", "needs \"world.spawn\" in the manifest's \"permissions\""),
+                })
+                {
+                    var rig = new Rig();
+                    if (ticked) rig.Approved.Add("case/world.spawn");
+                    var pack = rig.Load12("case", "", listed ? Asks("world.spawn") : "");
+                    Says(rig, pack, spawn, wanted, wanted);
+                    if (log != null) rig.Expect(log);
+                }
+                return "";
+            });
+
+            Add(list, "CH1", () =>
+            {
+                var (rig, pack) = Two12();
+                Says(rig, pack, "return tostring(world.is_cheats_on)", "false", "off");
+                rig.Host.CheatsOn = true;
+                Says(rig, pack, "return tostring(world.is_cheats_on)", "true", "on");
                 return "";
             });
         }

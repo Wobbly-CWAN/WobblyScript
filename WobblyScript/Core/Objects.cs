@@ -130,7 +130,13 @@ namespace WobblyScript.Core
             if (scope.Ended) return None(Words.For(pack, Refusal.Stopped));
             if (!Host.ObjectsAvailable) return None(Words.For(pack, Refusal.Unavailable));
             var found = Find(id, out bool listed);
-            if (!found.HasValue) return None(listed ? Reasons.OtherVersion : "unknown thing");
+            if (!found.HasValue)
+            {
+                if (listed) return None(Reasons.OtherVersion);
+                if (pack.Old) return None("unknown thing");
+                throw new ScriptRuntimeException("no kind '" + Texts.Cut(id, Limits.TraceNameChars) + "'" +
+                    Members.DidYouMean(id, Rows.Select(r => r.Id)));
+            }
             var row = found.Value;
             if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || double.IsNaN(at.Yaw) || double.IsInfinity(at.Yaw)) return None(Words.For(pack, Refusal.BadPosition));
             bool vehicle = row.Kind == SpawnRow.VehicleKind;

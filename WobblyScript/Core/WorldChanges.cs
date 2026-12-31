@@ -28,13 +28,13 @@ namespace WobblyScript.Core
 
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 
-        public DynValue Hour(CallCtx c)
+        public DynValue Hour()
         {
             var hour = Host.Hour();
             return hour.HasValue ? DynValue.NewNumber(hour.Value) : DynValue.Nil;
         }
 
-        public DynValue Weather(CallCtx c)
+        public DynValue Weather()
         {
             var all = Host.Weathers();
             int now = Host.Weather();

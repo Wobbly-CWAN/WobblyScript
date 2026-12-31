@@ -17,7 +17,7 @@ namespace WobblyScript.GateTests
                 "respawn:function free_spots:function tint:function shake:function has_permission:function hide_outfit:function show_outfit:function distance_to:function"),
             ("area", "a", "is_valid:boolean contains:function players:function remove:function"),
             ("object", "o", "kind:string is_vehicle:boolean is_valid:boolean position:userdata teleport:function " +
-                "remove:function fix:function loosen:function distance_to:function"),
+                "remove:function anchor:function release:function distance_to:function"),
         };
 
         private const string Spawn12 = "world.spawn('flag', position.new(0, 0, 0))";
@@ -27,10 +27,10 @@ namespace WobblyScript.GateTests
         private static (Rig, PackRuntime) Kept12()
         {
             var rig = new Rig();
-            rig.Approved.Add("kept/spawn");
+            rig.Approved.Add("kept/world.spawn");
             foreach (var what in new[] { PlayerState.Dead, PlayerState.KnockedOut, PlayerState.Seated, PlayerState.InWater })
                 rig.Host.States[(1, what)] = false;
-            var pack = rig.Load12("kept", "p = players.all()[1] a = " + Circle12 + " o = " + Spawn12, Asks("spawn"));
+            var pack = rig.Load12("kept", "p = players.all()[1] a = " + Circle12 + " o = " + Spawn12, Asks("world.spawn"));
             Check.That(pack.Info.State == PackState.Running, "not running: " + rig.LastErrors());
             Says(rig, pack, "return type(p) .. type(a) .. type(o)", "userdatauserdatauserdata", "kept");
             return (rig, pack);

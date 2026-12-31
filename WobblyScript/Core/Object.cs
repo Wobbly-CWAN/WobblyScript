@@ -7,14 +7,14 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// What a pack of 1.2 sees of a spawned thing: <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
-    /// <c>:teleport</c>, <c>:distance_to</c>, <c>:remove()</c>, <c>:fix()</c> and <c>:loosen()</c>. Strict and read-only.
+    /// <c>:teleport</c>, <c>:distance_to</c>, <c>:remove()</c>, <c>:anchor()</c> and <c>:release()</c>. Strict and read-only.
     /// </summary>
     internal sealed class ObjectDescriptor : IUserDataDescriptor
     {
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
 
         private static readonly string[] Names =
-            { "distance_to", "fix", "gone", "is_valid", "is_vehicle", "kind", "loosen", "position", "remove", "teleport" };
+            { "anchor", "distance_to", "gone", "is_valid", "is_vehicle", "kind", "position", "release", "remove", "teleport" };
 
         public string Name => "object";
         public Type Type => typeof(ObjectRef);
@@ -33,8 +33,8 @@ namespace WobblyScript.Core
                     var at = o.Pack.Scheduler.Objects.Place(o);
                     return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;
                 case "teleport": return Method(o, "object.teleport", "object:teleport(position)", ModuleFn.ByReader, NewArguments.Move);
-                case "fix": return Method(o, "object.fix", "object:fix()", 0, (t, a, c) => t.Fix(a, c, true));
-                case "loosen": return Method(o, "object.loosen", "object:loosen()", 0, (t, a, c) => t.Fix(a, c, false));
+                case "anchor": return Method(o, "object.anchor", "object:anchor()", 0, (t, a, c) => t.Fix(a, c, true));
+                case "release": return Method(o, "object.release", "object:release()", 0, (t, a, c) => t.Fix(a, c, false));
                 case "remove": return Method(o, "object.remove", "object:remove()", 0, (t, a, c) =>
                 {
                     t.Remove(a, c);

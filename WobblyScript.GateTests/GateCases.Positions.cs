@@ -100,10 +100,10 @@ namespace WobblyScript.GateTests
             Add(list, "PO14", () =>
             {
                 var rig = new Rig();
-                rig.Approved.Add("newer/spawn");
-                rig.Approved.Add("older/spawn");
-                var newer = rig.Load12("newer", "", Asks("spawn"));
-                var older = rig.Start(Rig.Dir12("older", "", Asks("spawn"), runtime: "1.1"));
+                rig.Approved.Add("newer/world.spawn");
+                rig.Approved.Add("older/world.spawn");
+                var newer = rig.Load12("newer", "", Asks("world.spawn"));
+                var older = rig.Start(Rig.Dir12("older", "", Asks("world.spawn"), runtime: "1.1"));
                 Check.That(older != null, "1.1 didn't load: " + rig.Last.Reason);
                 void Both(string what, string spawn12, string word12, string spawn11, string word11)
                 {
@@ -165,8 +165,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("1 2 3 37 True", made.X + " " + made.Y + " " + made.Z + " " + made.Yaw + " " + made.Fixed, "spawned");
                 Says(rig, pack, "local r, why = world.spawn('golf_cart', position.new(0, 0, 0), { anchored = true }) " +
                     "return tostring(r) .. ' ' .. why", "nil vehicles can't be anchored", "a vehicle");
-                Says(rig, pack, "local r, why = world.spawn('nothing', position.new(0, 0, 0)) return tostring(r) .. ' ' .. why",
-                    "nil unknown thing", "unknown");
+                Refuses(rig, pack, "world.spawn('nothing', position.new(0, 0, 0))", "no kind 'nothing'");
                 Refuses(rig, pack, "world.spawn('flag', position.new(0, 0, 0), { yaw = 90 })",
                     "world.spawn" + YawHint);
                 Refuses(rig, pack, "world.spawn('flag', position.new(0, 0, 0), { fixed = true })",
@@ -233,7 +232,7 @@ namespace WobblyScript.GateTests
                 var doors = rig.Kind<string>("door", _ => true);
                 rig.Module("test.door").Function("get", c => c.Return(ScriptValue.Of(doors, "d")));
                 rig.Module("test.paint").Function("red", c => c.Return(ScriptValue.Of(new ScriptColor(255, 0, 0))));
-                rig.Approved.Add("far/spawn");
+                rig.Approved.Add("far/world.spawn");
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Host.FeetAt[1] = new ScriptPosition(0, 0, 0);
                 rig.Host.FeetAt[2] = new ScriptPosition(0, 3, 4);
@@ -242,7 +241,7 @@ namespace WobblyScript.GateTests
                     "o = world.spawn('flag', position.new(6, 8, 0, 45)) area = areas.circle(spot, 5) " +
                     "door = use('test.door').get() red = use('test.paint').red() " +
                     "function far(d) if d == math.huge then return 'huge' end return d end",
-                    Uses(("test.door", 1), ("test.paint", 1)) + Asks("spawn"));
+                    Uses(("test.door", 1), ("test.paint", 1)) + Asks("world.spawn"));
                 Says(rig, pack, "return type(o) .. type(door) .. type(red)", "userdatauserdatauserdata", "made");
                 Says(rig, pack, "return far(spot:distance_to(position.new(3, 4, 0, 10))) .. ' ' .. far(spot:distance_to(b)) " +
                     ".. ' ' .. far(spot:distance_to(o))", "5 5 10", "from a position");

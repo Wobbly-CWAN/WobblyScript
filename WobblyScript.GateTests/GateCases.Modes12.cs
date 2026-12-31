@@ -11,9 +11,9 @@ namespace WobblyScript.GateTests
         private static (Rig, PackRuntime) Mode12(string onStart, string runtime = "1.2")
         {
             var rig = new Rig();
-            rig.Approved.Add("case/spawn");
+            rig.Approved.Add("case/world.spawn");
             var pack = rig.Start(Rig.Dir12("case", "modes.register{ id = 'm', on_start = function() " + onStart + " end, " +
-                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Asks("spawn"), runtime));
+                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Asks("world.spawn"), runtime));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();
             SwitchTo(rig, "case:m");

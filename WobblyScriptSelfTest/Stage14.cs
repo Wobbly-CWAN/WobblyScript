@@ -106,7 +106,7 @@ namespace WobblyScriptSelfTest
             Check("T1 the world settings can be edited", o.Ok);
             if (!o.Ok) yield break;
             SwitchTier1On(TestPacks.Tier1, TestPacks.Tier1Grants);
-            SwitchTier1On(TestPacks.Strict, new[] { "spawn" });
+            SwitchTier1On(TestPacks.Strict, new[] { "world.spawn" });
             SwitchTier1On(TestPacks.Example, TestPacks.Tier1Grants);
             DevEntry().Value = true;
             yield return Frames(3);

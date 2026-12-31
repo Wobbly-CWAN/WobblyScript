@@ -332,6 +332,13 @@ namespace WobblyScript.GateTests
                 m.Answer();
                 Check.Equal("", m.Done, "done after the mode ended");
                 Check.That(!m.Rig.S.Moves.Busy(2), "still queued");
+
+                // also when on_stop says nothing about that player
+                (m, pack) = Ending(true, "log.info('stopped')");
+                End(m);
+                m.Answer();
+                m.Rig.Run(3);
+                Check.Equal("1", m.Asked, "the waiting one, with an on_stop");
                 return "what waited is dropped, what on_stop asked for isn't";
             });
 

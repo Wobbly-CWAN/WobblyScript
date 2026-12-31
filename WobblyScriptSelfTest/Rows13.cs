@@ -167,18 +167,25 @@ namespace WobblyScriptSelfTest
             if (ball == null) { Check("J9 the ball spawns", false, "none; " + BoxSaid(spawnMark)); yield break; }
             var start = ball.GameObject.transform.position;
 
-            // a: a box 3 m on from the ball; the joined player pushes it through.
-            var centre = start + way * 5f;
-            yield return Nw("box " + N(centre - Vector3.up * 2f) + " 4 8 6");
-            yield return Wait(1f);
+            // a: the player stands behind the ball, a box 4 m beyond it on the same line.
+            var rest = ball.GameObject.transform.position;
+            var line = Vector3.ProjectOnPlane(rest - Body(c), Vector3.up).normalized;
+            yield return Place(c, Ground(rest - line * 1.5f), o);
+            yield return Ready(c, o);
+            start = ball.GameObject.transform.position;
+            line = Vector3.ProjectOnPlane(start - Body(c), Vector3.up).normalized;
+            var centre = start + line * 4f;
             int mark = log.Count;
+            yield return Nw("box " + N(centre - Vector3.up * 3f) + " 4 8 4");
+            yield return Wait(0.5f);
             Step("J9", "a push from=" + Point(start) + " box=" + Point(centre));
             var trail = new List<string>();
             float t0 = Time.realtimeSinceStartup;
-            for (int i = 0; i < 5 && ball.IsValid && ball.GameObject.transform.position.x * way.x + ball.GameObject.transform.position.z * way.z < (centre + way * 4f).x * way.x + (centre + way * 4f).z * way.z; i++)
+            yield return Push(c, () => ball.GameObject.transform.position);
+            for (int i = 0; i < 16; i++)
             {
-                yield return Push(c, () => ball.GameObject.transform.position);
                 trail.Add(F(Time.realtimeSinceStartup - t0) + " s " + F(ball.GameObject.transform.position));
+                yield return Wait(0.25f);
             }
             yield return Wait(4f);
             float moved = ball.IsValid ? Vector3.Distance(ball.GameObject.transform.position, start) : 0f;
@@ -216,8 +223,12 @@ namespace WobblyScriptSelfTest
                 body.transform.position = high - way * 4f;
                 body.velocity = Vector3.zero;
                 yield return Wait(0.6f);
+                var from = body.position;
                 body.velocity = way * 25f + Vector3.up * 1.5f;
-                yield return Wait(0.6f);
+                yield return Wait(0.15f);
+                var mid = body.position;
+                yield return Wait(0.45f);
+                Info("J9b pass " + (i + 1) + " from " + F(from) + ", 0.15 s " + F(mid) + ", 0.6 s " + F(body.position) + "; events so far " + BoxSaid(mark).Split(',').Length);
             }
             yield return Wait(1f);
             text = BoxSaid(mark);
@@ -235,17 +246,10 @@ namespace WobblyScriptSelfTest
         {
             o.Ok = false;
             var player = Net.LocalPlayers.FirstOrDefault();
-            if (player == null || !ModWorld.CanTravel(player, to)) { Skip(name, "ModWorld.CanTravel says no"); yield break; }
-            var result = ModWorld.Travel(player, to);
-            Info(name + " travel: " + result);
-            if (result != ModTravelResult.Started) { Skip(name, result.ToString()); yield break; }
-            Func<UnityEngine.UI.Button> yes = () => UnityEngine.Object.FindObjectsOfType<UIPlayerBasedPromptBasicPrompt>()
-                .SelectMany(p => p.GetComponentsInChildren<UnityEngine.UI.Button>()).FirstOrDefault(b => b && b.isActiveAndEnabled && b.interactable);
-            var asked = new Outcome();
-            yield return Until(() => yes() != null || ModWorld.Kind == to, 10f, asked);
-            var button = yes();
-            Info(name + " the game's question: " + (button != null ? "answered yes" : "none seen") + ", prompts " + UnityEngine.Object.FindObjectsOfType<UIPlayerBasedPromptBasicPrompt>().Length);
-            if (button != null) button.onClick.Invoke();
+            if (player == null) { Skip(name, "no local player"); yield break; }
+            // The game's last step alone: its vote needs a click from every player, which a player without mods can't get
+            // from the test. Loading on the host skips that and the cutscene.
+            UnitySingleton<GameInstance>.Instance.Load(to == WorldKind.Space ? LoadScene.Space : LoadScene.WobblyIsland);
             yield return Until(() => ModWorld.Kind == to && LocalPc(0) != null && LocalPc(0).GetPlayerCharacter() != null, 180f, o);
             Check(name + " the world loads", o.Ok, ModWorld.Kind.ToString());
             if (!o.Ok) yield break;

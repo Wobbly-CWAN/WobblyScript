@@ -742,7 +742,7 @@ commands.register{ id = ""nw"", who = ""everyone"", run = function(player, args)
   elseif what == ""unbox"" then
     for _, b in ipairs(boxes) do b:remove() end
     boxes = {}
-  elseif what == ""move"" then log.info(""moved"", things[#things]:move(n(2), n(3), n(4)))
+  elseif what == ""move"" then log.info(""moved"", things[#things]:teleport(at(2)))
   elseif what == ""sky"" then log.info(""set"", world.set_hour(n(2)), world.set_weather(world.weathers()[1]))
   end
 end }

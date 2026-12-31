@@ -190,7 +190,7 @@ namespace WobblyScript.Core
             {
                 Code(name, () =>
                 {
-                    try { member.Set(on, set); }
+                    try { holds.Running(item, member, () => member.Set(on, set)); }
                     finally { set.Ended = true; }
                     if (set.Problem == null) holds.Set(scope, item, member, on, before, v);
                     return true;

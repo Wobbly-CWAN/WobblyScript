@@ -29,6 +29,28 @@ namespace WobblyScript.Core
             new Dictionary<(HandleValue, ThingMember), Hold>();
         private readonly Dictionary<PackRuntime, int> counts = new Dictionary<PackRuntime, int>();
 
+        /// <summary>Whose setter or reset core is running now, the innermost last.</summary>
+        private readonly List<(HandleValue Item, ThingMember Member)> running = new List<(HandleValue, ThingMember)>();
+
+        /// <summary>Runs a setter or a reset: what it does to its own property is no change by hand.</summary>
+        public void Running(HandleValue item, ThingMember member, Action run)
+        {
+            running.Add((item, member));
+            try { run(); }
+            finally { running.RemoveAt(running.Count - 1); }
+        }
+
+        /// <summary>
+        /// Somebody else changed the property: no script's value counts any more, and nothing is put back. The mod's code
+        /// isn't called.
+        /// </summary>
+        public void ByHand(HandleValue item, ThingMember member)
+        {
+            var key = (item, member);
+            if (running.Contains(key) || !holds.TryGetValue(key, out var hold)) return;
+            DropAll(key, hold);
+        }
+
         /// <summary>What was there before any script; false when nothing is held yet.</summary>
         public bool Before(HandleValue item, ThingMember member, out ScriptValue before)
         {
@@ -104,10 +126,14 @@ namespace WobblyScript.Core
         {
             foreach (var member in set.Members)
             {
-                if (!member.CanSet || !holds.TryGetValue((item, member), out var hold)) continue;
-                while (hold.Entries.Count > 0) Drop(hold, hold.Entries.Count - 1);
-                holds.Remove((item, member));
+                if (member.CanSet && holds.TryGetValue((item, member), out var hold)) DropAll((item, member), hold);
             }
+        }
+
+        private void DropAll((HandleValue, ThingMember) key, Hold hold)
+        {
+            while (hold.Entries.Count > 0) Drop(hold, hold.Entries.Count - 1);
+            holds.Remove(key);
         }
 
         private int Count(PackRuntime pack) => counts.TryGetValue(pack, out int n) ? n : 0;
@@ -133,7 +159,7 @@ namespace WobblyScript.Core
         }
 
         // pack: whose mode or code ended. What goes wrong here is the mod's, and the other undos go on.
-        private static void Show(PackRuntime pack, ThingMember member, Hold hold)
+        private void Show(PackRuntime pack, ThingMember member, Hold hold)
         {
             var item = hold.Item;
             var kind = (IThingKind)item.Kind;
@@ -155,11 +181,11 @@ namespace WobblyScript.Core
                 {
                     var value = empty ? hold.Before : hold.Entries[hold.Entries.Count - 1].Value;
                     var set = new ScriptSet(module, pack, what, value, null, putBack: true);
-                    try { member.Set(on, set); }
+                    try { Running(item, member, () => member.Set(on, set)); }
                     finally { set.Ended = true; }
                     if (set.Problem != null) module.Report(what + " put back", new InvalidOperationException(set.Problem));
                 }
-                else member.Reset?.Invoke(on ?? hold.Part);      // away, it can come back and must not bring the ended value
+                else if (member.Reset != null) Running(item, member, () => member.Reset(on ?? hold.Part));      // away, it can come back and must not bring the ended value
             }
             catch (Exception e) { module.Report(what + " put back", e); }
             finally { PlayerActions.Excuse(pack, began); }

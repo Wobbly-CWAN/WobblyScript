@@ -13,6 +13,7 @@ namespace WobblyScript
             {
                 Name = m.Name;
                 CanSet = m.CanSet;
+                HasReset = m.Reset != null;
                 WhenGone = m.WhenGone;
                 Hint = m.Hint;
                 IsMethod = m.IsMethod;
@@ -20,6 +21,8 @@ namespace WobblyScript
 
             public string Name { get; }
             public bool CanSet { get; }
+            /// <summary>It was given a reset, which core calls once no script's value is left.</summary>
+            public bool HasReset { get; }
             public bool WhenGone { get; }
             public string Hint { get; }
             public bool IsMethod { get; }

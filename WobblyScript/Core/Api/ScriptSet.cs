@@ -37,6 +37,12 @@ namespace WobblyScript
         public ScriptContext Script { get; }
         public bool ForPlayer => actor.HasValue;
 
+        /// <summary>
+        /// Core shows an earlier value again because a newer one ended; no script is setting anything now. Take the value even
+        /// where you would refuse a script: a refusal leaves the ended one in place.
+        /// </summary>
+        public bool PuttingBack => putBack;
+
         /// <summary>As on <see cref="ScriptCall"/>.</summary>
         public bool Require(string capability)
         {

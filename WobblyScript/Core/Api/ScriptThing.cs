@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using WobblyScript.Core;
 
 namespace WobblyScript
@@ -44,7 +45,8 @@ namespace WobblyScript
         /// that can give nil needs a <paramref name="reset"/>. Look at the value first and change things last: what a setter
         /// changed before it failed isn't put back.
         /// <paramref name="reset"/> may be called with a part whose thing isn't built. What should stay after a mode is a
-        /// method, not a property.
+        /// method, not a property. When a player or anything else can change it too, call <see cref="Forget"/> then, or an
+        /// older script's value comes back over it.
         /// </summary>
         public ScriptMember Property(string name, Func<T, ScriptValue> get, Action<T, ScriptSet> set = null, Action<T> reset = null) =>
             module.AddProperty(def, name, get == null ? (Func<object, ScriptValue>)null : o => get((T)o),
@@ -67,6 +69,24 @@ namespace WobblyScript
                 module.Complain(what, (part?.Name ?? "it") + " isn't a part of this module");
             else if (def.Part(part.Name) != null) module.Complain(what, def.Name + " already has " + part.Name);
             else def.Parts.Add(new ThingPart { Part = part.Def, Get = o => get((T)o) });
+        }
+
+        /// <summary>
+        /// Call it when anything but the property's own setter or reset changed what it says, such as a player who closed the
+        /// door by hand. No script's value counts any more: nothing is put back when a mode or pack ends. What a script sets
+        /// after that counts again. <paramref name="property"/> is <c>"door.is_open"</c>, or <c>"name"</c> for one of the thing
+        /// itself. It calls none of your functions, and inside the property's own setter or reset it does nothing.
+        /// </summary>
+        public void Forget(T item, string property)
+        {
+            if (def == null || item == null || !module.OnMainThread()) return;
+            var what = module.Name + "." + def.Name + " Forget";
+            int dot = property?.IndexOf('.') ?? -1;
+            var set = dot < 0 ? def : (MemberSet)def.Part(property.Substring(0, dot))?.Part;
+            var member = set?.Find(dot < 0 ? property : property.Substring(dot + 1));
+            if (member == null) module.Complain(what, def.Name + " has no property '" + property + "'");
+            else if (!member.CanSet) module.Complain(what, property + " can't be set by scripts");
+            else module.Holds?.ByHand(new HandleValue(this, item), member);
         }
 
         /// <summary>Whether this one has the part now.</summary>

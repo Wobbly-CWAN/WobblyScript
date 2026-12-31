@@ -164,6 +164,9 @@ namespace WobblyScript
 
         internal ModuleDef Def => def;
 
+        /// <summary>Null for a module that isn't offered to scripts.</summary>
+        internal PropertyHolds Holds => scheduler?.Holds;
+
         internal void Report(string what, Exception e) => report?.Invoke(what, e);
 
         private bool CanAdd(string name)

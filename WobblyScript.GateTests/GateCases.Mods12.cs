@@ -374,6 +374,62 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "use('kick'):kick()", "call it with '.' like kick.kick(...)");
                 return "";
             });
+
+            Add(list, "HT3", () =>
+            {
+                var rig = new Rig();
+                foreach (var name in new[] { "hosttools.info", "hosttools.emotes", "hosttools.kick", "hosttools.ban" })
+                {
+                    var m = rig.Module(name);
+                    Check.That(!m.Registered, name + " registered");
+                    Check.Equal("Host Tools' script calls are for WobblyScript 1.1: update Host Tools to 0.4.0 or newer", m.Problem, name);
+                    m.Function("go", c => { });
+                    m.Event("done");
+                    m.Permission(null, "everything");
+                    m.Raise("done");
+                }
+                Check.Equal(0, rig.S.Modules.Named("hosttools.kick").Count(), "kept");
+                Check.That(rig.Module("t.other").Registered, "another mod's module");
+                return "";
+            });
+
+            Add(list, "HT4", () =>
+            {
+                var rig = new Rig();
+                string Reason(string module)
+                {
+                    Check.That(rig.Start(Rig.Dir12("case", "", Uses((module, 1)))) == null, "started with " + module);
+                    return rig.Last.Reason;
+                }
+                string Note()
+                {
+                    var dir = Rig.Dir12("case", "", Uses(("hosttools", 1)));
+                    dir.Bundled = true;
+                    return UsesCheck.HiddenNote(Rig.Info(dir), rig.S.Modules);
+                }
+                Check.Equal("needs Host Tools, which isn't installed", Reason("hosttools"), "nothing there");
+                Check.Equal("case needs Host Tools.", Note(), "not listed");
+                rig.Module("hosttools.kick");
+                Check.Equal("needs Host Tools 0.4.0 or newer, an older one is installed", Reason("hosttools"), "an old one there");
+                Check.Equal(null, Note(), "listed");
+                foreach (var name in new[] { "hosttools.info", "hosttools.emotes", "hosttools.kick", "hosttools.ban" })
+                    Check.Equal(name + " is part of hosttools since 1.2: write \"uses\": { \"hosttools\": 1 }", Reason(name), name);
+                Check.Equal("needs t.none 1, which isn't installed", Reason("t.none"), "another mod's");
+                return "";
+            });
+
+            Add(list, "HT5", () =>
+            {
+                var rig = new Rig();
+                foreach (var name in ModuleRegistry.OldHostTools) Check.That(!rig.Module(name).Registered, name + " registered");
+                var tools = rig.Module("hosttools", grant: "hosttools.kick", owner: "Host Tools");
+                Check.That(tools.Registered, tools.Problem);
+                tools.Function("hello", c => c.Return(ScriptValue.Of("hi")));
+                rig.Approved.Add("p/hosttools.kick");
+                var pack = rig.Load12("p", "", Uses(("hosttools", 1)) + ", \"permissions\": [\"hosttools.kick\"]");
+                Says(rig, pack, "use('hosttools').hello()", "hi");
+                return "";
+            });
         }
     }
 }

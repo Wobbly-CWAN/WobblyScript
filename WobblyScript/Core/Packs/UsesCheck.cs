@@ -15,10 +15,14 @@ namespace WobblyScript.Core
             if (info.Dir == null || !info.Dir.Bundled || info.Manifest == null
                 || info.State == PackState.Refused || info.State == PackState.Duplicate) return null;
             var missing = info.Manifest.Uses.Keys.Where(n => !reg.Named(n).Any()).OrderBy(n => n, System.StringComparer.Ordinal).FirstOrDefault();
-            if (missing == null) return null;
-            var mod = missing.StartsWith("hosttools.", System.StringComparison.Ordinal) ? "Host Tools" : missing;
+            // An old Host Tools is here: the pack is listed, since updating helps.
+            if (missing == null || IsHostTools(missing) && reg.Refused.Count > 0) return null;
+            var mod = IsHostTools(missing) ? "Host Tools" : missing;
             return info.Manifest.Name + " needs " + mod + ".";
         }
+
+        private static bool IsHostTools(string module) =>
+            module == "hosttools" || module.StartsWith("hosttools.", System.StringComparison.Ordinal);
 
         /// <returns>null, or the first reason.</returns>
         public static string Check(PackManifest m, Side side, SessionKind session, ModuleRegistry reg)
@@ -27,7 +31,12 @@ namespace WobblyScript.Core
             {
                 string name = pair.Key;
                 int major = pair.Value;
+                if (ModuleRegistry.OldHostTools.Contains(name))
+                    return name + " is part of hosttools since 1.2: write \"uses\": { \"hosttools\": 1 }";
                 var named = reg.Named(name).ToList();
+                if (named.Count == 0 && name == "hosttools")
+                    return reg.Refused.Count > 0 ? "needs Host Tools 0.4.0 or newer, an older one is installed"
+                        : "needs Host Tools, which isn't installed";
                 if (named.Count == 0) return "needs " + name + " " + major + ", which isn't installed";
                 var same = named.FirstOrDefault(d => d.Major == major);
                 if (same == null)

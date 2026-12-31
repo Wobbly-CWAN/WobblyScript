@@ -13,8 +13,10 @@ namespace WobblyScript.Core
         internal sealed class Entry
         {
             public Scope Scope;
-            /// <summary>Null until they stand still.</summary>
+            /// <summary>Null until they stand still, and in a vehicle.</summary>
             public Spot? Place;
+            /// <summary>Held where they sit, with the vehicle.</summary>
+            public bool InVehicle;
             public double Since;
             /// <summary>Without a place: the feet at the last look, and since when somebody with a body has been looked at.</summary>
             public Spot? LastFeet;
@@ -50,15 +52,21 @@ namespace WobblyScript.Core
             players.TryGetValue(id, out var b);
             var own = b?.Entries.Find(e => e.Scope == scope);
             var at = place;
-            bool here = false;
+            bool here = false, inVehicle = false;
             if (!at.HasValue)
             {
                 if (own != null) return null;
-                if (b == null)
+                inVehicle = b?.Newest.InVehicle == true;
+                // A drive under way holds its new vehicle when they're in it.
+                if (b == null && !moves.Driving(id))
                 {
-                    if (host.State(id, PlayerState.Seated) == true) return "seated";
+                    if (host.State(id, PlayerState.Seated) == true)
+                    {
+                        if (host.HoldVehicle(id) != null) return "seated";
+                        inVehicle = true;
+                    }
                     // With moves before it, a check takes hold once they're done.
-                    if (!moves.Busy(id))
+                    else if (!moves.Busy(id))
                     {
                         if (host.Look(id)?.Lying == true) at = Feet(id);
                         here = !at.HasValue;
@@ -66,7 +74,10 @@ namespace WobblyScript.Core
                 }
             }
 
-            var entry = new Entry { Scope = scope, Place = at ?? b?.Newest.Place, Since = own?.Since ?? host.RealTime };
+            // To a place they go on foot.
+            else if (b?.Newest.InVehicle == true) host.LetGo(id);
+
+            var entry = new Entry { Scope = scope, Place = at ?? b?.Newest.Place, InVehicle = inVehicle, Since = own?.Since ?? host.RealTime };
             if (b == null) players.Add(id, b = new Body());
             int index = b.Entries.IndexOf(own);
             if (own != null) b.Entries.RemoveAt(index);
@@ -126,6 +137,20 @@ namespace WobblyScript.Core
             host.LetGo(id);
         }
 
+        /// <summary>Whether anybody holds this player.</summary>
+        public bool Holds(uint id) => players.ContainsKey(id);
+
+        /// <summary>A drive is about to move them into its vehicle.</summary>
+        public void BeforeSeat(uint id) => host.LetGo(id);
+
+        /// <summary>A drive has seated them: a held player's vehicle is held too. Whether it did.</summary>
+        public bool HoldSeated(uint id)
+        {
+            if (!players.ContainsKey(id)) return false;
+            host.HoldVehicle(id);
+            return true;
+        }
+
         /// <summary>A player left the game.</summary>
         public void Left(uint id)
         {
@@ -148,6 +173,14 @@ namespace WobblyScript.Core
         {
             if (!players.TryGetValue(id, out var b)) return;
             var hold = move.Hold;
+            if (move.Kind == MoveQueue.MoveKind.Drive)
+            {
+                if (why == Reasons.NewerMove) return;
+                // In the new vehicle, or else held on foot wherever they are now.
+                b.Newest.InVehicle = why == null;
+                b.Newest.Place = null;
+                return;
+            }
             if (why == null)
             {
                 if (hold == null ? !move.At.HasValue : !b.Entries.Contains(hold))
@@ -156,6 +189,12 @@ namespace WobblyScript.Core
                     b.BodyId = null;
                     b.NextCheck = 0;
                     return;
+                }
+                if (b.Newest.InVehicle)
+                {
+                    // The move took them out.
+                    host.LetGo(id);
+                    b.Newest.InVehicle = false;
                 }
                 // A hold's own too: an earlier move of a script may have set another one.
                 if (hold == null) b.Newest.Place = move.At;
@@ -198,7 +237,19 @@ namespace WobblyScript.Core
             var look = host.State(id, PlayerState.Dead) == true ? null : host.Look(id);
             if (!look.HasValue || look.Value.Seated) entry.LastFeet = null;     // looking for a place starts anew
             if (!look.HasValue) return;
-            if (look.Value.Seated)
+            if (entry.InVehicle)
+            {
+                if (!look.Value.Seated)
+                {
+                    // They got out: held where they are.
+                    host.LetGo(id);
+                    entry.InVehicle = false;
+                    entry.Place = null;
+                    Settle(id, b, look.Value, now);
+                }
+                else if (!host.VehicleHeld(id)) host.HoldVehicle(id);
+            }
+            else if (look.Value.Seated)
             {
                 host.LetGo(id);     // before the move takes them out
                 b.BodyId = null;

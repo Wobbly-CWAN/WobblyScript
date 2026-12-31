@@ -7,7 +7,7 @@ namespace WobblyScript.Core
     /// <summary>The scripts' teleports and respawns: one at a time per player, over all packs, in the order they were asked for.</summary>
     internal sealed class MoveQueue
     {
-        internal enum MoveKind { Teleport, Respawn }
+        internal enum MoveKind { Teleport, Respawn, Drive }
 
         internal sealed class Move
         {
@@ -16,6 +16,9 @@ namespace WobblyScript.Core
             public MoveKind Kind;
             /// <summary>Null: a respawn where the game puts them.</summary>
             public Spot? At;
+            /// <summary>A drive's vehicle, and the joined player whose cmd asked for it.</summary>
+            public SpawnRow Row;
+            public uint? Remote;
             /// <summary>The call's name, for the log.</summary>
             public string Name;
             /// <summary>The one answer: why not, or null.</summary>
@@ -37,12 +40,36 @@ namespace WobblyScript.Core
         public event Action<uint, Move> Starting;
         public event Action<uint, Move, string> Finished;
 
+        /// <summary>Carries out the drives.</summary>
+        public Drives Drives;
+
         public MoveQueue(IHost host) => this.host = host;
 
         public bool Busy(uint id) => queues.ContainsKey(id);
 
         /// <summary>The game is moving them for a script right now.</summary>
         public bool Moving(uint id) => queues.TryGetValue(id, out var queue) && queue[0].Started;
+
+        public bool Driving(uint id) => queues.TryGetValue(id, out var queue) && queue.Exists(m => m.Kind == MoveKind.Drive);
+
+        /// <summary>Dead, or without a body.</summary>
+        public bool NoBody(uint id) => host.State(id, PlayerState.Dead) == true || !host.Look(id).HasValue;
+
+        /// <summary>The drive under way goes back to waiting.</summary>
+        public void Wait(uint id)
+        {
+            var move = queues[id][0];
+            move.Started = false;
+            move.NotBefore = host.RealTime + Limits.DriveBodySeconds;
+        }
+
+        // A drive waits for a body, however long that takes.
+        private bool Waits(uint id, Move move)
+        {
+            if (move.Kind != MoveKind.Drive || !NoBody(id)) return false;
+            move.NotBefore = host.RealTime + Limits.DriveBodySeconds;
+            return true;
+        }
 
         /// <summary>The pack's moves, started ones included.</summary>
         public int Waiting(PackRuntime pack) => queues.Values.Sum(q => q.Count(m => m.Pack == pack));
@@ -73,22 +100,25 @@ namespace WobblyScript.Core
             }
             if (queue != null)
             {
-                queue.Add(move);
+                // A respawn doesn't wait behind a drive that waits, maybe for a body.
+                if (move.Kind == MoveKind.Respawn && queue[0].Kind == MoveKind.Drive && !queue[0].Started) queue.Insert(0, move);
+                else queue.Add(move);
                 return null;
             }
             queues.Add(id, new List<Move> { move });
+            if (Waits(id, move)) return null;
             var why = Start(id, move);
             if (why != null) Tell(id, move, why);
             return why;
         }
 
         // The waiting move this one takes the place of, or -1. A scope has at most one from its on_stop; else a teleport
-        // replaces the teleport asked for just before it.
+        // replaces the teleport asked for just before it, and a drive the drive.
         private static int Replaced(List<Move> queue, Move move)
         {
             if (move.AtEnd) return queue.FindIndex(m => !m.Started && m.Scope == move.Scope);
             var last = queue[queue.Count - 1];
-            return !last.Started && last.Kind == MoveKind.Teleport && move.Kind == MoveKind.Teleport && last.Scope == move.Scope
+            return !last.Started && last.Kind == move.Kind && move.Kind != MoveKind.Respawn && last.Scope == move.Scope
                 ? queue.Count - 1 : -1;
         }
 
@@ -100,7 +130,7 @@ namespace WobblyScript.Core
             foreach (var id in ids)
             {
                 var move = queues[id][0];
-                if (move.Started || now < move.NotBefore) continue;
+                if (move.Started || now < move.NotBefore || Waits(id, move)) continue;
                 var why = Start(id, move);
                 if (why != null) End(id, move, why);
             }
@@ -161,7 +191,8 @@ namespace WobblyScript.Core
             {
                 Starting?.Invoke(id, move);
                 var at = move.At?.At;
-                if (move.Kind == MoveKind.Teleport)
+                if (move.Kind == MoveKind.Drive) Drives.Begin(id, move, Answer);
+                else if (move.Kind == MoveKind.Teleport)
                     host.Teleport(id, (float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z, move.At.Value.Yaw, Answer);
                 else
                     host.Respawn(id, at.HasValue ? new Vec3 { X = (float)at.Value.X, Y = (float)at.Value.Y, Z = (float)at.Value.Z } : (Vec3?)null,
@@ -191,7 +222,8 @@ namespace WobblyScript.Core
                 return;
             }
             Remove(id, move);
-            End(id, move, status == null ? null : Words.FromGame(move.Pack,
+            // A drive's words are already the script's.
+            End(id, move, status == null ? null : move.Kind == MoveKind.Drive ? status : Words.FromGame(move.Pack,
                 move.Kind == MoveKind.Respawn ? PlayerActions.RespawnWhy(status) : PlayerActions.Why(status)));
         }
 

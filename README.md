@@ -287,7 +287,7 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 | Permission | What the checkbox says | What it covers |
 |---|---|---|
 | `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release` |
-| `players.control` | respawn players and shake their cameras | `player:respawn`, `player:shake` |
+| `players.control` | move, hold and respawn players, put them in vehicles, and change their view | `player:drive`, `player:respawn`, `player:shake` |
 | `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
 | `players.rename` | change players' name tags | nothing yet: the name is reserved |
 
@@ -338,7 +338,7 @@ Every event is connected with `:connect(fn)` or `:once(fn)`.
 | `players.died`, `players.respawned` | a player died, or has a new body |
 | `players.seated`, `players.unseated` | a player sat down or got up |
 | `area.entered`, `area.left` | a player came into or left one of your areas |
-| `object.gone` | something your pack spawned is gone: removed, stopped or lost |
+| `object.gone` | something your pack spawned is gone: removed, stopped, lost or replaced by `player:drive` |
 
 A player has the same events for that player alone, like `player.died`.
 

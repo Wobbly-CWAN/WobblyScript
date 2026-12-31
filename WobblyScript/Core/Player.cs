@@ -15,7 +15,7 @@ namespace WobblyScript.Core
 
         internal static readonly string[] Names =
         {
-            "anchor", "banner", "body_position", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
+            "anchor", "banner", "body_position", "died", "distance_to", "drive", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
             "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "release", "respawn", "respawned", "seated", "set_camera",
             "shake", "show_outfit", "teleport", "tint", "unseated",
         };
@@ -60,6 +60,7 @@ namespace WobblyScript.Core
                 case "show_outfit":
                     return Method(p, "player.show_outfit", "player:show_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, true));
                 case "anchor": return Method(p, "player.anchor", "player:anchor(position)", 1, NewArguments.Anchor);
+                case "drive": return Method(p, "player.drive", "player:drive(kind, place)", ModuleFn.ByReader, NewArguments.Drive);
                 case "release": return Method(p, "player.release", "player:release()", 0, PlayerActions.Release);
                 case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, NewArguments.Respawn);
                 case "set_camera":

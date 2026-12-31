@@ -135,6 +135,8 @@ namespace WobblyScript.Core
         public bool AreaUndo;
         /// <summary>One of <see cref="Ends"/> removes the things this scope spawned.</summary>
         public bool ObjectUndo;
+        /// <summary>One of <see cref="Ends"/> ends the drives this scope asked for.</summary>
+        public bool DriveUndo;
         /// <summary>Undo actions, run newest first.</summary>
         public readonly List<Action> Ends = new List<Action>();
         public IHostScope HostScope;

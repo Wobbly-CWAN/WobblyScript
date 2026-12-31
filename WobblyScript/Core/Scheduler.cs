@@ -192,6 +192,7 @@ namespace WobblyScript.Core
         public readonly Tints Tints;
         public readonly Outfits Outfits;
         public readonly MoveQueue Moves;
+        public readonly Drives Drives;
         public readonly Anchors Anchors;
         public readonly Cameras Cameras;
         public readonly AreaTable Areas;
@@ -277,6 +278,7 @@ namespace WobblyScript.Core
             Areas = new AreaTable(this);
             Anchors = new Anchors(host, Once, Moves);
             Cameras = new Cameras(host);
+            Drives = Moves.Drives = new Drives(this);
             Moves.Starting += (id, move) =>
             {
                 Anchors.Starting(id, move);
@@ -378,6 +380,7 @@ namespace WobblyScript.Core
             Cameras.Clear();
             Moves.Clear();
             Areas.Clear();
+            Drives.Clear();
             Objects.Clear();
             World.Clear();
             Holds.Clear();
@@ -457,6 +460,7 @@ namespace WobblyScript.Core
             Tints.Tick();
             Outfits.Tick();
             Moves.Tick();
+            Drives.Tick();
             Anchors.Tick();
             Cameras.Tick();
             Objects.Tick();
@@ -596,6 +600,7 @@ namespace WobblyScript.Core
                 foreach (var h in pack.Scopes.SelectMany(s => s.Handlers)) h.Fails?.Remove(id);
                 pack.ForgetRemote(id);
             }
+            Drives.Left(id);
             Moves.Left(id);
             Anchors.Left(id);
             Cameras.Left(id);

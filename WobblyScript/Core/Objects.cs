@@ -126,6 +126,43 @@ namespace WobblyScript.Core
 
         // ---------------------------------------------------------------- spawn
 
+        /// <summary>The row of the kind a call names; null with why not, or a script error for a kind nobody has.</summary>
+        internal SpawnRow? Kind(CallCtx c, string id, out string why)
+        {
+            why = null;
+            var found = Find(id, out bool listed);
+            if (found.HasValue) return found;
+            if (listed) why = Reasons.OtherVersion;
+            else if (c.Pack.Old) why = "unknown thing";
+            else
+                throw new ScriptRuntimeException("no kind '" + Texts.Cut(id, Limits.TraceNameChars) + "'" +
+                    Members.DidYouMean(id, Rows.Select(r => r.Id)));
+            return null;
+        }
+
+        /// <summary>Whether the pack can have no further thing of this sort.</summary>
+        internal bool Full(PackRuntime pack, bool vehicle) =>
+            CountPack(pack) >= Limits.MaxObjects || CountAll() >= Limits.MaxObjectsAll
+            || vehicle && (CountPack(pack, true) >= Limits.MaxVehicles || CountAll(true) >= Limits.MaxVehiclesAll);
+
+        /// <summary>Whether a spawned vehicle, of any pack, is this close to the place.</summary>
+        internal bool VehicleWithin(Vec3 at, double metres) => live.Any(o =>
+        {
+            if (!o.Vehicle) return false;
+            var p = At(o);
+            if (!p.HasValue) return false;
+            double x = p.Value.X - at.X, y = p.Value.Y - at.Y, z = p.Value.Z - at.Z;
+            return x * x + y * y + z * z < metres * metres;
+        });
+
+        /// <summary>A vehicle that <c>player:drive</c> has changed goes, once it's empty.</summary>
+        internal void Discard(ObjectRef o)
+        {
+            if (o.State == ObjectRef.Life.Gone) return;
+            Take(o);
+            Raise(o, "replaced");
+        }
+
         internal DynValue Spawn(CallCtx c, string id, ScriptPosition at, bool anchored, DynValue done)
         {
             var pack = c.Pack;
@@ -135,26 +172,47 @@ namespace WobblyScript.Core
             if (!Host.IsAuthority) return None(Reasons.NotHost);
             if (scope.Ended) return None(Words.For(pack, Refusal.Stopped));
             if (!Host.ObjectsAvailable) return None(Words.For(pack, Refusal.Unavailable));
-            var found = Find(id, out bool listed);
-            if (!found.HasValue)
-            {
-                if (listed) return None(Reasons.OtherVersion);
-                if (pack.Old) return None("unknown thing");
-                throw new ScriptRuntimeException("no kind '" + Texts.Cut(id, Limits.TraceNameChars) + "'" +
-                    Members.DidYouMean(id, Rows.Select(r => r.Id)));
-            }
+            var found = Kind(c, id, out var unknown);
+            if (!found.HasValue) return None(unknown);
             var row = found.Value;
             if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || double.IsNaN(at.Yaw) || double.IsInfinity(at.Yaw)) return None(Words.For(pack, Refusal.BadPosition));
             bool vehicle = row.Kind == SpawnRow.VehicleKind;
             if (vehicle && anchored) return None(Words.For(pack, Refusal.VehiclesAnchored));
             uint? remote = pack.CurrentRemote;
-            if (CountPack(pack) >= Limits.MaxObjects || CountAll() >= Limits.MaxObjectsAll) return None(Words.For(pack, Refusal.TooMany));
-            if (vehicle && (CountPack(pack, true) >= Limits.MaxVehicles || CountAll(true) >= Limits.MaxVehiclesAll)) return None(Words.For(pack, Refusal.TooMany));
+            if (Full(pack, vehicle)) return None(Words.For(pack, Refusal.TooMany));
             if (remote.HasValue && CountRemote(pack, remote.Value) >= Limits.RemoteObjects) return None(Words.For(pack, Refusal.TooMany));
             // The answer may come before SpawnObject returns: the queue needs its own limit, as for a teleport.
             if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return None(Words.For(pack, Refusal.Busy));
             if (!pack.SpawnBucket.Take(Host.RealTime)) return None(Words.For(pack, Refusal.TooFast));     // last: a refused call costs no token
 
+            uint? actor = pack.CurrentActor;
+            bool fromRemote = pack.FromRemote;
+            uint? about = pack.CurrentAbout;
+            var what = c.Name + " done" + CoreApi.Where(c);
+            Action<ObjectRef, string> arrived = (o, why) =>
+            {
+                if (done == null || scope.Ended || !pack.Live) return;
+                // Always queued: the game may answer before SpawnObject returns.
+                pack.Scheduler.Enqueue(new WorkItem
+                {
+                    Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
+                    Args = new[]
+                    {
+                        o.Handle, DynValue.NewBoolean(why == null), why == null ? DynValue.Nil : DynValue.NewString(Words.FromGame(pack, why)),
+                    },
+                });
+            };
+            var made = Create(pack, scope, row, at, anchored, arrived, remote, c.Name);
+            return made == null ? None(Words.For(pack, Refusal.Unavailable)) : made.Handle;
+        }
+
+        /// <summary>
+        /// Puts a thing in the world, without the checks of a call; null when the game failed. <paramref name="arrived"/> gets
+        /// the thing and why it didn't come, or null, maybe before this returns; nothing when the thing was removed first.
+        /// </summary>
+        internal ObjectRef Create(PackRuntime pack, Scope scope, SpawnRow row, ScriptPosition at, bool anchored,
+            Action<ObjectRef, string> arrived, uint? remote, string name)
+        {
             var o = new ObjectRef
             {
                 Number = ++pack.ObjectNumber, Id = (++ids).ToString(CultureInfo.InvariantCulture), Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
@@ -168,10 +226,6 @@ namespace WobblyScript.Core
                 scope.ObjectUndo = true;        // one undo per scope, however many things it spawns
                 scope.OnEnd(() => Drop(scope));
             }
-            uint? actor = pack.CurrentActor;
-            bool fromRemote = pack.FromRemote;
-            uint? about = pack.CurrentAbout;
-            var what = c.Name + " done" + CoreApi.Where(c);
             bool answered = false;
             long began = pack.Clock.Ticks();
             try
@@ -189,16 +243,7 @@ namespace WobblyScript.Core
                         live.Remove(o);
                         pack.Listeners.EndTarget(o);
                     }
-                    if (done == null || scope.Ended || !pack.Live) return;
-                    // Always queued: the game may answer before SpawnObject returns.
-                    pack.Scheduler.Enqueue(new WorkItem
-                    {
-                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
-                        Args = new[]
-                        {
-                            o.Handle, DynValue.NewBoolean(why == null), why == null ? DynValue.Nil : DynValue.NewString(Words.FromGame(pack, why)),
-                        },
-                    });
+                    arrived(o, why);
                 });
             }
             catch (Exception e)
@@ -206,11 +251,11 @@ namespace WobblyScript.Core
                 answered = true;
                 o.State = ObjectRef.Life.Gone;
                 live.Remove(o);
-                Failed(pack, c.Name, e);
-                return None(Words.For(pack, Refusal.Unavailable));
+                Failed(pack, name, e);
+                return null;
             }
             finally { PlayerActions.Excuse(pack, began); }
-            return o.Handle;
+            return o;
         }
 
         // ---------------------------------------------------------------- the handle's calls

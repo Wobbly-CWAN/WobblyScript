@@ -146,6 +146,21 @@ namespace WobblyScript.Core
             return spot?.At ?? default;
         }
 
+        // drive(kind, place?)
+        public static DynValue Drive(PlayerRef p, CallCtx c)
+        {
+            var kind = c.ArgString(0);
+            Spot? place = null;
+            string refusal = null;
+            if (!c.Args[1].IsNil())
+            {
+                place = Places.Spot(c, c.Args[1], "place");
+                if (!place.HasValue) refusal = Reasons.NoPosition;
+            }
+            c.NoMore(2, true);
+            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal);
+        }
+
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.
         public static DynValue Respawn(PlayerRef p, CallCtx c)
         {

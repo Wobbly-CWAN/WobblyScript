@@ -84,6 +84,8 @@ namespace WobblyScript.Core
                     var info = pair.Value;
                     void Raise(string name) =>
                         scheduler.RaiseCore(name, (object)id, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, true);
+                    // The way from seat to seat isn't getting out; the look after the drive compares with before it.
+                    if (scheduler.Drives.Under(id)) read.Seated = was.Seated;
                     if (was.Dead == false && read.Dead == true) Raise("player_died");
                     if (was.Body.HasValue && read.Body.HasValue && was.Body != read.Body) Raise("player_respawned");
                     if (was.Seated == false && read.Seated == true) Raise("player_seated");

@@ -286,5 +286,16 @@ namespace WobblyScript.Core
         /// <summary>Different places of a fixed camera that one pack may ask for in a second.</summary>
         public const int CameraPlacesPerSecond = 5;
         public const double MinCameraLookMeters = 0.1;
+
+        /// <summary><c>player:drive</c>: how long one may take, and how often it looks for a body while there is none.</summary>
+        public const double DriveSeconds = 15, DriveBodySeconds = 0.5;
+        /// <summary>From a vehicle's arrival to the seat; the wait for a pilot to look ahead; until the old vehicle goes.</summary>
+        public const double DriveSettleSeconds = 0.5, DriveCameraSeconds = 1, DriveDiscardSeconds = 1;
+        public const int DriveTries = 3;
+        /// <summary>How far apart vehicles appear when the place is taken.</summary>
+        public const double DriveStepLand = 4, DriveStepSea = 6, DriveStepAir = 12;
+        /// <summary>Another player this close takes a place; the driver this close to it goes so far up first.</summary>
+        public const double DriveClearMeters = 3, DriveNearMeters = 4;
+        public const float DriveAboveMeters = 5;
     }
 }

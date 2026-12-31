@@ -205,7 +205,7 @@ namespace WobblyScript.Core
             return result;
         }
 
-        private static void Timed(ModuleDef def, PackRuntime pack, string name, double ms)
+        internal static void Timed(ModuleDef def, PackRuntime pack, string name, double ms)
         {
             pack.Guard?.Excuse(ms);
             if (ms <= Limits.SlowCallMs) return;
@@ -323,7 +323,16 @@ namespace WobblyScript.Core
             else if (pack.HandlerCount + pack.Queue.Onces >= Limits.MaxConnections)
             {
                 // With the queued runs of a "once": players.joined:once in its own handler would fill the memory.
-                pack.Listeners.EndInvalid();
+                // It asks the mods about every target, so at most once a second, and on their time: a script that tries again
+                // in a loop at the limit must not hold the game.
+                double now = pack.Host.RealTime;
+                if (now - pack.Listeners.Swept >= Limits.HandleSweepSeconds)
+                {
+                    pack.Listeners.Swept = now;
+                    long began = pack.Clock.Ticks();
+                    try { pack.Listeners.EndInvalid(); }
+                    finally { PlayerActions.Excuse(pack, began); }
+                }
                 if (pack.HandlerCount + pack.Queue.Onces >= Limits.MaxConnections)
                     throw new ScriptRuntimeException(c.Name + ": too many connections (max " + Limits.MaxConnections + ")");
             }

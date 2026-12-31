@@ -55,6 +55,8 @@ namespace WobblyScript.Core
         // Connections for each event's name, whatever the target: asked before anything is made for an event.
         private readonly Dictionary<string, int> names = new Dictionary<string, int>(StringComparer.Ordinal);
 
+        /// <summary>When <see cref="EndInvalid"/> last ran at the limit.</summary>
+        public double Swept = double.NegativeInfinity;
         public int Count { get; private set; }
         /// <summary>How many events, and how many targets, have a connection: an empty list is taken out.</summary>
         public int Keys => byKey.Count;

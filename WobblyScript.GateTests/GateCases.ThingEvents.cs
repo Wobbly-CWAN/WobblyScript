@@ -403,6 +403,34 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "TE4-limit", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var pack = Holding(w);
+                var items = new List<Item>();
+                for (int i = 0; i < Limits.MaxConnections + 500; i++) items.Add(w.Put("x" + i, "X" + i));
+                Keep(rig, pack, "f = function() end things = {} for i = 0, " + (items.Count - 1) + " do things[i] = lib.get('x' .. i) end " +
+                    "for i = 0, " + (Limits.MaxConnections - 1) + " do things[i].gone:connect(f) end");
+                Check.Equal(Limits.MaxConnections, pack.HandlerCount, "connected; " + rig.LastErrors());
+                for (int i = 0; i < 500; i++) items[i].Alive = false;
+                Keep(rig, pack, "things[" + Limits.MaxConnections + "].gone:connect(f)");
+                Check.Equal(525, pack.HandlerCount, "after those that are gone; " + rig.LastErrors());
+                Keep(rig, pack, "for i = " + (Limits.MaxConnections + 1) + ", " + (items.Count - 1) + " do things[i].gone:connect(f) end");
+                Check.Equal(Limits.MaxConnections, pack.HandlerCount, "full again; " + rig.LastErrors());
+                Play(rig, 1.1);
+                int checks = w.ValidChecks;
+                const string one = "lib.button.pressed:connect(f)";
+                const string full = "test.things.button.pressed:connect: too many connections (max 1024)";
+                Refuses(rig, pack, one, full);
+                Refuses(rig, pack, one, full);
+                Check.Equal(Limits.MaxConnections, w.ValidChecks - checks, "isValid calls for two failing connects");
+                Play(rig, 1.1);
+                Refuses(rig, pack, one, full);
+                Check.Equal(2 * Limits.MaxConnections, w.ValidChecks - checks, "a second later");
+                return "";
+            });
+
             Add(list, "TE5", () =>
             {
                 var w = new ThingWorld().Declare();
@@ -647,6 +675,30 @@ namespace WobblyScript.GateTests
                 w.Thing.Raise(item, "button.pressed");
                 Play(rig, 2);
                 Check.Equal("chunk, heard", Said(rig, at, "sliced"), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE17", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                bool slow = false;
+                w.Cart = w.Module.Thing<Item>("crate", i =>
+                {
+                    if (slow) rig.Clock.Advance(60);
+                    return true;
+                });
+                w.Cart.Property("name", i => ScriptValue.Of(i.Label)).WhenGone();
+                var item = w.Put("a", "A");
+                w.Module.Function("get_crate", c => c.Return(ScriptValue.Of(w.Cart, item)));
+                var pack = Holding(w);
+                Check.That(rig.Eval(pack, "s = lib.get_crate()") != null, rig.LastErrors());
+                slow = true;
+                rig.Reports.Clear();
+                Says(rig, pack, "s.is_valid and s.name", "A");
+                slow = false;
+                Check.Equal("slow crate.isValid", string.Join(" | ", rig.Reports.Select(r => r.What).Distinct()), "reported");
+                Check.That(pack.Live && pack.PendingFault == null, "aborted: " + rig.LastErrors());
                 return "";
             });
         }

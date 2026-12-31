@@ -110,7 +110,15 @@ namespace WobblyScript.Core
 
         private PackRuntime Pack => Ref.Pack;
 
-        public bool Valid() => Ref.Value.Kind.IsValid(Ref.Value.Item);
+        // Timed like the mod's other code: a slow one is reported, and isn't the script's time. No delegate: every read asks.
+        public bool Valid()
+        {
+            var pack = Pack;
+            long began = pack.Clock.Ticks();
+            bool valid = Ref.Value.Kind.IsValid(Ref.Value.Item);
+            CoreApi.Timed(module.Def, pack, Thing.ValidName, (pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs);
+            return valid;
+        }
 
         /// <summary>Stops when the host took back the module's permission.</summary>
         public void Permitted(string name)

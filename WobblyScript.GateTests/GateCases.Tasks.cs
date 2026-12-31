@@ -268,7 +268,7 @@ namespace WobblyScript.GateTests
                     "task.spawn(function() task.wait(3) log.info('late') end) " +
                     "task.spawn(function() while true do task.wait(0) end end) " +
                     "task.spawn(function() task.wait(1000) end) end, " +
-                    "on_stop=function() local ok = pcall(wait, 1) log.info('stop wait', ok) task.spawn(function() log.info('after stop') end) end }");
+                    "on_stop=function() local ok = pcall(task.wait, 1) log.info('stop wait', ok) task.spawn(function() log.info('after stop') end) end }");
                 int scopes = pack.Scopes.Count;
                 for (int i = 0; i < 100; i++)
                 {

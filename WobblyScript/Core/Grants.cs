@@ -5,9 +5,9 @@ using System.Linq;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// The permissions the host has to approve. A module can name one; a pack that uses such a module asks for it in its
-    /// manifest ("grants") and doesn't load until the host said yes on this PC. WobblyScript's own
-    /// (<see cref="CorePermissions"/>) never stop a load.
+    /// The permissions the host has to approve. A module can name one for all of it; a pack that uses such a module asks for
+    /// it in its manifest ("grants") and doesn't load until the host said yes on this PC. A module's permissions for single
+    /// calls, and WobblyScript's own (<see cref="CorePermissions"/>), never stop a load.
     /// </summary>
     internal static class Grants
     {
@@ -30,7 +30,10 @@ namespace WobblyScript.Core
 
         /// <summary>The permissions a pack asks for that neither WobblyScript nor an installed module names; they are ignored.</summary>
         public static List<string> Unnamed(PackManifest m, ModuleRegistry reg) =>
-            m.Permissions.Where(g => !IsCore(g) && !reg.All.Any(d => d.Grant == g)).ToList();
+            m.Permissions.Where(g => !IsCore(g) && !reg.All.Any(d => d.LabelOf(g) != null)).ToList();
+
+        /// <summary>Whether only calls need this permission: no module needs it as a whole, so it never stops a load.</summary>
+        public static bool CallsOnly(string grant, ModuleRegistry reg) => IsCore(grant) || !reg.All.Any(d => d.Grant == grant);
 
         /// <summary>Whether, of the modules the pack names, only optional ones need this permission: it loads without it.</summary>
         public static bool OptionalOnly(PackManifest m, string grant, ModuleRegistry reg)
@@ -48,10 +51,10 @@ namespace WobblyScript.Core
             var asked = new List<(string, string)>();
             foreach (var grant in m.Permissions)
             {
-                var named = reg.All.Where(d => d.Grant == grant).OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Major).ToList();
+                var named = reg.All.Where(d => d.LabelOf(grant) != null).OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Major).ToList();
                 if (named.Count == 0) continue;
                 var used = named.Where(d => m.Names(d.Name, d.Major)).ToList();
-                asked.Add((grant, string.Join(", ", (used.Count > 0 ? used : named).Select(d => d.Label).Distinct())));
+                asked.Add((grant, string.Join(", ", (used.Count > 0 ? used : named).Select(d => d.LabelOf(grant)).Distinct())));
             }
             asked.AddRange(m.Permissions.Where(IsCore).Select(g => (g, CorePermissions.Label(g))));
             return asked;

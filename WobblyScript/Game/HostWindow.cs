@@ -92,7 +92,7 @@ namespace WobblyScript
                     page.AddCheckbox("Allow " + info.Manifest.Name + ": " + label, AllowIcon,
                         () => draft.Allowed(key, stored.Value),
                         on => draft.Grants[key] = on);
-                    page.AddNote(info.Manifest.Name + (Grants.IsCore(grant) ? " runs without this, but those calls do nothing."
+                    page.AddNote(info.Manifest.Name + (Grants.CallsOnly(grant, reg) ? " runs without this, but those calls do nothing."
                         : Grants.OptionalOnly(info.Manifest, grant, reg) ? " works without this, with less." : " won't load without this.") +
                         " Your answer is remembered on this PC.");
                 }

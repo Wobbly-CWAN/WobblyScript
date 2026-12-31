@@ -82,7 +82,7 @@ namespace WobblyScript
             foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
             {
                 page.Toggle("Allow " + info.Manifest.Name + ": " + label, plugin.Approval(info.Id, grant));
-                page.Note(Grants.IsCore(grant)
+                page.Note(Grants.CallsOnly(grant, plugin.Scheduler.Modules)
                     ? "Switched off, those calls do nothing. It takes effect at once."
                     : Grants.OptionalOnly(info.Manifest, grant, plugin.Scheduler.Modules)
                         ? "The pack works without this, with less. Switched off, those calls stop at once."

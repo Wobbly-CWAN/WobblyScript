@@ -324,6 +324,70 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "PL7-count", () =>
+            {
+                // Who each run is about, raised the way the game's looks raise it: by PlayerDiff and the areas, not by Happens.
+                var rig = With(2);
+                Watch(rig, 2);
+                rig.Approved.Add("case/spawn");
+                rig.Approved.Add("case/players.control");
+                ScriptFunction later = null;
+                var module = rig.Module("t.cb");
+                module.Function("later", c => later = c.Args.Function(0));
+                module.Event("pair");
+                var pack = rig.Load12("case", "local function f() task.wait(60) end p = players.find('2') a = " + Near + " " +
+                    "for _, e in ipairs{'joined', 'left', 'died', 'respawned', 'seated', 'unseated'} do players[e]:connect(f) end " +
+                    "p.died:connect(f) a.entered:connect(f) a.left:connect(f) use('t.cb', 1).pair:connect(f) " +
+                    "commands.register{ name = 'go', who = 'everyone', run = function() " +
+                    "p:teleport(position.new(1, 2, 3), { done = f }) players.find('1'):respawn({ done = f }) " +
+                    "world.spawn('flag', position.new(0, 0, 0), { done = f }) use('t.cb', 1).later(f) end }",
+                    Uses(("t.cb", 1)) + ", \"grants\": [\"spawn\", \"players.control\"]");
+                // What is asleep since the last call, and whom it is about.
+                var seen = new HashSet<WorkItem>();
+                string New() => string.Join(" ", pack.Scopes.SelectMany(s => s.Sleepers).Where(w => seen.Add(w)).OrderBy(w => w.SleepSeq)
+                    .Select(w => w.What.Split(' ')[0] + "=" + w.About));
+                void Step(string wanted, System.Action change)
+                {
+                    change();
+                    Play(rig, 0.5);
+                    Check.Equal(wanted, New(), rig.LastErrors());
+                }
+                Step("players.joined=1 players.joined=2", () => { });
+                Step("player.died=2 players.died=2", () => rig.Host.States[(2, PlayerState.Dead)] = true);
+                rig.Host.States[(2, PlayerState.Dead)] = false;
+                Step("players.respawned=2", () => rig.Host.BodyIds[2] = 2);
+                Step("players.seated=2", () => rig.Host.States[(2, PlayerState.Seated)] = true);
+                Step("players.unseated=2", () => rig.Host.States[(2, PlayerState.Seated)] = false);
+                Step("area.entered=2", () => rig.Host.Place(2, 100, 2, 3));
+                Step("area.left=2", () => rig.Host.Place(2, 2, 2, 3));
+                Check.Equal("sent to case", Cmd(rig, 2, "go", true), "the command");
+                foreach (var answer in rig.Host.Moves.ToList()) answer(null);
+                Play(rig, 0.5);
+                var done = New().Split(' ').OrderBy(x => x, System.StringComparer.Ordinal);
+                Check.Equal("player.respawn=2 player.teleport=2 world.spawn=2", string.Join(" ", done), "done functions; " + rig.LastErrors());
+                Step("t.cb.later=2", () => later.Call());
+                Step("t.cb.pair=2", () => module.Raise("pair", ScriptValue.PlayerWithId(2), ScriptValue.PlayerWithId(1)));
+                Step("players.joined=3", () => rig.Host.AddPlayer(3, "Cat", false));
+                Step("players.left=3", () => rig.Host.RemovePlayer(3));
+                return "";
+            });
+
+            Add(list, "JO9", () =>
+            {
+                // Away already, but the packs weren't told yet: a connection made now still hears left.
+                var rig = With(2);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "p = players.find('2')");
+                rig.PollEvery = 1000;
+                rig.Host.RemovePlayer(2);
+                Keep(rig, pack, "p.left:connect(function() log.info('left') end)");
+                Check.Equal(1, pack.Listeners.Count, "connected; " + rig.LastErrors());
+                rig.PollEvery = 1;
+                Play(rig, 1);
+                Check.Equal("left", Marks(rig), rig.LastErrors());
+                return "";
+            });
+
             // TK1, TK11 and ER5 with a connection.
             Add(list, "TK1-event", () =>
             {
@@ -546,6 +610,41 @@ namespace WobblyScript.GateTests
                 SwitchTo(rig, "none");
                 Play(rig, 1);
                 Check.That(!rig.Host.Logged("[case] mode"), "queued when the mode ended: it ran");
+                return "";
+            });
+
+            Add(list, "JO8", () =>
+            {
+                // A "once" is out of the table as soon as its run is queued: the queue still counts it.
+                var rig = With(2);
+                var pack = Loaded12(rig, "case");
+                Keep(rig, pack, "n = 0 for i = 1, 1100 do local ok, e = pcall(function() players.joined:once(function() n = n + 1 end) end) " +
+                    "if not ok then log.info(i, e) break end end");
+                Play(rig, 1);
+                Says(rig, "[case] 1025 ");
+                Says(rig, "players.joined:once: too many connections (max 1024)");
+                Check.Equal("1024 0", LuaNumber(pack, "n") + " " + pack.Queue.Onces, "ran, and still counted; " + rig.LastErrors());
+                Keep(rig, pack, "players.died:once(function() log.info('room') end)");
+                Happens(rig, "player_died");
+                rig.Idle();
+                Check.That(rig.Host.Logged("[case] room"), "room again; " + rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "EV8", () =>
+            {
+                // Disconnected inside itself, then more work than one slice: it goes on in the next frames.
+                foreach (var how in new[] { "connect", "once" })
+                {
+                    var rig = new Rig();
+                    var pack = Loaded12(rig, "case");
+                    Keep(rig, pack, "local c c = players.died:" + how + "(function() c:disconnect() " +
+                        "for i = 1, 200000 do end log.info('end') end)");
+                    Happens(rig, "player_died");
+                    Play(rig, 1);
+                    Check.Equal("end", Marks(rig), how + "; " + rig.LastErrors());
+                    Check.Equal("0 0 0", pack.Listeners.Count + " " + pack.Queue.Count + " " + pack.Queue.Onces, how + ": what is left");
+                }
                 return "";
             });
 

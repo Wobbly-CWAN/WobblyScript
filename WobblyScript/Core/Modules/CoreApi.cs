@@ -320,10 +320,11 @@ namespace WobblyScript.Core
                 if (pack.HandlerCount >= Limits.MaxHandlers)
                     throw new ScriptRuntimeException(c.Name + ": too many handlers (max " + Limits.MaxHandlers + ")");
             }
-            else if (pack.HandlerCount >= Limits.MaxConnections)
+            else if (pack.HandlerCount + pack.Queue.Onces >= Limits.MaxConnections)
             {
+                // With the queued runs of a "once": players.joined:once in its own handler would fill the memory.
                 pack.Listeners.EndInvalid();
-                if (pack.HandlerCount >= Limits.MaxConnections)
+                if (pack.HandlerCount + pack.Queue.Onces >= Limits.MaxConnections)
                     throw new ScriptRuntimeException(c.Name + ": too many connections (max " + Limits.MaxConnections + ")");
             }
             return new ScriptHandler

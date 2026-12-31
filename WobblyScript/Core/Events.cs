@@ -256,8 +256,10 @@ namespace WobblyScript.Core
                 var h = connection.Handler;
                 if (h == null) return DynValue.Nil;
                 connection.Pack.Listeners.Remove(h);
-                // A "once" is out already when its run is queued.
-                connection.Pack.Queue.RemoveAll(w => w.Handler == h && !w.Started);
+                // A "once" is out already when its run is queued. The handler that disconnects itself goes on: it is still in
+                // the queue, and a run that needs more than one slice has to find its place there.
+                var current = connection.Pack.CurrentItem;
+                connection.Pack.Queue.RemoveAll(w => w.Handler == h && w != current && !w.Started);
                 return DynValue.Nil;
             }, "connection.disconnect");
         }

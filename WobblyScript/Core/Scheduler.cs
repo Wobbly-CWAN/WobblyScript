@@ -83,6 +83,8 @@ namespace WobblyScript.Core
         public int WokenRemote { get; private set; }
         /// <summary>Fired <c>timer.after</c> callbacks: no longer among the scopes' timers, so the backstop adds them.</summary>
         public int Fired { get; private set; }
+        /// <summary>Queued runs of a "once": no longer among the connections, so their limit adds them.</summary>
+        public int Onces { get; private set; }
         public WorkItem this[int i] => items[head + i];
 
         public void Add(WorkItem w)
@@ -100,6 +102,7 @@ namespace WobblyScript.Core
                 if (w.FromRemote) WokenRemote += by;
             }
             if (w.Timer != null && !w.Timer.Repeat) Fired += by;
+            if (w.Handler != null && w.Handler.Once) Onces += by;
         }
 
         /// <summary>A woken item of this queue is about to resume.</summary>
@@ -127,7 +130,7 @@ namespace WobblyScript.Core
         public void Clear()
         {
             items.Clear();
-            head = uncapped = Woken = WokenRemote = Fired = 0;
+            head = uncapped = Woken = WokenRemote = Fired = Onces = 0;
         }
 
         public void RemoveAll(Predicate<WorkItem> match)

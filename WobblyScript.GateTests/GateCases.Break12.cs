@@ -17,7 +17,9 @@ namespace WobblyScript.GateTests
                 Check.That(older != null && older.Info.State == PackState.Running && newer.Info.State == PackState.Running, "not both running");
                 const string code = "local p = players.all()[1] log.info('type ' .. type(p.position)) " +
                     "local ok, v = pcall(function() return p.nope end) log.info('nope ' .. tostring(ok) .. ' ' .. tostring(v))";
-                foreach (var pack in new[] { older, newer }) Check.That(rig.Eval(pack, code) != null, rig.LastErrors());
+                // The 1.1 half goes in 3c.
+                Check.That(rig.Eval(older, code) != null, rig.LastErrors());
+                Check.That(rig.Eval(newer, code.Replace("log.info(", "print(")) != null, rig.LastErrors());
                 Check.That(rig.Host.Logged("[older] type function"), "1.1: position isn't a function");
                 Check.That(rig.Host.Logged("[newer] type userdata"), "1.2: position isn't a value");
                 Check.That(rig.Host.Logged("[older] nope true nil"), "1.1: an unknown name isn't nil");

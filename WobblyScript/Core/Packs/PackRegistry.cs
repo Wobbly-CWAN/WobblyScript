@@ -14,6 +14,13 @@ namespace WobblyScript.Core
         public PackState State;
         public string Reason;
         public bool Enabled;
+
+        /// <summary>The feed line for a picked pack that didn't load, or null. Offline only an old pack gets one: it ran before the update.</summary>
+        public string FeedLine(bool hosted)
+        {
+            if (hosted) return State == PackState.Refused || State == PackState.NotLoaded ? Id + " can't run in this game: " + Reason : null;
+            return State == PackState.Refused && Reason.StartsWith(PackManifest.TooOld, StringComparison.Ordinal) ? Id + " can't run: " + Reason : null;
+        }
     }
 
     internal sealed class PackRegistry
@@ -22,6 +29,7 @@ namespace WobblyScript.Core
         private readonly IPackSource[] sources;
         private List<PackInfo> packs = new List<PackInfo>();
         private readonly HashSet<string> duplicatesLogged = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> refusalsLogged = new HashSet<string>(StringComparer.Ordinal);
 
         public PackRegistry(IHost host, params IPackSource[] sources)
         {
@@ -54,6 +62,7 @@ namespace WobblyScript.Core
         {
             var found = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
             var duplicates = new List<PackInfo>();
+            if (newWorld) refusalsLogged.Clear();
             foreach (var source in sources)
             {
                 List<PackDir> dirs;
@@ -87,8 +96,9 @@ namespace WobblyScript.Core
                     {
                         info.State = PackState.Refused;
                         info.Reason = error;
-                        if (error.StartsWith(PackManifest.TooOld, StringComparison.Ordinal))
-                            host.Log(LogLevel.Info, "[" + dir.Id + "] Authors: what changed is at " + Limits.ChangesUrl);
+                        // The window and the Scripts page scan each time they open, also for packs that are switched off.
+                        if (error.StartsWith(PackManifest.TooOld, StringComparison.Ordinal) && refusalsLogged.Add(dir.Id + "|" + dir.Where + "|" + error))
+                            host.Log(LogLevel.Info, "[" + dir.Id + "] refused: " + error + ". Authors: what changed is at " + Limits.ChangesUrl);
                     }
                     found[dir.Id] = info;
                 }

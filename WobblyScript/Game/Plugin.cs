@@ -298,8 +298,8 @@ namespace WobblyScript
                     if (!info.Enabled) continue;
                     // A refused pack starts nothing, but the scheduler then knows why its game mode can't start.
                     ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
-                    if (hosted && (info.State == PackState.Refused || info.State == PackState.NotLoaded))
-                        Host.Feed(info.Id + " can't run in this game: " + info.Reason);
+                    var line = info.FeedLine(hosted);
+                    if (line != null) Host.Feed(line);
                 }
             }
             finally { CompileHold.Leave(); }

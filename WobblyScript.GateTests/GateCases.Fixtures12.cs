@@ -59,7 +59,7 @@ namespace WobblyScript.GateTests
                         Check.Equal(TooOld(version), info.Reason, tag + " " + info.Id);
                         Check.That(rig.S.StartPack(info, Side.Server, SessionKind.Offline) == null && rig.S.Get(info.Id) == null,
                             tag + " " + info.Id + " was compiled");
-                        Check.Equal(1, rig.Host.LogCount("[" + info.Id + "] Authors: what changed is at " + Limits.ChangesUrl), "log " + info.Id);
+                        Check.Equal(1, rig.Host.LogCount("[" + info.Id + "] refused: " + info.Reason + ". Authors: what changed is at " + Limits.ChangesUrl), "log " + info.Id);
                         seen.Add(tag + "/" + info.Id);
                     }
                 }

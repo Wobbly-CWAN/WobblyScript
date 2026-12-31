@@ -123,6 +123,26 @@ namespace WobblyScript.GateTests
                 Check.That(!Scan(new Rig(), "1.2", Bundled("1.2")).Get("tag").Dir.Bundled, "a 1.2 copy of the player's lost");
                 return "";
             });
+
+            Add(list, "OP7", () =>
+            {
+                var rig = new Rig();
+                var registry = new PackRegistry(rig.Host, new MemorySource("scripts",
+                    Rig.Dir("old", "", runtime: "1.1"), Rig.Dir("new", "", runtime: "9.0")));
+                string line = "[old] refused: " + TooOld("1.1") + ". Authors: what changed is at " + Limits.ChangesUrl;
+                for (int i = 0; i < 3; i++) registry.Scan();
+                Check.Equal(1, rig.Host.LogCount(line), "after three scans");
+                registry.Scan(newWorld: true);
+                Check.Equal(2, rig.Host.LogCount(line), "after a new world");
+
+                var old = registry.Get("old");
+                Check.Equal("old can't run: " + TooOld("1.1"), old.FeedLine(false), "offline");
+                Check.Equal("old can't run in this game: " + TooOld("1.1"), old.FeedLine(true), "hosted");
+                var newer = registry.Get("new");
+                Check.Equal(null, newer.FeedLine(false), "another refusal offline");
+                Check.Equal("new can't run in this game: needs WobblyScript 9.0 or newer", newer.FeedLine(true), "another refusal hosted");
+                return "";
+            });
         }
     }
 }

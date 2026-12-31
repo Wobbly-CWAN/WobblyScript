@@ -15,6 +15,7 @@ namespace WobblyScript
         private readonly IPlayerMover mover;
         private readonly Holding holding;
         private readonly OwnSeats seats;
+        private readonly PlaceHolds places;
 
         public GameHost(WobblyScriptPlugin plugin)
         {
@@ -23,6 +24,7 @@ namespace WobblyScript
             holding = new Holding(this);
             Cameras = new CameraSigns(this);
             seats = new OwnSeats(this, plugin);
+            places = new PlaceHolds(this);
             Objects = new WorldObjects(Log);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
         }
@@ -157,6 +159,11 @@ namespace WobblyScript
 
         // Vehicles.
 
+        public long KeepPlace(float x, float y, float z) => places.Keep(new Vector3(x, y, z));
+        public bool? PlaceReady(long place) => places.Ready(place);
+        public void LeavePlace(long place) => places.Leave(place);
+        public float? GroundAt(float x, float y, float z) => places.GroundAt(new Vector3(x, y, z));
+
         public long? Drives(uint id)
         {
             var vehicle = holding.Vehicles.Driven(id);
@@ -201,6 +208,7 @@ namespace WobblyScript
         /// <summary>Called once a frame.</summary>
         public void PumpVehicles()
         {
+            places.Pump();
             seats.Tick();
             holding.Vehicles.Pump();
         }
@@ -208,12 +216,17 @@ namespace WobblyScript
         /// <summary>The world is going.</summary>
         public void ClearVehicles()
         {
+            places.Clear();
             seats.Clear();
             holding.Vehicles.Clear();
         }
 
         /// <summary>With the plugin.</summary>
-        public void Destroy() => holding.Destroy();
+        public void Destroy()
+        {
+            places.Clear();
+            holding.Destroy();
+        }
 
         // Game calls that a version may lack, each logged once when it throws.
         private readonly HashSet<string> gameFailed = new HashSet<string>(StringComparer.Ordinal);
@@ -227,6 +240,12 @@ namespace WobblyScript
                 return otherwise;
             }
         }
+
+        internal void Guarded(string what, Action call) => Guarded(what, () =>
+        {
+            call();
+            return true;
+        }, false);
 
         // The clock and the weather: WorldClock's calls.
         public double? Hour() => Guarded("reading the hour", WorldClock.Hour, null);

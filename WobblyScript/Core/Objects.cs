@@ -151,14 +151,12 @@ namespace WobblyScript.Core
             CountPack(pack) >= Limits.MaxObjects || CountAll() >= Limits.MaxObjectsAll
             || vehicle && (CountPack(pack, true) >= Limits.MaxVehicles || CountAll(true) >= Limits.MaxVehiclesAll);
 
-        /// <summary>Whether a spawned vehicle, of any pack, is this close to the place.</summary>
-        internal bool VehicleWithin(Vec3 at, double metres) => live.Any(o =>
+        /// <summary>Whether a spawned vehicle, of any pack, is at a place that passes the test.</summary>
+        internal bool VehicleAt(Func<Vec3, bool> there) => live.Any(o =>
         {
             if (!o.Vehicle) return false;
             var p = At(o);
-            if (!p.HasValue) return false;
-            double x = p.Value.X - at.X, y = p.Value.Y - at.Y, z = p.Value.Z - at.Z;
-            return x * x + y * y + z * z < metres * metres;
+            return p.HasValue && there(p.Value);
         });
 
         /// <summary>A vehicle that <c>player:drive</c> has changed goes, once it's empty.</summary>

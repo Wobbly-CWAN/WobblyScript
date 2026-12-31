@@ -239,6 +239,28 @@ namespace WobblyScript.GateTests
         public string PrepareAnswer = null, HoldVehicleAnswer = null;
         public bool Ahead = true;
 
+        /// <summary>"keep 1", "leave 1", in the order of the calls.</summary>
+        public readonly List<string> PlaceCalls = new List<string>();
+        public bool? PlaceAnswer = true;
+        /// <summary>The ground at or under a point; unset: none anywhere.</summary>
+        public Func<float, float, float, float?> Ground;
+        private long places;
+
+        public long KeepPlace(float x, float y, float z)
+        {
+            PlaceCalls.Add("keep " + ++places);
+            return places;
+        }
+
+        public bool? PlaceReady(long place) => PlaceAnswer;
+
+        public void LeavePlace(long place)
+        {
+            if (place != 0) PlaceCalls.Add("leave " + place);
+        }
+
+        public float? GroundAt(float x, float y, float z) => Ground?.Invoke(x, y, z);
+
         public long? Drives(uint id) => Driving.TryGetValue(id, out var key) ? key : (long?)null;
         public bool InTheAir(long key) => Airborne.Contains(key);
         public bool LooksAhead(long key) => Ahead;

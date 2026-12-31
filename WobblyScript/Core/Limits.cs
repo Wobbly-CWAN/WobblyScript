@@ -294,10 +294,15 @@ namespace WobblyScript.Core
         /// <summary>From a vehicle's arrival to the seat; the wait for a pilot to look ahead; until the old vehicle goes.</summary>
         public const double DriveSettleSeconds = 0.5, DriveCameraSeconds = 1, DriveDiscardSeconds = 1;
         public const int DriveTries = 3;
-        /// <summary>How far apart vehicles appear when the place is taken.</summary>
-        public const double DriveStepLand = 4, DriveStepSea = 6, DriveStepAir = 12;
-        /// <summary>Another player this close takes a place; the driver this close to it goes so far up first.</summary>
-        public const double DriveClearMeters = 3, DriveNearMeters = 4;
+        /// <summary>
+        /// How far apart vehicles appear when the place is taken, to the side and back. Land fits the sports car; sea and
+        /// air are guesses.
+        /// </summary>
+        public const double DriveSideLand = 6, DriveBackLand = 11, DriveSideSea = 8, DriveBackSea = 14, DriveSideAir = 14, DriveBackAir = 14;
+        /// <summary>The places looked at: so many beside each other, in so many rows.</summary>
+        public const int DriveColumns = 7, DriveRows = 6;
+        /// <summary>The room a player takes from a place, and the height above or below it from which they don't.</summary>
+        public const double DrivePlayerMeters = 0.5, DriveHeightMeters = 3;
         public const float DriveAboveMeters = 5;
 
         // Saved data.

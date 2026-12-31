@@ -189,6 +189,14 @@ namespace WobblyScript.Core
         /// <returns>False when the game no longer shows what <see cref="SetView"/> set.</returns>
         bool HasView(uint id);
         // Vehicles.
+        /// <summary>Keeps the map loaded at a place, for a vehicle that is to appear there. The number is for the two below, over 0.</summary>
+        long KeepPlace(float x, float y, float z);
+        /// <returns>true: loaded; false: not yet; null: it doesn't load.</returns>
+        bool? PlaceReady(long place);
+        /// <summary>No longer needed; the host lets it go 3 s later. 0 and unknown numbers do nothing.</summary>
+        void LeavePlace(long place);
+        /// <summary>The height of the ground at or just under a point, without players and vehicles; null where there is none.</summary>
+        float? GroundAt(float x, float y, float z);
         /// <summary>The key of the spawned vehicle this player drives; null when they drive none of ours.</summary>
         long? Drives(uint id);
         /// <summary>A vehicle that has just arrived: held still by us and made indestructible.</summary>

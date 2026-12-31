@@ -11,7 +11,7 @@ namespace WobblyScript.Core
     /// </summary>
     internal sealed class Drives
     {
-        private enum Phase { Arriving, Waiting, Seating, Camera }
+        private enum Phase { Loading, Arriving, Waiting, Seating, Camera }
 
         private sealed class Job
         {
@@ -19,8 +19,11 @@ namespace WobblyScript.Core
             public Action<string> Answer;
             public Phase Phase;
             /// <summary>Where the vehicle is to appear, and the place among <see cref="Around"/> that this is.</summary>
-            public Vec3 At;
+            public Vec3 At, Asked;
             public int Place, Tries;
+            /// <summary>The host's number for the loaded map at <see cref="At"/>, 0 for none, and since when it's awaited.</summary>
+            public long Hold;
+            public double LoadFrom;
             public float Yaw;
             /// <summary>Waiting to be out of the way before the vehicle appears.</summary>
             public bool Jumping;
@@ -30,11 +33,10 @@ namespace WobblyScript.Core
             public double Began, Until;
         }
 
-        // Steps to the right and back from the place: the place, right, left, two right, two left, then the same a step behind.
-        private static readonly (int Right, int Back)[] Around =
-        {
-            (0, 0), (1, 0), (-1, 0), (2, 0), (-2, 0), (0, 1), (1, 1), (-1, 1), (2, 1), (-2, 1),
-        };
+        // Steps to the right and back from the place: row by row, each from the middle outwards, right first.
+        private static readonly (int Right, int Back)[] Around = Enumerable.Range(0, Limits.DriveRows)
+            .SelectMany(back => Enumerable.Range(0, Limits.DriveColumns).Select(i => (i % 2 == 1 ? (i + 1) / 2 : -i / 2, back)))
+            .ToArray();
 
         private readonly Scheduler scheduler;
         private readonly Dictionary<uint, Job> jobs = new Dictionary<uint, Job>();
@@ -130,13 +132,24 @@ namespace WobblyScript.Core
         private bool Step(uint id, Job job)
         {
             double now = Host.RealTime;
-            if (job.Phase != Phase.Camera && now - job.Began > Limits.DriveSeconds)
+            // Loading the map has a limit of its own, the host's.
+            if (job.Phase != Phase.Camera && job.Phase != Phase.Loading && now - job.Began > Limits.DriveSeconds)
             {
                 Fail(id, job, "failed");
                 return false;
             }
             switch (job.Phase)
             {
+                case Phase.Loading:
+                    var ready = Host.PlaceReady(job.Hold);
+                    if (ready == false) return false;
+                    if (ready == null)
+                    {
+                        Fail(id, job, "failed");
+                        return false;
+                    }
+                    job.Began += now - job.LoadFrom;
+                    return Ground(id, job);
                 case Phase.Arriving: return Arriving(id, job);
                 case Phase.Waiting:
                     if (job.New.State == ObjectRef.Life.Gone) return Again(id, job, "gone");
@@ -171,6 +184,30 @@ namespace WobblyScript.Core
                     End(id, job);
                     return false;
             }
+        }
+
+        // The places beside the asked one can lie higher or lower, and a land vehicle would appear inside a hill.
+        private bool Ground(uint id, Job job)
+        {
+            if (job.Place > 0 && Spacing(job).Land)
+            {
+                var there = Host.GroundAt(job.Asked.X, job.Asked.Y, job.Asked.Z);
+                // None: the place was asked in the air, and the height stays.
+                if (there.HasValue)
+                {
+                    var here = Host.GroundAt(job.At.X, job.At.Y, job.At.Z);
+                    if (!here.HasValue)
+                    {
+                        job.Place++;
+                        if (Pick(id, job)) return true;
+                        Fail(id, job, "blocked");
+                        return false;
+                    }
+                    job.At.Y = here.Value + (job.Asked.Y - there.Value);
+                }
+            }
+            job.Phase = Phase.Arriving;
+            return true;
         }
 
         private bool Arriving(uint id, Job job)
@@ -216,6 +253,12 @@ namespace WobblyScript.Core
             return false;
         }
 
+        // How far apart the places of this vehicle are.
+        private static (double Side, double Back, bool Land) Spacing(Job job) =>
+            job.Move.Row.Group == "air vehicles" ? (Limits.DriveSideAir, Limits.DriveBackAir, false)
+            : job.Move.Row.Group == "sea vehicles" ? (Limits.DriveSideSea, Limits.DriveBackSea, false)
+            : (Limits.DriveSideLand, Limits.DriveBackLand, true);
+
         // The first free place from job.Place on; false when there is none.
         private bool Pick(uint id, Job job)
         {
@@ -225,47 +268,58 @@ namespace WobblyScript.Core
             var from = asked?.At ?? feet.Value;
             double yaw = asked?.Faces == true || !feet.HasValue ? from.Yaw : feet.Value.Yaw;
             double sin = Math.Sin(yaw * Math.PI / 180), cos = Math.Cos(yaw * Math.PI / 180);
-            double step = job.Move.Row.Group == "air vehicles" ? Limits.DriveStepAir
-                : job.Move.Row.Group == "sea vehicles" ? Limits.DriveStepSea : Limits.DriveStepLand;
+            var (side, back, _) = Spacing(job);
+            job.Asked = At(from);
             for (; job.Place < Around.Length; job.Place++)
             {
-                double right = Around[job.Place].Right * step, back = Around[job.Place].Back * step;
-                var at = new Vec3 { X = (float)(from.X + right * cos - back * sin), Y = (float)from.Y, Z = (float)(from.Z - right * sin - back * cos) };
-                if (!Free(id, job, at, step)) continue;
+                double right = Around[job.Place].Right * side, behind = Around[job.Place].Back * back;
+                var at = new Vec3 { X = (float)(from.X + right * cos - behind * sin), Y = (float)from.Y, Z = (float)(from.Z - right * sin - behind * cos) };
+                if (!Free(id, job, at, yaw, side, back)) continue;
                 job.At = at;
                 job.Yaw = (float)yaw;
-                job.Phase = Phase.Arriving;
                 // Somebody standing there goes up first, so that the vehicle doesn't appear inside them.
-                if (feet.HasValue && Host.State(id, PlayerState.Seated) != true
-                    && Near(new Vec3 { X = (float)feet.Value.X, Y = (float)feet.Value.Y, Z = (float)feet.Value.Z }, at, Limits.DriveNearMeters))
+                if (feet.HasValue && Host.State(id, PlayerState.Seated) != true && Standing(At(feet.Value), at, yaw, side, back))
                 {
                     job.Jumping = true;
                     Host.Teleport(id, at.X, at.Y + Limits.DriveAboveMeters, at.Z, job.Yaw, _ => job.Jumping = false);
                 }
+                // Last: a call that throws leaves nothing loaded.
+                Leave(job);
+                job.Hold = Host.KeepPlace(at.X, at.Y, at.Z);
+                job.LoadFrom = Host.RealTime;
+                job.Phase = Phase.Loading;
                 return true;
             }
             return false;
         }
 
         // No other player stands there, and no spawned vehicle is there or on its way.
-        private bool Free(uint id, Job job, Vec3 at, double step)
+        private bool Free(uint id, Job job, Vec3 at, double yaw, double side, double back)
         {
             foreach (var other in Host.Players())
             {
                 if (other.Id == id) continue;
                 var feet = Places.Feet(job.Move.Pack, other.Id);
-                if (feet.HasValue && Near(new Vec3 { X = (float)feet.Value.X, Y = (float)feet.Value.Y, Z = (float)feet.Value.Z }, at,
-                    Limits.DriveClearMeters)) return false;
+                if (feet.HasValue && Standing(At(feet.Value), at, yaw, side, back)) return false;
             }
-            return !jobs.Values.Any(j => j != job && Near(j.At, at, step - 0.1))
-                && !scheduler.Objects.VehicleWithin(at, step - 0.1);
+            bool Taken(Vec3 p) => Within(p, at, yaw, side - 0.1, back - 0.1);
+            return !jobs.Values.Any(j => j != job && Taken(j.At)) && !scheduler.Objects.VehicleAt(Taken);
         }
 
-        private static bool Near(Vec3 a, Vec3 b, double metres)
+        // Whether somebody with their feet there is in the way of a vehicle at the place.
+        private static bool Standing(Vec3 feet, Vec3 place, double yaw, double side, double back) =>
+            Within(feet, place, yaw, side / 2 + Limits.DrivePlayerMeters, back / 2 + Limits.DrivePlayerMeters);
+
+        // Whether a point lies within so far to the side and ahead or back of a place, seen the way its vehicle faces.
+        private static bool Within(Vec3 point, Vec3 place, double yaw, double side, double back)
         {
-            double x = a.X - b.X, y = a.Y - b.Y, z = a.Z - b.Z;
-            return x * x + y * y + z * z < metres * metres;
+            double sin = Math.Sin(yaw * Math.PI / 180), cos = Math.Cos(yaw * Math.PI / 180);
+            double x = point.X - place.X, z = point.Z - place.Z;
+            return Math.Abs(x * cos - z * sin) < side && Math.Abs(x * sin + z * cos) < back
+                && Math.Abs(point.Y - place.Y) < Limits.DriveHeightMeters;
         }
+
+        private static Vec3 At(ScriptPosition p) => new Vec3 { X = (float)p.X, Y = (float)p.Y, Z = (float)p.Z };
 
         private void Seat(uint id, Job job)
         {
@@ -295,8 +349,15 @@ namespace WobblyScript.Core
             return false;
         }
 
+        private void Leave(Job job)
+        {
+            Host.LeavePlace(job.Hold);
+            job.Hold = 0;
+        }
+
         private void Abandon(Job job, bool remove)
         {
+            Leave(job);
             if (job.New == null) return;
             if (job.Prepared) Host.Free(job.New.Key, false);
             job.Prepared = false;
@@ -315,6 +376,7 @@ namespace WobblyScript.Core
         private void End(uint id, Job job)
         {
             jobs.Remove(id);
+            Leave(job);
             // Held before our own hold ends, so that it never moves.
             bool held = scheduler.Anchors.HoldSeated(id);
             Host.Free(job.New.Key, !held && Host.InTheAir(job.New.Key));

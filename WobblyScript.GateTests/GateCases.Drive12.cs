@@ -68,6 +68,23 @@ namespace WobblyScript.GateTests
             public void Events() => Run("p.seated:connect(function() log.info('sat') end) p.unseated:connect(function() log.info('stood') end)");
 
             // Every vehicle that was held has been let go.
+            public void EachPlaceLeftOnce()
+            {
+                var kept = H.PlaceCalls.Where(c => c.StartsWith("keep ")).Select(c => "leave " + c.Substring(5)).ToList();
+                var left = H.PlaceCalls.Where(c => c.StartsWith("leave ")).ToList();
+                Check.That(kept.Count > 0, "no place was kept");
+                Check.Equal(string.Join(" ", kept.OrderBy(c => c)), string.Join(" ", left.OrderBy(c => c)), "places let go");
+            }
+
+            public string At(long key) => H.Objects[key].X + " " + H.Objects[key].Z;
+
+            // Players 3 on join, and all but the host drive to the same place.
+            public void Race(int drivers, double yaw)
+            {
+                for (uint id = 3; id < 2 + drivers; id++) Join(id);
+                Run("for _, q in ipairs(players.all()) do if q.id ~= '1' then q:drive('sports_car', position.new(100, 0, 0, " + yaw + ")) end end");
+            }
+
             public void NoneHeld()
             {
                 var held = H.VehicleCalls.Where(c => c.StartsWith("prepare ")).Select(c => c.Substring(8)).ToList();
@@ -257,36 +274,36 @@ namespace WobblyScript.GateTests
                 d.H.Place(3, 20, 1, 0);
                 d.Drive();
                 var car = d.H.Objects[1];
-                Check.Equal("24 0", car.X + " " + car.Z, "beside a player");
+                Check.Equal("26 0", car.X + " " + car.Z, "beside a player");
                 d.For(1);
                 d.Join(4);
                 d.Run("p = players.all()[4]");
                 d.Drive("at(24)");
-                Check.Equal("28 0", d.H.Objects[2].X + " " + d.H.Objects[2].Z, "beside a driven vehicle");
+                Check.Equal("36 0", d.At(2), "beside a driven vehicle");
                 d.Run("world.spawn('golf_cart', at(200))");
                 d.For(1);
                 d.Drive("at(200)");
-                Check.Equal("204 0", d.H.Objects[4].X + " " + d.H.Objects[4].Z, "beside an empty vehicle");
+                Check.Equal("206 0", d.At(4), "beside an empty vehicle");
 
                 var race = new Driver();
-                for (uint id = 3; id <= 9; id++) race.Join(id);
-                race.Run("for _, q in ipairs(players.all()) do if q.id ~= '1' then q:drive('sports_car', at(100)) end end");
+                race.Race(8, 0);
                 var places = race.H.Objects.Values.Select(o => o.X + " " + o.Z).ToList();
-                Check.Equal("100 0|104 0|96 0|108 0|92 0|100 -4|104 -4|96 -4", string.Join("|", places), "eight at one place");
-                return "4 m steps, then a row behind";
+                Check.Equal("100 0|106 0|94 0|112 0|88 0|118 0|82 0|100 -11", string.Join("|", places), "eight at one place");
+                return "6 m steps, then a row behind";
             });
 
             Add(list, "DR10", () =>
             {
                 var d = new Driver();
-                for (int i = 0; i < 10; i++) d.H.SpawnAnswers.Enqueue("blocked");
+                d.H.Place(1, 500, 2, 3);        // the host stands at one of the places
+                for (int i = 0; i < 42; i++) d.H.SpawnAnswers.Enqueue("blocked");
                 d.Events();
                 d.Drive();
                 d.For(1);
-                Check.Equal("10||1|0", d.H.Objects.Count + "|" + d.Alive + "|" + d.Failures + "|" + d.Count("] stood"), "tries, vehicles, lines, events");
+                Check.Equal("42||1|0", d.H.Objects.Count + "|" + d.Alive + "|" + d.Failures + "|" + d.Count("] stood"), "tries, vehicles, lines, events");
                 Said(d.Rig, "drive true");
                 Check.That(d.H.Logged("P2 couldn't be put in sports_car: blocked") && !d.Rig.S.Moves.Busy(2), "the line, or still busy");
-                return "ten places, then one log line";
+                return "42 places, then one log line";
             });
 
             Add(list, "DR11", () =>
@@ -489,7 +506,7 @@ namespace WobblyScript.GateTests
                 d.Run("p:anchor()");
                 d.For(2);
                 d.Calls();
-                for (int i = 0; i < 10; i++) d.H.SpawnAnswers.Enqueue("blocked");
+                for (int i = 0; i < 42; i++) d.H.SpawnAnswers.Enqueue("blocked");
                 d.Drive();
                 d.For(2);
                 Check.Equal("1|", d.Failures + "|" + d.Calls(), "failures, the car");
@@ -549,6 +566,142 @@ namespace WobblyScript.GateTests
                 d.For(2);
                 Check.Equal("|0", d.Alive + "|" + d.H.VehiclesHeld.Count, "vehicles and holds left");
                 return "to the end, no vehicle left";
+            });
+
+            Add(list, "DR23", () =>
+            {
+                foreach (var yaw in new[] { 0, 90 })
+                {
+                    var d = new Driver();
+                    d.Race(16, yaw);
+                    d.For(2);
+                    var cars = d.H.Objects.Values.ToList();
+                    Check.Equal("16|0", cars.Count + "|" + d.Failures, "cars, failures");
+                    for (int i = 0; i < cars.Count; i++)
+                        for (int j = 0; j < i; j++)
+                        {
+                            float x = Math.Abs(cars[i].X - cars[j].X), z = Math.Abs(cars[i].Z - cars[j].Z);
+                            var (side, back) = yaw == 0 ? (x, z) : (z, x);
+                            Check.That(side > 5.9f || back > 10.9f, "cars " + j + " and " + i + " touch at yaw " + yaw);
+                        }
+                    if (yaw == 90)
+                        Check.Equal("100 0|100 -6|100 6|100 -12|100 12|100 -18|100 18|89 0",
+                            string.Join("|", cars.Take(8).Select(c => (int)Math.Round(c.X) + " " + (int)Math.Round(c.Z))), "turned");
+                }
+                return "16 at one place, whichever way they face";
+            });
+
+            Add(list, "DR24", () =>
+            {
+                var d = new Driver();
+                for (int i = 0; i < 2; i++) d.H.SpawnAnswers.Enqueue("blocked");
+                d.Drive("at(100)");
+                d.For(1);
+                Check.Equal("94 0|1|0", d.At(3) + "|" + d.H.Driving.Count + "|" + d.Failures, "car, driven, failures");
+                d.EachPlaceLeftOnce();
+                return "the third place";
+            });
+
+            Add(list, "DR25", () =>
+            {
+                var d = new Driver();
+                d.H.PlaceAnswer = false;
+                d.Drive();
+                d.For(14);
+                Check.Equal("0", d.H.Objects.Count.ToString(), "a vehicle before the map is there");
+                d.H.PlaceAnswer = true;
+                d.H.HoldSeats = true;
+                d.For(3);       // 17 s in all
+                d.H.AnswerSeats();
+                d.For(0.3);
+                Check.Equal("1|1|0", d.H.Objects.Count + "|" + d.H.Driving.Count + "|" + d.Failures, "cars, driven, failures");
+                d.EachPlaceLeftOnce();
+                return "loading isn't counted";
+            });
+
+            Add(list, "DR26", () =>
+            {
+                var d = new Driver();
+                d.H.PlaceAnswer = null;
+                d.Drive();
+                d.For(1);
+                Check.That(d.H.Logged("P2 couldn't be put in sports_car: failed") && !d.Rig.S.Moves.Busy(2), "the line, or still busy");
+                Check.Equal("0|1", d.H.Objects.Count + "|" + d.Failures, "vehicles, failures");
+                d.EachPlaceLeftOnce();
+                return "a map that doesn't load fails the drive";
+            });
+
+            Add(list, "DR27", () =>
+            {
+                foreach (var way in new[] { "left", "ended", "stopped" })
+                {
+                    var d = new Driver();
+                    d.H.PlaceAnswer = false;
+                    d.Drive();
+                    d.For(1);
+                    if (way == "left") d.H.RemovePlayer(2);
+                    else if (way == "ended") d.End();
+                    else d.Rig.S.StopAll("end", false);
+                    d.H.PlaceAnswer = true;
+                    d.For(1);
+                    Check.Equal("0", d.H.Objects.Count.ToString(), way + ": vehicles");
+                    d.EachPlaceLeftOnce();
+                }
+                return "each way out while loading lets the place go";
+            });
+
+            Add(list, "DR28", () =>
+            {
+                var d = new Driver();
+                d.Drive();
+                d.For(1);
+                d.EachPlaceLeftOnce();
+
+                var taken = new Driver();
+                for (int i = 0; i < 3; i++) taken.H.SeatAnswers.Enqueue("seat taken");
+                taken.Drive();
+                taken.For(4);
+                taken.EachPlaceLeftOnce();
+
+                var dead = new Driver();
+                dead.Drive();
+                dead.For(0.1);
+                dead.H.Looks.Remove(2);
+                dead.For(1);
+                dead.EachPlaceLeftOnce();
+                return "every kept place is let go once";
+            });
+
+            Add(list, "DR29", () =>
+            {
+                // Place 0 is refused, so the car goes to place 1, at x 106.
+                string Car(Func<float, float, float, float?> ground, string kind = "sports_car")
+                {
+                    var d = new Driver();
+                    d.H.Ground = ground;
+                    d.H.SpawnAnswers.Enqueue("blocked");
+                    d.Drive("at(100, 0.5)", kind);
+                    d.For(1);
+                    Check.Equal(0, d.Failures, "failures");
+                    var car = d.H.Objects.Values.Last();
+                    d.EachPlaceLeftOnce();
+                    return car.X + " " + car.Y;
+                }
+                Check.Equal("106 2.5", Car((x, y, z) => x > 103 ? 2 : 0), "higher ground");
+                Check.Equal("94 0.5", Car((x, y, z) => x > 103 ? (float?)null : 0), "no ground there");
+                Check.Equal("106 0.5", Car((x, y, z) => x > 103 ? 2 : (float?)null), "asked in the air");
+                Check.Equal("108 0.5", Car((x, y, z) => x > 103 ? 2 : 0, "speed_boat"), "a boat");
+                return "a land vehicle keeps its height over the ground";
+            });
+
+            Add(list, "DR30", () =>
+            {
+                var d = new Driver();
+                d.H.Place(2, 20, 0, 4.5f);
+                d.Drive();
+                var up = d.H.Teleports.Single();
+                Check.Equal("20 5 0", up.X + " " + up.Y + " " + up.Z, "up first");
+                return "a car is longer than it's wide";
             });
         }
 

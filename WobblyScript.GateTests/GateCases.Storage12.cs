@@ -252,7 +252,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("8", Ask(rig, pack, "first.data:get('coins')"), "the old player value");
                 // Asked for the first time after they left, and after the account was gone.
                 Join(rig, 4, Unknown(4, 0, true));
-                Do(rig, pack, "gone = players.all()[3] return 1");
+                Do(rig, pack, "gone = players.find('P4') return 1");
                 Leave(rig, 4);
                 Pass(rig, 1.1);
                 Check.Equal("true true", Ask(rig, pack, "gone.data:set('x', 1), gone.data.is_saved"), "read again after leaving");
@@ -267,6 +267,7 @@ namespace WobblyScript.GateTests
                 Join(rig, 3, Signed(SteamB, 2, 1));
                 Do(rig, pack, "local p = players.all() p[2].data:set('who', 'first') p[3].data:set('who', 'guest') return 1");
                 Check.Equal("first guest", Ask(rig, pack, "players.all()[2].data:get('who'), players.all()[3].data:get('who')"), "two seats");
+                Check.Equal("true", Ask(rig, pack, "players.all()[3].data.is_saved"), "the guest's is saved");
                 // Seats that weren't told apart.
                 Join(rig, 4, Signed(EpicA, 3, 0, kind: "epic"));
                 Join(rig, 5, Signed(EpicA, 3, 0, kind: "epic"));
@@ -306,6 +307,10 @@ namespace WobblyScript.GateTests
                 rig.Host.Accounts[1] = Signed(SteamA, local: true);
                 pack = Again(rig);
                 Check.Equal("A", Ask(rig, pack, Alice + ":get('mine')"), "the first one back");
+                rig.S.UnloadAll("world unloading");
+                rig.Host.Accounts[1] = Unknown(local: true);
+                pack = Again(rig);
+                Check.Equal("A", Ask(rig, pack, Alice + ":get('mine')"), "without an account, the last one's");
                 return "one person on one PC keeps their data";
             });
 
@@ -438,6 +443,17 @@ namespace WobblyScript.GateTests
                 Check.Equal("20000 nil", Ask(rig, pack, "#" + Alice + ":get('b'), " + Alice + ":get('c')"), "the old value");
                 Check.Equal("true", Ask(rig, pack, Alice + ":set('a', 'small')"), "smaller");
                 Check.Equal("true", Ask(rig, pack, Alice + ":set('c', string.rep('x', 100000))"), "then there is room");
+                // More than the limit in the file: making it smaller still works.
+                Pass(rig, 31);
+                var stored = Stored(rig);
+                var over = stored.People.Single();
+                over.Values["b"] = over.Values["c"] = "\"" + new string('x', 200000) + "\"";
+                over.Text = null;
+                rig.S.UnloadAll("world unloading");
+                FileOf(rig).Text = string.Concat(StorageText.Pieces(stored));
+                pack = Again(rig);
+                Check.Equal("true", Ask(rig, pack, Alice + ":set('b', 'small')"), "smaller, while over the limit");
+                Do(rig, pack, Alice + ":set('c', string.rep('x', 100000)) " + Alice + ":set('b', string.rep('x', 20000)) return 1");
                 for (int i = 0; i < 40; i++)
                     if (Ask(rig, pack, "storage.set('v" + i + "', string.rep('x', 260000))") != "true")
                     {
@@ -558,6 +574,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = Hosted();
                     var pack = rig.Load12("town", "");
+                    var other = rig.Load12("other", "");
                     Join(rig, 2, Unknown(2));
                     Pass(rig, Math.Min(asked, 2));
                     if (asked < 2)
@@ -566,6 +583,7 @@ namespace WobblyScript.GateTests
                     Pass(rig, asked < 2 ? 2 : 1.1);
                     Check.Equal(asked < 2 ? "true false" : "true true", Ask(rig, pack, P2 + ":set('a', 1), " + P2 + ".is_saved"),
                         "asked at " + asked);
+                    Check.Equal(asked < 2 ? "false" : "true", Ask(rig, other, P2 + ".is_saved"), "another pack, asked at " + asked);
                 }
                 return "an account known late counts until a pack has asked";
             });

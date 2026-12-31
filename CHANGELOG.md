@@ -1,12 +1,15 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-31)
 
 Needs BepInEx and ModdingToolkit 0.7.2 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.
+
+**Coming in 1.2.0:** some calls will change once more, and packs written for 1.0 or 1.1 will need changes then. The hour and weather that a game mode sets will also go back by themselves when the mode ends; in 1.1.0 you ask for that with `{ restore = true }`.
 
 ### For players and hosts
 
 - Vote Kick, a bundled pack: the players vote someone out of a hosted game. It needs Host Tools 0.3.0 or newer on the host's PC and isn't listed without it. Players without mods vote with the emote wheel.
+- Three example packs to copy and try: King of the hill, Checkpoint dash and Prop storm. They are in `docs/examples/` in the source.
 - New permissions for packs, each approved by the host: spawn props and vehicles; respawn players and shake their cameras; change the time of day and the weather, and start new days.
 
 ### For pack authors

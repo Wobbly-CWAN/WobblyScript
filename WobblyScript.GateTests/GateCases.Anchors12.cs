@@ -739,7 +739,7 @@ end }";
                 try
                 {
                     TestPacks.WriteHold(root);
-                    var rig = new Rig { OldNamesOnPurpose = true }; // the self-test's packs move to print in piece S
+                    var rig = new Rig();
                     var host = rig.Host;
                     host.AddPlayer(2, "Bob", false);
                     foreach (var p in host.PlayerList) host.Looks[p.Id] = new HoldLook(false, false, true);
@@ -787,7 +787,7 @@ end }";
                 try
                 {
                     TestPacks.WriteNew(root);
-                    var rig = new Rig { OldNamesOnPurpose = true }; // the self-test's packs move to print in piece S
+                    var rig = new Rig();
                     var host = rig.Host;
                     host.AddPlayer(2, "Bob", false);
                     host.TeleportsNow = host.TeleportsMove = true;

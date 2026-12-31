@@ -74,7 +74,7 @@ namespace WobblyScript.Core
             throw at.Unknown(index);
         }
 
-        public string AsString(object obj) => obj.ToString();
+        public string AsString(object obj) => new ThingAccess((HandleRef)obj).Printed();
 
         public DynValue MetaIndex(Script script, object obj, string metaname)
         {

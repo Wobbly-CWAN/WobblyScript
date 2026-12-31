@@ -84,7 +84,9 @@ namespace WobblyScript.Core
             return at.Ask(at.Thing.Part(p.Part.Name)) ?? throw at.Lost(p.Part);
         }
 
-        public string AsString(object obj) => obj.ToString();
+        public string AsString(object obj) => Shown((PartRef)obj);
+
+        private static string Shown(PartRef p) => p.Part.Name + " of " + new ThingAccess(p.Thing).Printed();
 
         public DynValue MetaIndex(Script script, object obj, string metaname)
         {
@@ -93,7 +95,7 @@ namespace WobblyScript.Core
                 return DynValue.NewCallback((c, a) =>
                 {
                     p.Thing.Pack.Charge();
-                    return DynValue.NewString(p.Part.Name + " of " + new ThingAccess(p.Thing).Printed());
+                    return DynValue.NewString(Shown(p));
                 }, "part.__tostring");
             if (metaname == "__eq")
                 return DynValue.NewCallback((c, a) =>

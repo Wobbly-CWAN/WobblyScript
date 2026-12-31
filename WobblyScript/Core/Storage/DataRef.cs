@@ -129,7 +129,16 @@ namespace WobblyScript.Core
 
         public string AsString(object obj) => Name;
 
-        public DynValue MetaIndex(Script script, object obj, string metaname) => null;
+        public DynValue MetaIndex(Script script, object obj, string metaname)
+        {
+            var d = (DataRef)obj;
+            if (metaname != "__tostring") return null;
+            return DynValue.NewCallback((c, a) =>
+            {
+                d.Pack.Charge();
+                return DynValue.NewString(Name);
+            }, "player.data.__tostring");
+        }
 
         public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
     }

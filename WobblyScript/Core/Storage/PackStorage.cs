@@ -93,7 +93,7 @@ namespace WobblyScript.Core
 
         public Block BlockOf(uint id) => Find(id, true);
 
-        /// <param name="make">False to look only: the day somebody was here is noted without a script asking.</param>
+        // make: false to look only, as for the day somebody was here, which is noted without a script asking.
         private Block Find(uint id, bool make)
         {
             if (of.TryGetValue(id, out var block)) return block;

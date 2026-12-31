@@ -88,6 +88,7 @@ namespace WobblyScript.GateTests
             WorldCases(list);
             Examples(list);
             Saved12(list);
+            Storage12(list);
             LaunchPacks(list);
             return list;
         }

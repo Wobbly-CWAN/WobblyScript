@@ -120,3 +120,13 @@ method connection.disconnect EV1
 method player.anchor AC1
 method player.release AC5
 method player.set_camera CM1
+library storage SD1
+call storage.get SD1
+call storage.set SD1
+call storage.remove SD1
+fact storage.is_saved SD13
+fact player.data SD1
+method player.data.get SD1
+method player.data.set SD1
+method player.data.remove SD1
+fact player.data.is_saved SD13

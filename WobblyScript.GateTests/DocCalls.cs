@@ -261,6 +261,7 @@ namespace WobblyScript.GateTests
                     found.Add(KindOf(rig.Eval(pack, "return (" + value + ")." + name)) + " " + type + "." + name);
             }
             Members("player", "players.all()[1]", PlayerDescriptor.Names);
+            Members("player.data", "players.all()[1].data", DataDescriptor.Names);
             Members("area", "areas.circle(position.new(0, 0, 0), 5)", AreaDescriptor.Names);
             Members("object", "world.spawn('flag', position.new(0, 0, 0))", ObjectDescriptor.Names);
             Members("position", "position.new(1, 2, 3)", PositionDescriptor.Names);

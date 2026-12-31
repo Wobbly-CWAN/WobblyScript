@@ -572,8 +572,12 @@ namespace WobblyScript.GateTests
         public Account AccountOf(uint id) => Accounts.TryGetValue(id, out var account) ? account : default;
         public string PcKey { get; set; } = "0123456789abcdef|test-pc|tester";
 
+        /// <summary>A world without files, like an arcade mode.</summary>
+        public bool NoFiles;
+
         public IWorldFile WorldFile(string name)
         {
+            if (NoFiles) return null;
             if (!Files.TryGetValue(name, out var file)) Files[name] = file = new TestFile();
             return file;
         }
@@ -591,10 +595,12 @@ namespace WobblyScript.GateTests
         public bool CanSave { get; set; } = true;
         public string Text { get; set; }
         public string Trouble { get; set; }
+        /// <summary>So many saves are answered with false.</summary>
+        public int Refuse;
 
         public bool Save(IReadOnlyList<string> pieces)
         {
-            if (!CanSave) return false;
+            if (!CanSave || Refuse-- > 0) return false;
             Saves.Add(Text = string.Concat(pieces));
             return true;
         }

@@ -89,6 +89,9 @@ namespace WobblyScript.Core
         public int Failures;
         /// <summary>The errors in a row of the runs about each player; null until one fails.</summary>
         public Dictionary<uint, int> Fails;
+        /// <summary>The errors in a row whoever they were about, and who they were about.</summary>
+        public int Row;
+        public HashSet<uint> RowOf;
         public string Where;
     }
 

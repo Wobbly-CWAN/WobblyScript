@@ -1049,22 +1049,35 @@ namespace WobblyScript.Core
             }
             else if (h != null && w.About.HasValue)
             {
-                // Counted for each player by themselves, so that one player can't switch it off for the others.
+                // Counted for each player by themselves, so that one player can't switch it off for the others, and in one row
+                // over all of them, so that what fails for everybody ends too.
                 uint id = w.About.Value;
                 // A run that was paused when they left would bring back a count that was just let go.
                 if (Diff != null && Diff.HasLeft(id) || StoppedFor(h, id)) return;
                 if (how == RunEnd.Ended)
                 {
                     h.Fails?.Remove(id);
+                    h.Row = 0;
+                    h.RowOf = null;
                     return;
                 }
                 if (h.Fails == null) h.Fails = new Dictionary<uint, int>();
                 h.Fails.TryGetValue(id, out int failed);
                 h.Fails[id] = ++failed;
-                if (failed < Limits.ErrorsInARow || !pack.Listeners.Has(h)) return;
-                pack.Queue.RemoveAll(x => x.Handler == h && x.About == id && !x.Started);      // paused ones go on
-                var name = pack.Handles.LastName(id);
-                only = ", only for " + (string.IsNullOrEmpty(name) ? "player " + id : Texts.Cut(name, Limits.TraceNameChars));
+                h.Row++;
+                (h.RowOf ?? (h.RowOf = new HashSet<uint>())).Add(id);
+                if (h.Row >= Limits.ErrorsInARow && h.RowOf.Count >= Limits.ErrorPlayers)
+                {
+                    if (!pack.Listeners.Remove(h)) return;
+                    pack.Queue.RemoveAll(x => x.Handler == h && !x.Started);
+                }
+                else
+                {
+                    if (failed < Limits.ErrorsInARow || !pack.Listeners.Has(h)) return;
+                    pack.Queue.RemoveAll(x => x.Handler == h && x.About == id && !x.Started);      // paused ones go on
+                    var name = pack.Handles.LastName(id);
+                    only = ", only for " + (string.IsNullOrEmpty(name) ? "player " + id : Texts.Cut(name, Limits.TraceNameChars));
+                }
                 where = h.Where;
             }
             else if (h != null)

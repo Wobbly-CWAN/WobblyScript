@@ -193,6 +193,8 @@ namespace WobblyScript.Core
         public const int FaultErrors = 5;
         /// <summary>1.2: a repeating timer or a connection that fails so often in a row is stopped.</summary>
         public const int ErrorsInARow = 5;
+        /// <summary>1.2: errors in a row about so many players stop a connection for everyone, so that two can't.</summary>
+        public const int ErrorPlayers = 3;
         /// <summary>1.2: the different error texts of one place (a timer, a connection, a line that spawns) that are logged in
         /// full; the rest are only counted. And how often the host's feed names the same place as stopped.</summary>
         public const int ErrorTexts = 10;

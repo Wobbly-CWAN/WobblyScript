@@ -16,8 +16,122 @@ namespace WobblyScript.GateTests
             for (int i = 0; i < n; i++) rig.S.RaisePlayer("player_unseated", 1000, new PlayerInfo { Name = "P" });
         }
 
+        // A connection to players.unseated that fails unless good is set.
+        private static (Rig, PackRuntime) Fragile()
+        {
+            var rig = new Rig();
+            var pack = Loaded12(rig, "case");
+            Keep(rig, pack, "players.unseated:connect(function() n = (n or 0) + 1 if not good then error('x') end end)");
+            return (rig, pack);
+        }
+
+        private static void About(Rig rig, params uint[] ids)
+        {
+            foreach (var id in ids)
+            {
+                rig.S.RaisePlayer("player_unseated", id, new PlayerInfo { Name = "P" + id });
+                rig.Idle();
+            }
+        }
+
+        private static void Join(Rig rig, uint id)
+        {
+            rig.Host.AddPlayer(id, "P" + id, false, primary: true);
+            rig.Run(3);
+            rig.Idle();
+        }
+
         private static void Errors12(List<GateCase> list)
         {
+            Add(list, "EA1", () =>
+            {
+                var rig = new Rig();
+                var pack = Loaded12(rig, "case");
+                rig.Run(3);
+                Keep(rig, pack, "players.joined:connect(function() n = (n or 0) + 1 error('x') end)");
+                for (uint id = 2; id <= 6; id++) Join(rig, id);
+                Check.Equal(5.0, LuaNumber(pack, "n"), "runs; " + rig.LastErrors());
+                Check.Equal(1, Stops(rig), "stopped lines");
+                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
+                Check.That(!rig.Host.Feeds[0].Contains("only for"), rig.Host.Feeds[0]);
+                Join(rig, 7);
+                Check.Equal(5.0, LuaNumber(pack, "n"), "runs after it was stopped");
+                return "";
+            });
+
+            Add(list, "EA2", () =>
+            {
+                var (rig, pack) = Fragile();
+                for (int i = 0; i < 5; i++)
+                {
+                    About(rig, 2);
+                    Keep(rig, pack, "good = true");
+                    About(rig, 3, 4);
+                    Keep(rig, pack, "good = false");
+                }
+                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
+                Check.That(rig.Host.Feeds[0].Contains("only for P2: "), rig.Host.Feeds[0]);
+                Keep(rig, pack, "n = 0 good = true");
+                About(rig, 2, 3);
+                Check.Equal(1.0, LuaNumber(pack, "n"), "stopped for 2 only");
+                return "";
+            });
+
+            Add(list, "EA3", () =>
+            {
+                var (rig, pack) = Fragile();
+                for (int i = 0; i < 4; i++) About(rig, 2, 3);
+                Check.Equal(0, Stops(rig), "stopped lines; " + rig.LastErrors());
+                About(rig, 2, 3);
+                // Same log key: the second is counted, not written.
+                Check.Equal(1, Stops(rig), "stopped lines");
+                Check.That(rig.Host.Feeds[0].Contains("only for P2: "), rig.Host.Feeds[0]);
+                Keep(rig, pack, "n = 0");
+                About(rig, 2, 3, 4);
+                Check.Equal(1.0, LuaNumber(pack, "n"), "stopped for each, not for a third");
+                return "";
+            });
+
+            Add(list, "EA4", () =>
+            {
+                var (rig, pack) = Fragile();
+                About(rig, 2, 3, 4, 2);
+                Keep(rig, pack, "good = true");
+                About(rig, 3);
+                Keep(rig, pack, "good = false");
+                About(rig, 2, 3, 4);
+                Check.Equal(0, Stops(rig), "stopped lines");
+                Keep(rig, pack, "n = 0");
+                About(rig, 5);
+                Check.Equal(1.0, LuaNumber(pack, "n"), "still connected");
+                return "";
+            });
+
+            Add(list, "EA5", () =>
+            {
+                var (rig, pack) = Fragile();
+                About(rig, 2, 3, 4);
+                foreach (var id in new uint[] { 2, 3, 4 }) rig.S.PlayerGone(id);
+                About(rig, 5, 6);
+                Check.Equal(1, Stops(rig), "stopped lines; " + rig.LastErrors());
+                Check.That(!rig.Host.Feeds[0].Contains("only for"), rig.Host.Feeds[0]);
+                About(rig, 7);
+                Check.Equal(5.0, LuaNumber(pack, "n"), "runs");
+                return "";
+            });
+
+            Add(list, "EA6", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Start(Rig.Dir12("case", "", runtime: "1.1"));
+                rig.Run(3);
+                Keep(rig, pack, "events.on('player_joined', function() error('x') end)");
+                for (uint id = 2; id <= 6; id++) Join(rig, id);
+                Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
+                Check.That(pack.Info.Reason.StartsWith("5 errors in "), pack.Info.Reason);
+                return "";
+            });
+
             Add(list, "ER1", () =>
             {
                 var rig = new Rig();

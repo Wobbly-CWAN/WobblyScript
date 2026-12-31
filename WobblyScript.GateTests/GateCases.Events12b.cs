@@ -413,6 +413,7 @@ namespace WobblyScript.GateTests
                 Refuses(w.W.Rig, pack, connect, "players.died:connect: too many connections (max 1024)");
                 Check.Equal(Limits.MaxConnections, pack.Listeners.Count, "while it is valid");
                 w.Items[0].Alive = false;
+                Play(w.W.Rig, 1.1);      // they are looked for at most once a second
                 Keep(w.W.Rig, pack, connect);
                 Check.Equal("1 1 0", pack.Listeners.Count + " " + pack.Listeners.Keys + " " + pack.Listeners.Targets,
                     "connections, events and targets; " + w.W.Rig.LastErrors());

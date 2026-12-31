@@ -2,3 +2,4 @@
 WobblyScript.GateTests/fixtures/calls/* -text
 WobblyScript.GateTests/fixtures/calls/site/* -text
 WobblyScript.GateTests/fixtures/calls/v2/* -text
+WobblyScript.GateTests/fixtures/old-packs/** -text

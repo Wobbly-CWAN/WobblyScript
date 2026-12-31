@@ -68,6 +68,8 @@ namespace WobblyScript.Core
         public Version MinRuntime;
         /// <summary>A pack that states this or a later version gets the 1.2 API.</summary>
         public static readonly Version Break = new Version(1, 2);
+        /// <summary>How the reason of a pack older than <see cref="Break"/> starts.</summary>
+        public const string TooOld = "made for WobblyScript ";
         /// <summary>Whether the pack keeps the API of 1.0 and 1.1.</summary>
         public bool Old => MinRuntime < Break;
         /// <summary>Module name to major version.</summary>
@@ -99,11 +101,12 @@ namespace WobblyScript.Core
             Id = Str(o, "id");
             if (Id == null || !IdRule.IsMatch(Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
             if (Id != folder) return "id '" + Id + "' isn't the folder's name '" + folder + "'";
+            if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "\"wobblyscript\" must be a version like \"1.2\"";
+            if (MinRuntime > Limits.RuntimeVersion) return "needs WobblyScript " + MinRuntime + " or newer";
+            if (MinRuntime < Break) return TooOld + MinRuntime + ", and scripts changed in 1.2: look for a newer version of this pack";
             Name = Str(o, "name");
             if (!Plain(Name, 64)) return "name must be 1 to 64 characters" + NoControl;
             if (!System.Version.TryParse(Str(o, "version") ?? "", out Version)) return "version must have 2 to 4 numbers";
-            if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "\"wobblyscript\" must be a version like \"1.2\"";
-            if (MinRuntime > Limits.RuntimeVersion) return "needs WobblyScript " + MinRuntime + " or newer";
 
             var problem = ReadModules(o, "uses", Uses);
             if (problem != null) return problem;

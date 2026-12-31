@@ -1,0 +1,15 @@
+{
+  "id": "votekick",
+  "name": "Vote Kick",
+  "version": "1.0.0",
+  "wobblyscript": "1.1",
+  "uses": { "hosttools.info": 1, "hosttools.kick": 1, "hosttools.emotes": 1 },
+  "grants": [ "hosttools.kick" ],
+  "settings": [
+    { "id": "starters", "name": "Who can start a vote", "type": "choice", "values": ["host", "modded", "everyone"], "labels": ["Host only", "Anyone with the console", "Anyone (two thumbs down)"], "default": "modded" },
+    { "id": "needed", "name": "Votes needed", "type": "choice", "values": ["half", "two_thirds", "all"], "labels": ["More than half", "Two thirds", "Everyone else"], "default": "two_thirds" },
+    { "id": "min_players", "name": "Smallest game that can vote", "type": "choice", "values": ["3", "4", "5", "6"], "default": "4" },
+    { "id": "seconds", "name": "Time to vote", "type": "choice", "values": ["20", "30", "45", "60"], "labels": ["20 s", "30 s", "45 s", "60 s"], "default": "30" },
+    { "id": "guest", "name": "Voting out a split-screen guest removes", "type": "choice", "values": ["player", "pc"], "labels": ["Only the guest", "Their whole PC"], "default": "player" }
+  ]
+}

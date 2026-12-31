@@ -37,6 +37,8 @@
     <EmbeddedResource Include="baseline/names-1.2.txt" LogicalName="baseline/names-1.2.txt" />
     <EmbeddedResource Include="fixtures/calls/*.md;fixtures/calls/expect.tsv" LogicalName="fixtures/calls/%(Filename)%(Extension)" />
     <EmbeddedResource Include="fixtures/calls/v2/*" LogicalName="fixtures/calls/v2/%(Filename)%(Extension)" />
+    <!-- OP1: the packs of tags v1.0.0 and v1.1.1, byte for byte. -->
+    <EmbeddedResource Include="fixtures/old-packs/**/*" LogicalName="fixtures/old-packs/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The website's own fixtures, byte for byte, with its SHA-256 list. -->
     <EmbeddedResource Include="fixtures/calls/site/*" LogicalName="fixtures/calls/site/%(Filename)%(Extension)" />
     <!-- Stage 9's copy of Tag and the lines it types: TG11 runs them here first. -->

@@ -22,6 +22,8 @@ namespace WobblyScriptSelfTest
         protected override float WorldLimit => Tier1 ? 3600f : base.WorldLimit;
 
         private readonly Dictionary<(string Pack, string Grant), bool> tier1Approvals = new Dictionary<(string Pack, string Grant), bool>();
+        // T1-13's pack and the examples it runs are the 1.1 manual's, and that pack is refused.
+        private static readonly bool ManualBack = false;
         private readonly List<string> tier1On = new List<string>();
         // True once start, ahead and spot are set.
         private bool placed;
@@ -36,8 +38,11 @@ namespace WobblyScriptSelfTest
             wrotePacks = true;
             TestPacks.WriteTier1(ScriptsRoot);
             strictMain = TestPacks.WriteStrict(ScriptsRoot);
-            var at = Vector3.zero;
-            TestPacks.WriteExample(ScriptsRoot, "", ref at);
+            if (ManualBack)
+            {
+                var at = Vector3.zero;
+                TestPacks.WriteExample(ScriptsRoot, "", ref at);
+            }
             NoteDev();
             Ws.Rescan();
             var info = Ws.Registry.Get(TestPacks.Tier1);
@@ -63,7 +68,8 @@ namespace WobblyScriptSelfTest
             yield return Run("T1-10", "T1-10 shake", Tier1Shake(), 60f);
             yield return Run("T1-11", "T1-11 errors", Tier1Strict(), 90f);
             yield return Run("T1-12", "T1-12 permissions", Tier1Grants(), 90f);
-            yield return Run("T1-13", "T1-13 the manual's examples", Tier1Examples(), 300f);
+            if (ManualBack) yield return Run("T1-13", "T1-13 the manual's examples", Tier1Examples(), 300f);
+            else Info("skipped: the manual's examples come back with the 1.2 manual");
             yield return Run("T1-8", "T1-8 hour and weather", Tier1Sky(), 180f);
             yield return Run("T1-2", "T1-2 every id", Tier1Sweep(), 900f);
             yield return Run("T1-9", "T1-9 the world loaded again", Tier1Saves(), 300f);
@@ -94,7 +100,7 @@ namespace WobblyScriptSelfTest
             if (!o.Ok) yield break;
             SwitchTier1On(TestPacks.Tier1, TestPacks.Tier1Grants);
             SwitchTier1On(TestPacks.Strict, new[] { "world.spawn" });
-            SwitchTier1On(TestPacks.Example, TestPacks.Tier1Grants);
+            if (ManualBack) SwitchTier1On(TestPacks.Example, TestPacks.Tier1Grants);
             DevEntry().Value = true;
             yield return Frames(3);
             yield return ReloadWorld(result);

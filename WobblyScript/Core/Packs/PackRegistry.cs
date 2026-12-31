@@ -71,6 +71,8 @@ namespace WobblyScript.Core
                     {
                         info.State = PackState.Refused;
                         info.Reason = error;
+                        if (error.StartsWith(PackManifest.TooOld, StringComparison.Ordinal))
+                            host.Log(LogLevel.Info, "[" + dir.Id + "] Authors: what changed is at " + Limits.ChangesUrl);
                     }
                     found[dir.Id] = info;
                 }

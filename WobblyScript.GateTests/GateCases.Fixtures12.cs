@@ -3,19 +3,71 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
     /// <summary>
-    /// The 1.2 script-call fixtures the website's reader is built against. Only the offline suite has the embedded
-    /// files, so the self-test leaves this file out.
+    /// The 1.2 script-call fixtures the website's reader is built against, and the released packs of 1.0 and 1.1. Only
+    /// the offline suite has the embedded files, so the self-test leaves this file out.
     /// </summary>
     internal static partial class GateCases
     {
         private const string Fixtures12Root = "fixtures/calls/v2/";
 
+        private const string OldPacksRoot = "fixtures/old-packs/";
+
+        // One release's packs, as they were published: its folders under fixtures/old-packs.
+        private static PackDir[] ReleasedPacks(string tag)
+        {
+            var assembly = typeof(Rig).Assembly;
+            var root = OldPacksRoot + tag + "/";
+            return assembly.GetManifestResourceNames().Where(n => n.Replace('\\', '/').StartsWith(root, StringComparison.Ordinal))
+                .GroupBy(n => n.Replace('\\', '/').Substring(root.Length).Split('/')[0])
+                .Select(pack => new PackDir
+                {
+                    Id = pack.Key,
+                    Folder = pack.Key,
+                    Memory = pack.ToDictionary(n => n.Replace('\\', '/').Substring(root.Length + pack.Key.Length + 1), n =>
+                    {
+                        using (var stream = assembly.GetManifestResourceStream(n))
+                        using (var bytes = new MemoryStream())
+                        {
+                            stream.CopyTo(bytes);
+                            return bytes.ToArray();
+                        }
+                    }, StringComparer.Ordinal),
+                }).ToArray();
+        }
+
         static partial void Fixtures12(List<GateCase> list)
         {
+            Add(list, "OP1", () =>
+            {
+                var seen = new List<string>();
+                foreach (var tag in new[] { "v1.0.0", "v1.1.1" })
+                {
+                    var rig = new Rig();
+                    var registry = new PackRegistry(rig.Host, new MemorySource(tag, ReleasedPacks(tag)));
+                    registry.Scan();
+                    foreach (var info in registry.Packs)
+                    {
+                        var json = System.Text.Encoding.UTF8.GetString(info.Dir.Memory[PackManifest.FileName]);
+                        var version = Regex.Match(json, "\"wobblyscript\": *\"([0-9.]+)\"").Groups[1].Value;
+                        Check.Equal(PackState.Refused, info.State, tag + " " + info.Id);
+                        Check.Equal(TooOld(version), info.Reason, tag + " " + info.Id);
+                        Check.That(rig.S.StartPack(info, Side.Server, SessionKind.Offline) == null && rig.S.Get(info.Id) == null,
+                            tag + " " + info.Id + " was compiled");
+                        Check.Equal(1, rig.Host.LogCount("[" + info.Id + "] Authors: what changed is at " + Limits.ChangesUrl), "log " + info.Id);
+                        seen.Add(tag + "/" + info.Id);
+                    }
+                }
+                Check.Equal("v1.0.0/tag v1.1.1/checkpoint-dash v1.1.1/king-of-the-hill v1.1.1/prop-storm v1.1.1/tag v1.1.1/votekick",
+                    string.Join(" ", seen), "packs");
+                return seen.Count + " released packs refused";
+            });
+
             Add(list, "FX1", () =>
             {
                 var files = Fixtures12Files().Where(n => n != "SHA256SUMS").ToList();

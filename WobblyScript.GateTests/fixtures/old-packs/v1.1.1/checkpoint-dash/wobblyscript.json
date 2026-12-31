@@ -1,0 +1,8 @@
+{
+  "id": "checkpoint-dash",
+  "name": "Checkpoint dash",
+  "version": "1.0.0",
+  "wobblyscript": "1.1",
+  "grants": [ "spawn" ],
+  "modes": [ { "id": "dash", "name": "Checkpoint dash" } ]
+}

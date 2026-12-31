@@ -76,13 +76,6 @@ namespace WobblyScript.GateTests
                 return SameNames(found, Allowlist.Names);
             });
 
-            Add(list, "A1old", () =>
-            {
-                var rig = new Rig();
-                var pack = rig.Start(Rig.Dir12("case", "", runtime: "0.1"));
-                return SameNames(Reachable(pack.Script), Allowlist.Old);
-            });
-
             Add(list, "A2", () =>
             {
                 var rig = new Rig();

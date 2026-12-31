@@ -1,0 +1,7 @@
+{
+  "id": "prop-storm",
+  "name": "Prop storm",
+  "version": "1.0.0",
+  "wobblyscript": "1.1",
+  "grants": [ "spawn", "players.control" ]
+}

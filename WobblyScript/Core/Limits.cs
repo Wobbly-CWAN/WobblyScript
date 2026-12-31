@@ -278,6 +278,9 @@ namespace WobblyScript.Core
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
         public static readonly System.Version RuntimeVersion = new System.Version(1, 2, 0);
 
+        /// <summary>Where the author of a pack from before 1.2 reads what changed.</summary>
+        public const string ChangesUrl = "https://wobbly-cwan.github.io/reference/wobblyscript/lua/from-1.1.html";
+
         /// <summary>Moves of one player that wait or are under way, over all packs.</summary>
         public const int MaxMovesPerPlayer = 8;
         /// <summary>A 1.2 move that the game answers busy is asked again this much later, until it has waited so long.</summary>

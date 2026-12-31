@@ -310,26 +310,24 @@ namespace WobblyScriptSelfTest
             return camera ? camera.transform : null;
         }
 
-        // The camera's turn from each frame to the next, with when it was seen.
+        // The camera's turn from each frame to the next, with when it was seen. It is read just before the camera draws: the
+        // game adds a shake in OnPreCull and takes it off again after the picture, so between frames it never shows.
         private static IEnumerator Turns(Transform camera, float seconds, List<(float At, float Angle)> into)
         {
             float t0 = Time.realtimeSinceStartup;
-            var last = camera.rotation;
-            // The game shakes in OnPreCull and takes the offset off after drawing: only a look in between sees it.
-            var look = camera.gameObject.AddComponent<DrawnLook>();
-            look.Drawn = () =>
+            Quaternion? last = null;
+            var stop = Edition.BeforeRender(drawing =>
             {
-                into.Add((Time.realtimeSinceStartup, Quaternion.Angle(last, camera.rotation)));
-                last = camera.rotation;
-            };
-            while (Time.realtimeSinceStartup - t0 < seconds && camera) yield return null;
-            if (look) UnityEngine.Object.Destroy(look);
-        }
-
-        private sealed class DrawnLook : MonoBehaviour
-        {
-            public Action Drawn;
-            private void OnPreRender() => Drawn?.Invoke();
+                if (!camera || drawing.transform != camera) return;
+                var turned = camera.rotation;
+                if (last.HasValue) into.Add((Time.realtimeSinceStartup, Quaternion.Angle(last.Value, turned)));
+                last = turned;
+            });
+            try
+            {
+                while (camera && Time.realtimeSinceStartup - t0 < seconds) yield return null;
+            }
+            finally { stop(); }
         }
 
         // The mean turn a frame in the busiest half second.
@@ -503,7 +501,6 @@ namespace WobblyScriptSelfTest
             }
 
             var at = spot;
-            TestPacks.WriteExample(ScriptsRoot, heading, ref at);
             yield return Place(p1, Ground(at + Right * (heading == "areas.circle" ? 15f : 2f)));
             yield return Ready(p1, o);
             if (!o.Ok) { Skip(check, "player 1 isn't ready: " + o.Detail); yield break; }
@@ -516,9 +513,13 @@ namespace WobblyScriptSelfTest
             }
             int? body = Ws.Host.BodyId(p1.NetworkId);
             Check(check + ": nothing spawned before it", Ws.Host.Objects.Count == 0, Ws.Host.Objects.Count.ToString());
+            // Writing the file makes the mod reload by itself: that run is the one looked at, and nothing asks for a second one.
             int from = log.Count;
-            var replies = new List<string>();
-            KitProbe.RunLine("ws reload", (t, e) => replies.Add(t));
+            TestPacks.WriteExample(ScriptsRoot, heading, ref at);
+            yield return Until(() => log.Since(from).Any(l => l.Contains("reloading the script packs: files changed"))
+                && Pack(TestPacks.Example)?.Info.State == PackState.Running, 15f, o);
+            Check(check + ": the new file is loaded", o.Ok, State(TestPacks.Example));
+            if (!o.Ok) yield break;
             Func<string, bool> said = part => log.Since(from).Any(l => l.Contains("[" + TestPacks.Example + "]") && l.Contains(part));
             if (heading == "task.spawn")
             {

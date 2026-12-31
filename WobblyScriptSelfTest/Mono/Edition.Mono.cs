@@ -30,6 +30,14 @@ namespace WobblyScriptSelfTest
         internal static string ScriptName(UnityEngine.MonoBehaviour script) => script.GetType().Name;
 
         internal static string HostState() => KitProbe.NetProxy("state");
+
+        /// <summary>Calls read with each camera just before it draws; the returned action stops that.</summary>
+        internal static Action BeforeRender(Action<UnityEngine.Camera> read)
+        {
+            UnityEngine.Camera.CameraCallback call = c => read(c);
+            UnityEngine.Camera.onPreRender += call;
+            return () => UnityEngine.Camera.onPreRender -= call;
+        }
     }
 
     public partial class SelfTest

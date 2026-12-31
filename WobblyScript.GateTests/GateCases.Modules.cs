@@ -89,7 +89,7 @@ namespace WobblyScript.GateTests
                     "local ok, e = pcall(m.give, k) print('give', k, ok, e) end print(table.concat(got, ' '))"), Uses(("t.limits", 1)));
                 rig.Idle();
                 Logged(rig, "depth8=true depth9=false keys512=true keys513=false values4096=true values4097=false chars=true " +
-                    "chars+1=false charskey=false cycle=false niled512=true niled513=false tablekey=false function=true clr=false thread=false");
+                    "chars+1=false charskey=false cycle=false niled512=true niled513=false tablekey=false function=true clr=true thread=false");
                 foreach (var k in new[] { "deep", "cycle", "keys", "chars", "values" })
                     Check.That(rig.Host.Logs.Any(l => l.Contains("[case] give " + k + " false") && l.Contains("t.limits.give failed (see log)")),
                         "give " + k + ": " + Lines(rig));

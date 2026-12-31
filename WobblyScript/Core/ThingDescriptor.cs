@@ -188,20 +188,18 @@ namespace WobblyScript.Core
                 Pack = pack, Def = module.Def, Scope = scope, Name = name, Args = new CallbackArguments(new[] { value }, false),
             })[0];
             holds.Room(scope, item, member);
-            if (!holds.Before(item, member, out var before) && member.Reset == null)
-            {
-                var get = member.Get;
-                before = Code(name, () => get(on));
-                if (before.Type == ScriptValueType.Nil)
-                    module.Complain(name + " can't be put back", "its getter gave nil, which a setter never gets: give it a reset");
-            }
+            var look = this;
+            var get = member.Get;
+            var before = holds.Old(module, item, member, name, () => look.Code(name, () => get(on)));
             var set = new ScriptSet(module, pack, name, v, pack.CurrentActor);
             // Held inside: the check after the mod's code may stop the script, and the change is made by then.
             try
             {
                 Code(name, () =>
                 {
-                    holds.Apply(scope, item, member, on, before, v, set);
+                    var caller = pack.Scheduler.Enter(scope, false);
+                    try { holds.Apply(scope, item, member, on, before, v, set); }
+                    finally { pack.Scheduler.Leave(caller); }
                     return true;
                 });
             }

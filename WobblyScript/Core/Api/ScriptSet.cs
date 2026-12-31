@@ -65,13 +65,7 @@ namespace WobblyScript
         internal void TellWarnings()
         {
             if (warnings == null) return;
-            var from = pack;
-            foreach (var text in warnings)
-            {
-                // No guard: the setter ended the world, and the pack with it.
-                if (from.Guard == null) from.Warn(null, text);
-                else from.Guard.AtLine(from.Script, line => from.Warn(line, text));
-            }
+            foreach (var text in warnings) pack.WarnAtLine(text);
         }
 
         /// <summary>The value as it is; never nil when a script sets it.</summary>

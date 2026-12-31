@@ -80,11 +80,41 @@ namespace WobblyScript
         public void Forget(T item, string property)
         {
             if (def == null || item == null || !module.OnMainThread()) return;
-            var what = module.Name + "." + def.Name + " Forget";
+            var member = Settable(property, "Forget");
+            if (member != null) module.Holds?.ByHand(new HandleValue(this, item), member);
+        }
+
+        /// <summary>
+        /// For a change that follows from another, such as a button that opens doors: call it for each one, in the same call.
+        /// True: a script is calling, and core has dealt with it: your setter ran and the value is held for that script's pack or
+        /// mode, and goes back when that ends, as if the script had set the property itself. Don't change or save anything
+        /// yourself then, and don't call Forget. False: no script is calling. Nothing was done; make the change your own way, as
+        /// for a press by hand. Give the resulting value, never 'the other way round'. ScriptValue.Nil takes the script's value
+        /// back.
+        /// </summary>
+        public bool SetByScript(T item, string property, ScriptValue value)
+        {
+            if (def == null || !module.OnMainThread()) return false;
+            var member = Settable(property, "SetByScript");
+            var scheduler = module.Scheduler;
+            if (scheduler == null) return false;
+            if (scheduler.GoingBack) return true;
+            if (scheduler.Caller == null) return false;
+            if (member == null) return true;
+            if (item == null) module.Complain(module.Name + "." + def.Name + " SetByScript", "no item was given");
+            else LinkedSet.Run(scheduler, module, def, new HandleValue(this, item), member, value);
+            return true;
+        }
+
+        // The property scripts can set; else null, with the mod told why in the name of the call.
+        private ThingMember Settable(string property, string call)
+        {
+            var what = module.Name + "." + def.Name + " " + call;
             var member = Find(property);
             if (member == null) module.Complain(what, def.Name + " has no property '" + property + "'");
             else if (!member.CanSet) module.Complain(what, property + " can't be set by scripts");
-            else module.Holds?.ByHand(new HandleValue(this, item), member);
+            else return member;
+            return null;
         }
 
         /// <summary>
@@ -146,11 +176,8 @@ namespace WobblyScript
             if (def == null || item == null || part == null || Has(item, part)) return null;
             if (!module.OnMainThread()) return null;
             if (!((IHandleKind)this).IsValid(item)) return def.Name + " is gone";
-            string text = null;
-            try { text = def.Print?.Invoke(item); }
-            catch (Exception e) { module.Report(def.Name + ".print", e); }
-            text = text == null ? def.Name : Texts.Cut(text, Limits.MaxPrintChars);
-            return MissingParts.Sentence(text, part, def.Parts.Select(p => p.Part.Name).Where(p => p != part && Has(item, p)).ToList());
+            return MissingParts.Sentence(def.Shown(module, item), part,
+                def.Parts.Select(p => p.Part.Name).Where(p => p != part && Has(item, p)).ToList());
         }
 
         /// <summary>Whether this one has the part now.</summary>

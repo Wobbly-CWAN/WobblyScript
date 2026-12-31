@@ -76,12 +76,14 @@ namespace WobblyScript
             // So that Gone of its thing can reach it.
             bool method = call.Thing != null && scheduler != null;
             if (method) scheduler.Methods.Add(call);
+            var caller = c.Pack.Scheduler.Enter(c.Scope, false);
             try { run(); }
             // ScriptArgs recorded its own; any other one is the module's, and its text isn't for the script.
             catch (InterpreterException e) { if (call.Problem == null && !(e is NoPosition)) foreign = e; }
             finally
             {
                 call.Ended = true;
+                c.Pack.Scheduler.Leave(caller);
                 if (method) scheduler.Methods.RemoveAt(scheduler.Methods.Count - 1);
             }
             if (foreign != null) throw new InvalidOperationException("a script engine error of the module's own", foreign);

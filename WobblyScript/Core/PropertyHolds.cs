@@ -41,6 +41,17 @@ namespace WobblyScript.Core
         /// <summary>Whose setter or reset core is running now, the innermost last.</summary>
         private readonly List<Write> running = new List<Write>();
 
+        private readonly Scheduler scheduler;
+
+        public PropertyHolds(Scheduler scheduler) => this.scheduler = scheduler;
+
+        /// <summary>How many setters and resets run now, one inside another.</summary>
+        public int RunningCount => running.Count;
+
+        /// <summary>Whether the setter or reset of this property of this one runs now.</summary>
+        public bool IsRunning(HandleValue item, ThingMember member) =>
+            running.Exists(w => w.Member == member && w.Item.Equals(item));
+
         /// <summary>
         /// Runs a setter or a reset: what it does to its own property is no change by hand. False when the thing was gone while
         /// it ran.
@@ -71,7 +82,7 @@ namespace WobblyScript.Core
         public void ByHand(HandleValue item, ThingMember member)
         {
             var key = (item, member);
-            if (running.Exists(w => w.Member == member && w.Item.Equals(item)) || !holds.TryGetValue(key, out var hold)) return;
+            if (IsRunning(item, member) || !holds.TryGetValue(key, out var hold)) return;
             DropAll(key, hold);
         }
 
@@ -81,6 +92,19 @@ namespace WobblyScript.Core
             bool held = holds.TryGetValue((item, member), out var hold);
             before = held ? hold.Before : ScriptValue.Nil;
             return held;
+        }
+
+        /// <summary>
+        /// Before a write: what to put back once no script's value is left. Nil for a property with a reset.
+        /// <paramref name="get"/> calls the getter, when nothing is held yet.
+        /// </summary>
+        public ScriptValue Old(ScriptModule module, HandleValue item, ThingMember member, string name, Func<ScriptValue> get)
+        {
+            if (Before(item, member, out var before) || member.Reset != null) return before;
+            before = get();
+            if (before.Type == ScriptValueType.Nil)
+                module.Complain(name + " can't be put back", "its getter gave nil, which a setter never gets: give it a reset");
+            return before;
         }
 
         /// <summary>A script read the property from this object.</summary>
@@ -188,6 +212,7 @@ namespace WobblyScript.Core
         // pack: whose mode or code ended. What goes wrong here is the mod's, and the other undos go on.
         private void Show(PackRuntime pack, ThingMember member, Hold hold)
         {
+            var caller = scheduler.Enter(null, true);
             var item = hold.Item;
             var kind = (IThingKind)item.Kind;
             var module = kind.Module;
@@ -199,7 +224,7 @@ namespace WobblyScript.Core
                 object on = null;
                 if (kind.IsValid(item.Item))
                 {
-                    try { on = member.Owner is PartDef part ? kind.Thing.Part(part.Name).Get(item.Item) : item.Item; }
+                    try { on = kind.Thing.On(member, item.Item); }
                     catch (Exception e) { module.Report(what + " put back", e); }
                 }
                 if (on != null) hold.Part = on;
@@ -215,7 +240,11 @@ namespace WobblyScript.Core
                 else if (member.Reset != null) Running(item, member, () => member.Reset(on ?? hold.Part));      // away, it can come back and must not bring the ended value
             }
             catch (Exception e) { module.Report(what + " put back", e); }
-            finally { PlayerActions.Excuse(pack, began); }
+            finally
+            {
+                PlayerActions.Excuse(pack, began);
+                scheduler.Leave(caller);
+            }
         }
 
         public void Clear()

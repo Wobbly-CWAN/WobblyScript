@@ -190,7 +190,7 @@ namespace WobblyScript.Core
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
         public readonly WorldChanges World;
-        public readonly PropertyHolds Holds = new PropertyHolds();
+        public readonly PropertyHolds Holds;
         /// <summary>The methods of mods' things that run now.</summary>
         public readonly List<ScriptCall> Methods = new List<ScriptCall>();
         public readonly LogOnce Once;
@@ -235,9 +235,29 @@ namespace WobblyScript.Core
         private double lastForced = double.NegativeInfinity;
         private bool forcedLogged;
 
+        /// <summary>The mode or pack whose script called the mod's code that runs now; null: no script did.</summary>
+        internal Scope Caller { get; private set; }
+        /// <summary>Values are being put back or undone now.</summary>
+        internal bool GoingBack { get; private set; }
+        /// <summary>The linked changes since a script made its call.</summary>
+        internal int LinkedSets;
+
+        /// <summary>Says who is calling from now on; give what it returns to <see cref="Leave"/>, in a finally.</summary>
+        internal (Scope, bool) Enter(Scope caller, bool goingBack)
+        {
+            var was = (Caller, GoingBack);
+            if (Caller == null) LinkedSets = 0;
+            Caller = caller;
+            GoingBack = goingBack;
+            return was;
+        }
+
+        internal void Leave((Scope, bool) was) => (Caller, GoingBack) = was;
+
         public Scheduler(IHost host, Clock clock, Options options)
         {
             Host = host;
+            Holds = new PropertyHolds(this);
             Clock = clock;
             Options = options;
             MeterKind = options.MeterKind ?? AllocMeter.Kind;
@@ -851,6 +871,7 @@ namespace WobblyScript.Core
         public void RunNow(PackRuntime pack, Scope scope, DynValue fn, DynValue[] args, string what, uint? actor)
         {
             var guard = pack.Guard;
+            var caller = Enter(null, false);
             var previous = pack.CurrentScope;
             uint? previousActor = pack.CurrentActor;
             var previousItem = pack.CurrentItem;
@@ -883,6 +904,7 @@ namespace WobblyScript.Core
                 pack.CurrentItem = previousItem;
                 Running = previousRunning;
                 pack.Nested = nested;
+                Leave(caller);
             }
 
             if (pack.Script == null) return;

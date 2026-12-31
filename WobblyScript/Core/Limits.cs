@@ -117,6 +117,12 @@ namespace WobblyScript.Core
         /// as the pack runs.
         /// </summary>
         public const int MaxEventChain = 1_000;
+        /// <summary>
+        /// Linked changes set off by one another: the mod's setters nest on the C# stack, and an overflow there ends the game.
+        /// </summary>
+        public const int MaxLinkDepth = 32;
+        /// <summary>Linked changes in one call: the game stands still until it returns, and nothing can interrupt C#.</summary>
+        public const int MaxLinkedSets = 4_096;
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
         public const int MaxCommands = 32;

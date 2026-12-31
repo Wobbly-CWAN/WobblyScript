@@ -348,6 +348,14 @@ namespace WobblyScript.Core
             Host.Feed(full);
         }
 
+        /// <summary>Warns with the script's line, which core learns only before the next instruction.</summary>
+        public void WarnAtLine(string text)
+        {
+            // No guard: the mod's code ended the world, and the pack with it.
+            if (Guard == null) Warn(null, text);
+            else Guard.AtLine(Script, line => Warn(line, text));
+        }
+
         /// <summary>Gives back the log allowance for the time passed, and says what was dropped, at most once a second.</summary>
         public void FlushDroppedLog()
         {
@@ -529,9 +537,14 @@ namespace WobblyScript.Core
             scope.Sleepers.Clear();
             Queue.RemoveAll(w => w.Scope == scope);
             Scheduler.Banners.DropScope(scope);
-            for (int i = scope.Ends.Count - 1; i >= 0; i--) scope.Run(scope.Ends[i]);
-            scope.Ends.Clear();
-            scope.Run(scope.HostScope.End);
+            var caller = Scheduler.Enter(null, true);
+            try
+            {
+                for (int i = scope.Ends.Count - 1; i >= 0; i--) scope.Run(scope.Ends[i]);
+                scope.Ends.Clear();
+                scope.Run(scope.HostScope.End);
+            }
+            finally { Scheduler.Leave(caller); }
             scope.Coroutines.Clear();
             scope.Own.Clear();
             Scopes.Remove(scope);
@@ -559,8 +572,13 @@ namespace WobblyScript.Core
             }
             foreach (var scope in Scopes.Where(s => s != LoadScope).ToList()) EndScope(scope, why, false);
             if (LoadScope != null) EndScope(LoadScope, why, false);
-            foreach (var def in started)
-                if (def.OnStop != null) RunHook(def.OnStop, def);
+            var caller = Scheduler.Enter(null, true);
+            try
+            {
+                foreach (var def in started)
+                    if (def.OnStop != null) RunHook(def.OnStop, def);
+            }
+            finally { Scheduler.Leave(caller); }
             started.Clear();
             foreach (var context in contexts.Values) context.Drop();
             Queue.Clear();

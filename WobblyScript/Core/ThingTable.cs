@@ -69,6 +69,18 @@ namespace WobblyScript.Core
         public ThingDef(string name) : base(name) { }
 
         public ThingPart Part(string name) => Parts.Find(p => p.Part.Name == name);
+
+        /// <summary>What the member's getter and setter are given: the thing's object, or its part's, which can be null.</summary>
+        public object On(ThingMember member, object item) => member.Owner is PartDef part ? Part(part.Name).Get(item) : item;
+
+        /// <summary>One as errors and warnings name it: what the mod prints, else the sort's name.</summary>
+        public string Shown(ScriptModule module, object item)
+        {
+            string text = null;
+            try { text = Print?.Invoke(item); }
+            catch (Exception e) { module.Report(Name + ".print", e); }
+            return text == null ? Name : Texts.Cut(text, Limits.MaxPrintChars);
+        }
     }
 
     /// <summary>

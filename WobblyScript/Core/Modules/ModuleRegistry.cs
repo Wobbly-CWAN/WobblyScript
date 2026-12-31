@@ -88,7 +88,11 @@ namespace WobblyScript.Core
         public string ArgString(int i) => Args.AsType(i, Name, DataType.String, false).String;
         public double ArgNumber(int i) => Args.AsType(i, Name, DataType.Number, false).Number;
         public string OptString(int i, string fallback) => Args[i].IsNil() ? fallback : ArgString(i);
-        public DynValue ArgFunction(int i) => Args.AsType(i, Name, DataType.Function, false);
+        public DynValue ArgFunction(int i)
+        {
+            var fn = Pack.LuaFunction(Args[i]);
+            return fn.Type == DataType.Function ? fn : Args.AsType(i, Name, DataType.Function, false);    // throws
+        }
         public Table ArgTable(int i) => Args.AsType(i, Name, DataType.Table, false).Table;
 
         public PlayerRef ArgPlayer(int i)

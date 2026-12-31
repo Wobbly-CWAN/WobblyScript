@@ -45,7 +45,7 @@ namespace WobblyScript.GateTests
                     "local m = use('t.cb') m.take(function(x) ran = x end) m.poke() print('inside', ran) " +
                     "print('clr', (pcall(m.take, math.floor)), (pcall(m.take, coroutine.wrap(function() end))))"), Uses(("t.cb", 1)));
                 Logged(rig, "inside nil");
-                Logged(rig, "clr false false");
+                Logged(rig, "clr true true");
                 Check.Equal(ScriptCallResult.Queued, results[0], "result");
                 var r = rig.Eval(pack, "return ran");
                 Check.That(r != null && r.Number == 5, "it didn't run: " + Lines(rig));

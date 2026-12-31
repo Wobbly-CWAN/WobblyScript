@@ -69,6 +69,7 @@ namespace WobblyScript.GateTests
             Drive12(list);
             Podium12(list);
             Respawn12(list);
+            Builtins12(list);
             Modes12(list);
             Needs12(list);
             Remote12(list);

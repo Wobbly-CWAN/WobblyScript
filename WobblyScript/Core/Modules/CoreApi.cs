@@ -244,7 +244,7 @@ namespace WobblyScript.Core
 
         private static DynValue Function(CallCtx c, Table t, string key, bool required)
         {
-            var v = t.Get(key);
+            var v = c.Pack.LuaFunction(t.Get(key));
             if (v.IsNil() && !required) return null;
             if (v.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": " + key + " must be a function");
             return v;

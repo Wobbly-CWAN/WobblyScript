@@ -40,7 +40,7 @@ namespace WobblyScript.Core
             var who = Text(c, t, "who", "host");
             if (who != "host" && who != "everyone") throw new ScriptRuntimeException(c.Name + ": who must be \"host\" or \"everyone\"");
             var mode = t.Get("mode").IsNil() ? null : Text(c, t, "mode", null);
-            var run = t.Get("run");
+            var run = pack.LuaFunction(t.Get("run"));
             if (run.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": run must be a function");
             if (pack.Commands.Any(x => x.Name == name)) throw new ScriptRuntimeException(c.Name + ": command '" + name + "' is already registered");
             if (pack.Commands.Count >= Limits.MaxCommands) throw new ScriptRuntimeException(c.Name + ": too many commands (max " + Limits.MaxCommands + ")");

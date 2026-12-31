@@ -172,8 +172,8 @@ namespace WobblyScript.Core
 
         private static DynValue Connect(EventRef e, CallCtx c, bool once)
         {
-            var fn = c.Args[0];
-            if (fn.Type != DataType.Function && fn.Type != DataType.ClrFunction)
+            var fn = c.Pack.LuaFunction(c.Args[0]);
+            if (fn.Type != DataType.Function)
                 throw new ScriptRuntimeException(c.Name + " takes a function, got " + fn.Type.ToLuaTypeString() +
                     "; pass the function itself, without ()");
             var gone = GoneWhy(e.Pack, e.Key.Target);

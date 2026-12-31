@@ -275,6 +275,20 @@ namespace WobblyScript.Core
         /// error crossing nested calls would need far more stack than the calls did. Leaving the catch block before throwing
         /// again frees it: the cost is one level's, however deep the error started.
         /// </summary>
+        private DynValue asLua;
+
+        /// <summary>
+        /// A built-in such as <c>print</c> as a Lua function that calls it, anything else as it is. For every function a script
+        /// hands over to be called later: MoonSharp makes a coroutine of a Lua function only.
+        /// </summary>
+        public DynValue LuaFunction(DynValue value)
+        {
+            if (value.Type != DataType.ClrFunction) return value;
+            if (asLua == null)
+                asLua = Script.Call(Script.LoadString("return function(f) return function(...) return f(...) end end", null, "built-in"));
+            return Script.Call(asLua, value);
+        }
+
         public DynValue Enter(CallbackFunction cb, ScriptExecutionContext ctx, CallbackArguments a)
         {
             Charge();

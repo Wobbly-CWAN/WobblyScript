@@ -257,8 +257,11 @@ namespace WobblyScript.Core
                 c.Name, what, Limits.MinAreaSize, max, value));
         }
 
-        private static DynValue Done(CallCtx c, DynValue value) => value.Type == DataType.Function
-            ? value : throw new ScriptRuntimeException(c.Name + ": done must be a function");
+        private static DynValue Done(CallCtx c, DynValue value)
+        {
+            var fn = c.Pack.LuaFunction(value);
+            return fn.Type == DataType.Function ? fn : throw new ScriptRuntimeException(c.Name + ": done must be a function");
+        }
 
         private static double Number(CallCtx c, string key, DynValue value) => value.Type == DataType.Number
             ? value.Number : throw new ScriptRuntimeException(c.Name + ": " + key + " must be a number");

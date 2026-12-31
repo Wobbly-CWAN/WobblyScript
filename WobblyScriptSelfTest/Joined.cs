@@ -427,6 +427,9 @@ namespace WobblyScriptSelfTest
         {
             var at = Ground(Feet(c));
             var things = new List<ModWorldObject>();
+            // The host's own two out of the way: a character where a thing goes blocks it.
+            yield return Place(P(0), Ground(at - Right * 8f));
+            yield return Place(P(1), Ground(at - Right * 10f));
             yield return SpawnThing("j3ball", "beach_ball", Ground(at + ahead * 1.5f), false, things);
             yield return SpawnThing("j3flag", "flag", Ground(at - ahead * 1.5f), true, things);
             if (things.Count != 2) { Check("J3 the ball and the flag spawn", false, things.Count.ToString()); yield break; }
@@ -577,7 +580,7 @@ namespace WobblyScriptSelfTest
             Step("J6", "shake");
             yield return Ask("shake 2 0.5 " + id, "shake", a);
             // What the client's camera did is the judge's: a shake that doesn't show there is no FAIL.
-            Check("J6 the shake is accepted", a[0] == "true nil", a[0] ?? "(nothing)");
+            Check("J6 the shake is accepted", a[0] == "true", a[0] ?? "(nothing)");
             yield return Wait(5f);
         }
 

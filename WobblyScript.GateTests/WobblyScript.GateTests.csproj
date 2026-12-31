@@ -15,6 +15,9 @@
     <!-- DOC1 runs the README's Lua examples. -->
     <EmbeddedResource Include="../README.md" LogicalName="README.md" />
     <Compile Include="../WobblyScript/Core/**/*.cs" />
+    <!-- D9: Steam's collector switch, against CollectorStub.cs. -->
+    <Compile Include="../WobblyScript/Game/CollectorSwitch.cs" />
+    <Compile Include="../WobblyScript/Game/Mono/CollectorSwitch.Mono.cs" />
     <!-- CALLS, LUA and FMT: the docs' script calls, the last release's, and what CALLS1 reads from the source. -->
     <EmbeddedResource Include="../docs/script-calls.md" LogicalName="docs/script-calls.md" />
     <EmbeddedResource Include="../docs/players-without-mods.md" LogicalName="docs/players-without-mods.md" />

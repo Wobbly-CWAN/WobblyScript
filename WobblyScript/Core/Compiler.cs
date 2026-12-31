@@ -18,7 +18,8 @@ namespace WobblyScript.Core
     /// <summary>Compiles a pack's files on a thread with a large stack, after the nesting pre-scan.</summary>
     internal static class Compiler
     {
-        public static CompileResult CompileAll(Script s, string packId, IReadOnlyList<PackFile> files)
+        public static CompileResult CompileAll(Script s, string packId, IReadOnlyList<PackFile> files,
+            int timeoutMs = Limits.CompileTimeoutMs)
         {
             var watch = Stopwatch.StartNew();
             foreach (var f in files)
@@ -39,9 +40,14 @@ namespace WobblyScript.Core
                 catch (SyntaxErrorException e) { error = Location(e.DecoratedMessage ?? e.Message); }
                 catch (Exception e) { error = "compile failed: " + e.GetType().Name + ": " + e.Message; }
             }, Limits.CompileStackBytes) { IsBackground = true, Name = "WobblyScript compile" };
-            worker.Start();
-            if (!worker.Join(Limits.CompileTimeoutMs))
-                return new CompileResult { Error = "compile took longer than " + Limits.CompileTimeoutMs / 1000 + " s" };
+            CompileHold.Enter();
+            try
+            {
+                worker.Start();
+                if (!worker.Join(timeoutMs))
+                    return new CompileResult { Error = "compile took longer than " + timeoutMs / 1000 + " s" };
+            }
+            finally { CompileHold.Leave(); }
 
             return error != null
                 ? new CompileResult { Error = error, Ms = watch.ElapsedMilliseconds }

@@ -67,6 +67,7 @@ namespace WobblyScript
         {
             Instance = this;
             double ms = MoonSharpSetup.Init(s => Logger.LogWarning(s));
+            CollectorSwitch.Init();
             MoonSharpInitMs = ms;
             Logger.LogInfo("MoonSharp initialised in " + ms.ToString("F0") + " ms");
             Logger.LogInfo(AllocMeter.Kind == MeterKind.Thread
@@ -256,16 +257,21 @@ namespace WobblyScript
         private void StartPicked(bool hosted)
         {
             watch.Watch(sessionPacks, Time.unscaledTimeAsDouble, DevMode);
-            foreach (var info in Registry.Packs)
+            CompileHold.Open();     // one collection for all of these packs
+            try
             {
-                if (info.State == PackState.Duplicate) continue;
-                info.Enabled = sessionPacks.Contains(info.Id);
-                if (!info.Enabled) continue;
-                // A refused pack starts nothing, but the scheduler then knows why its game mode can't start.
-                ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
-                if (hosted && (info.State == PackState.Refused || info.State == PackState.NotLoaded))
-                    Host.Feed(info.Id + " can't run in this game: " + info.Reason);
+                foreach (var info in Registry.Packs)
+                {
+                    if (info.State == PackState.Duplicate) continue;
+                    info.Enabled = sessionPacks.Contains(info.Id);
+                    if (!info.Enabled) continue;
+                    // A refused pack starts nothing, but the scheduler then knows why its game mode can't start.
+                    ModSafe.Run(this, "start pack " + info.Id, () => Scheduler.StartPack(info, Side.Server, Flow.RunningAs));
+                    if (hosted && (info.State == PackState.Refused || info.State == PackState.NotLoaded))
+                        Host.Feed(info.Id + " can't run in this game: " + info.Reason);
+                }
             }
+            finally { CompileHold.Leave(); }
             if (hosted)
                 foreach (var id in sessionPacks)
                 {

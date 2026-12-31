@@ -69,10 +69,10 @@ namespace WobblyScript.GateTests
                 var rig = With(2, 3);
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "players.find('2').died:connect(function() print('ann') end)");
-                Happens(rig, "player_died", 3);
+                Happens(rig, "players.died", 3);
                 rig.Idle();
                 Check.Equal("", Marks(rig), "Ben's death");
-                Happens(rig, "player_died", 2);
+                Happens(rig, "players.died", 2);
                 rig.Idle();
                 Check.Equal("ann", Marks(rig), "her own; " + rig.LastErrors());
                 return "";
@@ -172,9 +172,9 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "starts = 0 local busy players.died:connect(function() starts = starts + 1 " +
                     "if busy then return end busy = true print('body') task.wait(5) busy = false end)");
-                Happens(rig, "player_died", 2);
+                Happens(rig, "players.died", 2);
                 Play(rig, 0.1);
-                Happens(rig, "player_died", 2);
+                Happens(rig, "players.died", 2);
                 Play(rig, 0.1);
                 Check.Equal(2.0, LuaNumber(pack, "starts"), "started; " + rig.LastErrors());
                 Check.Equal("body", Marks(rig), "the body");
@@ -191,7 +191,7 @@ namespace WobblyScript.GateTests
                         "players.died:connect(function() n = n + 1 end)");
                     for (int i = 0; i < 7; i++)
                     {
-                        rig.S.RaiseCore("player_died", null, about, null, null, p => new DynValue[0], true);
+                        rig.S.RaiseCore("players.died", null, about, null, null, p => new DynValue[0], true);
                         rig.Idle();
                     }
                     Check.Equal(7.0, LuaNumber(pack, "n"), "the other one; " + rig.LastErrors());

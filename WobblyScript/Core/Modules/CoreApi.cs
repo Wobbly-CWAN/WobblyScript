@@ -50,12 +50,12 @@ namespace WobblyScript.Core
                 { "world.weather", p => p.Scheduler.World.Weather() },
                 { "world.map", p => DynValue.NewString(MapName(p.Host.Map)) },
                 { "world.is_cheats_on", p => DynValue.NewBoolean(p.Host.CheatsOn) },
-                { "players.joined", p => EventDescriptor.Make(p, "player_joined", "players.joined") },
-                { "players.left", p => EventDescriptor.Make(p, "player_left", "players.left") },
-                { "players.died", p => EventDescriptor.Make(p, "player_died", "players.died") },
-                { "players.respawned", p => EventDescriptor.Make(p, "player_respawned", "players.respawned") },
-                { "players.seated", p => EventDescriptor.Make(p, "player_seated", "players.seated") },
-                { "players.unseated", p => EventDescriptor.Make(p, "player_unseated", "players.unseated") },
+                { "players.joined", p => EventDescriptor.Make(p, "players.joined") },
+                { "players.left", p => EventDescriptor.Make(p, "players.left") },
+                { "players.died", p => EventDescriptor.Make(p, "players.died") },
+                { "players.respawned", p => EventDescriptor.Make(p, "players.respawned") },
+                { "players.seated", p => EventDescriptor.Make(p, "players.seated") },
+                { "players.unseated", p => EventDescriptor.Make(p, "players.unseated") },
             };
 
         public static void Register(ModuleRegistry reg)

@@ -33,7 +33,7 @@ namespace WobblyScript.Core
             var e = Event(p, index);
             if (e == null) throw Unknown(p);
             if (!p.Pack.Allowed(p.Def)) throw new ScriptRuntimeException(p.Text + ": the host took back the permission");
-            return EventDescriptor.Make(p.Pack, e.EventKey, p.Text + "." + e.Name);
+            return EventDescriptor.Make(p.Pack, e.EventKey, text: p.Text + "." + e.Name);
         }
 
         private static ThingMember Event(PartEventsRef p, DynValue index)

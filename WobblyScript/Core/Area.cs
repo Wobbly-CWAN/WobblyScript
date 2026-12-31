@@ -25,10 +25,10 @@ namespace WobblyScript.Core
             switch (index.Type == DataType.String ? index.String : null)
             {
                 case "is_valid": return DynValue.NewBoolean(!area.Removed);
-                case "entered": return EventDescriptor.Make(area.Pack, "area_entered", "area.entered", area);
-                case "left": return EventDescriptor.Make(area.Pack, "area_left", "area.left", area);
-                case "object_entered": return EventDescriptor.Make(area.Pack, "area_object_entered", "area.object_entered", area);
-                case "object_left": return EventDescriptor.Make(area.Pack, "area_object_left", "area.object_left", area);
+                case "entered": return EventDescriptor.Make(area.Pack, "area.entered", area);
+                case "left": return EventDescriptor.Make(area.Pack, "area.left", area);
+                case "object_entered": return EventDescriptor.Make(area.Pack, "area.object_entered", area);
+                case "object_left": return EventDescriptor.Make(area.Pack, "area.object_left", area);
                 case "contains": return Method(area, "area.contains", "area:contains(p)", 1, ContainsPlace);
                 case "players": return Method(area, "area.players", "area:players()", 0, Players);
                 case "remove": return Method(area, "area.remove", "area:remove()", 0, Remove);

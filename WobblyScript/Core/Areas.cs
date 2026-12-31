@@ -89,7 +89,7 @@ namespace WobblyScript.Core
         private readonly HashSet<uint> dead = new HashSet<uint>(), here = new HashSet<uint>();
         private readonly List<uint> gone = new List<uint>();
         private readonly HashSet<PackRuntime> listening = new HashSet<PackRuntime>();
-        private const string ObjectEntered = "area_object_entered", ObjectLeft = "area_object_left";
+        private const string ObjectEntered = "area.object_entered", ObjectLeft = "area.object_left";
         // Where everyone alive with a position was at the last look and at this one, for the path between the two.
         private Dictionary<uint, Last> last = new Dictionary<uint, Last>(), seen = new Dictionary<uint, Last>();
 
@@ -194,7 +194,7 @@ namespace WobblyScript.Core
             {
                 if (!area.Inside.Remove(id)) continue;
                 var pack = area.Pack;
-                if (pack.Live && pack.Info.State == PackState.Running) Raise("area_left", area, id, info);
+                if (pack.Live && pack.Info.State == PackState.Running) Raise("area.left", area, id, info);
             }
         }
 
@@ -359,12 +359,12 @@ namespace WobblyScript.Core
                     if (area.Contains(p.X, p.Y, p.Z))
                     {
                         here.Add(p.Id);
-                        if (area.Inside.Add(p.Id)) Raise("area_entered", area, p.Id, p);
+                        if (area.Inside.Add(p.Id)) Raise("area.entered", area, p.Id, p);
                     }
                     else if (!area.New && !area.Inside.Contains(p.Id) && Passed(area, p.Id))
                     {
-                        Raise("area_entered", area, p.Id, p);
-                        Raise("area_left", area, p.Id, p);
+                        Raise("area.entered", area, p.Id, p);
+                        Raise("area.left", area, p.Id, p);
                     }
                 }
                 area.New = false;
@@ -378,7 +378,7 @@ namespace WobblyScript.Core
                     PlayerInfo? info = null;
                     foreach (var p in players)
                         if (p.Id == id) { info = p; break; }
-                    Raise("area_left", area, id, info);        // a player who left keeps what the handle last saw
+                    Raise("area.left", area, id, info);        // a player who left keeps what the handle last saw
                 }
             }
             var before = last;

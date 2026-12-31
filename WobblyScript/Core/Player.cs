@@ -38,11 +38,11 @@ namespace WobblyScript.Core
                 case "is_knocked_out": return State(p, PlayerState.KnockedOut);
                 case "is_seated": return State(p, PlayerState.Seated);
                 case "is_in_water": return State(p, PlayerState.InWater);
-                case "died": return EventDescriptor.Make(p.Pack, "player_died", "player.died", p.Id);
-                case "respawned": return EventDescriptor.Make(p.Pack, "player_respawned", "player.respawned", p.Id);
-                case "seated": return EventDescriptor.Make(p.Pack, "player_seated", "player.seated", p.Id);
-                case "unseated": return EventDescriptor.Make(p.Pack, "player_unseated", "player.unseated", p.Id);
-                case "left": return EventDescriptor.Make(p.Pack, "player_left", "player.left", p.Id);
+                case "died": return EventDescriptor.Make(p.Pack, "players.died", p.Id, "player.died");
+                case "respawned": return EventDescriptor.Make(p.Pack, "players.respawned", p.Id, "player.respawned");
+                case "seated": return EventDescriptor.Make(p.Pack, "players.seated", p.Id, "player.seated");
+                case "unseated": return EventDescriptor.Make(p.Pack, "players.unseated", p.Id, "player.unseated");
+                case "left": return EventDescriptor.Make(p.Pack, "players.left", p.Id, "player.left");
                 case "position":
                     var at = Places.Feet(p.Pack, p.Id);
                     return at.HasValue ? PositionRef.Make(p.Pack, at.Value, "player") : DynValue.Nil;

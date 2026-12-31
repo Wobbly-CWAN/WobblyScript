@@ -171,9 +171,9 @@ namespace WobblyScript.GateTests
                 states[(1, PlayerState.Dead)] = true;
                 rig.Host.RemovePlayer(7);
                 rig.Diff.Poll(rig.S, rig.Host);
-                Check.Equal(1, pack.Queue.Count(w => w.What.StartsWith("players.left", StringComparison.Ordinal)), "player_left is kept");
-                Check.Equal(0, pack.Queue.Count(w => w.What.StartsWith("players.died", StringComparison.Ordinal)), "player_died is dropped");
-                Check.Equal(1, rig.Host.LogCount("too much waiting: event player_died dropped"), "one warning");
+                Check.Equal(1, pack.Queue.Count(w => w.What.StartsWith("players.left", StringComparison.Ordinal)), "players.left is kept");
+                Check.Equal(0, pack.Queue.Count(w => w.What.StartsWith("players.died", StringComparison.Ordinal)), "players.died is dropped");
+                Check.Equal(1, rig.Host.LogCount("too much waiting: event players.died dropped"), "one warning");
                 return "";
             });
 

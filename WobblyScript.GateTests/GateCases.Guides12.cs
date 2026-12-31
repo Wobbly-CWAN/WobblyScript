@@ -18,7 +18,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, pack, "local function seen(...) return #{...}, select('#', ...) end print('plain', seen()) " +
                     "local me = players.all()[1] " + string.Concat(names.Select(n =>
                     "me." + n + ":connect(function(...) print('" + n + "', seen(...)) end) ")));
-                foreach (var name in names) Happens(rig, "player_" + name);
+                foreach (var name in names) Happens(rig, "players." + name);
                 rig.Idle();
                 Check.Equal("plain 0 1 died 0 1 respawned 0 1 seated 0 1 unseated 0 1", Marks(rig), rig.LastErrors());
                 return "";
@@ -42,7 +42,7 @@ namespace WobblyScript.GateTests
                         "task.delay(2, function() players.banner('late') end) end, " +
                         "on_stop = function() " + way.OnStop + " end }");
                     SwitchTo(rig, "case:m");
-                    Happens(rig, "player_died");
+                    Happens(rig, "players.died");
                     Play(rig, 1);
                     Check.That(rig.S.ActiveMode == null, way.Name + ": the mode goes on; " + rig.LastErrors());
                     Check.Equal("go", string.Join("|", rig.Host.Banners.Select(b => b.Text)), way.Name + ": waiting");

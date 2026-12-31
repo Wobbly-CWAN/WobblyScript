@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
 
         private static void Raises(Rig rig, int n)
         {
-            for (int i = 0; i < n; i++) rig.S.RaisePlayer("player_unseated", 1000, new PlayerInfo { Name = "P" });
+            for (int i = 0; i < n; i++) rig.S.RaisePlayer("players.unseated", 1000, new PlayerInfo { Name = "P" });
         }
 
         // A connection to players.unseated that fails unless good is set.
@@ -29,7 +29,7 @@ namespace WobblyScript.GateTests
         {
             foreach (var id in ids)
             {
-                rig.S.RaisePlayer("player_unseated", id, new PlayerInfo { Name = "P" + id });
+                rig.S.RaisePlayer("players.unseated", id, new PlayerInfo { Name = "P" + id });
                 rig.Idle();
             }
         }
@@ -226,17 +226,17 @@ namespace WobblyScript.GateTests
                     "error('x') end)");
                 for (int i = 0; i < 6; i++)
                 {
-                    rig.S.RaisePlayer("player_left", 2, new PlayerInfo { Name = "B" });
+                    rig.S.RaisePlayer("players.left", 2, new PlayerInfo { Name = "B" });
                     rig.Idle();
                 }
                 Check.Equal(6.0, LuaNumber(pack, "n"), "runs; " + rig.LastErrors());
                 Check.Equal(0, Stops(rig), "stopped after two aborts");
-                rig.S.RaisePlayer("player_left", 2, new PlayerInfo { Name = "B" });
+                rig.S.RaisePlayer("players.left", 2, new PlayerInfo { Name = "B" });
                 rig.Idle();
                 Check.Equal(1, Stops(rig), "the fifth error");
                 Keep(rig, pack, "task.every(1, function() end) players.died:connect(function() while true do end end)");
                 var scopes = pack.Scopes.ToList();
-                rig.S.RaisePlayer("player_died", 2, new PlayerInfo { Name = "B" });
+                rig.S.RaisePlayer("players.died", 2, new PlayerInfo { Name = "B" });
                 rig.Idle();
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                 foreach (var scope in scopes) CheckEmpty(scope, rig.S.Banners);
@@ -248,7 +248,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, pack, "players.died:connect(function() while true do end end)");
                 for (int i = 0; i < 3; i++)
                 {
-                    rig.S.RaisePlayer("player_died", 2, new PlayerInfo { Name = "B" });
+                    rig.S.RaisePlayer("players.died", 2, new PlayerInfo { Name = "B" });
                     rig.Idle();
                     rig.Host.Time += 31;
                 }

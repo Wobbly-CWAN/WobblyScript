@@ -30,7 +30,7 @@ namespace WobblyScript.Core
                 case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
                 case "is_valid": return DynValue.NewBoolean(o.State == ObjectRef.Life.Live);
                 case "number": return o.Pack.Scheduler.Objects.Number(o);
-                case "gone": return EventDescriptor.Make(o.Pack, "object_gone", "object.gone", o);
+                case "gone": return EventDescriptor.Make(o.Pack, "object.gone", o);
                 case "position":
                     var at = o.Pack.Scheduler.Objects.Place(o);
                     return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;

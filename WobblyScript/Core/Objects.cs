@@ -441,7 +441,7 @@ namespace WobblyScript.Core
 
         private void Raise(ObjectRef o, string why)
         {
-            scheduler.RaiseCore("object_gone", o, null, o.Pack, pack => new[] { DynValue.NewString(why) },
+            scheduler.RaiseCore("object.gone", o, null, o.Pack, pack => new[] { DynValue.NewString(why) },
                 pack => new[] { o.Handle, DynValue.NewString(why) }, true);
             o.Pack.Listeners.EndTarget(o);
         }

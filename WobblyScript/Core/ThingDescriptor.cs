@@ -34,7 +34,7 @@ namespace WobblyScript.Core
                 if (!valid) throw at.Gone();
                 at.Permitted(at.Thing.Name + ".gone");
                 at.FirstText();
-                return EventDescriptor.Make(h.Pack, at.Thing.GoneKey, at.Thing.Name + ".gone", h.Value);
+                return EventDescriptor.Make(h.Pack, at.Thing.GoneKey, h.Value, at.Thing.Name + ".gone");
             }
             var member = at.Thing.Find(name);
             if (!valid)
@@ -282,7 +282,7 @@ namespace WobblyScript.Core
         {
             var name = member.Owner.Name + "." + member.Name;
             Permitted(name);
-            if (member.IsEvent) return EventDescriptor.Make(Pack, member.EventKey, name, Ref.Value);
+            if (member.IsEvent) return EventDescriptor.Make(Pack, member.EventKey, Ref.Value, name);
             if (member.IsMethod) return Method(member, self, name);
             var pack = Pack;
             var get = member.Get;

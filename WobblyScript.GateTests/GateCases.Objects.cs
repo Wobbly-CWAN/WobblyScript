@@ -341,7 +341,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(0, pack.Queue.Count(w => w.What != "filler"), "queued over the limit");
                 }), "dropped");
                 Check.Equal("", Looks(rig, () => rig.Run(20)), "not raised later");
-                Check.Equal(1, rig.Host.LogCount("too much waiting: event object_gone dropped"), "one warning");
+                Check.Equal(1, rig.Host.LogCount("too much waiting: event object.gone dropped"), "one warning");
                 Says(rig, pack, "d.is_valid", "false");
                 return "";
             });

@@ -466,7 +466,7 @@ namespace WobblyScript.GateTests
                 slow.Clean();
 
                 // twice the same id changes nothing; a new id starts at 0
-                g.Rig.S.RaisePlayer("player_joined", 3, g.Host.PlayerById(3).Value);
+                g.Rig.S.RaisePlayer("players.joined", 3, g.Host.PlayerById(3).Value);
                 g.Run(1);
                 Check.Equal(3u, g.It(), "joined twice");
                 g.Put(it, 200);

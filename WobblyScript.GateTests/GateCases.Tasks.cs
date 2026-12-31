@@ -165,7 +165,7 @@ namespace WobblyScript.GateTests
                 rig.Host.Time += 2;
                 rig.Frame();
                 Check.That(pack.Queue.Count > 300, "queued: " + pack.Queue.Count);
-                rig.S.RaiseCore("player_died", null, null, pack, null, p => new DynValue[0], true);
+                rig.S.RaiseCore("players.died", null, null, pack, null, p => new DynValue[0], true);
                 var answer = rig.S.Commands.Run(new[] { "say" }, 1, false, true, out bool error);
                 Check.That(!error, "the command: " + answer);
                 for (int i = 0; i < 2000 && pack.Queue.Count > 0; i++) rig.Frame();

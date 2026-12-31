@@ -29,7 +29,7 @@ namespace WobblyScript.GateTests
             rig.Frame();
             rig.Frame();
             Check.Equal(PackState.Loading, pack.Info.State, "after two frames; " + rig.LastErrors());
-            Happens(rig, "player_died");
+            Happens(rig, "players.died");
             events.Raise("hit");
             return (rig, pack, events, dir);
         }
@@ -162,7 +162,7 @@ namespace WobblyScript.GateTests
                 for (int i = 0; i < 8; i++)
                     foreach (uint id in new uint[] { 2, 3, 1 })
                     {
-                        Happens(rig, "player_died", id);
+                        Happens(rig, "players.died", id);
                         rig.Idle();
                     }
                 var n = pack.Script.Globals.Get("n").Table;
@@ -191,8 +191,8 @@ namespace WobblyScript.GateTests
                     Check.Equal("sent to case", Cmd(rig, number, "greedy", true), "greedy " + round);
                     for (int i = 0; i < 7; i++)
                     {
-                        Happens(rig, "player_died", number);
-                        Happens(rig, "player_died", 3);
+                        Happens(rig, "players.died", number);
+                        Happens(rig, "players.died", 3);
                         rig.Idle();
                     }
                     Check.Equal(1, pack.RemoteEntries, "kept after running out of memory; " + rig.LastErrors());
@@ -277,7 +277,7 @@ namespace WobblyScript.GateTests
                     var pack = Loaded12(rig, "case");
                     Keep(rig, pack, "local waits = { 1, 1.1, 1.2, 1.3, 1.4, 2 } players.died:connect(function() seq = (seq or 0) + 1 " +
                         "local n = seq task.wait(waits[n] or 0) ended = (ended or 0) + 1 if n <= 5 then error('x') end end)");
-                    for (int i = 0; i < 6; i++) Happens(rig, "player_died", 2);
+                    for (int i = 0; i < 6; i++) Happens(rig, "players.died", 2);
                     rig.Idle();
                     if (leaves) rig.Host.RemovePlayer(2);
                     Play(rig, 3);
@@ -286,7 +286,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(leaves ? 0 : 1, counts, "counts, left: " + leaves);
                     Check.Equal(leaves ? 0 : 1, Stops(rig), "stopped, left: " + leaves);
                     if (leaves) continue;
-                    Happens(rig, "player_died", 2);
+                    Happens(rig, "players.died", 2);
                     rig.Idle();
                     Check.Equal(6.0, LuaNumber(pack, "seq"), "runs after it was stopped");
                 }
@@ -301,7 +301,7 @@ namespace WobblyScript.GateTests
                 for (uint id = 2; id <= 41; id++)
                     for (int i = 0; i < 5; i++)
                     {
-                        Happens(rig, "player_died", id);
+                        Happens(rig, "players.died", id);
                         rig.Idle();
                     }
                 int lines = rig.Host.Logs.Count(l => l.StartsWith("Error"));
@@ -381,7 +381,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "players.died:connect(function() task.wait(0.1) print('went on') end)");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 Play(rig, 1);
                 Once(rig, "[case] went on");
                 return "";
@@ -390,14 +390,14 @@ namespace WobblyScript.GateTests
             Add(list, "TK11-event", () =>
             {
                 var rig = new Rig();
-                rig.Module("test.lib").Function("raise", c => Happens(rig, "player_died"));
+                rig.Module("test.lib").Function("raise", c => Happens(rig, "players.died"));
                 var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
                 Keep(rig, pack, "players.died:connect(function() print('heard') end) " +
                     "players.seated:connect(function() task.wait(5) if not raised then raised = true use('test.lib').raise() end " +
                     "woke = (woke or 0) + 1 end)");
                 // Never dropped, so that all of them get to sleep.
                 for (int i = 0; i < 256; i++)
-                    rig.S.RaiseCore("player_seated", null, null, null, null, p => new DynValue[0], false);
+                    rig.S.RaiseCore("players.seated", null, null, null, null, p => new DynValue[0], false);
                 rig.Run(10);
                 Check.Equal(256, pack.Paused, "asleep; " + rig.LastErrors());
                 Play(rig, 6);
@@ -413,13 +413,13 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "local waits = { 2, 2.1, 2.2, 2.3, 1, 2.4, 3 } players.died:connect(function() seq = (seq or 0) + 1 " +
                     "local n = seq task.wait(waits[n]) ended = (ended or 0) + 1 if n ~= 5 and n <= 6 then error('x') end print('went on') end)");
-                for (int i = 0; i < 7; i++) Happens(rig, "player_died");
+                for (int i = 0; i < 7; i++) Happens(rig, "players.died");
                 rig.Idle();
                 Play(rig, 4);
                 Check.Equal(7.0, LuaNumber(pack, "ended"), "ended; " + rig.LastErrors());
                 Check.Equal(1, Stops(rig), "stopped; " + rig.LastErrors());
                 Check.Equal(2, rig.Host.LogCount("[case] went on"), "the good run and the one that was asleep");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 rig.Idle();
                 Check.Equal(7.0, LuaNumber(pack, "seq"), "runs after it was stopped");
                 return "";
@@ -432,8 +432,8 @@ namespace WobblyScript.GateTests
                 Keep(rig, pack, "local function say(k) return function() print(k) end end " +
                     "players.died:connect(say('a')) players.died:once(say('once')) players.died:connect(say('b')) " +
                     "before = players.died:connect(say('before')) before:disconnect() before:disconnect()");
-                Happens(rig, "player_died");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
+                Happens(rig, "players.died");
                 rig.Idle();
                 Check.Equal("a once b a b", Marks(rig), "order, and two raises in one frame");
                 Check.Equal(2, pack.Listeners.Count, "connections");
@@ -447,17 +447,17 @@ namespace WobblyScript.GateTests
                     "local self self = players.died:connect(function() self:disconnect() self:disconnect() print('self') end) " +
                     "p = players.seated:connect(function() print('paused') task.wait(1) print('went on') end) " +
                     "players.unseated:connect(function() p:disconnect() print('cut') end)");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 rig.Idle();
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 rig.Idle();
                 Check.Equal("self", Marks(rig), "disconnected while queued, and inside itself");
-                Happens(rig, "player_seated");
-                Happens(rig, "player_seated");
+                Happens(rig, "players.seated");
+                Happens(rig, "players.seated");
                 rig.Run(2);
-                Happens(rig, "player_unseated");
+                Happens(rig, "players.unseated");
                 Play(rig, 2);
-                Happens(rig, "player_seated");
+                Happens(rig, "players.seated");
                 rig.Idle();
                 Check.Equal("self paused paused cut went on went on", Marks(rig), "disconnected while paused");
                 return "";
@@ -505,7 +505,7 @@ namespace WobblyScript.GateTests
                 SwitchTo(rig, "none");
                 Check.Equal(1, pack.Listeners.Count, "after it");
                 Check.Equal(1, pack.HandlerCount, "handlers");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 rig.Idle();
                 Check.That(rig.Host.Logged("[case] pack") && !rig.Host.Logged("[case] mode"), Marks(rig));
                 return "";
@@ -513,19 +513,19 @@ namespace WobblyScript.GateTests
 
             Add(list, "EV4", () =>
             {
-                const string dropped = "[case] too much waiting: event player_died dropped";
+                const string dropped = "[case] too much waiting: event players.died dropped";
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "players.died:connect(function() died = (died or 0) + 1 end) " +
                     "players.respawned:once(function() once = (once or 0) + 1 end) " +
                     "players.joined:connect(function() joined = (joined or 0) + 1 end) " +
                     "players.left:connect(function() gone = (gone or 0) + 1 end)");
-                for (int i = 0; i < 300; i++) Happens(rig, "player_died");
-                Happens(rig, "player_respawned");
+                for (int i = 0; i < 300; i++) Happens(rig, "players.died");
+                Happens(rig, "players.respawned");
                 for (uint i = 0; i < 5; i++)
                 {
-                    rig.S.RaisePlayer("player_joined", 1000 + i, new PlayerInfo { Name = "P" });
-                    rig.S.RaisePlayer("player_left", 1000 + i, new PlayerInfo { Name = "P" });
+                    rig.S.RaisePlayer("players.joined", 1000 + i, new PlayerInfo { Name = "P" });
+                    rig.S.RaisePlayer("players.left", 1000 + i, new PlayerInfo { Name = "P" });
                 }
                 rig.Idle();
                 Check.Equal(256.0, LuaNumber(pack, "died"), "runs; " + rig.LastErrors());
@@ -533,18 +533,24 @@ namespace WobblyScript.GateTests
                 Check.Equal(5.0, LuaNumber(pack, "gone"), "left");
                 Check.Equal(0.0, LuaNumber(pack, "once"), "once, its event dropped");
                 Once(rig, dropped);
-                Happens(rig, "player_respawned");
-                Happens(rig, "player_respawned");
+                Happens(rig, "players.respawned");
+                Happens(rig, "players.respawned");
                 rig.Idle();
                 Check.Equal(1.0, LuaNumber(pack, "once"), "once");
                 rig.Host.Time += 60;
                 rig.Frame();
-                for (int i = 0; i < 300; i++) Happens(rig, "player_died");
+                for (int i = 0; i < 300; i++) Happens(rig, "players.died");
                 rig.Idle();
                 rig.Host.Time += 11;
                 rig.Frame();
-                Check.That(rig.Host.Logged("same error 44 more times: case queue: player_died"),
+                Check.That(rig.Host.Logged("same error 44 more times: case queue: players.died"),
                     string.Join(" | ", rig.Host.Logs.Where(l => l.Contains("same error"))));
+                // An area's event is named the same way.
+                Keep(rig, pack, "box = areas.circle(position.new(0, 0, 0), 5) box.entered:connect(function() end)");
+                for (int i = 0; i < 300; i++) Happens(rig, "players.died");
+                var box = pack.Script.Globals.Get("box").UserData.Object;
+                rig.S.RaiseCore("area.entered", box, null, pack, p => new DynValue[0], null, true);
+                Once(rig, "[case] too much waiting: event area.entered dropped");
                 return "";
             });
 
@@ -579,7 +585,7 @@ namespace WobblyScript.GateTests
                     int at = rig.Host.Logs.Count;
                     pack = rig.Start(dir);
                     Play(rig, 1);
-                    Happens(rig, "player_died");
+                    Happens(rig, "players.died");
                     events.Raise("hit");
                     Play(rig, 1);
                     Check.Equal("chunk died hit", Marks(rig, at), "after the reload; " + rig.LastErrors());
@@ -589,7 +595,7 @@ namespace WobblyScript.GateTests
                 rig = new Rig();
                 pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() players.died:connect(function() print('mode') end) end }");
                 SwitchTo(rig, "case:m");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 Check.Equal(1, pack.Queue.Count, "queued");
                 SwitchTo(rig, "none");
                 Play(rig, 1);
@@ -609,7 +615,7 @@ namespace WobblyScript.GateTests
                 Says(rig, "players.joined:once: too many connections (max 1024)");
                 Check.Equal("1024 0", LuaNumber(pack, "n") + " " + pack.Queue.Onces, "ran, and still counted; " + rig.LastErrors());
                 Keep(rig, pack, "players.died:once(function() print('room') end)");
-                Happens(rig, "player_died");
+                Happens(rig, "players.died");
                 rig.Idle();
                 Check.That(rig.Host.Logged("[case] room"), "room again; " + rig.LastErrors());
                 return "";
@@ -624,7 +630,7 @@ namespace WobblyScript.GateTests
                     var pack = Loaded12(rig, "case");
                     Keep(rig, pack, "local c c = players.died:" + how + "(function() c:disconnect() " +
                         "for i = 1, 200000 do end print('end') end)");
-                    Happens(rig, "player_died");
+                    Happens(rig, "players.died");
                     Play(rig, 1);
                     Check.Equal("end", Marks(rig), how + "; " + rig.LastErrors());
                     Check.Equal("0 0 0", pack.Listeners.Count + " " + pack.Queue.Count + " " + pack.Queue.Onces, how + ": what is left");

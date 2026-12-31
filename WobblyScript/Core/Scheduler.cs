@@ -565,7 +565,7 @@ namespace WobblyScript.Core
         public void RaisePlayer(string name, uint id, PlayerInfo info)
         {
             // Nobody joins "a player": player_joined has the library's form only.
-            object target = name == "player_joined" ? null : (object)id;
+            object target = name == "players.joined" ? null : (object)id;
             RaiseCore(name, target, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, false);
         }
 

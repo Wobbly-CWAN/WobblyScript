@@ -43,7 +43,7 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "players.unseated:connect(function(p) task.wait(60) end)");
                 long start = GC.GetTotalMemory(true);
-                for (int i = 0; i < 256; i++) rig.S.RaisePlayer("player_unseated", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
+                for (int i = 0; i < 256; i++) rig.S.RaisePlayer("players.unseated", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
                 rig.Run(100);
                 Check.Equal(256, pack.Paused, "asleep; " + rig.LastErrors());
                 long asleep = GC.GetTotalMemory(true) - start;
@@ -306,7 +306,7 @@ namespace WobblyScript.GateTests
                 for (int i = 1; i <= 100; i++)
                 {
                     int n = i;
-                    rig.S.RaiseCore("player_died", null, null, null, null, p => new[] { DynValue.NewNumber(n) }, true);
+                    rig.S.RaiseCore("players.died", null, null, null, null, p => new[] { DynValue.NewNumber(n) }, true);
                 }
                 rig.Idle();
                 Check.Equal(100, pack.Paused, "asleep; " + rig.LastErrors());
@@ -368,14 +368,14 @@ namespace WobblyScript.GateTests
             Add(list, "TK11", () =>
             {
                 var rig = new Rig();
-                rig.Module("test.lib").Function("raise", c => rig.S.RaiseCore("player_died", null, null, null, null, p => new DynValue[0], true));
+                rig.Module("test.lib").Function("raise", c => rig.S.RaiseCore("players.died", null, null, null, null, p => new DynValue[0], true));
                 var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
                 // Runs of a handler, not of a timer: the queue's cap leaves fired timers out anyway. The first to wake raises the
                 // event while the 255 others are still in the queue.
                 Keep(rig, pack, "players.died:connect(function() print('heard') end) " +
                     "players.unseated:connect(function() task.wait(5) if not raised then raised = true use('test.lib').raise() end " +
                     "woke = (woke or 0) + 1 end)");
-                for (int i = 0; i < 256; i++) rig.S.RaisePlayer("player_unseated", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
+                for (int i = 0; i < 256; i++) rig.S.RaisePlayer("players.unseated", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
                 rig.Run(10);
                 Check.Equal(256, pack.Paused, "asleep; " + rig.LastErrors());
                 Play(rig, 6);

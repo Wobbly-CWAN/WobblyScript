@@ -9,7 +9,7 @@ namespace WobblyScript.Core
     /// <summary>What a connection listens to: an event's name and, for the form on one player or thing, that target.</summary>
     internal readonly struct EventKey : IEquatable<EventKey>
     {
-        /// <summary>"player_died", "area_left", "object_gone", "&lt;module&gt;.&lt;event&gt;".</summary>
+        /// <summary>"players.died", "area.left", "object.gone", "&lt;module&gt;.&lt;event&gt;".</summary>
         public readonly string Name;
         /// <summary>Null: the library's form. Else compared with Equals.</summary>
         public readonly object Target;
@@ -142,8 +142,9 @@ namespace WobblyScript.Core
         public string Name => "event";
         public Type Type => typeof(EventRef);
 
-        public static DynValue Make(PackRuntime pack, string name, string text, object target = null) =>
-            UserData.Create(new EventRef { Pack = pack, Key = new EventKey(name, target), Text = text }, Instance);
+        /// <summary><c>text</c> is how a script writes the event where that isn't its name: <c>player.died</c>, a part's event.</summary>
+        public static DynValue Make(PackRuntime pack, string name, object target = null, string text = null) =>
+            UserData.Create(new EventRef { Pack = pack, Key = new EventKey(name, target), Text = text ?? name }, Instance);
 
         public DynValue Index(Script script, object obj, DynValue index, bool isDirectIndexing)
         {
@@ -190,7 +191,7 @@ namespace WobblyScript.Core
             if (!c.Scope.Ended)
             {
                 e.Pack.Listeners.Add(h);
-                if (e.Key.Name == "player_joined" && e.Key.Target == null) e.Pack.Scheduler.JoinedAlready(e.Pack, h);
+                if (e.Key.Name == "players.joined" && e.Key.Target == null) e.Pack.Scheduler.JoinedAlready(e.Pack, h);
             }
             return UserData.Create(new ConnectionRef { Pack = e.Pack, Handler = c.Scope.Ended ? null : h }, ConnectionDescriptor.Instance);
         }

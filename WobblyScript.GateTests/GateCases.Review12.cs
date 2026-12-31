@@ -144,7 +144,7 @@ namespace WobblyScript.GateTests
                     Play(rig, 0.5);
                     if (name == "a handler")
                     {
-                        rig.S.RaisePlayer("player_left", 9, new PlayerInfo { Name = "N" });
+                        rig.S.RaisePlayer("players.left", 9, new PlayerInfo { Name = "N" });
                         rig.Idle();
                     }
                     Check.Equal(1, pack.PausedRemote, name + "; " + rig.LastErrors());
@@ -183,7 +183,7 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "players.unseated:connect(function() end)");
                 pack.Pool.Clear();
-                rig.S.RaisePlayer("player_unseated", 9, new PlayerInfo { Name = "N" });
+                rig.S.RaisePlayer("players.unseated", 9, new PlayerInfo { Name = "N" });
                 rig.Frame();
                 Check.That(pack.FrameAlloc > 150_000, "the frame's allocations: " + pack.FrameAlloc);
                 return pack.FrameAlloc / 1024 + " KB";
@@ -265,7 +265,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, pack, "players.unseated:connect(function() task.wait(1) end)");
                 // The event is queued ahead of the 256 that wake in the same frame: they still count.
                 rig.Host.Time += 10;
-                rig.S.RaisePlayer("player_unseated", 9, new PlayerInfo { Name = "N" });
+                rig.S.RaisePlayer("players.unseated", 9, new PlayerInfo { Name = "N" });
                 rig.Idle();
                 rig.Expect("task.wait: 256 functions of this script are waiting already");
                 Check.Equal(256.0, LuaNumber(pack, "woke"), "woke");

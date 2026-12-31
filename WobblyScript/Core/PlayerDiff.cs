@@ -50,17 +50,17 @@ namespace WobblyScript.Core
                         " came back after its player left; scripts may take the new player for the old one. Please report this.");
             if (before == null)
                 // Every pack hears who is there. A connect that came first has found nobody, so nobody is heard twice.
-                foreach (var p in CoreApi.Sorted(host, now.Values)) scheduler.RaisePlayer("player_joined", p.Id, p);
+                foreach (var p in CoreApi.Sorted(host, now.Values)) scheduler.RaisePlayer("players.joined", p.Id, p);
             else
             {
                 foreach (var id in now.Keys)
-                    if (!before.ContainsKey(id)) scheduler.RaisePlayer("player_joined", id, now[id]);
+                    if (!before.ContainsKey(id)) scheduler.RaisePlayer("players.joined", id, now[id]);
                 foreach (var id in before.Keys)
                     if (!now.ContainsKey(id))
                     {
                         left.Add(id);
                         scheduler.Areas.Left(id, before[id]);
-                        scheduler.RaisePlayer("player_left", id, before[id]);
+                        scheduler.RaisePlayer("players.left", id, before[id]);
                         scheduler.PlayerGone(id);
                     }
             }
@@ -88,10 +88,10 @@ namespace WobblyScript.Core
                         scheduler.RaiseCore(name, (object)id, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, true);
                     // The way from seat to seat isn't getting out; the look after the drive compares with before it.
                     if (scheduler.Drives.Under(id)) read.Seated = was.Seated;
-                    if (was.Dead == false && read.Dead == true) Raise("player_died");
-                    if (was.Body.HasValue && read.Body.HasValue && was.Body != read.Body) Raise("player_respawned");
-                    if (was.Seated == false && read.Seated == true) Raise("player_seated");
-                    if (was.Seated == true && read.Seated == false) Raise("player_unseated");
+                    if (was.Dead == false && read.Dead == true) Raise("players.died");
+                    if (was.Body.HasValue && read.Body.HasValue && was.Body != read.Body) Raise("players.respawned");
+                    if (was.Seated == false && read.Seated == true) Raise("players.seated");
+                    if (was.Seated == true && read.Seated == false) Raise("players.unseated");
                     read.Dead = read.Dead ?? was.Dead;
                     read.Seated = read.Seated ?? was.Seated;
                     read.Body = read.Body ?? was.Body;

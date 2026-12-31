@@ -76,7 +76,7 @@ namespace WobblyScript.Core
                 {
                     if (lib.Functions.ContainsKey(name) || lib.Facts.ContainsKey(name)) continue;
                     var full = def.Name + "." + name;
-                    lib.Facts.Add(name, () => EventDescriptor.Make(pack, full, full));
+                    lib.Facts.Add(name, () => EventDescriptor.Make(pack, full));
                 }
             // Another mod's parts, for mod.part.event:connect(fn) on everything. ThingTable refuses a name used twice.
             if (def.Owner != ModuleRegistry.CoreOwner)

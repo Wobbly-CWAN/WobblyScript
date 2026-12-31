@@ -101,12 +101,14 @@ fact object.is_valid PL4
 fact object.is_vehicle OB1
 fact object.id OI1
 fact object.kind OB1
+fact object.number PD2
 fact object.position PO1
 method object.release OA1
 method object.remove OA1
 method object.teleport PO2
 method position.distance_to PO8
 method position.facing PO9
+method position.forward PD1
 method position.offset PO9
 fact position.x PO1
 fact position.y PO1

@@ -121,6 +121,45 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "time.now(1)", "time.now takes no arguments, got 1");
                 return "";
             });
+
+            Add(list, "PN1", () =>
+            {
+                var (rig, pack) = Two12();
+                rig.Host.AddPlayer(3, "<b>Sam</b>\n", false);
+                rig.Host.AddPlayer(4, "<>", false);
+                Says(rig, pack, "return players.find('3').name .. ',' .. players.find('4').name", "bSam/b,Player", "names");
+                return "";
+            });
+
+            Add(list, "PN2", () =>
+            {
+                var (rig, pack) = Two12();
+                rig.Host.AddPlayer(3, "<Sam>", false);
+                rig.Host.AddPlayer(4, "2", false);
+                rig.Host.AddPlayer(5, "Kim", false);
+                rig.Host.AddPlayer(6, "kim", false);
+                const string find = "local p, why = players.find(%s) return p and p.id or why";
+                foreach (var (key, wanted, what) in new[]
+                {
+                    ("'3'", "3", "by id"), ("'sam'", "3", "the name as read"), ("'<SAM>'", "3", "the name as it is"),
+                    ("'<Bo>'", "no player called Bo", "nobody"), ("'KIM'", "2 players are called KIM", "two"),
+                    ("'2'", "2", "an id wins over a name"),
+                })
+                    Says(rig, pack, find.Replace("%s", key), wanted, what);
+                return "";
+            });
+
+            Add(list, "PN3", () =>
+            {
+                var (rig, pack) = Two12();
+                Says(rig, pack, "local p = players.find('1') return tostring(p.is_on_host_pc) .. tostring(players.find('2').is_on_host_pc) " +
+                    ".. tostring(p:has_permission('a.b'))", "truefalsefalse", "as is_local and has_perm");
+                Says(rig, pack, "local p = players.find('2') return tostring(p:hide_outfit()) .. tostring(p:show_outfit())", "truetrue", "outfit");
+                Refuses(rig, pack, "players.find('2'):hide_outfit(false)", "player.hide_outfit takes no arguments, got 1");
+                Refuses(rig, pack, "players.find('2'):has_permission(1)",
+                    "bad argument #1 to 'has_permission' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
+                return "";
+            });
         }
 
         // A 1.2 pack with Alice and Bob there.

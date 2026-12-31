@@ -25,6 +25,7 @@ namespace WobblyScript.Core
             { "areas.circle", new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader) },
             { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
             { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
+            { "players.find", new ModuleFn(PlayersNamed, max: 1) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
             { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
@@ -443,6 +444,21 @@ namespace WobblyScript.Core
             foreach (var p in all)
                 if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, p);
             return DynValue.Nil;
+        }
+
+        // 1.2: an id, or a name, both as a script reads it and as it is.
+        private static DynValue PlayersNamed(CallCtx c)
+        {
+            var key = c.ArgString(0);
+            var all = Sorted(c);
+            foreach (var p in all)
+                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, p);
+            var named = all.Where(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Texts.CleanName(p.Name), key, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (named.Count == 1) return c.Pack.Handles.Get(named[0].Id, named[0]);
+            var asked = Texts.Cut(Texts.CleanName(key), Limits.TraceNameChars);
+            return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(named.Count == 0
+                ? "no player called " + asked : named.Count + " players are called " + asked));
         }
 
         // The host's value of one of the manifest's settings.

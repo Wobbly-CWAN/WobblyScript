@@ -67,7 +67,7 @@ namespace WobblyScript.Core
                         p.Pack.Charge();
                         // p:has_perm(x) passes the player first, p.has_perm(x) doesn't; either way it asks about p.
                         var cap = a.Count > 0 && a[0].UserData?.Object is PlayerRef ? a[1] : a[0];
-                        return DynValue.NewBoolean(PlayerDescriptor.HasPermission(p, cap));
+                        return DynValue.NewBoolean(PlayerDescriptor.HasPermission(p, cap, "has_perm"));
                     }, "player.has_perm");
                 default: return DynValue.Nil;
             }

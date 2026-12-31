@@ -8,6 +8,15 @@ namespace WobblyScript.Core
         public static string Cut(string s, int max) =>
             s == null || s.Length <= max ? s : s.Substring(0, max - 1) + "\u2026";
 
+        private static readonly Regex NotInNames = new Regex("[<>\\p{Cc}]");
+
+        /// <summary>A player's name as a script reads it, without what a banner would draw as markup.</summary>
+        public static string CleanName(string name)
+        {
+            var plain = NotInNames.Replace(name ?? "", "").Trim();
+            return plain.Length == 0 ? "Player" : plain;
+        }
+
         /// <summary>The noun with "a" or "an" before it.</summary>
         public static string A(string noun) => (noun.Length > 0 && "aeiou".IndexOf(noun[0]) >= 0 ? "an " : "a ") + noun;
 

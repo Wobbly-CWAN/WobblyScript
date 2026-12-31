@@ -4,7 +4,7 @@ using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What a script does to a player: <c>p:teleport</c>, <c>p:free_spots</c>, <c>p:tint</c>, <c>p:outfit</c>, <c>p:respawn</c> and <c>p:shake</c>.</summary>
+    /// <summary>What a script does to a player: <c>p:teleport</c>, <c>p:free_spots</c>, <c>p:tint</c>, the outfit, <c>p:respawn</c> and <c>p:shake</c>.</summary>
     internal static class PlayerActions
     {
         // Lua's words for the toolkit's statuses: its enum names may change, these can't.
@@ -209,10 +209,15 @@ namespace WobblyScript.Core
         {
             if (c.Args[0].Type != DataType.Boolean)
                 throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (boolean expected, got " + c.Args[0].Type.ToLuaTypeString() + ")");
+            return OutfitTo(p, c, c.Args[0].Boolean);
+        }
+
+        internal static DynValue OutfitTo(PlayerRef p, CallCtx c, bool wear)
+        {
             if (!p.Host.IsAuthority) return No("not the host");
             if (c.Scope.Ended) return No("stopped");
             if (p.Host.PlayerById(p.Id) == null) return No("player left");
-            var why = c.Pack.Scheduler.Outfits.Set(c.Scope, p.Id, c.Args[0].Boolean);
+            var why = c.Pack.Scheduler.Outfits.Set(c.Scope, p.Id, wear);
             return why == null ? DynValue.True : No(why);
         }
 

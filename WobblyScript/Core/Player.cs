@@ -6,7 +6,7 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// What a pack of 1.2 sees of a player. Strict and read-only; the methods are called with <c>:</c>. After the player
-    /// leaves, id, name, is_local and is_host stay readable as last seen, is_valid is false, and the states and position
+    /// leaves, id, name, is_on_host_pc and is_host stay readable as last seen, is_valid is false, and the states and position
     /// are nil. The reads it shares with <see cref="OldPlayerDescriptor"/> are here too.
     /// </summary>
     internal sealed class PlayerDescriptor : IUserDataDescriptor
@@ -15,9 +15,9 @@ namespace WobblyScript.Core
 
         private static readonly string[] Names =
         {
-            "banner", "died", "distance_to", "free_spots", "has_perm", "id", "is_dead", "is_host", "is_in_water", "is_knocked_out", "is_local",
-            "is_seated", "is_valid", "left", "name", "outfit", "position", "respawn", "respawned", "seated", "shake", "teleport", "tint",
-            "unseated",
+            "banner", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
+            "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "respawn", "respawned", "seated", "shake",
+            "show_outfit", "teleport", "tint", "unseated",
         };
 
         public string Name => "player";
@@ -30,8 +30,8 @@ namespace WobblyScript.Core
             switch (index.Type == DataType.String ? index.String : null)
             {
                 case "id": return DynValue.NewString(p.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                case "name": return Fact(p, i => DynValue.NewString(i.Name ?? ""));
-                case "is_local": return Fact(p, i => DynValue.NewBoolean(i.IsLocal));
+                case "name": return Fact(p, i => DynValue.NewString(Texts.CleanName(i.Name)));
+                case "is_on_host_pc": return Fact(p, i => DynValue.NewBoolean(i.IsLocal));
                 case "is_host": return Fact(p, i => DynValue.NewBoolean(i.IsPrimary && p.Host.IsAuthority));
                 case "is_valid": return DynValue.NewBoolean(Read(p) != null);
                 case "is_dead": return State(p, PlayerState.Dead);
@@ -50,10 +50,13 @@ namespace WobblyScript.Core
                 case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, NewArguments.Teleport);
                 case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, NewArguments.FreeSpots);
                 case "tint": return Method(p, "player.tint", "player:tint(color)", ModuleFn.ByReader, NewArguments.Tint);
-                case "outfit": return Method(p, "player.outfit", "player:outfit(false)", 1, PlayerActions.Outfit);
+                case "hide_outfit":
+                    return Method(p, "player.hide_outfit", "player:hide_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, false));
+                case "show_outfit":
+                    return Method(p, "player.show_outfit", "player:show_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, true));
                 case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, NewArguments.Respawn);
                 case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", 2, PlayerActions.Shake);
-                case "has_perm": return Method(p, "player.has_perm", "player:has_perm(name)", 1, HasPerm);
+                case "has_permission": return Method(p, "player.has_permission", "player:has_permission(name)", 1, HasPerm);
                 case "distance_to":
                     return Method(p, "player.distance_to", "player:distance_to(target)", 1, (from, c) =>
                         DynValue.NewNumber(Distance.Between(Places.Feet(from.Pack, from.Id), c.Args[0], "distance_to")));
@@ -67,8 +70,6 @@ namespace WobblyScript.Core
             {
                 var pack = p.Pack;
                 pack.Charge();
-                if (pack.Old && pack.Phase == Phase.Loading && name != "player.has_perm")
-                    throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 Members.Colon(a, p, example);
                 var args = new CallbackArguments(a.GetArray(1), false);
                 var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
@@ -76,14 +77,14 @@ namespace WobblyScript.Core
                 return f(p, call);
             }, name);
 
-        private static DynValue HasPerm(PlayerRef p, CallCtx c) => DynValue.NewBoolean(HasPermission(p, c.Args[0]));
+        private static DynValue HasPerm(PlayerRef p, CallCtx c) => DynValue.NewBoolean(HasPermission(p, c.Args[0], "has_permission"));
 
-        /// <summary>has_perm's answer for the capability the script named.</summary>
-        internal static bool HasPermission(PlayerRef p, DynValue cap)
+        /// <summary>The answer for the capability the script named; <paramref name="call"/> is what the pack calls this.</summary>
+        internal static bool HasPermission(PlayerRef p, DynValue cap, string call)
         {
             if (cap.Type != DataType.String || !PackManifest.GrantRule.IsMatch(cap.String))
-                throw new ScriptRuntimeException("bad argument #1 to 'has_perm' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
-            bool has = Has(p, cap.String);
+                throw new ScriptRuntimeException("bad argument #1 to '" + call + "' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
+            bool has = Has(p, cap.String, call);
             p.Pack.Charge();        // other mods' policies ran: they may have been slow, or ended the world
             return has;
         }
@@ -118,7 +119,7 @@ namespace WobblyScript.Core
             }
         }
 
-        private static bool Has(PlayerRef p, string cap)
+        private static bool Has(PlayerRef p, string cap, string call)
         {
             var pack = p.Pack;
             if (!pack.PermNames.Contains(cap))
@@ -126,7 +127,7 @@ namespace WobblyScript.Core
                 if (pack.PermNames.Count >= Limits.MaxPermNames)
                 {
                     if (!pack.PermCapLogged)
-                        p.Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] has_perm: more than " + Limits.MaxPermNames +
+                        p.Host.Log(LogLevel.Warning, "[" + pack.Info.Id + "] " + call + ": more than " + Limits.MaxPermNames +
                             " different names; further new ones are false");
                     pack.PermCapLogged = true;
                     return false;

@@ -12,9 +12,9 @@ namespace WobblyScript.GateTests
         // What every kind has in slice 1, with the type a script reads. p, a and o are globals of the pack.
         private static readonly (string Kind, string Var, string Members)[] Kinds12 =
         {
-            ("player", "p", "id:string name:string is_local:boolean is_host:boolean is_valid:boolean is_dead:boolean " +
+            ("player", "p", "id:string name:string is_on_host_pc:boolean is_host:boolean is_valid:boolean is_dead:boolean " +
                 "is_knocked_out:boolean is_seated:boolean is_in_water:boolean position:userdata teleport:function banner:function " +
-                "respawn:function free_spots:function tint:function shake:function has_perm:function outfit:function distance_to:function"),
+                "respawn:function free_spots:function tint:function shake:function has_permission:function hide_outfit:function show_outfit:function distance_to:function"),
             ("area", "a", "is_valid:boolean contains:function players:function remove:function"),
             ("object", "o", "kind:string is_vehicle:boolean is_valid:boolean position:userdata teleport:function " +
                 "remove:function fix:function loosen:function distance_to:function"),
@@ -98,16 +98,16 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Kept12();
                 rig.Host.RemovePlayer(1);
-                Says(rig, pack, "return p.id .. ' ' .. p.name .. ' ' .. tostring(p.is_local) .. ' ' .. tostring(p.is_host)",
+                Says(rig, pack, "return p.id .. ' ' .. p.name .. ' ' .. tostring(p.is_on_host_pc) .. ' ' .. tostring(p.is_host)",
                     "1 Alice true true", "as last seen");
                 Says(rig, pack, "return tostring(p.is_valid)", "false", "is_valid");
                 foreach (var state in new[] { "is_dead", "is_knocked_out", "is_seated", "is_in_water", "position" })
                     Says(rig, pack, "return type(p." + state + ")", "nil", state);
-                foreach (var call in new[] { "teleport(position.new(1, 2, 3))", "respawn()", "tint(color.white)", "shake(1, 1)", "outfit(false)" })
+                foreach (var call in new[] { "teleport(position.new(1, 2, 3))", "respawn()", "tint(color.white)", "shake(1, 1)", "hide_outfit()", "show_outfit()" })
                     Says(rig, pack, "local ok, why = p:" + call + " return tostring(ok) .. ' ' .. tostring(why)",
                         call == "respawn()" || call == "shake(1, 1)" ? "false not allowed" : "false player left", call);
                 Says(rig, pack, "local spots, why = p:free_spots(1) return tostring(spots) .. ' ' .. why", "nil player left", "free_spots");
-                Says(rig, pack, "return tostring(p:has_perm('a.b'))", "false", "has_perm");
+                Says(rig, pack, "return tostring(p:has_permission('a.b'))", "false", "has_permission");
                 return "";
             });
 

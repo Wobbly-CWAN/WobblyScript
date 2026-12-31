@@ -420,8 +420,14 @@ namespace WobblyScript.GateTests
         /// <summary>The game took it.</summary>
         public void Lose(long key) => Objects[key].Alive = false;
 
+        public bool ObjectPositionFailsOnce;
         public Vec3? ObjectPosition(long key)
         {
+            if (ObjectPositionFailsOnce)
+            {
+                ObjectPositionFailsOnce = false;
+                throw new InvalidOperationException("no transform");
+            }
             var o = Live(key);
             return o == null ? (Vec3?)null : new Vec3 { X = o.X, Y = o.Y, Z = o.Z };
         }

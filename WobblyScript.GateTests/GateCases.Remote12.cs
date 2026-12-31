@@ -87,13 +87,20 @@ namespace WobblyScript.GateTests
                 // Ordinary errors shut nobody out.
                 Check.Equal("sent to case", Cmd(rig, 2, "bad", true), "after three errors; " + rig.LastErrors());
                 Play(rig, 0.5);
+                double shut = 0;
                 for (int i = 0; i < 3; i++)
                 {
                     Check.Equal("sent to case", Cmd(rig, 2, "spin", true), "spin " + i);
+                    if (i == 2) shut = rig.Host.Time;
                     Play(rig, 2);
                 }
                 Check.That(Cmd(rig, 2, "bad", true).Contains("refuses your commands"), "not shut out; " + rig.LastErrors());
                 Check.Equal("sent to case", Cmd(rig, 3, "bad", true), "the other player");
+                // The shut-out ends after 60 s.
+                rig.Host.Time = shut + 57;
+                Check.That(Cmd(rig, 2, "bad", true).Contains("refuses your commands"), "let in too early; " + rig.LastErrors());
+                rig.Host.Time = shut + 61;
+                Check.Equal("sent to case", Cmd(rig, 2, "bad", true), "still shut out; " + rig.LastErrors());
                 Running(rig, pack);
                 return "";
             });

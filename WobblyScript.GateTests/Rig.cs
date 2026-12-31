@@ -78,7 +78,7 @@ namespace WobblyScript.GateTests
         internal static SpawnRow Thing(string id, string kind, string group, string label, string prefab) =>
             new SpawnRow { Id = id, Kind = kind, Group = group, Label = label, Prefab = prefab };
 
-        public static string Manifest(string id, string extra = "", string runtime = "0.1") =>
+        public static string Manifest(string id, string extra = "", string runtime = "1.2") =>
             "{ \"id\": \"" + id + "\", \"name\": \"" + id + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"" + runtime + "\"" + extra + " }";
 
         /// <summary>What modules made with <see cref="Module"/> reported.</summary>

@@ -367,6 +367,37 @@ namespace WobblyScript.GateTests
                     Started(rig, root, TestPacks.Vote);
                 });
 
+                // The load, at what a pack may have, and then with a blocked place.
+                int cars = Limits.MaxVehicles, balls = Math.Min(Limits.MaxObjects, Limits.MaxObjectsAll) - cars;
+                Written(root =>
+                {
+                    Check.That(TestPacks.WriteLoad(root, Limits.MaxVehicles + 1, 0) != null, "too many vehicles written");
+                    Check.That(TestPacks.WriteLoad(root, cars, balls + 1) != null, "too many things written");
+                    var why = TestPacks.WriteLoad(root, cars, balls);
+                    Check.That(why == null, why);
+                    var rig = new Rig();
+                    var pack = Started(rig, root, TestPacks.LoadPack);
+                    Answer(rig, "load base 100 1 200", "load base");
+                    rig.Host.SpawnAnswers.Enqueue("blocked");
+                    rig.S.RequestMode(TestPacks.LoadKey);
+                    Advance(rig, 1.0 * (cars + balls) / Limits.SpawnsPerSecond + 5);
+                    Check.That(rig.Host.Logged("load placed " + cars + " " + balls), "not all placed: " +
+                        rig.Host.Logs.LastOrDefault(l => l.Contains("load ")) + " " + rig.LastErrors());
+                    Check.Equal(cars + balls, rig.Host.AliveObjects, "things");
+                    var again = rig.Host.Objects[cars + 1];     // the first one's second try
+                    Check.Equal("golf_cart", again.Row.Id, "what moved");
+                    Check.Equal((100 + 6 * (cars % 8)) + "," + (200 + 6 * (cars / 8)), again.X + "," + again.Z, "the next free place");
+                    rig.S.RequestMode("none");
+                    Advance(rig, 2);
+                    Check.Equal(0, rig.Host.AliveObjects, "left after the mode");
+                    Check.Equal(PackState.Running, pack.Info.State, "load");
+                    Quiet(rig, "load");
+                });
+                return "tier1's words, strict, bridge, tag, vote, load " + cars + " + " + balls;
+            });
+
+            Add(list, "LT2E", () =>
+            {
                 foreach (var heading in new[] { "" }.Concat(TestPacks.ExampleHeadings))
                     Written(root =>
                     {
@@ -398,34 +429,7 @@ namespace WobblyScript.GateTests
                 {
                     Check.That(TestPacks.WriteExamplePack(root, "no.such") != null, "a missing example passed");
                 });
-
-                // The load, at what a pack may have, and then with a blocked place.
-                int cars = Limits.MaxVehicles, balls = Math.Min(Limits.MaxObjects, Limits.MaxObjectsAll) - cars;
-                Written(root =>
-                {
-                    Check.That(TestPacks.WriteLoad(root, Limits.MaxVehicles + 1, 0) != null, "too many vehicles written");
-                    Check.That(TestPacks.WriteLoad(root, cars, balls + 1) != null, "too many things written");
-                    var why = TestPacks.WriteLoad(root, cars, balls);
-                    Check.That(why == null, why);
-                    var rig = new Rig();
-                    var pack = Started(rig, root, TestPacks.LoadPack);
-                    Answer(rig, "load base 100 1 200", "load base");
-                    rig.Host.SpawnAnswers.Enqueue("blocked");
-                    rig.S.RequestMode(TestPacks.LoadKey);
-                    Advance(rig, 1.0 * (cars + balls) / Limits.SpawnsPerSecond + 5);
-                    Check.That(rig.Host.Logged("load placed " + cars + " " + balls), "not all placed: " +
-                        rig.Host.Logs.LastOrDefault(l => l.Contains("load ")) + " " + rig.LastErrors());
-                    Check.Equal(cars + balls, rig.Host.AliveObjects, "things");
-                    var again = rig.Host.Objects[cars + 1];     // the first one's second try
-                    Check.Equal("golf_cart", again.Row.Id, "what moved");
-                    Check.Equal((100 + 6 * (cars % 8)) + "," + (200 + 6 * (cars / 8)), again.X + "," + again.Z, "the next free place");
-                    rig.S.RequestMode("none");
-                    Advance(rig, 2);
-                    Check.Equal(0, rig.Host.AliveObjects, "left after the mode");
-                    Check.Equal(PackState.Running, pack.Info.State, "load");
-                    Quiet(rig, "load");
-                });
-                return "tier1's words, strict, bridge, tag, vote, " + TestPacks.ExampleHeadings.Length + " examples, load " + cars + " + " + balls;
+                return TestPacks.ExampleHeadings.Length + " examples";
             });
 
             Add(list, "LT3", () =>

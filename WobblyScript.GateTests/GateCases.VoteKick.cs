@@ -484,7 +484,8 @@ namespace WobblyScript.GateTests
 
             // ---- "optional"
 
-            const string extra = ", \"wobblyscript\": \"1.1\", \"optional\": { \"test.opt\": 1 }, \"grants\": [\"test.opt\"]";
+            const string optional = ", \"optional\": { \"test.opt\": 1 }";
+            const string extra = optional + ", \"permissions\": [\"test.opt\"]";
             ScriptModule Opt(Rig rig, string grant = "test.opt")
             {
                 var m = rig.Module("test.opt", 1, grant, "Use the optional thing");
@@ -492,18 +493,18 @@ namespace WobblyScript.GateTests
                 m.Event("rang");
                 return m;
             }
-            const string ask = "local m, why = use('test.opt', 1)\nlog.info(m and m.ping() or why)";
+            const string ask = "local m, why = use('test.opt')\nprint(m and m.ping() or why)";
             string Said(Rig rig) => rig.Host.Logs.Last(l => l.StartsWith("Info")).Substring(5);
             string Ran(Rig rig, string manifest)
             {
-                var pack = rig.Start(Rig.Dir("opt", Rig.AddOn(ask), manifest));
+                var pack = rig.Start(Rig.Dir12("opt", ask, manifest));
                 Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                 rig.Idle();
                 return Said(rig);
             }
             Add(list, "OPT1", () =>
             {
-                Check.That(Ran(new Rig(), extra).EndsWith("test.opt 1 isn't installed"), "missing");
+                Check.That(Ran(new Rig(), extra).EndsWith("test.opt isn't installed"), "missing");
                 return "a missing optional module doesn't stop the pack";
             });
             Add(list, "OPT2", () =>
@@ -512,11 +513,7 @@ namespace WobblyScript.GateTests
                 Opt(rig);
                 rig.Approved.Add("opt/test.opt");
                 Check.That(Ran(rig, extra).EndsWith("pong"), "present: " + Said(rig));
-                var older = new Rig();
-                Opt(older);
-                older.Approved.Add("opt/test.opt");
-                Check.That(Ran(older, extra.Replace("\"1.1\"", "\"1.0\"")).EndsWith("test.opt 1 isn't in this pack's uses"), "1.0: " + Said(older));
-                return "present and approved; a 1.0 manifest doesn't have the key";
+                return "present and approved";
             });
             Add(list, "OPT3", () =>
             {
@@ -525,9 +522,9 @@ namespace WobblyScript.GateTests
                 Check.That(Ran(rig, extra).EndsWith("Use the optional thing: not allowed by the host"), "unapproved: " + Said(rig));
                 var without = new Rig();
                 Opt(without);
-                Check.That(Ran(without, extra.Replace(", \"grants\": [\"test.opt\"]", "")).EndsWith("test.opt needs the permission test.opt in grants"),
+                Check.That(Ran(without, optional).EndsWith("test.opt needs the permission test.opt in permissions"),
                     "unlisted: " + Said(without));
-                var m = Rig.Info(Rig.Dir("opt", "", extra)).Manifest;
+                var m = Rig.Info(Rig.Dir12("opt", "", extra)).Manifest;
                 Check.That(Grants.OptionalOnly(m, "test.opt", rig.S.Modules), "not optional only");
                 Check.Equal("test.opt Use the optional thing", string.Join(";", Grants.Asked(m, rig.S.Modules).Select(a => a.Grant + " " + a.Label)), "asked");
                 return "unapproved: nil and why, and the pack runs; the host is still asked";
@@ -537,21 +534,20 @@ namespace WobblyScript.GateTests
                 string Refused(string manifest)
                 {
                     var rig = new Rig();
-                    Check.That(rig.Start(Rig.Dir("opt", "", manifest)) == null, "loaded: " + manifest);
+                    Check.That(rig.Start(Rig.Dir12("opt", "", manifest)) == null, "loaded: " + manifest);
                     return rig.Last.Reason;
                 }
                 Check.Equal("test.opt is in uses and in optional", Refused(extra + ", \"uses\": { \"test.opt\": 1 }"), "both");
-                Check.Equal("optional must be an object", Refused(", \"wobblyscript\": \"1.1\", \"optional\": 3"), "not an object");
-                Check.Equal("optional: a.b needs a major version number", Refused(", \"wobblyscript\": \"1.1\", \"optional\": { \"a.b\": \"1\" }"), "no number");
-                Check.That(Rig.Info(Rig.Dir("opt", "", ", \"wobblyscript\": \"1.0\", \"optional\": 3")).State == PackState.Off, "a 1.0 manifest changed");
-                return "checked like uses, from 1.1 on";
+                Check.Equal("optional must be an object", Refused(", \"optional\": 3"), "not an object");
+                Check.Equal("optional: a.b needs a major version number", Refused(", \"optional\": { \"a.b\": \"1\" }"), "no number");
+                return "checked like uses";
             });
             Add(list, "OPT5", () =>
             {
                 var rig = new Rig();
                 var m = Opt(rig);
                 rig.Approved.Add("opt/test.opt");
-                var pack = rig.Start(Rig.Dir("opt", Rig.AddOn("events.on('test.opt.rang', function() log.info('rang') end)"), extra));
+                var pack = rig.Start(Rig.Dir12("opt", "use('test.opt').rang:connect(function() print('rang') end)", extra));
                 rig.Idle();
                 m.Raise("rang");
                 rig.Idle();
@@ -566,14 +562,16 @@ namespace WobblyScript.GateTests
             Add(list, "HID1", () =>
             {
                 var rig = new Rig();
-                var vote = Rig.Info(VotePack());
+                var dir = Rig.Dir12("needs", "", ", \"uses\": { \"t.none\": 1 }");
+                dir.Bundled = true;
+                var needs = Rig.Info(dir);
                 var tag = Rig.Info(new BundledSource().List().First(d => d.Id == "tag"));
                 var mine = Rig.Info(Rig.Dir("mine", "", ", \"uses\": { \"hosttools.kick\": 1 }"));
-                Check.Equal("Vote Kick needs Host Tools.", UsesCheck.HiddenNote(vote, rig.S.Modules), "without Host Tools");
+                Check.Equal(needs.Manifest.Name + " needs t.none.", UsesCheck.HiddenNote(needs, rig.S.Modules), "without the module");
                 Check.That(UsesCheck.HiddenNote(tag, rig.S.Modules) == null, "Tag hidden");
                 Check.That(UsesCheck.HiddenNote(mine, rig.S.Modules) == null, "a pack the host put there hidden");
-                FakeHt.Add(rig);
-                Check.That(UsesCheck.HiddenNote(vote, rig.S.Modules) == null, "hidden with Host Tools");
+                rig.Module("t.none");
+                Check.That(UsesCheck.HiddenNote(needs, rig.S.Modules) == null, "hidden with the module");
                 return "only a bundled pack whose module nothing has";
             });
         }

@@ -61,6 +61,7 @@ namespace WobblyScript.GateTests
             Guides12(list);
             LettingGo(list);
             Main12(list);
+            ParkedCases(list);
             Moves12(list);
             Anchors12(list);
             Camera12(list);
@@ -105,6 +106,9 @@ namespace WobblyScript.GateTests
 
         // In LaunchPacks.cs, likewise: LT4 reads the self-test's own sources.
         static partial void LaunchPacks(List<GateCase> list);
+
+        // In Program.cs, likewise.
+        static partial void ParkedCases(List<GateCase> list);
 
         // In DocSpawns.cs, likewise.
         static partial void SpawnDocs(List<GateCase> list);

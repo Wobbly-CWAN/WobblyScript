@@ -896,6 +896,7 @@ namespace WobblyScript.GateTests
                 string Choice(string rest) => "[{ \"id\": \"c\", \"name\": \"C\", \"type\": \"choice\", " + rest + " }]";
                 string Values(int n) => Many(n, i => "\"v" + i + "\"");
                 const string idRule = "settings: id must match [a-z0-9][a-z0-9_.-]{0,63}";
+                const string named = " can only have letters, digits and _, like round_time";
                 const string control = ", without line breaks or other control characters";
                 const string name = "settings: a: name must be 1 to 40 characters" + control;
                 const string onOff = "settings: a: default must be true or false";
@@ -911,8 +912,8 @@ namespace WobblyScript.GateTests
                     ("[]", null),
                     ("[1]", "settings: each one must be an object"),
                     ("[{ \"name\": \"N\", \"type\": \"toggle\", \"default\": true }]", idRule),
-                    ("[" + Toggle("A") + "]", idRule),
-                    ("[" + Toggle("a/b") + "]", idRule),
+                    ("[" + Toggle("A") + "]", "settings: 'A'" + named),
+                    ("[" + Toggle("a/b") + "]", "settings: 'a/b'" + named),
                     ("[" + Toggle("a") + "," + Toggle("a") + "]", "settings: 'a' is declared twice"),
                     ("[" + Toggle("a", "") + "]", name),
                     ("[" + Toggle("a", new string('n', 41)) + "]", name),
@@ -921,8 +922,8 @@ namespace WobblyScript.GateTests
                     ("[" + Toggle("a", "x\\r[Approved]\\rcase/x.y = true") + "]", name),
                     ("[" + Toggle("a", "x\\ny") + "]", name),
                     ("[" + Toggle("a", "x\\u0085y") + "]", name),
-                    ("[{ \"id\": \"a\", \"name\": \"N\", \"default\": true }]", "settings: a: type must be toggle or choice"),
-                    ("[{ \"id\": \"a\", \"name\": \"N\", \"type\": \"slider\", \"default\": true }]", "settings: a: type must be toggle or choice"),
+                    ("[{ \"id\": \"a\", \"name\": \"N\", \"default\": true }]", "settings: a: type must be toggle, choice or number"),
+                    ("[{ \"id\": \"a\", \"name\": \"N\", \"type\": \"slider\", \"default\": true }]", "settings: a: type must be toggle, choice or number"),
                     ("[" + Toggle("a", rest: "\"default\": \"true\"") + "]", onOff),
                     ("[" + Toggle("a", rest: "\"default\": 1") + "]", onOff),
                     ("[" + Toggle("a", rest: "\"x\": 1") + "]", onOff),
@@ -958,7 +959,7 @@ namespace WobblyScript.GateTests
                     ("\"name\": \"a\\rb\"", "name must be 1 to 64 characters" + control),
                     ("\"name\": \"a\", \"modes\": [{ \"id\": \"m\", \"name\": \"a\\nb\" }]", "modes: name must be 1 to 64 characters" + control) })
                 {
-                    PackManifest.Parse("{ \"id\": \"case\", \"version\": \"1.0\", \"wobblyscript\": \"0.1\", " + text + " }", "case", out var refused);
+                    PackManifest.Parse("{ \"id\": \"case\", \"version\": \"1.0\", \"wobblyscript\": \"1.2\", " + text + " }", "case", out var refused);
                     Check.Equal(error, refused, text);
                 }
 

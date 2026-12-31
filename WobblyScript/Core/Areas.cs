@@ -222,7 +222,7 @@ namespace WobblyScript.Core
         }
 
         // What this look remembers of a player; a read that fails leaves them without a path.
-        private void See(PlayerInfo p)
+        private void Remember(PlayerInfo p)
         {
             try
             {
@@ -254,7 +254,7 @@ namespace WobblyScript.Core
             seen.Clear();
             foreach (var p in players)
                 if (Dead(p.Id)) dead.Add(p.Id);
-                else if (p.HasPosition) See(p);
+                else if (p.HasPosition) Remember(p);
             foreach (var area in areas)
             {
                 var pack = area.Pack;

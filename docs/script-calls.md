@@ -291,6 +291,8 @@ Puts a prop or a vehicle into the world and returns its handle at once, or nil a
 
 `kind` is one of the kinds on the Kinds you can spawn page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
 
+A place where somebody stands is refused with `blocked`, so leave some room around players. The examples spawn about 3 m away from one.
+
 Spawning only works where a map square is loaded, which means near some player. On the island, a place outside the grid of map squares always counts as loaded, and a thing put there never goes with a square. In a world that isn't the island and has no such grid, every spawn answers `failed` (read from the code, not run in a game). A loose prop spawned in water answers ok and is `lost` a moment later; a fixed one stays. A fixed thing is `lost` once every player has left its square. A `taxi` lets its driver start the game's taxi job from the seat, a `garbage_truck` may be picked up by a running garbage job, and the five potions and two wands act on players.
 
 A thing belongs to the mode or add-on that spawned it and is removed when that ends. A vehicle someone sits in stays until they get out, and counts against the limits for all packs until then. After every pack has stopped while the world stays (`ws reload`, an offline game going online), it goes the same way but no longer counts. Limits: 150 things per pack and 300 over all packs, of which 32 and 48 vehicles, on the way ones included; 8 per joined player among those made in their `cmd`; 32 spawns at once, then 10 a second. The game's own spawn pools aren't used, so the Sandbox's limit doesn't apply and these are the only limits. A pack's limit of things includes its vehicles. Not during load.
@@ -304,7 +306,8 @@ What a spawned thing makes by itself isn't your pack's: spells from a `spell_boo
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-local ball, why = world.spawn("beach_ball", x + 2, y + 1, z, {
+-- 3 m from the player, so that the ball has room
+local ball, why = world.spawn("beach_ball", x + 3, y + 1, z, {
   done = function(ball, ok, why)
     log.info(ok and "there it is: " .. tostring(ball) or "no ball: " .. why)
   end,
@@ -341,7 +344,7 @@ Another pack's things are never in it, and one still on the way isn't yet. Not d
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("flag", x + 2, y, z)
+world.spawn("flag", x + 3, y, z)
 timer.after(1, function()
   for _, thing in ipairs(world.objects()) do log.info(thing.kind) end
 end)
@@ -720,7 +723,7 @@ events.on("object_gone", function(object, why)
 end)
 local x, y, z = players.all()[1]:position()
 if not x then return end
-local flag = world.spawn("flag", x + 2, y, z)
+local flag = world.spawn("flag", x + 3, y, z)
 if flag then timer.after(1, function() flag:remove() end) end
 ```
 
@@ -1132,7 +1135,7 @@ False until `done` reported ok, and after it's gone. Two handles of one thing ar
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("flag", x + 2, y, z, { done = function(flag, ok)
+world.spawn("flag", x + 3, y, z, { done = function(flag, ok)
   if ok then log.info("valid:", flag:valid()) end
 end })
 ```
@@ -1150,7 +1153,7 @@ For up to a tenth of a second after the game took a thing it answers nil while `
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("flag", x + 2, y, z, { done = function(flag, ok)
+world.spawn("flag", x + 3, y, z, { done = function(flag, ok)
   if ok then log.info("at", flag:position()) end
 end })
 ```
@@ -1168,7 +1171,7 @@ The answer is from 0 up to 360. A prop that has tumbled gives its heading only. 
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("flag", x + 2, y, z, { yaw = 90, done = function(flag, ok)
+world.spawn("flag", x + 3, y, z, { yaw = 90, done = function(flag, ok)
   if ok then log.info("turned", flag:yaw()) end
 end })
 ```
@@ -1187,7 +1190,7 @@ A loose prop is loose again afterwards. At most 16 moves a second per pack. A ve
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("beach_ball", x + 2, y + 1, z, { done = function(thing, ok)
+world.spawn("beach_ball", x + 3, y + 1, z, { done = function(thing, ok)
   if not ok then return end
   timer.after(1, function()
     local done, why = thing:move(x + 6, y + 1, z)
@@ -1210,7 +1213,7 @@ True also when it is fixed already. Not during load. Why it can fail: `not allow
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("beach_ball", x + 2, y + 1, z, { done = function(thing, ok)
+world.spawn("beach_ball", x + 3, y + 1, z, { done = function(thing, ok)
   if not ok then return end
   timer.after(1, function()
     local done, why = thing:fix()
@@ -1233,7 +1236,7 @@ True also when it is loose already. Not during load. Why it can fail: `not allow
 ```lua
 local x, y, z = players.all()[1]:position()
 if not x then return end
-world.spawn("flag", x + 2, y, z, { fixed = true, done = function(thing, ok)
+world.spawn("flag", x + 3, y, z, { fixed = true, done = function(thing, ok)
   if not ok then return end
   timer.after(1, function()
     local done, why = thing:loosen()

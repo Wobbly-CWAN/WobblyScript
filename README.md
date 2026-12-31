@@ -297,7 +297,7 @@ A pack written like the ones here says `"wobblyscript": "1.2"`. Older versions o
 
 ### Spawning things
 
-`world.spawn(kind, position, options)` puts a prop or a vehicle into the world. This pack drops a beach ball beside the host:
+`world.spawn(kind, position, options)` puts a prop or a vehicle into the world. This pack drops a beach ball about 3 m from the host. A place where somebody stands is refused with `blocked`, so leave some room.
 
 ```json
 {
@@ -315,7 +315,7 @@ A pack written like the ones here says `"wobblyscript": "1.2"`. Older versions o
 modes.register{ on_start = function()
   local position = players.all()[1].position
   if not position then return false, "the host has no body" end
-  local ball, why = world.spawn("beach_ball", position:offset(2, 1, 0))
+  local ball, why = world.spawn("beach_ball", position:offset(3, 1, 0))
   if not ball then print("no ball: " .. why) end
 end }
 ```

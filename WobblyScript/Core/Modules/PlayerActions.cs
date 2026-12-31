@@ -26,23 +26,30 @@ namespace WobblyScript.Core
         internal static void Excuse(PackRuntime pack, long began) =>
             pack.Guard?.Excuse((pack.Clock.Ticks() - began) / (double)pack.Clock.TicksPerMs);
 
-        private static void Failed(PackRuntime pack, string name, Exception e) =>
+        internal static void Failed(PackRuntime pack, string name, Exception e) =>
             pack.Scheduler.Once.Log(LogLevel.Warning, "player " + name, e.GetType().Name,
                 "[" + pack.Info.Id + "] " + name + " failed: " + e);
 
         internal static DynValue TeleportTo(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
         {
-            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)))
-                return No(Words.For(c.Pack, Refusal.BadPosition));
+            var why = Move(p, c, at, yaw, done);
+            return why == null ? DynValue.True : No(why);
+        }
 
-            if (!p.Host.IsAuthority) return No(Reasons.NotHost);
-            if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
+        /// <summary>Asks the game to move the player. Null, or why it didn't ask.</summary>
+        internal static string Move(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
+        {
+            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)))
+                return Words.For(c.Pack, Refusal.BadPosition);
+
+            if (!p.Host.IsAuthority) return Reasons.NotHost;
+            if (p.Host.PlayerById(p.Id) == null) return Reasons.PlayerLeft;
 
             var pack = c.Pack;
             uint id = p.Id;
             // The game may answer before Teleport returns, which frees the slot: the queue needs its own limit.
-            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return No(Words.For(c.Pack, Refusal.Busy));
-            if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return No(Words.For(c.Pack, Refusal.Busy));
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return Words.For(c.Pack, Refusal.Busy);
+            if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return Words.For(c.Pack, Refusal.Busy);
             var scope = c.Scope;
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
             bool fromRemote = pack.FromRemote;
@@ -75,10 +82,10 @@ namespace WobblyScript.Core
                 answered = true;
                 pack.PendingMoves.Remove(id);
                 Failed(pack, c.Name, e);
-                return No(Words.For(c.Pack, Refusal.Unavailable));
+                return Words.For(c.Pack, Refusal.Unavailable);
             }
             finally { Excuse(pack, began); }
-            return DynValue.True;
+            return null;
         }
 
         internal static DynValue RespawnAt(PlayerRef p, CallCtx c, ScriptPosition? at, float? yaw, DynValue done)

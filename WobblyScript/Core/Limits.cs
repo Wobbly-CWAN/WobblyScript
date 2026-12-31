@@ -225,7 +225,7 @@ namespace WobblyScript.Core
         public const int BannerDuplicateSeconds = 10;
         public const int MaxReplaceKey = 32;
         /// <summary>Teleports of one pack still under way; one per player.</summary>
-        public const int MaxPendingMoves = 16;
+        public const int MaxPendingMoves = 64;
         /// <summary>The wire clamps positions at 2000 on each axis.</summary>
         public const int MaxCoordinate = 1990;
         public const int MaxSpots = 16;

@@ -3,7 +3,7 @@ using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
-    /// <summary>Where players stand, and the one reader for a position that a call of 1.2 takes.</summary>
+    /// <summary>Where players stand, and the readers for a position or a place that a call of 1.2 takes.</summary>
     internal static class Places
     {
         /// <summary>
@@ -33,6 +33,28 @@ namespace WobblyScript.Core
                 : what is ObjectRef ? "a position, not an object: use object.position"
                 : "a position like player.position or position.new(x, y, z)";
             throw new ScriptRuntimeException("bad argument #" + (i + 1) + " to '" + c.Name + "' (" + expected + ")");
+        }
+
+        /// <summary>
+        /// Where a position or a thing is now; null for a thing without a place. Anything else is a script error, which names
+        /// the call and <paramref name="where"/> in its arguments.
+        /// </summary>
+        public static ScriptPosition? Spot(CallCtx c, DynValue v, string where)
+        {
+            string wanted;
+            switch (v.UserData?.Object)
+            {
+                case PositionRef position: return position.At;
+                case ObjectRef thing: return thing.Pack.Scheduler.Objects.Place(thing);
+                case HandleRef handle:
+                    var kind = handle.Value.Kind;
+                    if (!kind.HasPosition) throw new ScriptRuntimeException("a " + kind.Name + " has no position");
+                    return new ThingAccess(handle).Where();
+                case PlayerRef _: wanted = "a position, not a player: use player.position"; break;
+                case PartRef _: wanted = "use .thing"; break;
+                default: wanted = "a position or a thing, got " + ColorDescriptor.What(v); break;
+            }
+            throw new ScriptRuntimeException(c.Name + ": " + where + ": " + wanted);
         }
 
         /// <summary>A player's feet and the way they face; null without a body, or when the game can't be read.</summary>

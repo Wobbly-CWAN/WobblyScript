@@ -316,6 +316,15 @@ namespace WobblyScript.GateTests
             return FreeSpots.Take(count).ToList();
         }
 
+        public readonly List<Vec3> NearSpots = new List<Vec3>();
+        public readonly List<(Vec3 At, int Count)> NearAsked = new List<(Vec3, int)>();
+        public List<Vec3> SpotsNear(Vec3 at, int count)
+        {
+            if (SpotsThrow) throw new InvalidOperationException("no physics here");
+            NearAsked.Add((at, count));
+            return NearSpots.Take(count).ToList();
+        }
+
         /// <summary>Bodies by player id; a player without one here has none.</summary>
         public readonly Dictionary<uint, BodyColour> Bodies = new Dictionary<uint, BodyColour>();
         public readonly List<(double At, uint Id, Rgb Colour, bool Smooth)> Paints = new List<(double, uint, Rgb, bool)>();

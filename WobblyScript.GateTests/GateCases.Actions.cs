@@ -90,7 +90,7 @@ namespace WobblyScript.GateTests
             Add(list, "TA2", () =>
             {
                 var rig = new Rig();
-                Ids(rig, 18);
+                Ids(rig, 66);
                 var asked = new List<bool>();
                 rig.Module("t.act").Function("check", c => asked.Add(c.Require("t.act.go")));
                 rig.Host.Permissions.Add("1 t.act.go");
@@ -152,14 +152,14 @@ namespace WobblyScript.GateTests
                 rig.Host.TeleportsNow = false;
                 rig.Host.Moves.Clear();
 
-                // one per player, 16 per pack, with or without done
-                In(rig, pack, scope, "all = players.all() n = 0 for i = 1, 16 do if all[i]:teleport(1, 2, 3) then n = n + 1 end end " +
+                // one per player, 64 per pack, with or without done
+                In(rig, pack, scope, "all = players.all() n = 0 for i = 1, 64 do if all[i]:teleport(1, 2, 3) then n = n + 1 end end " +
                     "log.info('moved', n)");
-                Logged(rig, "moved 16");
-                Says(rig, pack, "all[17]:teleport(1, 2, 3)", "false busy");
+                Logged(rig, "moved 64");
+                Says(rig, pack, "all[65]:teleport(1, 2, 3)", "false busy");
                 Says(rig, pack, "all[1]:teleport(1, 2, 3)", "false busy");
                 rig.Host.Moves[0](null);
-                Says(rig, pack, "all[17]:teleport(1, 2, 3)", "true");
+                Says(rig, pack, "all[65]:teleport(1, 2, 3)", "true");
                 Says(rig, pack, "all[2]:teleport(1, 2, 3)", "false busy");
                 rig.Host.Moves[1]("Dead");
                 Says(rig, pack, "all[2]:teleport(1, 2, 3)", "true");

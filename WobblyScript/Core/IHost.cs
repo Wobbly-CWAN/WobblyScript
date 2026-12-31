@@ -85,6 +85,8 @@ namespace WobblyScript.Core
         void Teleport(uint id, float x, float y, float z, float? yaw, Action<string> done);
         /// <returns>Up to <paramref name="count"/> free places near the player, none when there's no room.</returns>
         List<Vec3> Spots(uint id, int count);
+        /// <returns>Up to <paramref name="count"/> free places around this place on the floor, none when there's no room.</returns>
+        List<Vec3> SpotsNear(Vec3 at, int count);
         /// <returns>null without a body. Throws when the game version can't be read.</returns>
         BodyColour? Body(uint id);
         void SetBody(uint id, Rgb colour, bool smooth);

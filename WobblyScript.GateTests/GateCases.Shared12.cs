@@ -424,6 +424,150 @@ namespace WobblyScript.GateTests
                     "false true");
                 return "";
             });
+
+            Add(list, "PP1", () =>
+            {
+                var (rig, pack) = Field(3);
+                Returns(rig, pack, "players.teleport({position.new(10, 0, 0, 90), position.new(20, 0, 0, 180), position.new(30, 0, 0, 270)})", "true");
+                Check.Equal("1:10,0,0,90 2:20,0,0,180 3:30,0,0,270", Moved(rig), "each on its own");
+                return "";
+            });
+
+            Add(list, "PP2", () =>
+            {
+                var (rig, pack) = Field(5);
+                rig.Host.NearSpots.Add(new Vec3 { X = 7, Y = 1, Z = 7 });
+                Returns(rig, pack, "players.teleport({position.new(10, 0, 0, 90), position.new(20, 0, 0, 180)})", "true");
+                Check.Equal("1:10,0,0,90 2:20,0,0,180 3:7,1,7,90 4:7,1,7,180 5:10,0,0,90", Moved(rig), "who goes where");
+                Check.Equal("10:2 20:1", string.Join(" ", rig.Host.NearAsked.Select(a => a.At.X + ":" + a.Count)), "asked once per place");
+                return "";
+            });
+
+            Add(list, "PP3", () =>
+            {
+                var (rig, pack) = Field(3);
+                var spot = "{position.new(1, 0, 0), position.new(2, 0, 0)}";
+                Keep(rig, pack, "all = players.all()");
+                Returns(rig, pack, "players.teleport(" + spot + ", {all[3], all[2], all[3]})", "true");
+                Check.Equal("3:1,0,0,0 2:2,0,0,0", Moved(rig), "those two, once");
+                rig.Host.RemovePlayer(3);
+                Returns(rig, pack, "players.teleport(" + spot + ", {all[3], all[1]})", "true");
+                Check.Equal("1:1,0,0,0", Moved(rig), "the one who left is skipped");
+                Returns(rig, pack, "players.teleport(" + spot + ", {all[3]})", "true");
+                Returns(rig, pack, "players.teleport(" + spot + ", {})", "true");
+                Check.Equal("", Moved(rig), "nobody");
+                return "";
+            });
+
+            Add(list, "PP4", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                item.X = 5;
+                var away = w.Put("b", "B");
+                rig.Host.TeleportsNow = true;
+                for (uint id = 2; id <= 3; id++) rig.Host.AddPlayer(id, "P" + id, false);
+                rig.Approved.Add("things/world.spawn");
+                var pack = Second(w, "things", "", UsesThings + SpawnGrant);
+                Keep(rig, pack, "lib = use('test.things') a = lib.get('a') b = lib.get('b') " +
+                    "o = world.spawn('flag', position.new(6, 0, 0))");
+                away.Alive = false;
+                Returns(rig, pack, "players.teleport({a, b, o, position.new(7, 0, 0)})", "true");
+                Check.Equal("1:5,2,3,90 2:6,0,0,0 3:7,0,0,0", Moved(rig), "a thing, an object and a position");
+                Returns(rig, pack, "players.teleport({b})", "false no position");
+                Returns(rig, pack, "players.teleport({position.new(1e9, 0, 0)})", "false position out of range");
+                Returns(rig, pack, "players.teleport({position.new(1e9, 0, 0), b})", "false no position");
+                Check.Equal("", Moved(rig), "nobody moved");
+                return "";
+            });
+
+            Add(list, "PP5", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                w.Put("a", "A");
+                var pack = Holding(w, "a");
+                Keep(rig, pack, "spot = position.new(0, 0, 0) player = players.all()[1]");
+                foreach (var (args, error) in new[]
+                {
+                    ("spot", "places is a list, like {spot} or things.named(\"Start\")"),
+                    ("{}", "places is an empty list"),
+                    ("{player}", "places: item 1: a position, not a player: use player.position"),
+                    ("{spot, a.button}", "places: item 2: use .thing"),
+                    ("{1}", "places: item 1: a position or a thing, got a number"),
+                    ("{spot}, player", "who is a list of players, like {player}"),
+                    ("{spot}, {player, 1}", "who: item 2 isn't a player"),
+                    ("{spot}, {player}, 1", "takes 2 arguments, got 3"),
+                })
+                {
+                    var wanted = "eval:2: players.teleport" + (error.StartsWith("takes") ? " " : ": ") + error;
+                    Check.That(rig.Eval(pack, "\nplayers.teleport(" + args + ")") == null, args + " didn't fail");
+                    rig.Expect(wanted);
+                }
+                Check.Equal(0, rig.Host.Teleports.Count, "nobody moved");
+                return "";
+            });
+
+            Add(list, "PP6", () =>
+            {
+                var (rig, pack) = Field(3);
+                rig.Host.TeleportsNow = false;
+                Keep(rig, pack, "players.all()[1]:teleport(position.new(0, 0, 0))");
+                rig.Host.Teleports.Clear();
+                Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "false still busy, try again in a moment");
+                Check.Equal("2:1,0,0,0 3:1,0,0,0", Moved(rig), "the others are moved");
+                return "";
+            });
+
+            Add(list, "PP7", () =>
+            {
+                var (rig, pack) = Field(20);
+                rig.Host.TeleportsNow = false;
+                Returns(rig, pack, "players.teleport(places)", "true");
+                Check.Equal(20, rig.Host.Teleports.Select(t => t.Id + " " + t.X).Distinct().Count(), "moves");
+                return "";
+            });
+
+            Add(list, "PP8", () =>
+            {
+                var (rig, pack) = Field(3);
+                rig.Host.SpotsThrow = true;
+                Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "true");
+                Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "true");
+                Check.Equal("1:1,0,0,0 2:1,0,0,0 3:1,0,0,0 1:1,0,0,0 2:1,0,0,0 3:1,0,0,0", Moved(rig), "the place itself");
+                Check.Equal(1, rig.Host.LogCount("players.teleport failed"), "log lines");
+                rig.Host.IsAuthority = false;
+                Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "false not the host");
+                Check.Equal("", Moved(rig), "nobody moved");
+                return "";
+            });
+        }
+
+        // A 1.2 pack and this many players; the game moves them at once. places has one place for each.
+        private static (Rig, PackRuntime) Field(int count)
+        {
+            var rig = new Rig();
+            rig.Host.TeleportsNow = true;
+            for (uint id = 2; id <= count; id++) rig.Host.AddPlayer(id, "P" + id, false);
+            var pack = rig.Load12("case", "");
+            Keep(rig, pack, "places = {} for i = 1, " + count + " do places[i] = position.new(i, 0, 0) end");
+            return (rig, pack);
+        }
+
+        private static void Returns(Rig rig, PackRuntime pack, string call, string wanted)
+        {
+            var result = rig.Eval(pack, "local ok, why = " + call + " return why and (tostring(ok) .. ' ' .. why) or tostring(ok)");
+            Check.That(result != null, call + ": " + rig.LastErrors());
+            Check.Equal(wanted, result.String, call);
+        }
+
+        // Who was moved where since the last look, as id:x,y,z,yaw.
+        private static string Moved(Rig rig)
+        {
+            var moved = string.Join(" ", rig.Host.Teleports.Select(t => t.Id + ":" + t.X + "," + t.Y + "," + t.Z + "," + t.Yaw));
+            rig.Host.Teleports.Clear();
+            return moved;
         }
 
         private static bool Listens(ThingWorld w, Item item) => w.Thing.Listens(item, "button.pressed");

@@ -27,6 +27,7 @@ namespace WobblyScript.Core
             { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
             { "world.kinds", new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1) },
             { "players.find", new ModuleFn(PlayersNamed, max: 1) },
+            { "players.teleport", new ModuleFn(Teleports.Run, max: ModuleFn.ByReader) },
             { "use.use", new ModuleFn(UseNamed, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
             { "modes.register", new ModuleFn(ModeDeclared, true, 1) },

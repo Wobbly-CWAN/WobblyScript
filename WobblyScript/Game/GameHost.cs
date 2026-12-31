@@ -180,6 +180,9 @@ namespace WobblyScript
             return position.HasValue ? OpenSpots.Find(position.Value, count) : new List<Vec3>();
         }
 
+        // Find wants the middle of a body, and this is the floor.
+        public List<Vec3> SpotsNear(Vec3 at, int count) => OpenSpots.Find(new Vector3(at.X, at.Y + 1f, at.Z), count);
+
         public BodyColour? Body(uint id) => Bodies.Get(Net.PlayerById(id));
 
         public void SetBody(uint id, Rgb colour, bool smooth) => Bodies.Set(Net.PlayerById(id), colour, smooth);

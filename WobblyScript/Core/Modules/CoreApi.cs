@@ -22,9 +22,6 @@ namespace WobblyScript.Core
         /// <summary>Core's functions that differ for a pack of 1.2 or that only it has, by "module.function".</summary>
         internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
         {
-            { "areas.circle", new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader) },
-            { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
-            { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
             { "world.kinds", new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1) },
             { "players.find", new ModuleFn(PlayersNamed, max: 1) },
             { "players.teleport", new ModuleFn(Teleports.Run, max: ModuleFn.ByReader) },
@@ -103,11 +100,11 @@ namespace WobblyScript.Core
             players.Functions["find"] = new ModuleFn(PlayersFind, max: 1);
 
             var areas = Def("areas");
-            areas.Functions["circle"] = new ModuleFn(OldArguments.Circle);
-            areas.Functions["box"] = new ModuleFn(OldArguments.Box);
+            areas.Functions["circle"] = new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader);
+            areas.Functions["box"] = new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader);
 
             var world = Def("world");
-            world.Functions["spawn"] = new ModuleFn(OldArguments.Spawn);
+            world.Functions["spawn"] = new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader);
             world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
             world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(), max: 0);

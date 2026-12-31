@@ -107,16 +107,16 @@ namespace WobblyScript.Core
             if (!inDay) return No("bad hour");
             Look();
             var before = Host.Hour();
-            if (!before.HasValue || !Host.Day().HasValue) return No(Words.For(pack, Refusal.Unavailable));
+            if (!before.HasValue || !Host.Day().HasValue) return No(Reasons.NotNow);
             double now = Host.RealTime;
             if (pack.Old && now - pack.HourAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
             long began = pack.Clock.Ticks();
             try
             {
-                if (!Host.SetHour(hour.Value)) return No(Words.For(pack, Refusal.Unavailable));
+                if (!Host.SetHour(hour.Value)) return No(Reasons.NotNow);
                 pack.HourAt = now;
                 var after = Host.Hour();
-                if (!after.HasValue || Apart(after.Value, hour.Value) > Limits.HourTolerance) return No(Words.For(pack, Refusal.Refused));
+                if (!after.HasValue || Apart(after.Value, hour.Value) > Limits.HourTolerance) return No(Reasons.GameRefused);
                 Wrote(c, ref heldHour, option, before, after.Value);
                 if (pack.Old && option)
                 {
@@ -137,7 +137,7 @@ namespace WobblyScript.Core
             if (refused != null) return No(refused);
             if (id == null) return PutBackNow(c, ref heldWeather, index => Host.SetWeather((int)index));
             var all = Host.Weathers();
-            if (all.Count == 0) return No(Words.For(pack, Refusal.Unavailable));
+            if (all.Count == 0) return No(Reasons.NotNow);
             int index = -1;
             for (int i = 0; i < all.Count && index < 0; i++)
                 if (all[i] == id) index = i;
@@ -153,9 +153,9 @@ namespace WobblyScript.Core
             long began = pack.Clock.Ticks();
             try
             {
-                if (!Host.SetWeather(index)) return No(Words.For(pack, Refusal.Unavailable));
+                if (!Host.SetWeather(index)) return No(Reasons.NotNow);
                 pack.WeatherAt = now;
-                if (Host.Weather() != index) return No(Words.For(pack, Refusal.Refused));
+                if (Host.Weather() != index) return No(Reasons.GameRefused);
                 Wrote(c, ref heldWeather, option, current >= 0 ? current : (double?)null, index);
                 if (pack.Old && option)
                 {
@@ -172,7 +172,7 @@ namespace WobblyScript.Core
             var denied = CorePermissions.Check(c.Pack, CorePermissions.WorldWeather, c.Name);
             if (denied != null) return denied;
             if (!Host.IsAuthority) return Reasons.NotHost;
-            return c.Scope.Ended ? Words.For(c.Pack, Refusal.Stopped) : null;
+            return c.Scope.Ended ? Reasons.Stopped : null;
         }
 
         // The one option: restore before 1.2, keep from 1.2 on.

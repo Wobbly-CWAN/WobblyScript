@@ -88,11 +88,11 @@ namespace WobblyScript.GateTests
                     code.AddRange(m.Functions.Keys.Select(f => "call " + CoreKey(m.Name, f)));
                     code.AddRange(m.Events.Select(e => "event event " + e));
                 }
-                var members = Members("HandleTable.cs");
+                var members = Members("Player.cs");
                 Check.That(members.Count >= 17 && members.Any(m => m.Name == "teleport"), "only " + members.Count + " player members read");
-                var areaMembers = Members("Areas.cs");
+                var areaMembers = Members("Area.cs");
                 Check.That(areaMembers.Count >= 4 && areaMembers.Any(m => m.Name == "contains"), "only " + areaMembers.Count + " area members read");
-                var objectMembers = Members("Objects.cs");
+                var objectMembers = Members("Object.cs");
                 Check.That(objectMembers.Count >= 9 && objectMembers.Any(m => m.Name == "move"), "only " + objectMembers.Count + " object members read");
                 code.AddRange(members.Select(m => m.Method ? "call player:" + m.Name : "field player." + m.Name));
                 code.AddRange(areaMembers.Select(m => m.Method ? "call area:" + m.Name : "field area." + m.Name));

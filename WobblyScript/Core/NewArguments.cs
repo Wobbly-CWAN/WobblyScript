@@ -5,8 +5,7 @@ using MoonSharp.Interpreter;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// How 1.2 spells the arguments of the calls that take a place. Each reads them and hands over to the part that
-    /// <see cref="OldArguments"/> shares.
+    /// Reads the arguments of the calls that take a place, a colour or a camera, and hands over to the part that does it.
     /// </summary>
     internal static class NewArguments
     {

@@ -7,7 +7,7 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// What a pack of 1.2 sees of an area: <c>is_valid</c>, its four events, <c>:contains(position, player, object or thing)</c>, <c>:players()</c> and
-    /// <c>:remove()</c>. Strict and read-only. The calls it shares with <see cref="OldAreaDescriptor"/> are here too.
+    /// <c>:remove()</c>. Strict and read-only.
     /// </summary>
     internal sealed class AreaDescriptor : IUserDataDescriptor
     {
@@ -50,7 +50,7 @@ namespace WobblyScript.Core
                 return f(area, call);
             }, name);
 
-        // A player is still taken by the body and an object by where it is, as before; no place, nil too, is outside.
+        // A player is taken by the body and an object by where it is; no place, nil too, is outside.
         private static DynValue ContainsPlace(AreaRef area, CallCtx c)
         {
             var target = c.Args[0];
@@ -60,7 +60,6 @@ namespace WobblyScript.Core
             return DynValue.NewBoolean(at.HasValue && !area.Removed && area.Contains(at.Value.X, at.Value.Y, at.Value.Z));
         }
 
-        /// <summary>The 1.1 form: a player or an object.</summary>
         internal static DynValue Contains(AreaRef area, CallCtx c)
         {
             var kind = c.Args.AsType(0, c.Name, DataType.UserData, false).UserData.Object;

@@ -40,7 +40,7 @@ namespace WobblyScript.Core
         internal static string Move(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
         {
             if (!Fits(at, yaw))
-                return Words.For(c.Pack, Refusal.BadPosition);
+                return Reasons.OutOfRange;
 
             if (!p.Host.IsAuthority) return Reasons.NotHost;
             if (p.Host.PlayerById(p.Id) == null) return Reasons.PlayerLeft;
@@ -53,8 +53,8 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
             if (denied != null) return No(denied);
-            if (at.HasValue && (!Fits(at.Value.X) || !Fits(at.Value.Y) || !Fits(at.Value.Z))) return No(Words.For(pack, Refusal.BadPosition));
-            if (yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value))) return No(Words.For(pack, Refusal.BadPosition));
+            if (at.HasValue && (!Fits(at.Value.X) || !Fits(at.Value.Y) || !Fits(at.Value.Z))) return No(Reasons.OutOfRange);
+            if (yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value))) return No(Reasons.OutOfRange);
 
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
             if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
@@ -68,10 +68,10 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
             if (denied != null) return No(denied);
-            if (at.HasValue && !Fits(at.Value, yaw)) return No(Words.For(pack, Refusal.BadPosition));
+            if (at.HasValue && !Fits(at.Value, yaw)) return No(Reasons.OutOfRange);
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
             if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
-            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
+            if (c.Scope.Ended) return No(Reasons.Stopped);
             long began = pack.Clock.Ticks();
             var why = pack.Scheduler.Anchors.Anchor(c.Scope, p.Id, at.HasValue ? Facing(at.Value, yaw) : (Spot?)null);
             Excuse(pack, began);
@@ -96,7 +96,7 @@ namespace WobblyScript.Core
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
             if (p.Host.PlayerById(p.Id) == null || view?.Other is uint other && p.Host.PlayerById(other) == null)
                 return No(Reasons.PlayerLeft);
-            if (view.HasValue && c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
+            if (view.HasValue && c.Scope.Ended) return No(Reasons.Stopped);
             long began = pack.Clock.Ticks();
             string why = null;
             if (view.HasValue) why = pack.Scheduler.Cameras.Set(c.Scope, p.Id, view.Value);
@@ -115,7 +115,7 @@ namespace WobblyScript.Core
         {
             var pack = c.Pack;
             // The game may answer before it returns, which frees the player's queue: the work queue needs its own limit.
-            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return Words.For(pack, Refusal.Busy);
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return Reasons.Busy;
             var move = new MoveQueue.Move { Pack = pack, Scope = c.Scope, Kind = kind, At = at, Name = c.Name, Done = Answer(c, id, done) };
             long began = pack.Clock.Ticks();
             var why = pack.Scheduler.Moves.Add(id, move);
@@ -161,12 +161,12 @@ namespace WobblyScript.Core
             long began = pack.Clock.Ticks();
             try
             {
-                if (!p.Host.Shake(p.Id, seconds, strength)) return No(Words.For(c.Pack, Refusal.Unavailable));
+                if (!p.Host.Shake(p.Id, seconds, strength)) return No(Reasons.NotNow);
             }
             catch (Exception e)
             {
                 Failed(pack, c.Name, e);
-                return No(Words.For(c.Pack, Refusal.Unavailable));
+                return No(Reasons.NotNow);
             }
             finally { Excuse(pack, began); }
             return DynValue.True;
@@ -196,7 +196,7 @@ namespace WobblyScript.Core
             catch (Exception e)
             {
                 Failed(pack, c.Name, e);
-                refusal = Words.For(pack, Refusal.Unavailable);
+                refusal = Reasons.NotNow;
                 return null;
             }
             finally { Excuse(pack, began); }
@@ -205,10 +205,10 @@ namespace WobblyScript.Core
         internal static DynValue TintTo(PlayerRef p, CallCtx c, Rgb? colour)
         {
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
-            if (c.Scope.Ended) return No(Words.For(c.Pack, Refusal.Stopped));
+            if (c.Scope.Ended) return No(Reasons.Stopped);
             if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
             var why = c.Pack.Scheduler.Tints.Set(c.Scope, p.Id, colour);
-            return why == null ? DynValue.True : No(Words.FromGame(c.Pack, why));
+            return why == null ? DynValue.True : No(Reasons.FromGame(why));
         }
 
         public static DynValue Outfit(PlayerRef p, CallCtx c)
@@ -221,10 +221,10 @@ namespace WobblyScript.Core
         internal static DynValue OutfitTo(PlayerRef p, CallCtx c, bool wear)
         {
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
-            if (c.Scope.Ended) return No(Words.For(c.Pack, Refusal.Stopped));
+            if (c.Scope.Ended) return No(Reasons.Stopped);
             if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
             var why = c.Pack.Scheduler.Outfits.Set(c.Scope, p.Id, wear);
-            return why == null ? DynValue.True : No(Words.FromGame(c.Pack, why));
+            return why == null ? DynValue.True : No(Reasons.FromGame(why));
         }
 
         // A number argument clamped to the range; NaN throws.

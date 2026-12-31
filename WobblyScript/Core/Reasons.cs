@@ -1,7 +1,7 @@
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// Why a call did nothing, as a pack of 1.2 is told. Each is a short phrase that is true on its own, so that a script can
+    /// Why a call did nothing, as a script is told. Each is a short phrase that is true on its own, so that a script can
     /// show it to a player.
     /// </summary>
     internal static class Reasons
@@ -33,5 +33,18 @@ namespace WobblyScript.Core
         public const string NoAnswer = "no answer";
         public const string NotEnoughMoney = "not enough money";
         public const string StillAsked = "still being asked";
+
+        /// <summary>A word of the game's side as a script is told it; one that isn't listed is passed on.</summary>
+        public static string FromGame(string why)
+        {
+            switch (why)
+            {
+                case "busy": return Busy;
+                case "gone": return Gone;
+                case "failed": return GameRefused;
+                case "unavailable": return NotNow;
+                default: return why;
+            }
+        }
     }
 }

@@ -61,15 +61,15 @@ namespace WobblyScript.Core
             if (denied != null) return No(denied);
             if (!Host.IsAuthority) return No(Reasons.NotHost);
             if (Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
-            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
-            if (!Host.ObjectsAvailable) return No(Words.For(pack, Refusal.Unavailable));
+            if (c.Scope.Ended) return No(Reasons.Stopped);
+            if (!Host.ObjectsAvailable) return No(Reasons.NotNow);
             var row = scheduler.Objects.Kind(c, kind, out var why);
             if (!row.HasValue) return No(why);
             if (row.Value.Kind != SpawnRow.VehicleKind)
                 throw new ScriptRuntimeException(c.Name + ": \"" + kind + "\" can't be driven. These can: the kinds in world.kinds() with is_vehicle");
             if (refusal != null) return No(refusal);
-            if (place.HasValue && !place.Value.At.InRange) return No(Words.For(pack, Refusal.BadPosition));
-            if (scheduler.Objects.Full(pack, true)) return No(Words.For(pack, Refusal.TooMany));
+            if (place.HasValue && !place.Value.At.InRange) return No(Reasons.OutOfRange);
+            if (scheduler.Objects.Full(pack, true)) return No(Reasons.TooMany);
             long began = pack.Clock.Ticks();
             why = scheduler.Moves.Add(p.Id, new MoveQueue.Move
             {
@@ -220,7 +220,7 @@ namespace WobblyScript.Core
                 if (job.Jumping) return false;
                 if (scheduler.Objects.Full(job.Move.Pack, true))
                 {
-                    Fail(id, job, Words.For(job.Move.Pack, Refusal.TooMany));
+                    Fail(id, job, Reasons.TooMany);
                     return false;
                 }
                 job.Arrived = false;
@@ -231,7 +231,7 @@ namespace WobblyScript.Core
                         job.Why = why;
                     }, job.Move.Remote, job.Move.Name);
                 if (job.New != null) return true;
-                Fail(id, job, Words.For(job.Move.Pack, Refusal.Unavailable));
+                Fail(id, job, Reasons.NotNow);
                 return false;
             }
             if (!job.Arrived) return job.New.State == ObjectRef.Life.Gone && Again(id, job, "gone");

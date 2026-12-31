@@ -80,11 +80,11 @@ namespace WobblyScript.Core
             var pack = move.Pack;
             queues.TryGetValue(id, out var queue);
             // A pack before 1.2 never waits.
-            if (pack.Old && (queue != null || Waiting(pack) >= Limits.MaxPendingMoves)) return Words.For(pack, Refusal.Busy);
+            if (pack.Old && (queue != null || Waiting(pack) >= Limits.MaxPendingMoves)) return Reasons.Busy;
             move.Asked = host.RealTime;
             move.AtEnd = move.Scope.Ending;
             int replaces = queue == null ? -1 : Replaced(queue, move);
-            if (replaces < 0 && (queue?.Count >= Limits.MaxMovesPerPlayer || Waiting(pack) >= Limits.MaxPendingMoves)) return Words.For(pack, Refusal.TooMany);
+            if (replaces < 0 && (queue?.Count >= Limits.MaxMovesPerPlayer || Waiting(pack) >= Limits.MaxPendingMoves)) return Reasons.TooMany;
             if (move.Kind == MoveKind.Respawn)
             {
                 if (pack.RespawnAt.TryGetValue(id, out var last) && move.Asked - last < Limits.RespawnGapSeconds) return Reasons.TooSoon;
@@ -205,7 +205,7 @@ namespace WobblyScript.Core
                 if (answered) return null;
                 answered = true;
                 Remove(id, move);
-                return Words.For(move.Pack, Refusal.Unavailable);
+                return Reasons.NotNow;
             }
         }
 
@@ -223,7 +223,7 @@ namespace WobblyScript.Core
             }
             Remove(id, move);
             // A drive's words are already the script's.
-            End(id, move, status == null ? null : move.Kind == MoveKind.Drive ? status : Words.FromGame(move.Pack,
+            End(id, move, status == null ? null : move.Kind == MoveKind.Drive ? status : Reasons.FromGame(
                 move.Kind == MoveKind.Respawn ? PlayerActions.RespawnWhy(status) : PlayerActions.Why(status)));
         }
 

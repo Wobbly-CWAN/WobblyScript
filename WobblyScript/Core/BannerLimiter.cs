@@ -34,7 +34,7 @@ namespace WobblyScript.Core
             if (!targets.TryGetValue(key, out var t)) targets[key] = t = new Target { Id = id };
 
             string own = replace == null ? null : scope.Pack.Info.Id + "/" + replace;
-            if (own == null && t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return Words.For(scope.Pack, Refusal.BannerRepeat);
+            if (own == null && t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return Reasons.BannerRepeat;
 
             var queued = own == null ? null : t.Queue.Find(e => e.Key == own);
             if (queued != null)
@@ -51,7 +51,7 @@ namespace WobblyScript.Core
             }
             else
             {
-                if (t.Queue.Count >= Limits.BannerQueue && !MakeRoom(t, scope.Pack)) return Words.For(scope.Pack, Refusal.BannerFull);
+                if (t.Queue.Count >= Limits.BannerQueue && !MakeRoom(t, scope.Pack)) return Reasons.BannerFull;
                 t.Queue.Add(new Entry { Scope = scope, Text = text, Key = own });
                 scope.QueuedBanners++;
             }

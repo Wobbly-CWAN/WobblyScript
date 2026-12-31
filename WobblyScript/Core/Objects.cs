@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using MoonSharp.Interpreter;
-using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
@@ -180,20 +179,20 @@ namespace WobblyScript.Core
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name);
             if (denied != null) return None(denied);
             if (!Host.IsAuthority) return None(Reasons.NotHost);
-            if (scope.Ended) return None(Words.For(pack, Refusal.Stopped));
-            if (!Host.ObjectsAvailable) return None(Words.For(pack, Refusal.Unavailable));
+            if (scope.Ended) return None(Reasons.Stopped);
+            if (!Host.ObjectsAvailable) return None(Reasons.NotNow);
             var found = Kind(c, id, out var unknown);
             if (!found.HasValue) return None(unknown);
             var row = found.Value;
-            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || double.IsNaN(at.Yaw) || double.IsInfinity(at.Yaw)) return None(Words.For(pack, Refusal.BadPosition));
+            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || double.IsNaN(at.Yaw) || double.IsInfinity(at.Yaw)) return None(Reasons.OutOfRange);
             bool vehicle = row.Kind == SpawnRow.VehicleKind;
-            if (vehicle && anchored) return None(Words.For(pack, Refusal.VehiclesAnchored));
+            if (vehicle && anchored) return None(Reasons.NoVehicles);
             uint? remote = pack.CurrentRemote;
-            if (Full(pack, vehicle)) return None(Words.For(pack, Refusal.TooMany));
-            if (remote.HasValue && CountRemote(pack, remote.Value) >= Limits.RemoteObjects) return None(Words.For(pack, Refusal.TooMany));
+            if (Full(pack, vehicle)) return None(Reasons.TooMany);
+            if (remote.HasValue && CountRemote(pack, remote.Value) >= Limits.RemoteObjects) return None(Reasons.TooMany);
             // The answer may come before SpawnObject returns: the queue needs its own limit, as for a teleport.
-            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return None(Words.For(pack, Refusal.Busy));
-            if (!pack.SpawnBucket.Take(Host.RealTime)) return None(Words.For(pack, Refusal.TooFast));     // last: a refused call costs no token
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return None(Reasons.Busy);
+            if (!pack.SpawnBucket.Take(Host.RealTime)) return None(Reasons.TooSoon);     // last: a refused call costs no token
 
             uint? actor = pack.CurrentActor;
             bool fromRemote = pack.FromRemote;
@@ -208,12 +207,12 @@ namespace WobblyScript.Core
                     Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
                     Args = new[]
                     {
-                        o.Handle, DynValue.NewBoolean(why == null), why == null ? DynValue.Nil : DynValue.NewString(Words.FromGame(pack, why)),
+                        o.Handle, DynValue.NewBoolean(why == null), why == null ? DynValue.Nil : DynValue.NewString(Reasons.FromGame(why)),
                     },
                 });
             };
             var made = Create(pack, scope, row, at, anchored, arrived, remote, c.Name);
-            return made == null ? None(Words.For(pack, Refusal.Unavailable)) : made.Handle;
+            return made == null ? None(Reasons.NotNow) : made.Handle;
         }
 
         /// <summary>
@@ -227,9 +226,7 @@ namespace WobblyScript.Core
             {
                 Number = ++pack.ObjectNumber, Id = (++ids).ToString(CultureInfo.InvariantCulture), Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
             };
-            IUserDataDescriptor descriptor = ObjectDescriptor.Instance;
-            if (pack.Old) descriptor = OldObjectDescriptor.Instance;
-            o.Handle = UserData.Create(o, descriptor);
+            o.Handle = UserData.Create(o, ObjectDescriptor.Instance);
             live.Add(o);
             if (!scope.ObjectUndo)
             {
@@ -275,13 +272,13 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name);
             if (denied != null) return No(denied);
-            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
-            if (o.State == ObjectRef.Life.Gone) return No(Words.For(pack, Refusal.Gone));
-            if (o.State == ObjectRef.Life.Pending) return No(Words.For(pack, Refusal.Busy));
+            if (c.Scope.Ended) return No(Reasons.Stopped);
+            if (o.State == ObjectRef.Life.Gone) return No(Reasons.Gone);
+            if (o.State == ObjectRef.Life.Pending) return No(Reasons.Busy);
             if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (double.IsNaN(yaw.Value) || double.IsInfinity(yaw.Value)))
-                return No(Words.For(pack, Refusal.BadPosition));
+                return No(Reasons.OutOfRange);
             // A vehicle is made anew at the new place, so moving one counts as a spawn.
-            if (!(o.Vehicle ? pack.SpawnBucket : pack.MoveBucket).Take(Host.RealTime)) return No(Words.For(pack, Refusal.TooFast));
+            if (!(o.Vehicle ? pack.SpawnBucket : pack.MoveBucket).Take(Host.RealTime)) return No(Reasons.TooSoon);
             return Ask(pack, c.Name, () =>
             {
                 var why = Host.MoveObject(o.Key, (float)at.X, (float)at.Y, (float)at.Z, (float?)yaw);
@@ -299,10 +296,10 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name);
             if (denied != null) return No(denied);
-            if (o.State == ObjectRef.Life.Gone) return No(Words.For(pack, Refusal.Gone));
-            if (o.Vehicle) return No(Words.For(pack, Refusal.NotForVehicles));
+            if (o.State == ObjectRef.Life.Gone) return No(Reasons.Gone);
+            if (o.Vehicle) return No(Reasons.NoVehicles);
             if (o.Board) return DynValue.True;     // it always stands where it is
-            if (o.State == ObjectRef.Life.Pending) return No(Words.For(pack, Refusal.Busy));
+            if (o.State == ObjectRef.Life.Pending) return No(Reasons.Busy);
             return Ask(pack, c.Name, () => Host.FixObject(o.Key, fix));
         }
 
@@ -367,12 +364,12 @@ namespace WobblyScript.Core
             try
             {
                 var why = call();
-                return why == null ? DynValue.True : No(Words.FromGame(pack, why));
+                return why == null ? DynValue.True : No(Reasons.FromGame(why));
             }
             catch (Exception e)
             {
                 Failed(pack, name, e);
-                return No(Words.For(pack, Refusal.Failed));
+                return No(Reasons.GameRefused);
             }
             finally { PlayerActions.Excuse(pack, began); }
         }
@@ -383,20 +380,6 @@ namespace WobblyScript.Core
             Take(o);
             Raise(o, "removed");
             return DynValue.True;
-        }
-
-        public DynValue Position(ObjectRef o, CallCtx c)
-        {
-            var at = Read(o, () => Host.ObjectPosition(o.Key));
-            return at.HasValue
-                ? DynValue.NewTuple(DynValue.NewNumber(at.Value.X), DynValue.NewNumber(at.Value.Y), DynValue.NewNumber(at.Value.Z))
-                : DynValue.Nil;
-        }
-
-        public DynValue Yaw(ObjectRef o, CallCtx c)
-        {
-            var yaw = Read(o, () => Host.ObjectYaw(o.Key));
-            return yaw.HasValue ? DynValue.NewNumber(yaw.Value) : DynValue.Nil;
         }
 
         private T? Read<T>(ObjectRef o, Func<T?> read) where T : struct

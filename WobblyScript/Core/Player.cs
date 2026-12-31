@@ -7,7 +7,7 @@ namespace WobblyScript.Core
     /// <summary>
     /// What a pack of 1.2 sees of a player. Strict and read-only; the methods are called with <c>:</c>. After the player
     /// leaves, id, name, is_on_host_pc and is_host stay readable as last seen, is_valid is false, and the states and position
-    /// are nil. The reads it shares with <see cref="OldPlayerDescriptor"/> are here too.
+    /// are nil.
     /// </summary>
     internal sealed class PlayerDescriptor : IUserDataDescriptor
     {

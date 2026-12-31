@@ -27,12 +27,14 @@ namespace WobblyScript.Core
         /// <returns>null, or the first reason.</returns>
         public static string Check(PackManifest m, Side side, SessionKind session, ModuleRegistry reg)
         {
+            var old = m.Uses.Keys.Concat(m.Optional.Keys).FirstOrDefault(ModuleRegistry.OldHostTools.Contains);
+            if (old != null)
+                return old + " is part of hosttools since 1.2: write \"" + (m.Uses.ContainsKey(old) ? "uses" : "optional") +
+                    "\": { \"hosttools\": 1 }";
             foreach (var pair in m.Uses.OrderBy(p => p.Key, System.StringComparer.Ordinal))
             {
                 string name = pair.Key;
                 int major = pair.Value;
-                if (ModuleRegistry.OldHostTools.Contains(name))
-                    return name + " is part of hosttools since 1.2: write \"uses\": { \"hosttools\": 1 }";
                 var named = reg.Named(name).ToList();
                 if (named.Count == 0 && name == "hosttools")
                     return reg.Refused.Count > 0 ? "needs Host Tools 0.4.0 or newer, an older one is installed"

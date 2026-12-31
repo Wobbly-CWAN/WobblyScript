@@ -413,7 +413,11 @@ namespace WobblyScript.GateTests
                 Check.Equal("needs Host Tools 0.4.0 or newer, an older one is installed", Reason("hosttools"), "an old one there");
                 Check.Equal(null, Note(), "listed");
                 foreach (var name in new[] { "hosttools.info", "hosttools.emotes", "hosttools.kick", "hosttools.ban" })
+                {
                     Check.Equal(name + " is part of hosttools since 1.2: write \"uses\": { \"hosttools\": 1 }", Reason(name), name);
+                    Check.That(rig.Start(Rig.Dir("case", "", ", \"optional\": { \"" + name + "\": 1 }")) == null, "started with optional " + name);
+                    Check.Equal(name + " is part of hosttools since 1.2: write \"optional\": { \"hosttools\": 1 }", rig.Last.Reason, "optional " + name);
+                }
                 Check.Equal("needs t.none 1, which isn't installed", Reason("t.none"), "another mod's");
                 return "";
             });

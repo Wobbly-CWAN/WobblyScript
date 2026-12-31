@@ -344,7 +344,7 @@ namespace WobblyScriptSelfTest
             var things = new List<ModWorldObject>();
             yield return SpawnThing("j1flag", "flag", Ground(centre), true, things);
             yield return SpawnThing("j1ball", "beach_ball", Ground(centre + Right * 2f), true, things);
-            yield return SpawnThing("j1cart", "golf_cart", Ground(centre - Right * 4f), true, things);
+            yield return SpawnThing("j1cart", "golf_cart", Ground(centre - Right * 4f), false, things);
             Check("J1 the three things are there before the client is", things.Count == 3 && Client() == null,
                 things.Count + " things, client " + (Client() == null ? "out" : "already back in"));
             if (things.Count != 3) yield break;
@@ -373,7 +373,7 @@ namespace WobblyScriptSelfTest
             string[] kinds = { "flag", "beach_ball", "golf_cart" };
             var things = new List<ModWorldObject>();
             // Once without watching: the game's names for the three, which the "absent" mark needs.
-            for (int i = 0; i < 3; i++) yield return SpawnThing("j2a" + i, kinds[i], places[i], true, things);
+            for (int i = 0; i < 3; i++) yield return SpawnThing("j2a" + i, kinds[i], places[i], i != 2, things);
             if (things.Count != 3) { Check("J2 the three things spawn", false, things.Count.ToString()); yield break; }
             var first = Things(things);
             yield return T("clear");
@@ -382,7 +382,7 @@ namespace WobblyScriptSelfTest
             Step("J2", "absent things=" + first);
             yield return Wait(5f);
             things.Clear();
-            for (int i = 0; i < 3; i++) yield return SpawnThing("j2b" + i, kinds[i], places[i], true, things);
+            for (int i = 0; i < 3; i++) yield return SpawnThing("j2b" + i, kinds[i], places[i], i != 2, things);
             if (things.Count != 3) { Check("J2 the three things spawn again", false, things.Count.ToString()); yield break; }
             Step("J2", "there things=" + Things(things));
             yield return Wait(8f);

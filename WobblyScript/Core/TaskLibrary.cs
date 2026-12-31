@@ -105,6 +105,7 @@ namespace WobblyScript.Core
                 {
                     Pack = pack, Scope = c.Scope, Fn = fn, IsTask = true, Actor = pack.CurrentActor, RemoteFrom = pack.CurrentRemote,
                     FromRemote = pack.FromRemote, About = pack.CurrentAbout, Token = token, What = c.Name + CoreApi.Where(c),
+                    Chain = pack.Scheduler.Running?.Chain ?? 0,
                 });
             return Handle(pack, token);
         }

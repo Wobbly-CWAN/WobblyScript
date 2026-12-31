@@ -55,6 +55,16 @@ namespace WobblyScript.GateTests
             return pack;
         }
 
+        // A button's press() raises pressed for its own thing; later(fn) calls fn back.
+        private static ThingWorld PressWorld(out Item item)
+        {
+            var w = new ThingWorld().Declare();
+            item = w.Put("a", "A");
+            w.Button.Method("press", (b, call) => w.Thing.Raise(w.Items.Values.First(i => i.Button == b), "button.pressed", ScriptValue.Nil));
+            w.Module.Function("later", c => c.Args.Function(0).Call());
+            return w;
+        }
+
         private static void ThingEvents(List<GateCase> list)
         {
             Add(list, "TE1", () =>
@@ -202,6 +212,90 @@ namespace WobblyScript.GateTests
                     Check.Equal("0 0 0 False", pack.HandlerCount + " " + pack.Listeners.Keys + " " + pack.Listeners.Targets + " " +
                         pack.Listeners.Hears(key), "left over");
                 }
+                Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error") || l.StartsWith("Warning")), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE6", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var a = w.Put("a", "A");
+                var b = w.Put("b", "B");
+                w.Switch.Event("flipped");
+                w.Switch.Property("lit", sw => ScriptValue.Of(sw.On), (sw, set) =>
+                {
+                    if (!set.Flag(out var on) || sw.On == on) return;      // only a real change is raised
+                    sw.On = on;
+                    w.Thing.Raise(w.Items.Values.First(i => i.Switch == sw), "switch.flipped");
+                });
+                var pack = Holding(w, "a", "b");
+                Keep(rig, pack, "a.switch.flipped:connect(function() b.switch.lit = a.switch.lit end) " +
+                    "b.switch.flipped:connect(function() a.switch.lit = b.switch.lit end)");
+                Keep(rig, pack, "a.switch.lit = true");
+                Play(rig, 1);
+                Check.Equal("True True 0", a.Switch.On + " " + b.Switch.On + " " + pack.Queue.Count, rig.LastErrors());
+                Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error") || l.StartsWith("Warning")), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE6b", () =>
+            {
+                foreach (var how in new[] { "at once", "through task.spawn", "through a mod's callback" })
+                {
+                    var w = PressWorld(out var item);
+                    var rig = w.Rig;
+                    var press = how == "at once" ? "bell.button:press()"
+                        : how == "through task.spawn" ? "task.spawn(function() bell.button:press() end)"
+                        : "lib.later(function() bell.button:press() end)";
+                    var pack = rig.Load12("things", "lib = use('test.things', 1)\nbell = lib.get('a')\nruns = 0\n" +
+                        "bell.button.pressed:connect(function() runs = runs + 1 " + press + " end)", UsesThings);
+                    var other = rig.Load12("other", "task.every(0.1, function() log.info('say tick') end)");
+                    const string warning = "things/server/main.lua:4: test.things.button.pressed: left out, 1000 events in a row set each other off. " +
+                        "Does this handler change what it listens to? A task.wait in it lets it go on";
+                    foreach (int round in new[] { 1, 2 })
+                    {
+                        Check.That(rig.Eval(pack, "bell.button:press()") != null, how + ": " + rig.LastErrors());
+                        Play(rig, 1);
+                        var runs = rig.Eval(pack, "return runs").Number;
+                        Check.That(runs >= 999 * round && runs <= 1001 * round, how + ", round " + round + ": " + runs + " runs");
+                        Check.Equal(0, pack.Queue.Count, how + ": queue");
+                        Check.Equal(1, rig.Host.Logs.Count(l => l.Contains("events in a row")), how + ": warnings; " + rig.LastErrors());
+                        Check.Equal(warning, string.Join("|", rig.Host.Feeds.Where(f => f.Contains("events in a row"))), how);
+                    }
+                    int at = rig.Host.Logs.Count;
+                    Play(rig, 1);
+                    Check.That(Said(rig, at, "other").Contains("tick"), how + ": the other pack's timer stopped");
+                }
+
+                // Two packs that press each other's: counted across both, not for each.
+                {
+                    var w = PressWorld(out var item);
+                    var rig = w.Rig;
+                    w.Put("b", "B");
+                    var packs = new[] { ("things", "a", "b"), ("two", "b", "a") }.Select(p => rig.Load12(p.Item1,
+                        "lib = use('test.things', 1)\nmine, yours = lib.get('" + p.Item2 + "'), lib.get('" + p.Item3 + "')\nruns = 0\n" +
+                        "mine.button.pressed:connect(function() runs = runs + 1 yours.button:press() end)", UsesThings)).ToList();
+                    Check.That(rig.Eval(packs[1], "yours.button:press()") != null, rig.LastErrors());
+                    // A step for each pack's turn: it takes many frames.
+                    Play(rig, 20);
+                    var runs = packs.Sum(p => rig.Eval(p, "return runs").Number);
+                    Check.That(runs >= 999 && runs <= 1001, "two packs: " + runs + " runs");
+                    Check.Equal(1, rig.Host.Logs.Count(l => l.Contains("events in a row")), "two packs: warnings");
+                }
+                return "";
+            });
+
+            Add(list, "TE6c", () =>
+            {
+                var w = PressWorld(out var item);
+                var rig = w.Rig;
+                var pack = rig.Load12("things", "bell = use('test.things', 1).get('a') runs = 0 " +
+                    "bell.button.pressed:connect(function() runs = runs + 1 task.wait(0.1) bell.button:press() end) " +
+                    "bell.button:press()", UsesThings);
+                Play(rig, 140);
+                var runs = rig.Eval(pack, "return runs").Number;
+                Check.That(runs > 1100, "stopped after " + runs + " rounds; " + rig.LastErrors());
                 Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error") || l.StartsWith("Warning")), rig.LastErrors());
                 return "";
             });

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using MoonSharp.Interpreter;
@@ -28,6 +29,11 @@ namespace WobblyScript.Core
         /// A connection counts its errors by it.
         /// </summary>
         public uint? About;
+        /// <summary>
+        /// How many events in a row led to this run without a wait: handlers that set each other off count up, see
+        /// <see cref="Limits.MaxEventChain"/>.
+        /// </summary>
+        public int Chain;
         /// <summary>Null until the first resume.</summary>
         public DynValue Co;
         /// <summary>Instructions over all resumes.</summary>
@@ -607,7 +613,7 @@ namespace WobblyScript.Core
             Enqueue(new WorkItem
             {
                 Pack = pack, Scope = h.Scope, Fn = h.Fn, Args = args, What = h.What, Token = h.Token, Actor = h.Actor, Handler = h,
-                FromRemote = h.FromRemote, About = about,
+                FromRemote = h.FromRemote, About = about, Chain = Running == null ? 0 : Running.Chain + 1,
             });
         }
 
@@ -679,6 +685,13 @@ namespace WobblyScript.Core
             foreach (var h in pack.Listeners.For(key))
             {
                 if (StoppedFor(h, about)) continue;
+                if (!pack.Old && (Running?.Chain ?? 0) >= Limits.MaxEventChain)
+                {
+                    pack.Warn(h.Where.Length == 0 ? null : h.Where, shown + ": left out, " +
+                        Limits.MaxEventChain.ToString(CultureInfo.InvariantCulture) +
+                        " events in a row set each other off. Does this handler change what it listens to? A task.wait in it lets it go on");
+                    continue;
+                }
                 if (QueueFull(pack, shown)) break;
                 DynValue[] converted;
                 try { converted = Values.Queued(pack, shown, args); }      // a copy of its own for each listener
@@ -815,6 +828,7 @@ namespace WobblyScript.Core
                                     if (!pack.Live) return true;
                                 }
                             }
+                            w.Chain = 0;      // a wait ends a row of events
                             if (!w.Scope.Ended) w.Scope.Sleepers.Add(w);
                             return true;
                         }

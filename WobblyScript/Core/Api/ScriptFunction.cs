@@ -55,7 +55,8 @@ namespace WobblyScript
                 Pack.Scheduler.Once.Log(LogLevel.Warning, Pack.Info.Id + " " + what, e.Message, "[" + Pack.Info.Id + "] " + what + " not queued: " + e.Message);
                 return ScriptCallResult.Refused;
             }
-            Pack.Scheduler.Enqueue(new WorkItem { Pack = Pack, Scope = scope, Fn = Fn, Args = converted, What = what, Actor = actor, FromRemote = fromRemote, About = about });
+            Pack.Scheduler.Enqueue(new WorkItem { Pack = Pack, Scope = scope, Fn = Fn, Args = converted, What = what, Actor = actor, FromRemote = fromRemote, About = about,
+                Chain = Pack.Scheduler.Running?.Chain ?? 0 });
             return ScriptCallResult.Queued;
         }
 

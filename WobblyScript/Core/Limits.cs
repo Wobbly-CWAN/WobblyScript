@@ -112,6 +112,11 @@ namespace WobblyScript.Core
         public const int MaxHandlers = 64;
         /// <summary>The same for a 1.2 pack, where every player may have their own.</summary>
         public const int MaxConnections = 1_024;
+        /// <summary>
+        /// Events that set each other off without a wait. Without an end, such a loop takes its share of every frame for as long
+        /// as the pack runs.
+        /// </summary>
+        public const int MaxEventChain = 1_000;
         public const int MaxAddOns = 16;
         public const int MaxModes = 16;
         public const int MaxCommands = 32;

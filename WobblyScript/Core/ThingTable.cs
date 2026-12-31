@@ -94,7 +94,7 @@ namespace WobblyScript.Core
         /// <summary>Type words and values of core.</summary>
         private static readonly string[] Words =
         {
-            "player", "player_data", "object", "area", "position", "color", "task", "string", "number", "boolean", "table",
+            "player", "player_data", "object", "position", "color", "task", "string", "number", "boolean", "table",
             "function", "any", "nil", "event", "connection", "part", "names",
         };
 

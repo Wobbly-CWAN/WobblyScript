@@ -1386,7 +1386,7 @@ namespace WobblyScript.GateTests
                 Refused("test.things.count", "the module already has count, a fact", () => m.Function("count", c => { }));
                 Refused("test.things.find", "the module already has that name", () => m.Event("find"));
 
-                foreach (var word in new[] { "player", "player_data", "object", "area", "position", "color", "task", "string", "number",
+                foreach (var word in new[] { "player", "player_data", "object", "position", "color", "task", "string", "number",
                     "boolean", "table", "function", "any", "nil", "event", "connection", "part", "names" })
                 {
                     Refused("test.things." + word, "a part can't be called " + word + ": scripts have that already",

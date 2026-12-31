@@ -607,11 +607,11 @@ namespace WobblyScript.GateTests
                 var d = new Driver();
                 d.H.PlaceAnswer = false;
                 d.Drive();
-                d.For(14);
+                d.For(16);      // longer than a drive may take
                 Check.Equal("0", d.H.Objects.Count.ToString(), "a vehicle before the map is there");
                 d.H.PlaceAnswer = true;
                 d.H.HoldSeats = true;
-                d.For(3);       // 17 s in all
+                d.For(3);       // 19 s in all
                 d.H.AnswerSeats();
                 d.For(0.3);
                 Check.Equal("1|1|0", d.H.Objects.Count + "|" + d.H.Driving.Count + "|" + d.Failures, "cars, driven, failures");

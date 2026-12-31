@@ -11,10 +11,10 @@ namespace WobblyScript.GateTests
         {
             Add(list, "NU1", () =>
             {
-                var good = Setting("1.2", "\"type\": \"number\", \"min\": 1, \"max\": 20, \"step\": 1, \"default\": 5", out _);
+                var good = Setting("\"type\": \"number\", \"min\": 1, \"max\": 20, \"step\": 1, \"default\": 5", out _);
                 Check.Equal("True 1 20 1 5", good.Number + " " + good.Min + " " + good.Max + " " + good.Step + " " + good.Whole, "a good one");
-                Check.Equal(1, Setting("1.2", Range("0", "10", null, "3"), out _).Step, "step without one");
-                Check.Equal(-1000000, Setting("1.2", Range("-1000000", "1000000", "1000000", "0"), out _).Min, "the widest");
+                Check.Equal(1, Setting(Range("0", "10", null, "3"), out _).Step, "step without one");
+                Check.Equal(-1000000, Setting(Range("-1000000", "1000000", "1000000", "0"), out _).Min, "the widest");
 
                 const string Whole = "min, max, step and default must be whole numbers from -1000000 to 1000000";
                 const string Step = "step must be from 1 to max - min";
@@ -30,10 +30,10 @@ namespace WobblyScript.GateTests
                 })
                 {
                     var json = Range(min, max, step, fallback);
-                    Check.Equal(null, Setting("1.2", json, out var error), json);
+                    Check.Equal(null, Setting(json, out var error), json);
                     Check.Equal("settings: goals: " + why, error, json);
                 }
-                Setting("1.2", "\"type\": \"slider\"", out var type);
+                Setting("\"type\": \"slider\"", out var type);
                 Check.Equal("settings: goals: type must be toggle, choice or number", type, "another type");
                 return "";
             });
@@ -65,7 +65,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "NU4", () =>
             {
-                var s = Setting("1.2", Range("1", "20", null, "5"), out _);
+                var s = Setting(Range("1", "20", null, "5"), out _);
                 Check.Equal(10, s.NumberOf("10"), "the choice \"10\"");
                 Check.Equal(5, s.NumberOf("many"), "the choice \"many\"");
                 return "";
@@ -73,10 +73,10 @@ namespace WobblyScript.GateTests
 
             Add(list, "NU6", () =>
             {
-                var toggle = Setting("1.2", "\"type\": \"toggle\", \"default\": true", out _);
+                var toggle = Setting("\"type\": \"toggle\", \"default\": true", out _);
                 Check.Equal("False true false On", toggle.Number + " " + toggle.Effective(null) + " " + toggle.Effective("false") + " "
                     + toggle.Label("true"), "toggle");
-                var choice = Setting("1.2", "\"type\": \"choice\", \"values\": [\"5\", \"10\"], \"default\": \"5\"", out _);
+                var choice = Setting("\"type\": \"choice\", \"values\": [\"5\", \"10\"], \"default\": \"5\"", out _);
                 Check.Equal("False 5 10", choice.Number + " " + choice.Effective("7") + " " + choice.Label("10"), "choice");
                 return "";
             });
@@ -90,9 +90,9 @@ namespace WobblyScript.GateTests
             return json;
         }
 
-        /// <summary>The setting "goals" of a manifest for that runtime, or null and why not.</summary>
-        private static SettingDecl Setting(string api, string rest, out string error) =>
-            PackManifest.Parse("{ \"id\": \"case\", \"name\": \"Case\", \"version\": \"1.0\", \"wobblyscript\": \"" + api + "\", " +
+        /// <summary>The setting "goals" of a manifest, or null and why not.</summary>
+        private static SettingDecl Setting(string rest, out string error) =>
+            PackManifest.Parse("{ \"id\": \"case\", \"name\": \"Case\", \"version\": \"1.0\", \"wobblyscript\": \"1.2\", " +
                 "\"settings\": [{ \"id\": \"goals\", \"name\": \"Goals\", " + rest + " }] }", "case", out error)?.Settings[0];
     }
 }

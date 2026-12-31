@@ -158,6 +158,13 @@ namespace WobblyScript.GateTests
                 Check.Equal("", d.Calls(), "held");
                 d.Run("p:release()");
                 Check.Equal("let go 2", d.Calls(), "released");
+
+                var c = new Driver();
+                c.H.Sit(2, true);       // in a map car
+                c.Run("p:drive('sports_car', at(20)) log.info('anchor', p:anchor())");
+                Said(c.Rig, "anchor true");
+                c.For(0.7);
+                Check.Equal("prepare 1, let go 2, seat 2 1, hold vehicle 2, free 1", c.Calls(), "not the old car");
                 return "anchor after drive holds the new vehicle";
             });
 
@@ -192,6 +199,19 @@ namespace WobblyScript.GateTests
                 Check.Equal("prepare 2, let go 3, seat 3 2, free 2", d.Calls(), "a passenger");
                 Check.Equal("1 2", d.Alive, "the other car");
                 Check.Equal("0", d.Count("] stood").ToString(), "events");
+
+                // The game gets them out of a map car and, frames later, into the new one.
+                d.H.Sit(3, true);
+                d.For(0.3);
+                d.Events();
+                d.H.HoldSeats = true;
+                d.Drive("at(90)");
+                d.For(0.7);
+                d.H.Sit(3, false);
+                d.For(0.5);
+                d.H.AnswerSeats();
+                d.For(0.3);
+                Check.Equal("0|0", d.Count("] sat") + "|" + d.Count("] stood"), "events on the way");
                 return "only they get out";
             });
 
@@ -237,7 +257,11 @@ namespace WobblyScript.GateTests
                 d.Join(4);
                 d.Run("p = players.all()[4]");
                 d.Drive("at(24)");
-                Check.Equal("28 0", d.H.Objects[2].X + " " + d.H.Objects[2].Z, "beside a vehicle");
+                Check.Equal("28 0", d.H.Objects[2].X + " " + d.H.Objects[2].Z, "beside a driven vehicle");
+                d.Run("world.spawn('golf_cart', at(200))");
+                d.For(1);
+                d.Drive("at(200)");
+                Check.Equal("204 0", d.H.Objects[4].X + " " + d.H.Objects[4].Z, "beside an empty vehicle");
 
                 var race = new Driver();
                 for (uint id = 3; id <= 9; id++) race.Join(id);

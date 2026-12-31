@@ -18,6 +18,15 @@ namespace WobblyScript.Core
         /// <summary>The stored value changed: an older change made in the window no longer overrides it.</summary>
         public void Forget(string key) => Grants.Remove(key);
 
+        /// <summary>
+        /// The window's box of a pack. A picked pack that can't load keeps its tick, so it can be taken away; a skipped
+        /// second copy has none.
+        /// </summary>
+        public bool Ticked(PackInfo info) => info.State != PackState.Duplicate && Picks.Packs.Contains(info.Id);
+
+        /// <summary>The picked mode when the window doesn't offer it, or null.</summary>
+        public string LostMode(ICollection<string> offered) => Picks.Mode != "none" && !offered.Contains(Picks.Mode) ? Picks.Mode : null;
+
         // The pack that is ticked only because its mode was picked; null when the player ticked it.
         private string tickedByMode;
 

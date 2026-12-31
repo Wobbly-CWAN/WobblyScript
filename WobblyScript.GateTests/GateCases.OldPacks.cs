@@ -143,6 +143,25 @@ namespace WobblyScript.GateTests
                 Check.Equal("new can't run in this game: needs WobblyScript 9.0 or newer", newer.FeedLine(true), "another refusal hosted");
                 return "";
             });
+
+            Add(list, "OP8", () =>
+            {
+                var rig = new Rig();
+                var registry = new PackRegistry(rig.Host, new MemorySource("scripts", Rig.Dir("old", "", runtime: "1.1")),
+                    new MemorySource("more", Rig.Dir("old", "")));
+                registry.Scan();
+                var draft = new HostDraft();
+                draft.Load("old", "old:m");
+                Check.That(draft.Ticked(registry.Get("old")), "the refused pack's tick");
+                Check.That(!draft.Ticked(registry.Packs.Single(p => p.State == PackState.Duplicate)), "the skipped copy is ticked");
+                Check.Equal("old:m", draft.LostMode(new[] { "none" }), "its mode");
+                Check.Equal(null, draft.LostMode(new[] { "none", "old:m" }), "an offered mode");
+
+                draft.SetPack("old", false);
+                Check.That(!draft.Ticked(registry.Get("old")), "still ticked");
+                Check.Equal(null, draft.LostMode(new[] { "none" }), "the mode went with the tick");
+                return "";
+            });
         }
     }
 }

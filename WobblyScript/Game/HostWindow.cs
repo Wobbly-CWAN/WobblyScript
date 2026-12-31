@@ -49,11 +49,23 @@ namespace WobblyScript
                 }
             var keys = new List<string> { "none" };
             keys.AddRange(modes.Keys.OrderBy(k => modes[k], StringComparer.CurrentCultureIgnoreCase));
+            // A saved mode that can't run stays on offer: it is still what the game starts with, so the row mustn't say "None".
+            var lost = draft.LostMode(keys);
+            string lostLabel = null, lostHelp = null;
+            if (lost != null)
+            {
+                keys.Add(lost);
+                var parts = lost.Split(':');
+                var pack = plugin.Registry.Get(parts[0]);
+                lostLabel = parts[1] + " (can't run)";
+                lostHelp = parts[0] + " can't run: " +
+                    (pack == null ? "it isn't installed" : Blocked(plugin, pack) ?? "the pack has no such mode");
+            }
             // The arrow value is narrow: the mode's name alone, and the full text on the help line.
-            var labels = keys.Select(k => !names.TryGetValue(k, out var name) ? "None"
+            var labels = keys.Select(k => k == lost ? lostLabel : !names.TryGetValue(k, out var name) ? "None"
                 : names.Values.Count(n => n == name) > 1 ? modes[k] : name).ToList();
-            string Full(string k) => modes.TryGetValue(k, out var text) ? "Starts with " + text + "."
-                : "No game mode: free roam, with the ticked packs' add-ons.";
+            string Full(string k) => k == lost ? lostHelp : modes.TryGetValue(k, out var text) ? "Starts with " + text + "."
+                : "No game mode: free roam, with the ticked packs.";
             MenuRow row = null;
             row = page.AddChoice("Starting game mode", ModeIcon, labels,
                 () => Math.Max(0, keys.IndexOf(draft.Picks.Mode)),
@@ -69,13 +81,13 @@ namespace WobblyScript
                 var info = pack.Info;
                 bool loads = pack.Blocked == null;
                 var box = page.AddCheckbox(((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd(), PackIcon,
-                    () => loads && draft.Picks.Packs.Contains(info.Id),
+                    () => draft.Ticked(info),
                     on =>
                     {
                         draft.SetPack(info.Id, on);
                         row.Help = Full(draft.Picks.Mode);     // unticking the mode's pack drops the mode
                     },
-                    readOnly: !loads);
+                    readOnly: !loads && !draft.Ticked(info));
                 if (!loads)
                 {
                     page.AddNote(pack.Blocked);

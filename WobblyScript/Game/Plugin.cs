@@ -11,7 +11,7 @@ using WobblyScript.Core;
 namespace WobblyScript
 {
     /// <summary>
-    /// WobblyScript: Lua script packs for game modes and add-ons, run by the host. Offline, packs are switched on per world; a game
+    /// WobblyScript: Lua script packs for game modes and other packs, run by the host. Offline, packs are switched on per world; a game
     /// hosted from the Custom Multiplayer Game window runs the packs picked there.
     /// </summary>
     [BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]

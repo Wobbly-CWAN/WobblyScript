@@ -730,9 +730,10 @@ namespace WobblyScript.Core
                 if (StoppedFor(h, about)) continue;
                 if (!pack.Old && (Running?.Chain ?? 0) >= Limits.MaxEventChain)
                 {
-                    pack.Warn(h.Where.Length == 0 ? null : h.Where, shown + ": left out, " +
+                    // Said to the pack whose call goes round, with that call's line: another's handler may only listen.
+                    Running.Pack.WarnAtLine(shown + ": left out, " +
                         Limits.MaxEventChain.ToString(CultureInfo.InvariantCulture) +
-                        " events in a row set each other off. Does this handler change what it listens to? A task.wait in it lets it go on");
+                        " events in a row set each other off. A task.wait before this call lets it go on");
                     continue;
                 }
                 if (QueueFull(pack, shown)) break;

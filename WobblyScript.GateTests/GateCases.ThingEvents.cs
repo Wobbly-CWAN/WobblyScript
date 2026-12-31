@@ -252,7 +252,7 @@ namespace WobblyScript.GateTests
                         "bell.button.pressed:connect(function() runs = runs + 1 " + press + " end)", UsesThings);
                     var other = rig.Load12("other", "task.every(0.1, function() log.info('say tick') end)");
                     const string warning = "things/server/main.lua:4: test.things.button.pressed: left out, 1000 events in a row set each other off. " +
-                        "Does this handler change what it listens to? A task.wait in it lets it go on";
+                        "A task.wait before this call lets it go on";
                     foreach (int round in new[] { 1, 2 })
                     {
                         Check.That(rig.Eval(pack, "bell.button:press()") != null, how + ": " + rig.LastErrors());

@@ -92,6 +92,9 @@ namespace WobblyScript.Core
             return error == null ? m : null;
         }
 
+        // Version counts a missing part as less than 0, so "1.2.0.0" would be newer than 1.2.0.
+        private static Version Full(Version v) => new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+
         private string Read(string json, string folder)
         {
             if (!(MiniJson.Parse(json.TrimStart('\uFEFF')) is Dictionary<string, object> o)) return "the manifest isn't a JSON object";
@@ -100,7 +103,7 @@ namespace WobblyScript.Core
             if (Id == null || !IdRule.IsMatch(Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
             if (Id != folder) return "id '" + Id + "' isn't the folder's name '" + folder + "'";
             if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "\"wobblyscript\" must be a version like \"1.2\"";
-            if (MinRuntime > Limits.RuntimeVersion) return "needs WobblyScript " + MinRuntime + " or newer";
+            if (Full(MinRuntime) > Full(Limits.RuntimeVersion)) return "needs WobblyScript " + MinRuntime + " or newer";
             if (MinRuntime < Break) return TooOld + MinRuntime + ", and scripts changed in 1.2: look for a newer version of this pack";
             Name = Str(o, "name");
             if (!Plain(Name, 64)) return "name must be 1 to 64 characters" + NoControl;

@@ -48,6 +48,7 @@ namespace WobblyScript.GateTests
                 foreach (var version in new[] { "0.1", "1.1", "1.1.9" }) Check.Equal(TooOld(version), Reason(version), version);
                 Check.Equal("loads", Reason("1.2"), "1.2");
                 Check.Equal("loads", Reason("1.2.0"), "1.2.0");
+                Check.Equal("loads", Reason("1.2.0.0"), "1.2.0.0");
                 Check.Equal("needs WobblyScript 9.0 or newer", Reason("9.0"), "9.0");
                 Check.Equal("\"wobblyscript\" must be a version like \"1.2\"", Reason("x"), "x");
                 return "";

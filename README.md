@@ -164,7 +164,7 @@ A mode runs while it's the active one, and the timers, connections and tasks it 
 
 ### The core API
 
-Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md), each marked with who it works for. That page still describes 1.1.0. In short: `print` and `warn`, `time.now`, `task`, `players`, `settings`, `modes`, `commands`, `require`, `use`, `position`, `color`, `world` (spawning, hour of day, weather) and `areas`, and on a player `teleport`, `free_spots`, `tint`, `hide_outfit`, `respawn`, `shake` and more [events](#events).
+Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where [Players without mods](docs/players-without-mods.md) says modkit-only. That page still describes 1.1.0. In short: `print` and `warn`, `time.now`, `task`, `players`, `settings`, `modes`, `commands`, `require`, `use`, `position`, `color`, `world` (spawning, hour of day, weather) and `areas`, and on a player `teleport`, `free_spots`, `tint`, `hide_outfit`, `respawn`, `shake` and more [events](#events).
 
 A banner shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
 

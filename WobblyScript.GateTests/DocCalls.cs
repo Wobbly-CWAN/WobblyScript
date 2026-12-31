@@ -165,7 +165,7 @@ namespace WobblyScript.GateTests
             Add(list, "CALLS4", () =>
             {
                 var entries = Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
-                var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+                var rows = new Dictionary<string, bool>(StringComparer.Ordinal);
                 var wrong = new List<string>();
                 bool inside = false;
                 foreach (var line in Embedded("docs/players-without-mods.md").Replace("\r", "").Split('\n'))
@@ -178,15 +178,19 @@ namespace WobblyScript.GateTests
                     {
                         var name = key.Groups[1].Value;
                         if (rows.ContainsKey(name)) wrong.Add(name + " is in two rows");
-                        rows[name] = cells[2].Trim();
+                        rows[name] = cells[2].Trim().StartsWith("**modkit-only:**", StringComparison.Ordinal);
                     }
                 }
                 foreach (var entry in entries)
-                    if (!rows.TryGetValue(entry.Key, out var mark)) wrong.Add(entry.Key + " has no row");
-                    else if (mark != entry.WorksFor) wrong.Add(entry.Key + ": the row says " + mark + ", the file " + entry.WorksFor);
+                    if (!rows.TryGetValue(entry.Key, out var modkitOnly))
+                    {
+                        if (entry.WorksFor != "host") wrong.Add(entry.Key + " has no row");
+                    }
+                    else if (modkitOnly != (entry.WorksFor == "modded-only"))
+                        wrong.Add(entry.Key + ": the row says " + (modkitOnly ? "" : "not ") + "modkit-only, the file " + entry.WorksFor);
                 wrong.AddRange(rows.Keys.Where(k => entries.All(e => e.Key != k)).Select(k => k + " is no call"));
                 Check.That(wrong.Count == 0, string.Join(" | ", wrong));
-                return rows.Count + " keys, each with its mark";
+                return rows.Count + " keys, modkit-only: " + string.Join(", ", rows.Where(r => r.Value).Select(r => r.Key));
             });
 
             Add(list, "LUA1", Builtins);

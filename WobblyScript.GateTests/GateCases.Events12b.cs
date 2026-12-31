@@ -240,6 +240,24 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "EC12", () =>
+            {
+                // A spawn that fails raises no gone, and its connections go.
+                var rig = new Rig();
+                rig.Approved.Add("case/spawn");
+                var pack = Loaded12(rig, "case", SpawnGrant);
+                rig.Host.HoldSpawns = true;
+                rig.Host.SpawnAnswers.Enqueue("blocked");
+                Keep(rig, pack, "local o = world.spawn('flag', position.new(0, 0, 0), { done = function(o, ok, why) log.info('done', ok, why) end }) " +
+                    "o.gone:connect(function() log.info('gone') end)");
+                Check.Equal(1, pack.Listeners.Count, "while it is on its way; " + rig.LastErrors());
+                rig.Host.AnswerSpawns();
+                Play(rig, 1);
+                Check.Equal("done false blocked", Marks(rig), rig.LastErrors());
+                Check.Equal("0 0 0", pack.Listeners.Count + " " + pack.Listeners.Keys + " " + pack.Listeners.Targets, "connections, events and targets");
+                return "";
+            });
+
             Add(list, "EC11", () =>
             {
                 var rig = new Rig();

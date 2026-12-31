@@ -172,8 +172,10 @@ namespace WobblyScript.Core
                     if (why == null) o.State = ObjectRef.Life.Live;
                     else
                     {
+                        // It never came, so nothing is raised: the caller's function hears why.
                         o.State = ObjectRef.Life.Gone;
                         live.Remove(o);
+                        pack.Listeners.EndTarget(o);
                     }
                     if (done == null || scope.Ended || !pack.Live) return;
                     // Always queued: the game may answer before SpawnObject returns.

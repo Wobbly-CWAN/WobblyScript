@@ -59,6 +59,7 @@ namespace WobblyScript.GateTests
             LettingGo(list);
             Main12(list);
             Modes12(list);
+            Needs12(list);
             Remote12(list);
             Review12(list);
             Review12b(list);

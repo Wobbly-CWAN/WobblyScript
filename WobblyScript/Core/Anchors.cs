@@ -16,8 +16,9 @@ namespace WobblyScript.Core
             /// <summary>Null until they stand still.</summary>
             public Spot? Place;
             public double Since;
-            /// <summary>Without a place: the feet at the last look.</summary>
+            /// <summary>Without a place: the feet at the last look, and since when somebody with a body has been looked at.</summary>
             public Spot? LastFeet;
+            public double LooksFrom;
         }
 
         private sealed class Body
@@ -32,11 +33,13 @@ namespace WobblyScript.Core
 
         private readonly Dictionary<uint, Body> players = new Dictionary<uint, Body>();
         private readonly IHost host;
+        private readonly LogOnce once;
         private readonly MoveQueue moves;
 
-        public Anchors(IHost host, MoveQueue moves)
+        public Anchors(IHost host, LogOnce once, MoveQueue moves)
         {
             this.host = host;
+            this.once = once;
             this.moves = moves;
         }
 
@@ -77,6 +80,7 @@ namespace WobblyScript.Core
             {
                 host.KeysOff(id);
                 entry.LastFeet = Feet(id);
+                entry.LooksFrom = host.RealTime;
                 b.NextCheck = host.RealTime + Limits.HoldCheckSeconds;
             }
             if (!at.HasValue) return null;
@@ -161,7 +165,11 @@ namespace WobblyScript.Core
             }
             if (hold == null || why == Reasons.NewerMove) return;
             if (why == Reasons.PlayerLeft) Free(id);
-            else if (why == "dead" || why == "no character") b.BodyId = null;       // the next body
+            else if (why == "dead" || why == "no character")
+            {
+                hold.Place = move.At;       // a move before this one may have set another one
+                b.BodyId = null;            // the next body goes there
+            }
             else if (b.Entries.Contains(hold))
             {
                 host.Log(LogLevel.Warning, "[" + hold.Scope.Pack.Info.Id + "] player:anchor: " +
@@ -186,10 +194,10 @@ namespace WobblyScript.Core
 
         private void Check(uint id, Body b, double now)
         {
-            if (host.State(id, PlayerState.Dead) == true) return;
-            var look = host.Look(id);
-            if (!look.HasValue) return;
             var entry = b.Newest;
+            var look = host.State(id, PlayerState.Dead) == true ? null : host.Look(id);
+            if (!look.HasValue || look.Value.Seated) entry.LastFeet = null;     // looking for a place starts anew
+            if (!look.HasValue) return;
             if (look.Value.Seated)
             {
                 host.LetGo(id);     // before the move takes them out
@@ -232,9 +240,10 @@ namespace WobblyScript.Core
                 return;
             }
             if (look.KeysOn) host.KeysOff(id);
+            if (!entry.LastFeet.HasValue) entry.LooksFrom = now;
             bool still = entry.LastFeet.HasValue && Distance(feet.Value, entry.LastFeet.Value) < Limits.HoldStillMeters;
             entry.LastFeet = feet;
-            if (!still && now - entry.Since < Limits.HoldSettleSeconds) return;
+            if (!still && now - entry.LooksFrom < Limits.HoldSettleSeconds) return;
             entry.Place = feet;
             if (host.State(id, PlayerState.InWater) != true) host.Stand(id, null);
             b.BodyId = host.BodyId(id) ?? 0;
@@ -269,8 +278,16 @@ namespace WobblyScript.Core
 
         private Spot? Feet(uint id)
         {
-            var p = host.PlayerById(id);
-            return p?.HasPosition == true ? new Spot(new ScriptPosition(p.Value.X, p.Value.Y, p.Value.Z), false) : (Spot?)null;
+            try
+            {
+                var at = host.Feet(id);     // not PlayerById's position, which is the body's middle
+                return at.HasValue ? new Spot(new ScriptPosition(at.Value.X, at.Value.Y, at.Value.Z), false) : (Spot?)null;
+            }
+            catch (Exception e)
+            {
+                once.Log(LogLevel.Warning, "feet", e.GetType().Name, "reading where a player stands failed: " + e.GetType().Name + ": " + e.Message);
+                return null;
+            }
         }
 
         private static double Distance(Spot a, Spot b)

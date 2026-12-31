@@ -41,6 +41,9 @@ namespace WobblyScript.Core
 
         public bool Busy(uint id) => queues.ContainsKey(id);
 
+        /// <summary>The game is moving them for a script right now.</summary>
+        public bool Moving(uint id) => queues.TryGetValue(id, out var queue) && queue[0].Started;
+
         /// <summary>The pack's moves, started ones included.</summary>
         public int Waiting(PackRuntime pack) => queues.Values.Sum(q => q.Count(m => m.Pack == pack));
 
@@ -75,7 +78,7 @@ namespace WobblyScript.Core
             }
             queues.Add(id, new List<Move> { move });
             var why = Start(id, move);
-            if (why != null) Finished?.Invoke(id, move, why);
+            if (why != null) Tell(id, move, why);
             return why;
         }
 
@@ -110,7 +113,12 @@ namespace WobblyScript.Core
             foreach (var id in queues.Keys.ToList())
             {
                 var queue = queues[id];
-                queue.RemoveAll(m => m.Scope == scope && !m.Started);
+                foreach (var move in queue.Where(m => m.Scope == scope && !m.Started).ToList())
+                {
+                    queue.Remove(move);
+                    // Never respawned: on_stop's own respawn isn't too soon after it.
+                    if (move.Kind == MoveKind.Respawn) move.Pack.RespawnAt.Remove(id);
+                }
                 if (queue.Count == 0) queues.Remove(id);
             }
         }
@@ -127,8 +135,15 @@ namespace WobblyScript.Core
 
         private void End(uint id, Move move, string why)
         {
-            Finished?.Invoke(id, move, why);
+            Tell(id, move, why);
             move.Done(why);
+        }
+
+        // Whoever listens can't keep the script from its answer.
+        private void Tell(uint id, Move move, string why)
+        {
+            try { Finished?.Invoke(id, move, why); }
+            catch (Exception e) { PlayerActions.Failed(move.Pack, move.Name, e); }
         }
 
         // Asks the game. Null, or why nothing was asked: the move is then out of the queue.
@@ -142,9 +157,9 @@ namespace WobblyScript.Core
                 Answered(id, move, status);
             }
             move.Started = true;
-            Starting?.Invoke(id, move);
             try
             {
+                Starting?.Invoke(id, move);
                 var at = move.At?.At;
                 if (move.Kind == MoveKind.Teleport)
                     host.Teleport(id, (float)at.Value.X, (float)at.Value.Y, (float)at.Value.Z, move.At.Value.Yaw, Answer);

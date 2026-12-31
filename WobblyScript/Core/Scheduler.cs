@@ -274,7 +274,7 @@ namespace WobblyScript.Core
             Outfits = new Outfits(host, Once);
             Moves = new MoveQueue(host);
             Areas = new AreaTable(this);
-            Anchors = new Anchors(host, Moves);
+            Anchors = new Anchors(host, Once, Moves);
             Moves.Starting += (id, move) =>
             {
                 Anchors.Starting(id, move);

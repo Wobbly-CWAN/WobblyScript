@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WobblyScript.Core;
+using WobblyScriptSelfTest;
 
 namespace WobblyScript.GateTests
 {
@@ -118,7 +119,7 @@ namespace WobblyScript.GateTests
                 h = new Held();
                 h.Lie(true);
                 h.Run("p:anchor()");
-                Check.Equal("2 2 3", string.Join(" ", h.H.Teleports.Select(t => t.X + " " + t.Y + " " + t.Z)), "lying");
+                Check.Equal("2 1 3", string.Join(" ", h.H.Teleports.Select(t => t.X + " " + t.Y + " " + t.Z)), "lying");
                 Check.That(h.Calls().StartsWith(Taken), "lying: the calls");
 
                 h = new Held();
@@ -593,6 +594,189 @@ end }";
                 Check.Equal("10 30", h.M.Asked, "asked");
                 Check.Equal("", h.Calls(), "held at home");
                 return "sent home in on_stop, not held there";
+            });
+
+            Add(list, "AC22", () =>
+            {
+                // The place is where the feet are, a metre under the body here.
+                var h = new Held();
+                h.Run("p:anchor()");
+                h.For(0.6);
+                h.H.Place(2, 6, 2, 3);
+                h.For(0.6);
+                Check.Equal("2 1 3", string.Join(" ", h.H.Teleports.Select(t => t.X + " " + t.Y + " " + t.Z)), "put back");
+
+                h = new Held();
+                h.Lie(true);
+                h.Run("p:anchor()");
+                Check.Equal(1f, h.H.Teleports[0].Y, "lying");
+
+                h = new Held();
+                h.Anchor(10);
+                h.H.Place(2, 50, 5, 0);
+                h.For(0.6);
+                h.H.Place(2, 52, 5, 0);
+                h.For(0.6);
+                Check.Equal(4f, h.H.Teleports.Last().Y, "the new place, far off");
+
+                h = new Held();
+                h.H.FeetThrows = true;
+                h.Run("p:anchor()");
+                h.For(2);
+                Check.Equal("keys off 2", h.Calls(), "feet that can't be read");
+                return "feet, not the body's middle";
+            });
+
+            Add(list, "AC23", () =>
+            {
+                // Dead for longer than the wait for a place: the new body falls first.
+                var h = new Held();
+                h.H.States[(2, PlayerState.Dead)] = true;
+                h.Run("p:anchor()");
+                h.For(7);
+                h.H.States[(2, PlayerState.Dead)] = false;
+                h.Calls();
+                h.Fall(2, 0.1f);
+                Check.That(!h.Calls().Contains("stand"), "stood in the air after dying");
+                h.For(1.1);
+                Check.That(h.Calls().Contains("stand 2"), "never stood");
+
+                // The same out of a seat.
+                h = new Held();
+                h.Run("p:anchor()");
+                h.Sit(true);
+                h.For(7);
+                h.Sit(false);
+                h.Calls();
+                h.Fall(2, 0.1f);
+                Check.That(!h.Calls().Contains("stand"), "stood in the air out of a seat");
+                h.For(1.1);
+                Check.That(h.Calls().Contains("stand 2"), "never stood after the seat");
+                return "the wait starts with the body";
+            });
+
+            Add(list, "AC24", () =>
+            {
+                // teleport(20), then anchor(10); they die before the second move.
+                var h = new Held();
+                h.H.TeleportsNow = false;
+                h.Run("p:teleport(position.new(20, 0, 0)) p:anchor(position.new(10, 0, 0))");
+                h.Arrive();
+                h.For(0.1);
+                Check.Equal("20 10", h.M.Asked, "asked");
+                h.M.Answer("Dead");
+                h.H.TeleportsNow = true;
+                h.H.BodyIds[2] = 2;
+                h.For(0.6);
+                Check.Equal("20 10 10", h.M.Asked, "the new body");
+                return "the anchor's place, not the teleport's";
+            });
+
+            Add(list, "AC25", () =>
+            {
+                // The game acts some frames after it was asked and answers later still: a look falls on both sides.
+                var h = new Held();
+                h.H.TeleportsNow = false;
+                h.Run("local a = areas.circle(position.new(8, 1, 3), 1) a.entered:connect(function() log.info('entered') end) " +
+                    "a.left:connect(function() log.info('left') end)");
+                h.For(1);
+                h.Run("p:teleport(position.new(14, 1, 3))");
+                h.For(0.3);
+                h.H.Place(2, 14, 2, 3);
+                h.For(0.3);
+                h.M.Answer();
+                h.For(1);
+                Check.That(!h.H.Logs.Any(l => l.EndsWith("] entered") || l.EndsWith("] left")), Lines(h.M.Rig));
+
+                // Later they run back through it.
+                h.H.Place(2, 2, 2, 3);
+                h.For(0.3);
+                Check.Equal(1, h.H.Logs.Count(l => l.EndsWith("] entered")), "on their own way");
+                return "a teleport isn't a path";
+            });
+
+            Add(list, "AC26", () =>
+            {
+                // What listens to the queue fails: the script has its answer, and the player's next move goes out.
+                var m = new Movers(("a", "1.2"));
+                bool starting = true;
+                m.Rig.S.Moves.Starting += (id, move) => { if (starting) throw new InvalidOperationException("starting"); };
+                m.Rig.S.Moves.Finished += (id, move, why) => throw new InvalidOperationException("finished");
+                m.Run("a", "log.info('sent', go(1))");
+                Said(m.Rig, "sent false not available right now");
+                Check.That(!m.Rig.S.Moves.Busy(2), "the queue is stuck");
+                starting = false;
+                m.Run("a", "go(2)");
+                m.Answer();
+                Check.Equal("2 true nil", m.Done, "answers");
+                Check.That(!m.Rig.S.Moves.Busy(2), "still in the queue");
+                return "answered once, queue empty";
+            });
+
+            Add(list, "MQ15", () =>
+            {
+                // A respawn that never went out doesn't make on_stop's own one too soon.
+                var rig = new Rig();
+                rig.Host.AddPlayer(2, "Bob", false);
+                rig.Approved.Add("case/players.control");
+                rig.Load12("case", "local p = players.all()[2] modes.register{ id='m', on_start=function() " +
+                    "p:teleport(position.new(1, 0, 0)) p:respawn() modes.stop() end, " +
+                    "on_stop=function() log.info('home', p:respawn(position.new(9, 0, 0))) end }", Permits("players.control"));
+                rig.S.RequestMode("case:m");
+                rig.Run(3);
+                Said(rig, "home true");
+                rig.Host.Moves.Last()(null);
+                rig.Run(3);
+                Check.Equal("9", string.Join(" ", rig.Host.Respawns.Select(r => r.At?.X)), "respawned");
+                return "nobody forgotten";
+            });
+
+            Add(list, "LH1", () =>
+            {
+                // The self-test's pack and the lines section LH types.
+                var root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ws-gate-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    TestPacks.WriteHold(root);
+                    var rig = new Rig();
+                    var host = rig.Host;
+                    host.AddPlayer(2, "Bob", false);
+                    foreach (var p in host.PlayerList) host.Looks[p.Id] = new HoldLook(false, false, true);
+                    host.TeleportsNow = host.TeleportsMove = true;
+                    rig.Approved.Add(TestPacks.Hold + "/players.control");
+                    Check.That(rig.Start(new FolderSource(root).List().Single()) != null, "didn't start: " + rig.Last.Reason);
+                    rig.Run(3);
+                    void Type(string line)
+                    {
+                        var answer = rig.S.Commands.Run(line.Split(' '), 1, false, true, out bool error);
+                        Check.That(!error, line + ": " + answer);
+                        rig.Run(3);
+                        Check.Equal("", rig.LastErrors(), line);
+                    }
+                    Type("hold anchor 2 10 0 0 90");
+                    Said(rig, "anchor true");
+                    Check.Equal(90f, host.Teleports.Single().Yaw, "yaw");
+                    Type("hold release 2");
+                    Said(rig, "release true");
+                    Type("hold twice 2 3 0 0 4 0 0");
+                    Check.Equal("10 3 4", string.Join(" ", host.Teleports.Select(t => t.X)), "twice");
+                    Type("hold body 2");
+                    Said(rig, "body 1");
+                    for (int i = 0; i < 2; i++)
+                    {
+                        host.HoldCalls.Clear();
+                        rig.S.RequestMode(TestPacks.HoldMode);
+                        rig.Run(3);
+                        Check.Equal(host.PlayerList.Count, host.HoldCalls.Count(c => c.StartsWith("keys off")), "held by the mode");
+                        Type(i == 0 ? "hold stop" : "holdbanners");
+                        Check.Equal(host.PlayerList.Count, host.HoldCalls.Count(c => c.StartsWith("let go")), "let go");
+                        Check.That(rig.S.ActiveMode == null, "the mode still runs");
+                    }
+                    rig.Run((int)(20 / Rig.FrameSeconds));
+                    Check.Equal("Hold banner 6", host.Banners.Last().Text, "the last banner");
+                    return "every line runs";
+                }
+                finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
             });
         }
     }

@@ -221,9 +221,11 @@ namespace WobblyScript.Core
             }
         }
 
-        // What this look remembers of a player; a read that fails leaves them without a path.
+        // What this look remembers of a player; a read that fails leaves them without a path, and so does a move under way:
+        // the game gets them there some frames after it is asked, and answers later still.
         private void Remember(PlayerInfo p)
         {
+            if (scheduler.Moves.Moving(p.Id)) return;
             try
             {
                 seen[p.Id] = new Last { X = p.X, Y = p.Y, Z = p.Z, Body = Host.BodyId(p.Id), Seated = Host.State(p.Id, PlayerState.Seated) };

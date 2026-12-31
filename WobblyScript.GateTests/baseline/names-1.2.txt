@@ -64,7 +64,7 @@ event player.died PL1-count
 method player.distance_to PO8
 method player.drive DR1
 method player.free_spots PO10
-method player.give_money MO13
+method player.give_money RM13
 method player.has_permission PN3
 method player.hide_outfit PN3
 fact player.id PN2
@@ -84,7 +84,7 @@ event player.respawned EV4
 event player.seated EV1
 method player.shake PS1
 method player.show_outfit PN3
-method player.take_money MO3
+method player.take_money RM3
 method player.teleport PO2
 method player.tint TA3
 event player.unseated CS1

@@ -5,7 +5,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    /// <summary>Real money (MO).</summary>
+    /// <summary>Real money (RM).</summary>
     internal static partial class GateCases
     {
         private const string MoneyPermission = ", \"permissions\": [\"players.money\"]";
@@ -76,7 +76,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
 
         private static void Money12(List<GateCase> list)
         {
-            Add(list, "MO1", () =>
+            Add(list, "RM1", () =>
             {
                 var (rig, pack) = Till();
                 foreach (var call in new[] { "take_money", "give_money" })
@@ -89,7 +89,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "errors, nobody asked";
             });
 
-            Add(list, "MO2", () =>
+            Add(list, "RM2", () =>
             {
                 var (rig, pack) = Till();
                 void Both(string why)
@@ -119,7 +119,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "each reason, no question";
             });
 
-            Add(list, "MO3", () =>
+            Add(list, "RM3", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -136,7 +136,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "one question, then none";
             });
 
-            Add(list, "MO4", () =>
+            Add(list, "RM4", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -153,7 +153,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "one question, also after joining again";
             });
 
-            Add(list, "MO5", () =>
+            Add(list, "RM5", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -170,7 +170,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "asked again after a minute";
             });
 
-            Add(list, "MO6", () =>
+            Add(list, "RM6", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -181,7 +181,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "one take";
             });
 
-            Add(list, "MO7", () =>
+            Add(list, "RM7", () =>
             {
                 var (rig, pack) = Till();
                 rig.Host.Wallet.Purse[2] = 3;
@@ -193,7 +193,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "all or nothing";
             });
 
-            Add(list, "MO8", () =>
+            Add(list, "RM8", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -219,7 +219,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "player left, nothing moved";
             });
 
-            Add(list, "MO9", () =>
+            Add(list, "RM9", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -235,7 +235,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "the reason, nothing taken";
             });
 
-            Add(list, "MO10", () =>
+            Add(list, "RM10", () =>
             {
                 var (rig, pack) = Till(PayingMode);
                 rig.S.SwitchMode("town:m");
@@ -269,7 +269,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "closed, nothing runs on";
             });
 
-            Add(list, "MO11", () =>
+            Add(list, "RM11", () =>
             {
                 const string rest = " paid 5 to ";
                 var (rig, pack) = Till(PayingMode);
@@ -317,7 +317,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "one line each, only for money taken";
             });
 
-            Add(list, "MO12", () =>
+            Add(list, "RM12", () =>
             {
                 var (rig, pack) = Till(TillMain + "modes.register{ id = 'm', on_start = function() end }");
                 var other = Shop(rig, TillMain, "other");
@@ -340,7 +340,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "per pack, until a mode starts or ends";
             });
 
-            Add(list, "MO13", () =>
+            Add(list, "RM13", () =>
             {
                 var (rig, pack) = Till();
                 Join(rig, 3, Signed(SteamA, 1, 1, local: true));
@@ -357,7 +357,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
                 return "no question, answered at once";
             });
 
-            Add(list, "MO14", () =>
+            Add(list, "RM14", () =>
             {
                 var (rig, pack) = Till(TillMain + @"
 function tail(id) return who(id):take_money(5) end
@@ -389,7 +389,7 @@ modes.register{ id = 'm', on_start = function() end,
                 return "tail call, pcall; refused in table.sort and on_stop";
             });
 
-            Add(list, "MO15", () =>
+            Add(list, "RM15", () =>
             {
                 var (rig, pack) = Till();
                 rig.Host.Wallet.Hold = true;
@@ -406,7 +406,7 @@ modes.register{ id = 'm', on_start = function() end,
                 return "32 at a time";
             });
 
-            Add(list, "MO16", () =>
+            Add(list, "RM16", () =>
             {
                 var (rig, pack) = Till();
                 Go(rig, pack, "take(2)");
@@ -418,7 +418,7 @@ modes.register{ id = 'm', on_start = function() end,
                 return "asked again";
             });
 
-            Add(list, "MO17", () =>
+            Add(list, "RM17", () =>
             {
                 var (rig, pack) = Till();
                 rig.Host.Wallet.Purse[2] = 12;
@@ -432,7 +432,7 @@ modes.register{ id = 'm', on_start = function() end,
                 return "3 payments, 3 burgers";
             });
 
-            Add(list, "MO18", () =>
+            Add(list, "RM18", () =>
             {
                 var rig = new Rig();
                 rig.Host.CheatsOn = true;

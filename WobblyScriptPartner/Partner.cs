@@ -62,6 +62,8 @@ namespace WobblyScriptPartner
             gameObject.hideFlags |= HideFlags.HideAndDontSave;
             if (!RedirectSaves()) { Logger.LogError(P + "partner: the saves aren't redirected, so it won't touch the network or the saves"); return; }
             SceneManager.sceneLoaded += OnScene;
+            Keys.Install(Guid);
+            Camera.onPreRender += Drawn;
             StartCoroutine(StartWhenMenu());
         }
 
@@ -253,6 +255,8 @@ namespace WobblyScriptPartner
                     while (why == null && LocalPcs().Count > 1 && Now - u0 < 60f) yield return null;
                     if (why == null && LocalPcs().Count > 1) why = "the guest is still in";
                     break;
+                case "gas": Keys.Gas = true; break;           // the accelerator of a car, boat or plane, until "gasoff"
+                case "gasoff": Keys.Gas = false; break;
                 case "walk": _walk = true; break;              // forward held down, until "halt"
                 case "halt": _walk = false; break;
                 case "quiet": _quiet = true; break;          // no periodic pictures (the load section)
@@ -390,12 +394,7 @@ namespace WobblyScriptPartner
                 if (Now - _pictureAt < 1f) _leftOut++;
                 else _frames.Add(Time.unscaledDeltaTime * 1000f);
                 var cam = GameCamera();
-                if (cam)
-                {
-                    var r = cam.transform.rotation;
-                    if (_lastRotation.HasValue) { _lastAngleSum += Quaternion.Angle(_lastRotation.Value, r); _angles++; }
-                    _lastRotation = r;
-                }
+                SaySeat();
                 double hour = Hour();
                 string weather = Weather();
                 bool jumped = !double.IsNaN(_lastHour) && !double.IsNaN(hour) && Math.Abs((hour - _lastHour + 36) % 24 - 12) > 0.25;
@@ -407,7 +406,7 @@ namespace WobblyScriptPartner
                 _nextSample = Now + 1f;
                 if (cam)
                 {
-                    Say($"CAM pos={At(cam.transform.position)} noise={(_angles > 0 ? _lastAngleSum / _angles : 0f).ToString("F3", Inv)}");
+                    Say($"CAM pos={At(cam.transform.position)} fwd={cam.transform.forward.x.ToString("F3", Inv)},{cam.transform.forward.y.ToString("F3", Inv)},{cam.transform.forward.z.ToString("F3", Inv)} exact={cam.transform.position.x.ToString("F3", Inv)},{cam.transform.position.y.ToString("F3", Inv)},{cam.transform.position.z.ToString("F3", Inv)} noise={(_angles > 0 ? _lastAngleSum / _angles : 0f).ToString("F3", Inv)}");
                     Things(cam.transform.position);
                 }
                 Frames();
@@ -417,6 +416,31 @@ namespace WobblyScriptPartner
             {
                 if (!_sampleFailed) { _sampleFailed = true; Say("sampling failed (later failures aren't logged): " + e.GetType().Name + ": " + e.Message); }
             }
+        }
+
+        // The shake is added in OnPreCull and taken off after drawing: the rotation is read in between.
+        private void Drawn(Camera drawn)
+        {
+            if (!_up || drawn != _camera) return;
+            var r = drawn.transform.rotation;
+            if (_lastRotation.HasValue) { _lastAngleSum += Quaternion.Angle(_lastRotation.Value, r); _angles++; }
+            _lastRotation = r;
+        }
+
+        private string _lastSeat;
+
+        private void SaySeat()
+        {
+            var body = _first ? _first.GetPlayerCharacter() : null;
+            var follows = _first ? _first.GetPlayerTransform() : null;
+            var seat = follows ? follows.GetComponentInParent<ActionEnterExitInteract>() : null;
+            var car = seat ? seat.GetComponentInParent<PlayerVehicle>() : null;
+            var now = car ? car.name.Replace("(Clone)", "") + " driver=" + (car.GetDriverPlayerController() == _first) : "none";
+            var ragdoll = body ? body.GetRagdollController() : null;
+            now += " knocked=" + (ragdoll && ragdoll.IsKnockedout());
+            if (now == _lastSeat) return;
+            _lastSeat = now;
+            Say("SEAT " + now);
         }
 
         private void Things(Vector3 from)

@@ -315,13 +315,21 @@ namespace WobblyScriptSelfTest
         {
             float t0 = Time.realtimeSinceStartup;
             var last = camera.rotation;
-            while (Time.realtimeSinceStartup - t0 < seconds)
+            // The game shakes in OnPreCull and takes the offset off after drawing: only a look in between sees it.
+            var look = camera.gameObject.AddComponent<DrawnLook>();
+            look.Drawn = () =>
             {
-                yield return null;
-                if (!camera) yield break;
                 into.Add((Time.realtimeSinceStartup, Quaternion.Angle(last, camera.rotation)));
                 last = camera.rotation;
-            }
+            };
+            while (Time.realtimeSinceStartup - t0 < seconds && camera) yield return null;
+            if (look) UnityEngine.Object.Destroy(look);
+        }
+
+        private sealed class DrawnLook : MonoBehaviour
+        {
+            public Action Drawn;
+            private void OnPreRender() => Drawn?.Invoke();
         }
 
         // The mean turn a frame in the busiest half second.

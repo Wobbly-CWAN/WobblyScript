@@ -55,12 +55,13 @@ namespace WobblyScriptSelfTest
             Check("W the Vote Kick test copy is written", why == null, why ?? "");
             TestPacks.WriteNew(ScriptsRoot);
             TestPacks.WriteGrant(ScriptsRoot);
+            TestPacks.WriteSteps(ScriptsRoot);
             LoadPackToo();
             Ws.Rescan();
         }
 
         private string[] HostedIds =>
-            new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict, TestPacks.Hold, TestPacks.New, TestPacks.Grant }
+            new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict, TestPacks.Hold, TestPacks.New, TestPacks.Grant, TestPacks.Steps }
                 .Concat(loadWritten ? new[] { TestPacks.LoadPack } : new string[0]).ToArray();
 
         private void Approve(string pack, params string[] grants)
@@ -89,6 +90,7 @@ namespace WobblyScriptSelfTest
             Approve(TestPacks.Hold, "players.control");
             Approve(TestPacks.New, "players.control", "world.spawn", "world.weather");
             Approve(TestPacks.Grant, GrantName);
+            Approve(TestPacks.Steps, "players.control", "world.spawn");
             Approve("votekick", "hosttools.kick");
             Approve(TestPacks.Vote, "hosttools.kick");
             if (loadWritten) Approve(TestPacks.LoadPack, "world.spawn");
@@ -198,6 +200,11 @@ namespace WobblyScriptSelfTest
                 yield return Frames(5);
                 yield return Shot(view.Item1);
             }
+            // The number setting of the step 4 pack.
+            Check("W1 the number setting has a slider row", rows.Any(r => r.Label == "Test laps"), all.Contains("Test laps") ? "" : "no row 'Test laps'");
+            Check("W1 the slider is scrolled to", KitProbe.Focus(null, "Test laps"), "Test laps");
+            yield return Frames(5);
+            yield return Shot("w1-slider");
             NotCut("W1 window", three.Concat(new[] { KickRow }).Concat(settings));
         }
 

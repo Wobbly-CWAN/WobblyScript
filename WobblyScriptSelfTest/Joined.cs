@@ -59,9 +59,9 @@ namespace WobblyScriptSelfTest
             {
                 new JoinedRow { Id = "J0", Name = "J0 Tag with a joined player, as in 1.0", Body = J0, Limit = first + 720f },
                 new JoinedRow { Id = "J1", Name = "J1 a player who joins later sees the things", Body = J1, Limit = first + 300f },
-                new JoinedRow { Id = "J2", Name = "J2 spawned, moved and removed", Body = () => WithClient("J2", J2, 180f), Limit = first + 400f },
-                new JoinedRow { Id = "J3", Name = "J3 pushing a loose and a fixed thing", Body = () => WithClient("J3", J3, 90f), Limit = first + 300f },
-                new JoinedRow { Id = "J4", Name = "J4 a mode's things go", Body = () => WithClient("J4", J4, 150f), Limit = first + 360f },
+                new JoinedRow { Id = "J2", Name = "J2 spawned, moved and removed", Body = () => WithClient("J2", c => OnFlat("J2", c, J2), 180f), Limit = first + 400f },
+                new JoinedRow { Id = "J3", Name = "J3 pushing a loose and a fixed thing", Body = () => WithClient("J3", c => OnFlat("J3", c, J3), 90f), Limit = first + 300f },
+                new JoinedRow { Id = "J4", Name = "J4 a mode's things go", Body = () => WithClient("J4", c => OnFlat("J4", c, J4), 150f), Limit = first + 360f },
                 new JoinedRow { Id = "J5", Name = "J5 areas and player events", Body = () => WithClient("J5", J5, 260f), Limit = first + 480f },
                 new JoinedRow { Id = "J6", Name = "J6 respawn and shake", Body = () => WithClient("J6", J6, 120f), Limit = first + 340f },
                 new JoinedRow { Id = "J7", Name = "J7 hour and weather", Body = () => WithClient("J7", J7, 120f), Limit = first + 340f },
@@ -339,7 +339,8 @@ namespace WobblyScriptSelfTest
             yield return SendOut("J1", o);
             Check("J1 the client is out before the things are spawned", o.Ok);
             if (!o.Ok) yield break;
-            var centre = home + ahead * 5f;
+            yield return ToFlat("J1", P(0));
+            var centre = flat + ahead * 5f;
             var things = new List<ModWorldObject>();
             yield return SpawnThing("j1flag", "flag", Ground(centre), true, things);
             yield return SpawnThing("j1ball", "beach_ball", Ground(centre + Right * 2f), true, things);
@@ -579,7 +580,7 @@ namespace WobblyScriptSelfTest
             Step("J6", "shake");
             yield return Ask("shake 2 0.5 " + id, "shake", a);
             // What the client's camera did is the judge's: a shake that doesn't show there is no FAIL.
-            Check("J6 the shake is accepted", a[0] == "true nil", a[0] ?? "(nothing)");
+            Check("J6 the shake is accepted", a[0] == "true", a[0] ?? "(nothing)");
             yield return Wait(5f);
         }
 

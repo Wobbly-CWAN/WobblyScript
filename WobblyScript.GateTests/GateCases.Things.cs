@@ -1071,6 +1071,7 @@ namespace WobblyScript.GateTests
 
                 // A thing that isn't valid makes room.
                 items[0].Alive = false;
+                Play(rig, 1.1);      // they are looked for at most once a second
                 int ends = mode.Ends.Count;
                 In(rig, pack, mode, "lib.nth(16384).switch.is_on = true");
                 Check.Equal(ends, mode.Ends.Count, "one hook gone, one new");

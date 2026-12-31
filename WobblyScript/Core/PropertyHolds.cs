@@ -11,7 +11,16 @@ namespace WobblyScript.Core
     /// </summary>
     internal sealed class PropertyHolds
     {
-        private sealed class Entry { public Scope Scope; public ScriptValue Value; public Action Hook; }
+        private sealed class Entry
+        {
+            public Scope Scope;
+            public ScriptValue Value;
+            public Action Hook;
+            /// <summary>The write whose setter made this change, or null: a door its lever moved goes back with the lever.</summary>
+            public Write By;
+            /// <summary>The write this value comes from.</summary>
+            public Write From;
+        }
 
         private sealed class Hold
         {
@@ -31,6 +40,8 @@ namespace WobblyScript.Core
             public ThingMember Member;
             /// <summary>Its thing was gone while it ran.</summary>
             public bool Forgotten;
+            /// <summary>What its setter changed with it, in order; null for none.</summary>
+            public List<(HandleValue Item, ThingMember Member)> Linked;
         }
 
         // A ThingMember belongs to one part or thing, so the part is in the key by itself.
@@ -42,6 +53,7 @@ namespace WobblyScript.Core
         private readonly List<Write> running = new List<Write>();
 
         private readonly Scheduler scheduler;
+        private double swept = double.NegativeInfinity;
 
         public PropertyHolds(Scheduler scheduler) => this.scheduler = scheduler;
 
@@ -56,9 +68,10 @@ namespace WobblyScript.Core
         /// Runs a setter or a reset: what it does to its own property is no change by hand. False when the thing was gone while
         /// it ran.
         /// </summary>
-        public bool Running(HandleValue item, ThingMember member, Action run)
+        public bool Running(HandleValue item, ThingMember member, Action run) => Running(new Write { Item = item, Member = member }, run);
+
+        private bool Running(Write write, Action run)
         {
-            var write = new Write { Item = item, Member = member };
             running.Add(write);
             try { run(); }
             finally { running.RemoveAt(running.Count - 1); }
@@ -70,9 +83,13 @@ namespace WobblyScript.Core
             ScriptSet set)
         {
             bool there;
-            try { there = Running(item, member, () => member.Set(on, set)); }
+            var by = running.Count == 0 ? null : running[running.Count - 1];
+            var write = new Write { Item = item, Member = member };
+            try { there = Running(write, () => member.Set(on, set)); }
             finally { set.Ended = true; }
-            if (set.Problem == null && there) Set(scope, item, member, on, before, value);
+            if (set.Problem != null || !there) return;
+            if (by != null) (by.Linked ?? (by.Linked = new List<(HandleValue, ThingMember)>())).Add((item, member));
+            Set(scope, item, member, on, before, value, by, write);
         }
 
         /// <summary>
@@ -121,13 +138,20 @@ namespace WobblyScript.Core
             if (holds.TryGetValue((item, member), out var hold) && hold.Entries.Any(e => e.Scope == scope)) return;
             var pack = scope.Pack;
             if (Count(pack) < Limits.MaxHolds) return;
-            DropGone();
+            // It asks the mods about every held thing: at most once a second, as for the connections.
+            double now = pack.Host.RealTime;
+            if (now - swept >= Limits.HandleSweepSeconds)
+            {
+                swept = now;
+                DropGone();
+            }
             if (Count(pack) >= Limits.MaxHolds)
                 throw new ScriptRuntimeException("too many changed things (max " + Limits.MaxHolds + ")");
         }
 
         /// <summary>The setter took the value. <paramref name="before"/> counts only when nothing is held.</summary>
-        public void Set(Scope scope, HandleValue item, ThingMember member, object part, ScriptValue before, ScriptValue value)
+        private void Set(Scope scope, HandleValue item, ThingMember member, object part, ScriptValue before, ScriptValue value,
+            Write by, Write from)
         {
             if (!holds.TryGetValue((item, member), out var hold)) holds[(item, member)] = hold = new Hold { Before = before };
             hold.Item = item;
@@ -138,14 +162,33 @@ namespace WobblyScript.Core
                 var moved = hold.Entries[i];
                 hold.Entries.RemoveAt(i);
                 moved.Value = value;
+                moved.By = by;
+                moved.From = from;
                 hold.Entries.Add(moved);
                 return;
             }
-            var entry = new Entry { Scope = scope, Value = value, Hook = () => TakeBack(scope, item, member) };
+            var entry = new Entry { Scope = scope, Value = value, By = by, From = from, Hook = () => TakeBack(scope, item, member) };
             hold.Entries.Add(entry);
             counts[scope.Pack] = Count(scope.Pack) + 1;
             scope.OnEnd(entry.Hook);        // on an ended scope it takes the value back at once
         }
+
+        /// <summary>A script gave nil: its value goes, and with it what the setter had changed along with it.</summary>
+        public void Release(Scope scope, HandleValue item, ThingMember member)
+        {
+            var from = EntryOf(scope, item, member)?.From;
+            TakeBack(scope, item, member);
+            if (from?.Linked == null) return;
+            for (int i = from.Linked.Count - 1; i >= 0; i--)
+            {
+                var linked = from.Linked[i];
+                // Not when something else changed it since.
+                if (EntryOf(scope, linked.Item, linked.Member)?.By == from) Release(scope, linked.Item, linked.Member);
+            }
+        }
+
+        private Entry EntryOf(Scope scope, HandleValue item, ThingMember member) =>
+            holds.TryGetValue((item, member), out var hold) ? hold.Entries.Find(e => e.Scope == scope) : null;
 
         /// <summary>The scope's value goes. Nothing happens when it has none.</summary>
         public void TakeBack(Scope scope, HandleValue item, ThingMember member)
@@ -251,6 +294,7 @@ namespace WobblyScript.Core
         {
             holds.Clear();
             counts.Clear();
+            swept = double.NegativeInfinity;
         }
     }
 }

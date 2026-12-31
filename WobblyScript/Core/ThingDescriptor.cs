@@ -179,7 +179,7 @@ namespace WobblyScript.Core
             var item = Ref.Value;
             if (value.IsNil())
             {
-                holds.TakeBack(scope, item, member);        // the setter never sees nil
+                holds.Release(scope, item, member);        // the setter never sees nil
                 pack.Charge();
                 return;
             }

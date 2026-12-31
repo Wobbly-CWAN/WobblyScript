@@ -20,7 +20,7 @@ namespace WobblyScript.Core
             if (scope.Ended) return;
             if (value.Type == ScriptValueType.Nil)
             {
-                holds.TakeBack(scope, item, member);
+                holds.Release(scope, item, member);
                 return;
             }
             object on;

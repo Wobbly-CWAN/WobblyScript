@@ -178,6 +178,7 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "p:set_camera('fixed', a, a:offset(0, 0.05, 0))", "closer than 0.1 m");
                 Errors(rig, pack, "p:set_camera('fixed', q, b)", "not a player");
                 Errors(rig, pack, "p:set_camera('player', a)", "a player");
+                Errors(rig, pack, "p:set_camera('fixed', a, b, 1)", "takes 3 arguments, got 4");
                 Keep(rig, pack, "r, why = p:set_camera('fixed', nil, b)");
                 Says(rig, pack, "tostring(r) .. ' ' .. why", "false no position");
                 Says(rig, pack, "p:set_camera('fixed', a, position.new(0, 0, 1e9))", "false position out of range");

@@ -65,6 +65,7 @@ namespace WobblyScript.GateTests
             Anchors12(list);
             Camera12(list);
             Drive12(list);
+            Podium12(list);
             Modes12(list);
             Needs12(list);
             Remote12(list);

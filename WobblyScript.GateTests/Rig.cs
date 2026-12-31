@@ -72,7 +72,7 @@ namespace WobblyScript.GateTests
             Thing("taxi", SpawnRow.VehicleKind, "land vehicles", "Taxi", "t1"),
         };
 
-        private static SpawnRow Thing(string id, string kind, string group, string label, string prefab) =>
+        internal static SpawnRow Thing(string id, string kind, string group, string label, string prefab) =>
             new SpawnRow { Id = id, Kind = kind, Group = group, Label = label, Prefab = prefab };
 
         public static string Manifest(string id, string extra = "", string runtime = "0.1") =>

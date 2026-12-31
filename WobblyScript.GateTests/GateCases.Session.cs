@@ -261,13 +261,14 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            // Goes in 3c: in 1.2 connect lists those there whether the poll ran or not (M4), so only an old pack shows the poll.
             Add(list, "F10", () =>
             {
                 var rig = new Rig();
                 rig.S.BeforeModeSwitch = () => rig.Diff.Poll(rig.S, rig.Host);
-                // 1.2: connect runs for everybody there (M4), so it alone is the list.
-                rig.Load12("p", "modes.register{ id='m', on_start=function() " +
-                    "players.joined:connect(function(p) print('saw', p.name) end) end }");
+                rig.Load("p", "modes.register{ id='m', on_start=function() " +
+                    "for _, p in ipairs(players.all()) do log.info('saw', p.name) end " +
+                    "events.on('player_joined', function(p) log.info('saw', p.name) end) end }");
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.S.RequestMode("p:m");
                 rig.S.Tick();       // no poll before this switch

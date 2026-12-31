@@ -73,7 +73,8 @@ namespace WobblyScript
         {
             if (info.State == PackState.Duplicate || info.Manifest == null) return;
             foreach (var setting in info.Manifest.Settings)
-                page.Choice(setting.Name, plugin.Setting(info.Id, setting), setting.Values, setting.Label);
+                if (setting.Number) page.Slider(setting.Name, plugin.Number(info.Id, setting), setting.Min, setting.Max);
+                else page.Choice(setting.Name, plugin.Setting(info.Id, setting), setting.Values, setting.Label);
         }
 
         private static void Permissions(WobblyScriptPlugin plugin, SettingsPage page, PackInfo info)

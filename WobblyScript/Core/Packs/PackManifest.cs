@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace WobblyScript.Core
@@ -10,7 +11,10 @@ namespace WobblyScript.Core
         public string Name;
     }
 
-    /// <summary>A setting of the host's, from the manifest. A toggle is held as the two values "false" and "true".</summary>
+    /// <summary>
+    /// A setting of the host's, from the manifest. A toggle is held as the two values "false" and "true"; a number has a range
+    /// instead of values.
+    /// </summary>
     internal sealed class SettingDecl
     {
         public string Id;
@@ -20,6 +24,21 @@ namespace WobblyScript.Core
         /// <summary>What a player sees for each of <see cref="Values"/>.</summary>
         public List<string> Labels;
         public string Default;
+
+        public bool Number;
+        /// <summary>A number's range, its step from <see cref="Min"/>, and its default.</summary>
+        public int Min, Max, Step, Whole;
+
+        /// <summary>The number's step nearest to the value, within the range.</summary>
+        public int Near(int value)
+        {
+            int near = Min + (Math.Max(Min, Math.Min(Max, value)) - Min + Step / 2) / Step * Step;
+            return near > Max ? near - Step : near;
+        }
+
+        /// <summary>The stored number, or the default when there is none.</summary>
+        public int NumberOf(string stored) =>
+            int.TryParse(stored, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? Near(value) : Whole;
 
         /// <summary>The stored value, or the default when there is none or it's no longer one of the values.</summary>
         public string Effective(string stored) => stored != null && Values.Contains(stored) ? stored : Default;
@@ -176,9 +195,15 @@ namespace WobblyScript.Core
             if (Settings.Exists(other => other.Id == s.Id)) return "'" + s.Id + "' is declared twice";
             if (!Plain(s.Name, Limits.MaxSettingName)) return s.Id + ": name must be 1 to " + Limits.MaxSettingName + " characters" + NoControl;
             var type = Str(o, "type");
-            if (type != "toggle" && type != "choice") return s.Id + ": type must be toggle or choice";
+            s.Number = !Old && type == "number";
+            if (!s.Number && type != "toggle" && type != "choice") return s.Id + ": type must be toggle" + (Old ? " or choice" : ", choice or number");
             o.TryGetValue("default", out var fallback);
-            if (type == "toggle")
+            if (s.Number)
+            {
+                var problem = ReadRange(o, s);
+                if (problem != null) return s.Id + ": " + problem;
+            }
+            else if (type == "toggle")
             {
                 if (!(fallback is bool on)) return s.Id + ": default must be true or false";
                 s.Toggle = true;
@@ -211,6 +236,26 @@ namespace WobblyScript.Core
             }
             Settings.Add(s);
             return null;
+        }
+
+        private static string ReadRange(Dictionary<string, object> o, SettingDecl s)
+        {
+            s.Step = 1;
+            if (!Whole(o, "min", out s.Min) || !Whole(o, "max", out s.Max) || !Whole(o, "default", out s.Whole)
+                || o.ContainsKey("step") && !Whole(o, "step", out s.Step))
+                return "min, max, step and default must be whole numbers from -" + Limits.MaxSettingNumber + " to " + Limits.MaxSettingNumber;
+            if (s.Max <= s.Min) return "max must be more than min";
+            if (s.Step < 1 || s.Step > s.Max - s.Min) return "step must be from 1 to max - min";
+            if (s.Whole < s.Min || s.Whole > s.Max || (s.Whole - s.Min) % s.Step != 0)
+                return "default must be min plus a number of steps, and at most max";
+            return null;
+        }
+
+        private static bool Whole(Dictionary<string, object> o, string key, out int number)
+        {
+            bool whole = o.TryGetValue(key, out var v) && v is double d && d == Math.Floor(d) && Math.Abs(d) <= Limits.MaxSettingNumber;
+            number = whole ? (int)(double)v : 0;
+            return whole;
         }
 
         private const string NoControl = ", without line breaks or other control characters";

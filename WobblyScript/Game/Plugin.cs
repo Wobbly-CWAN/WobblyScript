@@ -145,10 +145,37 @@ namespace WobblyScript
 
         private readonly Dictionary<string, ConfigEntry<string>> settings = new Dictionary<string, ConfigEntry<string>>(StringComparer.Ordinal);
 
+        /// <summary>The host's value of a pack's number setting.</summary>
+        internal ConfigEntry<int> Number(string pack, SettingDecl setting)
+        {
+            var key = pack + "/" + setting.Id;
+            if (!numbers.TryGetValue(key, out var entry))
+            {
+                // A section of its own, for the other type. A setting that was a choice in the pack's last version starts
+                // with the number stored then; binding is the only way to read it, and an empty one is dropped again.
+                var before = Config.Bind("PackSettings", key, "");
+                int start = setting.NumberOf(before.Value);
+                if (before.Value.Length == 0) Config.Remove(before.Definition);
+                numbers[key] = entry = Config.Bind("PackNumbers", key, start, "The script pack '" + pack + "': " + setting.Name);
+            }
+            return entry;
+        }
+
+        private readonly Dictionary<string, ConfigEntry<int>> numbers = new Dictionary<string, ConfigEntry<int>>(StringComparer.Ordinal);
+
         // The world page and the config command write the store; the window then shows that.
         private void OnAnySettingChanged(object sender, SettingChangedEventArgs e)
         {
             if (e.ChangedSetting.Definition.Section == "Approved") Draft.Forget(e.ChangedSetting.Definition.Key);
+            if (e.ChangedSetting.Definition.Section == "PackNumbers") KeepOnStep((ConfigEntry<int>)e.ChangedSetting);
+        }
+
+        // The world page's slider and the config command know the range at most, not the step.
+        private void KeepOnStep(ConfigEntry<int> entry)
+        {
+            var key = entry.Definition.Key.Split('/');
+            var setting = Registry.Get(key[0])?.Manifest?.Settings.Find(s => s.Id == key[1] && s.Number);
+            if (setting != null) entry.Value = setting.Near(entry.Value);
         }
 
         // A method, not a lambda: the toolkit's log then names the mod.

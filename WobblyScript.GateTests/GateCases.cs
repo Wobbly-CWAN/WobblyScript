@@ -42,6 +42,7 @@ namespace WobblyScript.GateTests
             SpawnDocs(list);
             Actions(list);
             Tag(list);
+            Numbers(list);
             Fixtures12(list);
             Values12(list);
             Break12(list);

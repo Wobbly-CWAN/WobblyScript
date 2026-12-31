@@ -107,6 +107,13 @@ namespace WobblyScript
         // Stored at once, unlike the picks and the permissions.
         private static void Option(WobblyScriptPlugin plugin, MenuPage page, string pack, SettingDecl setting)
         {
+            if (setting.Number)
+            {
+                var number = plugin.Number(pack, setting);
+                page.AddSlider(setting.Name, OptionIcon, () => setting.Near(number.Value), v => number.Value = (int)Math.Round(v),
+                    setting.Step, setting.Min, setting.Max, "0");
+                return;
+            }
             var stored = plugin.Setting(pack, setting);
             if (setting.Toggle)
                 page.AddCheckbox(setting.Name, OptionIcon, () => setting.Effective(stored.Value) == "true",

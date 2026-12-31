@@ -535,7 +535,9 @@ namespace WobblyScript.Core
 
         internal static DynValue SettingValue(PackRuntime pack, SettingDecl setting)
         {
-            var value = setting.Effective(pack.Host.Setting(pack.Info.Id, setting.Id));
+            var stored = pack.Host.Setting(pack.Info.Id, setting.Id);
+            if (setting.Number) return DynValue.NewNumber(setting.NumberOf(stored));
+            var value = setting.Effective(stored);
             return setting.Toggle ? DynValue.NewBoolean(value == "true") : DynValue.NewString(value);
         }
 

@@ -311,7 +311,7 @@ namespace WobblyScriptSelfTest
             while (Net.LocalPlayers.Count > 1)
             {
                 var dropped = new Outcome();
-                yield return DropLocalPlayer(dropped);
+                yield return DropLocalPlayer(dropped, LocalPcs().Last());
                 Check("2P the added player leaves", dropped.Ok, Net.LocalPlayers.Count + " local players");
                 if (!dropped.Ok) break;
             }

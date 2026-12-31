@@ -4,70 +4,71 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // The clock and the weather: WH1 the hour, WD1 new days, WW1 the weathers, their ids and putting both back.
+    // The clock and the weather: WH the hour (WH9 a save, WH10 the errors), WD1 new days, WW1 the weathers and their ids,
+    // WW2 what goes back of the weather.
     internal static partial class GateCases
     {
-        private const string WorldGrant = ", \"grants\": [\"world.weather\"]";
-
+        // A 1.2 pack that may change the clock and the weather; "show" is its mode.
         private static PackRuntime Sky(Rig rig, string id, string main = "")
         {
             rig.Approved.Add(id + "/world.weather");
-            return rig.Load(id, main, WorldGrant);
+            return rig.Load12(id, main, Permits("world.weather") + Declares("show"));
         }
 
-        // No limit on new days: past midnight is one day however often, back is none, and only the short gap holds.
-        private static string NewDays()
+        private static (Rig, PackRuntime) Sky()
         {
             var rig = new Rig();
-            var c = Sky(rig, "case");
+            return (rig, Sky(rig, "case"));
+        }
+
+        // A scope of a game mode that stays, as many at once as a case needs.
+        private static Scope Show(PackRuntime pack, string name = "show")
+        {
+            var scope = Open(pack, name);
+            scope.Mode = new ModeDef { Id = "show", Name = "Show" };
+            return scope;
+        }
+
+        private static void End(PackRuntime pack, Scope scope) => pack.EndScope(scope, "test", false);
+
+        private static string Sky(TestHost h) => h.HourNow + " " + h.WeatherNow;
+
+        // No limit on new days and no wait: past midnight is one day however often, back is none.
+        private static string NewDays()
+        {
+            var (rig, c) = Sky();
             var h = rig.Host;
-            void Gap() => h.Time += Limits.WorldGapSeconds;
-            void Set(string hour, string answer) => Says(rig, c, "world.set_hour(" + hour + ")", answer);
+            void Set(string hour) => Says(rig, c, "world.set_hour(" + hour + ")", "true");
             void Days(int expected, string what) => Check.Equal(expected, h.DayNow, "days " + what);
 
-            Check.That(Limits.WorldGapSeconds <= 1, "the gap is only against a loop: " + Limits.WorldGapSeconds);
             h.HourNow = 12;
             h.DayNow = 0;
-            Set("23", "true");
-            Gap(); Set("1", "true"); Days(1, "past midnight");
-            Gap(); Set("23", "true"); Days(1, "back to the evening");
-            Gap(); Set("1", "true"); Days(2, "past midnight again");
-            Set("23", "false too soon");
-            Gap(); Set("0.5", "true"); Days(2, "turned back");
+            Set("23");
+            Set("1"); Days(1, "past midnight");
+            Set("23"); Days(1, "back to the evening");
+            Set("1"); Days(2, "past midnight again");
+            Set("0.5"); Days(2, "turned back");
 
-            // A mode that sets night, ended and started again within 3 s, gets night both times; so does its end.
-            var night = rig.Load("night",
-                "modes.register{ id = 'round', name = 'Round', on_start = function() " +
-                "log.info('night', world.set_hour(23, { restore = true })) end }",
-                WorldGrant + ", \"modes\": [ { \"id\": \"round\", \"name\": \"Round\" } ]");
-            rig.Approved.Add("night/world.weather");
+            // A mode that sets night, ended and started again, gets night both times; so does its end.
+            var night = Sky(rig, "night", "modes.register{ on_start = function() print('night', world.set_hour(23)) end }");
             h.HourNow = 12;
-            h.Time += 100;
-            double began = h.Time;
             for (int round = 1; round <= 2; round++)
             {
-                rig.S.RequestMode("night:round");
-                rig.Run(2);
+                SwitchTo(rig, "night:show");
                 Check.Equal(23.0, h.HourNow.Value, "night, round " + round);
-                rig.S.RequestMode("none");
-                rig.Run(2);
-                Check.Equal(12.0, h.HourNow.Value, "put back inside the gap, round " + round);
-                Gap();
+                SwitchTo(rig, "none");
+                Check.Equal(12.0, h.HourNow.Value, "put back, round " + round);
             }
-            Check.That(h.Time - began <= 3, "both rounds within 3 s: " + (h.Time - began));
             Check.Equal(2, h.LogCount("night true"), "both starts");
 
-            // What is put back uses no gap up, and may go past midnight: the day starts.
+            // What is put back may go past midnight: the day starts.
             h.HourNow = 1;
-            var scope = Open(c, "round");
-            Gap();
-            In(rig, c, scope, "world.set_hour(10, { restore = true })");
-            Gap();
+            var scope = Show(c);
+            In(rig, c, scope, "world.set_hour(10)");
             int days = h.DayNow;
-            c.EndScope(scope, "test", false);
+            End(c, scope);
             Check.Equal(1.0, h.HourNow.Value, "put back past midnight");
             Days(days + 1, "of putting back");
-            Set("2", "true");
             return "";
         }
 
@@ -75,59 +76,265 @@ namespace WobblyScript.GateTests
         {
             Add(list, "WH1", () =>
             {
-                var rig = new Rig();
-                var pack = Sky(rig, "case");
-                var other = Sky(rig, "other");
+                var (rig, pack) = Sky();
+                var h = rig.Host;
                 Check.That(CorePermissions.Label(CorePermissions.WorldWeather).Contains("start new days"), "the label");
-                Says(rig, pack, "world.hour()", "12");
-                Says(rig, pack, "world.set_hour(22.5)", "true");
-                Says(rig, pack, "world.hour()", "22.5");
-                Says(rig, pack, "world.set_hour(23)", "false too soon");
-                Says(rig, other, "world.set_hour(23)", "true");        // the gap is each pack's own
-                rig.Host.Time += 10;
-                foreach (var bad in new[] { "24", "-1", "0/0" }) Says(rig, pack, "world.set_hour(" + bad + ")", "false bad hour");
-                Errors(rig, pack, "world.set_hour(1, {restor = true})", "unknown option restor");
-                Errors(rig, pack, "world.set_hour(1, {restore = 1})", "restore must be true or false");
+                Says(rig, pack, "world.hour", "12");
+                Says(rig, pack, "world.set_hour(22.5), world.set_hour(23)", "true true");      // no wait between changes
+                Says(rig, pack, "world.hour", "23");
+                Errors(rig, pack, "world.set_hour(1, {kep = true})", "unknown option kep");
+                Errors(rig, pack, "world.set_hour(1, {keep = 1})", "keep must be true or false");
+                Errors(rig, pack, "world.set_hour(1, {restore = true})",
+                    "world.set_hour: a mode puts it back by itself; {keep = true} leaves it");
                 Errors(rig, pack, "world.set_hour(true)", "number expected");
-                Check.Equal(2, rig.Host.HourSets.Count, "refused calls reached the game");
+                Check.Equal(2, h.HourSets.Count, "refused calls reached the game");
 
-                rig.Host.Time += 1000;
-                rig.Host.HourLocked = true;
-                Says(rig, pack, "world.set_hour(14)", "false refused");
-                rig.Host.Time += 1000;
-                rig.Host.HourNow = 23.9;
+                h.HourLocked = true;
+                Says(rig, pack, "world.set_hour(14)", "false the game didn't do it");
+                h.HourNow = 23.9;
                 Says(rig, pack, "world.set_hour(0.1)", "true");        // 0.2 apart, round midnight
-                rig.Host.Time += 1000;
-                rig.Host.HourNow = 23.7;
-                Says(rig, pack, "world.set_hour(0.1)", "false refused");
-                rig.Host.HourLocked = false;
+                h.HourNow = 23.7;
+                Says(rig, pack, "world.set_hour(0.1)", "false the game didn't do it");
+                h.HourLocked = false;
 
-                rig.Host.Time += 1000;
-                rig.Host.HourNow = null;
-                Says(rig, pack, "world.hour()", "nil");
-                Says(rig, pack, "world.set_hour(3)", "false unavailable");
-                rig.Host.HourNow = 3;
-                rig.Host.Time += 1000;
-                int asked = rig.Host.HourSets.Count;
-                rig.Host.HourFails = true;                             // the game couldn't: the rate isn't used up
-                Says(rig, pack, "world.set_hour(3)", "false unavailable");
-                rig.Host.HourFails = false;
-                Says(rig, pack, "world.set_hour(3)", "true");
-                rig.Host.Time += 10;
-                var ended = Open(pack, "ended");
+                h.HourNow = null;
+                Says(rig, pack, "world.hour", "nil");
+                Says(rig, pack, "world.set_hour(3)", "false not available right now");
+                h.HourNow = 3;
+                int asked = h.HourSets.Count;
+                h.HourFails = true;
+                Says(rig, pack, "world.set_hour(3)", "false not available right now");
+                h.HourFails = false;
+                var ended = Show(pack, "ended");
                 ended.Ended = true;
-                In(rig, pack, ended, "log.info('after', world.set_hour(5))");
-                Logged(rig, "after false stopped");
-                Check.Equal(asked + 1, rig.Host.HourSets.Count, "set from an ended scope");
-                rig.Host.IsAuthority = false;
+                In(rig, pack, ended, "print('after', world.set_hour(5))");
+                Logged(rig, "after false the mode or script has ended");
+                Check.Equal(asked, h.HourSets.Count, "set from an ended scope");
+                h.IsAuthority = false;
                 Says(rig, pack, "world.set_hour(4)", "false not the host");
-                rig.Host.IsAuthority = true;
+                Says(rig, pack, "world.set_hour(nil)", "false not the host");
+                h.IsAuthority = true;
                 rig.Approved.Remove("case/world.weather");
                 Says(rig, pack, "world.set_hour(4)", "false not allowed");
-                var unlisted = rig.Load("unlisted", "");
+                Says(rig, pack, "world.set_hour(nil)", "false not allowed");
+                var unlisted = rig.Load12("unlisted", "");
                 rig.Approved.Add("unlisted/world.weather");
                 Says(rig, unlisted, "world.set_hour(4)", "false not allowed");
-                Says(rig, unlisted, "world.hour()", "3");             // reading needs no permission
+                Says(rig, unlisted, "world.hour", "3");             // reading needs no permission
+                return "";
+            });
+
+            Add(list, "WH2", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(15, {keep = true})");
+                End(pack, mode);
+                Check.Equal(15.0, h.HourNow.Value, "kept");
+
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(16) world.set_hour(17, {keep = true})");
+                End(pack, mode);
+                Check.Equal(17.0, h.HourNow.Value, "kept after a change that goes back");
+
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(18, {keep = true}) world.set_hour(19) world.set_hour(20)");
+                End(pack, mode);
+                Check.Equal(18.0, h.HourNow.Value, "back to what was kept");
+
+                Says(rig, pack, "world.set_hour(21, {keep = true})", "true");      // outside a mode: nothing to say
+                Check.Equal(21.0, h.HourNow.Value, "outside a mode");
+                return "";
+            });
+
+            Add(list, "WH3", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(15) world.set_hour(16) print('nil', world.set_hour(nil))");
+                Logged(rig, "nil true");
+                Check.Equal(12.0, h.HourNow.Value, "put back at once");
+                int sets = h.HourSets.Count;
+                In(rig, pack, mode, "print('again', world.set_hour(nil))");
+                Logged(rig, "again true");
+                End(pack, mode);
+                Check.Equal(sets, h.HourSets.Count, "set with nothing to put back");
+
+                Says(rig, pack, "world.set_hour(20), world.set_hour(nil)", "true true");
+                Check.Equal(20.0, h.HourNow.Value, "nil outside a mode");
+
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(15)");
+                h.HourNow = 5;
+                In(rig, pack, mode, "print('changed', world.set_hour(nil))");
+                Logged(rig, "changed true");
+                Check.Equal(5.0, h.HourNow.Value, "nil after somebody else's change");
+
+                In(rig, pack, mode, "world.set_hour(15)");
+                h.HourFails = true;
+                In(rig, pack, mode, "print('fails', world.set_hour(nil))");
+                Logged(rig, "fails false not available right now");
+                return "";
+            });
+
+            Add(list, "WH4", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(23)");
+                h.HourNow = 5;
+                End(pack, mode);                 // before the next look
+                Check.Equal(5.0, h.HourNow.Value, "changed by hand");
+
+                // Once seen, it stays somebody else's, whatever the clock shows later.
+                h.HourNow = 12;
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(23)");
+                h.HourNow = 5;
+                Play(rig, 1);
+                h.HourNow = 23;
+                End(pack, mode);
+                Check.Equal(23.0, h.HourNow.Value, "back at the mode's hour");
+
+                // The mode's next change remembers anew: what was there just before it.
+                h.HourNow = 12;
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(23)");
+                h.HourNow = 5;
+                In(rig, pack, mode, "world.set_hour(22)");
+                End(pack, mode);
+                Check.Equal(5.0, h.HourNow.Value, "remembered anew");
+                return "";
+            });
+
+            // The clock runs on by itself, for two hours here: that's nobody's change.
+            Add(list, "WH5", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(23)");
+                for (int i = 0; i < 200; i++)
+                {
+                    h.Pass(1);
+                    rig.Frame();
+                }
+                Check.That(h.HourNow > 0.5 && h.HourNow < 2, "the clock ran: " + h.HourNow);
+                End(pack, mode);
+                Check.Equal(12.0, h.HourNow.Value, "put back");
+                return "";
+            });
+
+            // Another mod holds the time: a clock that stands is no jump.
+            Add(list, "WH6", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                h.ClockRateNow = 0;
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(23)");
+                for (int i = 0; i < 200; i++)
+                {
+                    h.Pass(10);
+                    rig.Frame();
+                }
+                End(pack, mode);
+                Check.Equal(12.0, h.HourNow.Value, "put back");
+                return "";
+            });
+
+            // Two packs: only the last writer puts back, to what was there before its own change.
+            Add(list, "WH7", () =>
+            {
+                var (rig, one) = Sky();
+                var two = Sky(rig, "other");
+                var h = rig.Host;
+                foreach (bool earlierEndsFirst in new[] { true, false })
+                {
+                    h.HourNow = 10;
+                    h.WeatherNow = 0;
+                    var first = Show(one);
+                    In(rig, one, first, "world.set_hour(22) world.set_weather('rain')");
+                    var second = Show(two);
+                    In(rig, two, second, "world.set_hour(3) world.set_weather('storm')");
+                    if (earlierEndsFirst)
+                    {
+                        End(one, first);
+                        Check.Equal("3 2", Sky(h), "the earlier one ended");
+                        End(two, second);
+                    }
+                    else
+                    {
+                        End(two, second);
+                        End(one, first);
+                    }
+                    Check.Equal("22 1", Sky(h), "earlier first: " + earlierEndsFirst);
+                }
+                return "";
+            });
+
+            // A command of no mode writes in the pack's own scope: what it sets stays.
+            Add(list, "WH8", () =>
+            {
+                var rig = With(1);
+                var h = rig.Host;
+                Sky(rig, "case", "commands.register{ id = 'night', run = function() world.set_hour(23) end } " +
+                    "modes.register{ on_start = function() world.set_hour(14) end }");
+                Check.Equal("sent to case", Cmd(rig, 1, "night", isHost: true), "answer");
+                Check.Equal(23.0, h.HourNow.Value, "night");
+                h.HourNow = 12;
+                SwitchTo(rig, "case:show");
+                Check.Equal(14.0, h.HourNow.Value, "the mode");
+                Check.Equal("sent to case", Cmd(rig, 1, "night", isHost: true), "answer");
+                SwitchTo(rig, "none");
+                Check.Equal(23.0, h.HourNow.Value, "night after the mode");
+                return "";
+            });
+
+            Add(list, "WH9", () =>
+            {
+                var rig = With(1);
+                var h = rig.Host;
+                Sky(rig, "case", "modes.register{ on_start = function() world.set_hour(23) end } " +
+                    "commands.register{ id = 'keep', mode = 'show', run = function() world.set_hour(20, { keep = true }) end }");
+                void Saved(double? hour, string what)
+                {
+                    h.Save();
+                    Check.Equal((hour, (int?)null), h.Saved, what);
+                }
+                Saved(null, "before any mode");
+                SwitchTo(rig, "case:show");
+                Saved(12, "during the mode");
+                Saved(12, "and again");
+                Check.Equal(23.0, h.HourNow.Value, "a save changes nothing");
+                Cmd(rig, 1, "keep", isHost: true);
+                Saved(null, "kept");
+                SwitchTo(rig, "none");
+
+                h.HourNow = 12;
+                SwitchTo(rig, "case:show");
+                h.HourNow = 5;
+                Saved(null, "changed by hand, not looked at yet");
+                SwitchTo(rig, "none");
+
+                h.HourNow = 12;
+                SwitchTo(rig, "case:show");
+                SwitchTo(rig, "none");
+                Saved(null, "after the mode");
+                return "";
+            });
+
+            Add(list, "WH10", () =>
+            {
+                var (rig, pack) = Sky();
+                foreach (var (hour, got) in new[] { ("25", "25"), ("24", "24"), ("-1", "-1"), ("0/0", "NaN") })
+                    Errors(rig, pack, "world.set_hour(" + hour + ")", "world.set_hour: 0 to 24, 24 not included, got " + got);
+                Errors(rig, pack, "world.set_weather('rian')", "no weather 'rian', did you mean 'rain'?");
+                Errors(rig, pack, "world.set_weather('snow')", "no weather 'snow'");
+                Check.Equal(0, rig.Host.HourSets.Count + rig.Host.WeatherSets.Count, "reached the game");
                 return "";
             });
 
@@ -138,125 +345,117 @@ namespace WobblyScript.GateTests
                 Check.Equal("clear clear_2 rain heavy_rain_2x weather_4 storm snow",
                     string.Join(" ", WorldChanges.Ids(new[] { "Weather_Clear", "Clear Weather", "Rain_WeatherData",
                         "Heavy--Rain (2x)", null, "weather_Storm_weather", "Snow" })), "ids");
-                var rig = new Rig();
-                var pack = Sky(rig, "case");
-                Says(rig, pack, "table.concat(world.weathers(), ' '), world.weather()", "clear rain storm clear");
-                Says(rig, pack, "world.set_weather('rain')", "true");
-                Says(rig, pack, "world.weather()", "rain");
-                Says(rig, pack, "world.set_weather('storm')", "false too soon");
-                Says(rig, pack, "world.set_hour(13)", "true");         // the hour has its own gap
-                rig.Host.Time += 10;
-                Says(rig, pack, "world.set_weather('snow')", "false unknown weather");
-                rig.Host.WeatherLocked = true;
-                Says(rig, pack, "world.set_weather('storm')", "false refused");
-                rig.Host.WeatherLocked = false;
-                rig.Host.Time += 10;
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                Says(rig, pack, "table.concat(world.weathers(), ' '), world.weather", "clear rain storm clear");
+                Says(rig, pack, "world.set_weather('rain'), world.set_weather('storm')", "true true");
+                Says(rig, pack, "world.weather", "storm");
+                Errors(rig, pack, "world.set_weather('rain', {restore = true})",
+                    "world.set_weather: a mode puts it back by itself; {keep = true} leaves it");
+                h.WeatherLocked = true;
+                Says(rig, pack, "world.set_weather('rain')", "false the game didn't do it");
+                h.WeatherLocked = false;
                 rig.Approved.Remove("case/world.weather");
-                Says(rig, pack, "world.set_weather('storm')", "false not allowed");
+                Says(rig, pack, "world.set_weather('rain')", "false not allowed");
                 rig.Approved.Add("case/world.weather");
-                rig.Host.IsAuthority = false;
-                Says(rig, pack, "world.set_weather('storm')", "false not the host");
-                rig.Host.IsAuthority = true;
-                var all = rig.Host.WeatherList;
-                rig.Host.WeatherList = new List<string>();
-                Says(rig, pack, "#world.weathers(), world.weather(), world.set_weather('rain')", "0 nil false unavailable");
-                rig.Host.WeatherList = all;
-                rig.Host.WeatherNow = -1;
-                Says(rig, pack, "world.weather()", "nil");
+                h.IsAuthority = false;
+                Says(rig, pack, "world.set_weather('rain')", "false not the host");
+                h.IsAuthority = true;
+                h.WeatherFails = true;
+                Says(rig, pack, "world.set_weather('rain')", "false not available right now");
+                h.WeatherFails = false;
+                var ended = Show(pack, "ended");
+                ended.Ended = true;
+                In(rig, pack, ended, "print('after', world.set_weather('rain'))");
+                Logged(rig, "after false the mode or script has ended");
+                var all = h.WeatherList;
+                h.WeatherList = new List<string>();
+                Says(rig, pack, "#world.weathers(), world.weather, world.set_weather('rain')", "0 nil false not available right now");
+                h.WeatherList = all;
+                h.WeatherNow = -1;
+                Says(rig, pack, "world.weather", "nil");
+                return "";
+            });
 
-                // Nothing is put back unless the pack asked.
-                rig.Host.WeatherNow = 0;
-                rig.Host.HourNow = 12;
-                rig.Host.Time += 1000;
-                var plain = Open(pack, "plain");
-                In(rig, pack, plain, "world.set_hour(14) world.set_weather('rain')");
-                pack.EndScope(plain, "test", false);
-                Check.Equal("14 1", rig.Host.HourNow + " " + rig.Host.WeatherNow, "put back unasked");
+            Add(list, "WW2", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
 
-                // What was there before the first change that asked; once, at the scope's end.
-                rig.Host.Time += 1000;
-                var mode = Open(pack, "mode");
-                In(rig, pack, mode, "world.set_hour(15)");
-                rig.Host.Time += 10;
-                In(rig, pack, mode, "world.set_hour(16, {restore = true}) world.set_weather('storm', {restore = true})");
-                rig.Host.Time += 10;
-                In(rig, pack, mode, "world.set_hour(17, {restore = true}) world.set_weather('clear', {restore = true})");
-                int sets = rig.Host.HourSets.Count;
-                pack.EndScope(mode, "test", false);
-                Check.Equal("15 1", rig.Host.HourNow + " " + rig.Host.WeatherNow, "put back");
-                Check.Equal(sets + 1, rig.Host.HourSets.Count, "set once");
-
-                // A fault ends the scopes too.
-                rig.Host.Time += 1000;
-                rig.Host.HourNow = 12;
-                rig.Host.WeatherNow = 0;
+                // Goes back by itself, also after a fault; keep leaves it; nil puts it back at once.
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_weather('rain') world.set_weather('storm')");
+                End(pack, mode);
+                Check.Equal(0, h.WeatherNow, "put back");
                 var doomed = Sky(rig, "doomed");
-                In(rig, doomed, Open(doomed, "one"), "world.set_hour(16, {restore = true}) world.set_weather('rain', {restore = true})");
+                In(rig, doomed, Show(doomed), "world.set_weather('rain')");
                 doomed.Fault("test");
                 rig.Run(5);
-                Check.Equal("12 0", rig.Host.HourNow + " " + rig.Host.WeatherNow, "after the fault");
+                Check.Equal(0, h.WeatherNow, "after the fault");
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_weather('rain', {keep = true})");
+                End(pack, mode);
+                Check.Equal(1, h.WeatherNow, "kept");
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_weather('storm') print('nil', world.set_weather(nil))");
+                Logged(rig, "nil true");
+                Check.Equal(1, h.WeatherNow, "nil");
+                int sets = h.WeatherSets.Count;
+                End(pack, mode);
+                Check.Equal(sets, h.WeatherSets.Count, "set with nothing to put back");
 
-                // The game couldn't: said so, and the rate isn't used up.
-                rig.Host.Time += 1000;
-                rig.Host.WeatherFails = true;
-                int asked = rig.Host.WeatherSets.Count;
-                Says(rig, pack, "world.set_weather('storm')", "false unavailable");
-                Check.Equal(asked, rig.Host.WeatherSets.Count, "recorded a failed set");
-                rig.Host.WeatherFails = false;
-                Says(rig, pack, "world.set_weather('storm')", "true");
-                rig.Host.Time += 10;
-                var ended = Open(pack, "ended");
-                ended.Ended = true;
-                In(rig, pack, ended, "log.info('after', world.set_weather('rain'))");
-                Logged(rig, "after false stopped");
-                Check.Equal(asked + 1, rig.Host.WeatherSets.Count, "set from an ended scope");
+                // Changed by others, seen at the end or before: left alone.
+                h.WeatherNow = 0;
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_weather('storm')");
+                h.WeatherNow = 1;
+                End(pack, mode);
+                Check.Equal(1, h.WeatherNow, "changed by hand");
+                h.WeatherNow = 0;
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_weather('storm')");
+                h.WeatherNow = 1;
+                Play(rig, 1);
+                h.WeatherNow = 2;
+                End(pack, mode);
+                Check.Equal(2, h.WeatherNow, "back at the mode's weather");
 
-                // A change that didn't take arms no restore.
-                rig.Host.Time += 1000;
-                rig.Host.WeatherNow = 0;
-                rig.Host.WeatherLocked = true;
-                var refused = Open(pack, "refused weather");
-                In(rig, pack, refused, "log.info('refused', world.set_weather('storm', {restore = true}))");
-                Logged(rig, "refused false refused");
-                rig.Host.WeatherLocked = false;
-                rig.Host.WeatherNow = 2;
-                asked = rig.Host.WeatherSets.Count;
-                pack.EndScope(refused, "test", false);
-                Check.Equal("2 " + asked, rig.Host.WeatherNow + " " + rig.Host.WeatherSets.Count, "weather restored after a refusal");
-                rig.Host.Time += 1000;
-                rig.Host.HourNow = 12;
-                rig.Host.HourLocked = true;
-                refused = Open(pack, "refused hour");
-                In(rig, pack, refused, "log.info('refused hour', world.set_hour(16, {restore = true}))");
-                Logged(rig, "refused hour false refused");
-                rig.Host.HourLocked = false;
-                rig.Host.HourNow = 18;
-                asked = rig.Host.HourSets.Count;
-                pack.EndScope(refused, "test", false);
-                Check.Equal("18 " + asked, rig.Host.HourNow + " " + rig.Host.HourSets.Count, "hour restored after a refusal");
+                // A change that didn't take is nothing to put back.
+                h.WeatherNow = 0;
+                mode = Show(pack);
+                h.WeatherLocked = true;
+                In(rig, pack, mode, "world.set_weather('storm')");
+                h.WeatherLocked = false;
+                h.WeatherNow = 2;
+                sets = h.WeatherSets.Count;
+                End(pack, mode);
+                Check.Equal(sets, h.WeatherSets.Count, "put back after a refusal");
 
-                // Two packs: each scope puts back what it saw, so the last to end wins.
-                var two = Sky(rig, "other");
-                rig.Host.Time += 1000;
-                rig.Host.HourNow = 10;
-                var first = Open(pack, "first");
-                In(rig, pack, first, "world.set_hour(22, {restore = true})");
-                var second = Open(two, "second");
-                In(rig, two, second, "world.set_hour(3, {restore = true})");
-                rig.Host.Time += 1000;                                 // past the window of the day that started
-                pack.EndScope(first, "test", false);
-                Check.Equal(10.0, rig.Host.HourNow.Value, "the first pack's restore");
-                two.EndScope(second, "test", false);
-                Check.Equal(22.0, rig.Host.HourNow.Value, "the last restore wins");
+                // A save during a mode has the values from before it.
+                h.WeatherNow = 0;
+                mode = Show(pack);
+                In(rig, pack, mode, "world.set_weather('storm')");
+                h.Save();
+                Check.Equal(((double?)null, (int?)0), h.Saved, "the weather in the save");
+                In(rig, pack, mode, "world.set_hour(20)");
+                h.Save();
+                Check.Equal(((double?)12, (int?)0), h.Saved, "both in the save");
+                In(rig, pack, mode, "world.set_weather('storm', {keep = true})");
+                h.Save();
+                Check.Equal(((double?)12, (int?)null), h.Saved, "kept weather");
+                In(rig, pack, mode, "world.set_weather('rain')");
+                h.WeatherNow = 2;
+                h.Save();
+                Check.Equal(((double?)12, (int?)null), h.Saved, "weather changed by hand");
+                End(pack, mode);
 
                 // Not the host any more: the sky is left alone.
-                rig.Host.Time += 1000;
-                rig.Host.WeatherNow = 0;
-                var left = Open(pack, "left");
-                In(rig, pack, left, "world.set_weather('storm', {restore = true})");
-                rig.Host.IsAuthority = false;
+                h.WeatherNow = 0;
+                var left = Show(pack, "left");
+                In(rig, pack, left, "world.set_weather('storm')");
+                h.IsAuthority = false;
                 rig.S.StopAll("world unloading", true);
-                Check.Equal(2, rig.Host.WeatherNow, "put back by a client");
+                Check.Equal(2, h.WeatherNow, "put back by a client");
                 return "";
             });
         }

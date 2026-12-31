@@ -264,6 +264,9 @@ namespace WobblyScriptSelfTest
             var all = GateCases.All();
             var ordered = all.Where(c => !risky.Contains(c.Name)).Concat(risky.Select(n => all.Single(c => c.Name == n)))
                 .Where(c => wanted(c.Name)).ToList();
+            var parked = ordered.Where(c => GateCases.Parked.Any(p => p.Name == c.Name)).Select(c => c.Name).ToList();
+            ordered.RemoveAll(c => parked.Contains(c.Name));
+            if (parked.Count > 0) Info("skipped: parked gate cases " + string.Join(", ", parked));
             Info("gate cases: " + ordered.Count);
             GateCases.TimeSink = (key, ms) => Num(key, ms);
             try

@@ -13,29 +13,19 @@ namespace WobblyScript.GateTests
     /// </summary>
     internal static class Program
     {
-        private const string HostTools = "waits for Host Tools 0.4.0";
-        private const string Manual = "reads or loads the 1.1 manual";
-
-        // Cases that can't pass until something outside this piece is there. A release has none.
-        internal static readonly (string Name, string Reason)[] Parked =
-            Enumerable.Range(1, 16).Select(i => ("VK" + i, HostTools))
-                .Concat(new[] { ("LT1", HostTools), ("LT2H", HostTools) })
-                .Concat(new[] { "CALLS1", "CALLS2", "CALLS3", "LUA2", "DOC2", "DOC3", "LT2E" }.Select(n => (n, Manual)))
-                .ToArray();
-
         private static int Main(string[] args)
         {
             if (args.Length == 1 && args[0] == "--release")
             {
-                foreach (var (name, reason) in Parked) Console.WriteLine("parked " + name + ": " + reason);
-                return Parked.Length == 0 ? 0 : 1;
+                foreach (var (name, reason) in GateCases.Parked) Console.WriteLine("parked " + name + ": " + reason);
+                return GateCases.Parked.Length == 0 ? 0 : 1;
             }
             var cases = GateCases.All();
-            var run = cases.Where(c => !Parked.Any(p => p.Name == c.Name)).ToList();
+            var run = cases.Where(c => !GateCases.Parked.Any(p => p.Name == c.Name)).ToList();
             if (args.Length == 1 && args[0] == "--list")
             {
                 foreach (var c in run) Console.WriteLine(c.Name);
-                Console.Error.WriteLine("parked: " + Parked.Length);
+                Console.Error.WriteLine("parked: " + GateCases.Parked.Length);
                 return 0;
             }
             MoonSharpSetup.Init(_ => { });
@@ -50,7 +40,7 @@ namespace WobblyScript.GateTests
                 return Run(one) ? 0 : 1;
             }
             int failed = run.Count(c => !Run(c));
-            Console.WriteLine("cases " + run.Count + ", failed " + failed + ", parked " + Parked.Length);
+            Console.WriteLine("cases " + run.Count + ", failed " + failed + ", parked " + GateCases.Parked.Length);
             return failed == 0 ? 0 : 1;
         }
 
@@ -87,9 +77,9 @@ namespace WobblyScript.GateTests
             Add(list, "PK1", () =>
             {
                 var names = All().Select(c => c.Name).ToList();
-                foreach (var (name, _) in Program.Parked) Check.Equal(1, names.Count(n => n == name), "cases named " + name);
-                Check.Equal(Program.Parked.Length, Program.Parked.Select(p => p.Name).Distinct().Count(), "parked twice");
-                return Program.Parked.Length + " parked";
+                foreach (var (name, _) in Parked) Check.Equal(1, names.Count(n => n == name), "cases named " + name);
+                Check.Equal(Parked.Length, Parked.Select(p => p.Name).Distinct().Count(), "parked twice");
+                return Parked.Length + " parked";
             });
         }
     }

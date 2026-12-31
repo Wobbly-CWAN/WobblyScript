@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace WobblyScript.GateTests
 {
@@ -97,6 +98,17 @@ namespace WobblyScript.GateTests
             LaunchPacks(list);
             return list;
         }
+
+        private const string HostTools = "waits for Host Tools 0.4.0";
+        private const string Manual = "reads or loads the 1.1 manual";
+
+        // Cases that can't pass until something outside this piece is there. A release has none.
+        // Here and not in Program.cs: the in-game self-test skips them too.
+        internal static readonly (string Name, string Reason)[] Parked =
+            Enumerable.Range(1, 16).Select(i => ("VK" + i, HostTools))
+                .Concat(new[] { ("LT1", HostTools), ("LT2H", HostTools) })
+                .Concat(new[] { "CALLS1", "CALLS2", "CALLS3", "LUA2", "DOC2", "DOC3", "LT2E" }.Select(n => (n, Manual)))
+                .ToArray();
 
         // In DocExamples.cs, which only the offline suite compiles.
         static partial void Docs(List<GateCase> list);

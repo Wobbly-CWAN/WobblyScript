@@ -283,7 +283,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 foreach (var name in new[]
-                    { "hosttools", "a", new string('a', 32), "my_mod2", "t.other", "world.mine", "a." + new string('b', 62) })
+                    { "hosttools", "a", new string('a', 32), "my_mod2", "t.other", "mine.world", "a." + new string('b', 62) })
                 {
                     var m = rig.Module(name);
                     Check.That(m.Registered, name + ": " + m.Problem);
@@ -323,6 +323,12 @@ namespace WobblyScript.GateTests
                         Check.Equal(expected, rig.Module(name, major).Problem, name);
                         Check.Equal(expected, ScriptModules.Offline(name, major).Problem, name + " offline");
                     }
+                }
+                foreach (var word in ModuleRegistry.Reserved)
+                {
+                    var expected = "names starting with " + word + ". are WobblyScript's own";
+                    Check.Equal(expected, rig.Module(word + ".x").Problem, word + ".x");
+                    Check.Equal(expected, ScriptModules.Offline(word + ".x", 1).Problem, word + ".x offline");
                 }
                 return names.Count + " names";
             });

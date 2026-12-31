@@ -213,7 +213,7 @@ namespace WobblyScript.GateTests
                 m.Permission("t.gate.all", "x");
                 m.Permission(UseGates, null);
                 m.Permission(UseGates, "again");
-                rig.Module("world.mine").Permission("world.spawn", "x");
+                rig.Module("mine.x").Permission("world.spawn", "x");
 
                 m.Function("nope").Needs(UseGates).WhenGone().Hint("x");
                 m.Function(null).Needs(UseGates);
@@ -235,7 +235,7 @@ namespace WobblyScript.GateTests
                     "t.gate permission other.use: the permission's name must start with t. like the module's",
                     "t.gate permission t.gate.all: every call of the module needs it already",
                     "t.gate permission t.gate.use: it's declared already",
-                    "world.mine permission world.spawn: the permission world.spawn is WobblyScript's own",
+                    "mine.x permission world.spawn: the permission's name must start with mine. like the module's",
                     "t.gate.nope: the module has no such function",
                     "t.gate.: the module has no such function",
                     "t.gate.gate.moved" + only,

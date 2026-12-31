@@ -71,11 +71,7 @@ namespace WobblyScript
                 return "a mod can't be called " + ModuleRegistry.CoreOwner;
             var reserved = ModuleRegistry.NameProblem(name);
             if (reserved != null) return reserved;
-            var problem = grant == null ? null : CheckPermission(name, grant);
-            if (problem != null) return problem;
-            if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
-                return "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own";
-            return null;
+            return grant == null ? null : CheckPermission(name, grant);
         }
 
         // Why a module can't name this permission, or null.
@@ -87,8 +83,6 @@ namespace WobblyScript
             var prefix = ModuleRegistry.FirstWord(module) + ".";
             if (!permission.StartsWith(prefix, StringComparison.Ordinal))
                 return "the permission's name must start with " + prefix + " like the module's";
-            if (CorePermissions.IsCore(permission))
-                return "the permission " + permission + " is WobblyScript's own";
             return null;
         }
 

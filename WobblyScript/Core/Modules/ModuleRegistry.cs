@@ -130,6 +130,7 @@ namespace WobblyScript.Core
         /// <returns>null, or why no mod's module can have this name.</returns>
         public static string NameProblem(string name) =>
             Reserved.Contains(name) ? name + " is a core name"
+            : Reserved.Contains(FirstWord(name)) ? "names starting with " + FirstWord(name) + ". are WobblyScript's own"
             : LuaNames.Contains(name) ? name + " is one of Lua's own names"
             : null;
 

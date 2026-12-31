@@ -95,7 +95,7 @@ namespace WobblyScript.GateTests
                 foreach (var (name, grant) in new[] { ("players.x", "players.control"), ("world.x", "world.weather"), ("players.y", "players.rename") })
                 {
                     var taken = rig.Module(name, grant: grant, label: "Mine");
-                    Check.That(!taken.Registered && taken.Problem.Contains("is WobblyScript's own"), name + ": " + taken.Problem);
+                    Check.That(!taken.Registered && taken.Problem == "names starting with " + name.Split('.')[0] + ". are WobblyScript's own", name + ": " + taken.Problem);
                 }
 
                 const string Core = "\"players.control\", \"world.spawn\", \"world.weather\", \"players.rename\"";

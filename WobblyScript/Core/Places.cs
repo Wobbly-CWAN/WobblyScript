@@ -17,7 +17,7 @@ namespace WobblyScript.Core
             refusal = null;
             if (v.IsNil())
             {
-                refusal = "no position";
+                refusal = Reasons.NoPosition;
                 CoreApi.LogRefusal(c, refusal);
                 return false;
             }

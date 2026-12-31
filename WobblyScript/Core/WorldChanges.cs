@@ -55,20 +55,20 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.WorldWeather, c.Name);
             if (denied != null) return No(denied);
-            if (!Host.IsAuthority) return No("not the host");
-            if (c.Scope.Ended) return No("stopped");
+            if (!Host.IsAuthority) return No(Reasons.NotHost);
+            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
             if (!(hour >= 0 && hour < 24)) return No("bad hour");
             var before = Host.Hour();
-            if (!before.HasValue || !Host.Day().HasValue) return No("unavailable");
+            if (!before.HasValue || !Host.Day().HasValue) return No(Words.For(pack, Refusal.Unavailable));
             double now = Host.RealTime;
-            if (now - pack.HourAt < Limits.WorldGapSeconds) return No("too soon");
+            if (now - pack.HourAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
             long began = pack.Clock.Ticks();
             try
             {
-                if (!Host.SetHour(hour)) return No("unavailable");
+                if (!Host.SetHour(hour)) return No(Words.For(pack, Refusal.Unavailable));
                 pack.HourAt = now;
                 var after = Host.Hour();
-                if (!after.HasValue || Apart(after.Value, hour) > Limits.HourTolerance) return No("refused");
+                if (!after.HasValue || Apart(after.Value, hour) > Limits.HourTolerance) return No(Words.For(pack, Refusal.Refused));
                 if (restore)
                 {
                     var kept = For(c.Scope);
@@ -86,23 +86,23 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.WorldWeather, c.Name);
             if (denied != null) return No(denied);
-            if (!Host.IsAuthority) return No("not the host");
-            if (c.Scope.Ended) return No("stopped");
+            if (!Host.IsAuthority) return No(Reasons.NotHost);
+            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
             var all = Host.Weathers();
-            if (all.Count == 0) return No("unavailable");
+            if (all.Count == 0) return No(Words.For(pack, Refusal.Unavailable));
             int index = -1;
             for (int i = 0; i < all.Count && index < 0; i++)
                 if (all[i] == id) index = i;
             if (index < 0) return No("unknown weather");
             double now = Host.RealTime;
-            if (now - pack.WeatherAt < Limits.WorldGapSeconds) return No("too soon");
+            if (now - pack.WeatherAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
             int current = Host.Weather();
             long began = pack.Clock.Ticks();
             try
             {
-                if (!Host.SetWeather(index)) return No("unavailable");
+                if (!Host.SetWeather(index)) return No(Words.For(pack, Refusal.Unavailable));
                 pack.WeatherAt = now;
-                if (Host.Weather() != index) return No("refused");
+                if (Host.Weather() != index) return No(Words.For(pack, Refusal.Refused));
                 if (restore)
                 {
                     var kept = For(c.Scope);

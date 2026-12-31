@@ -36,7 +36,7 @@ namespace WobblyScript.Core
                 "[" + pack.Info.Id + "] " + call + (listed
                     ? " needs \"" + permission + "\": the host hasn't allowed \"" + permission + "\""
                     : " needs \"" + permission + "\" in the manifest's grants"));
-            return "not allowed";
+            return Reasons.NotAllowed;
         }
     }
 }

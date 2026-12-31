@@ -75,10 +75,10 @@ namespace WobblyScript
         {
             if (!call.Usable()) return default;
             var v = At(i);
-            if (v.Type == ScriptValueType.Nil) throw call.Refuse("no position");
+            if (v.Type == ScriptValueType.Nil) throw call.Refuse(Core.Reasons.NoPosition);
             var at = v.AsPosition ?? throw Bad(i, v.Type == ScriptValueType.Player ? "a position, not a player: use player.position"
                 : "a position like player.position or position.new(x, y, z)");
-            return at.InRange ? at : throw call.Refuse("position out of range");
+            return at.InRange ? at : throw call.Refuse(Core.Reasons.OutOfRange);
         }
 
         public ScriptPosition OptPosition(int i, ScriptPosition fallback) =>

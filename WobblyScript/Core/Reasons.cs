@@ -6,12 +6,21 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class Reasons
     {
-        public const string BannerFull = "too many banners are waiting";
-        public const string BannerRepeat = "that banner was just shown";
+        public const string Gone = "it's gone";
+        public const string NoPosition = "no position";
+        public const string NotAllowed = "not allowed";
+        public const string NotNow = "not available right now";
+        public const string OtherVersion = "not in this game version";
         public const string NotHost = "not the host";
-        public const string NoVehicles = "vehicles can't be anchored";
-        public const string OutOfRange = "position out of range";
         public const string PlayerLeft = "player left";
+        public const string OutOfRange = "position out of range";
+        public const string Busy = "still busy, try again in a moment";
+        public const string BannerRepeat = "that banner was just shown";
+        public const string GameRefused = "the game didn't do it";
+        public const string Stopped = "the mode or script has ended";
+        public const string TooMany = "too many at once";
+        public const string BannerFull = "too many banners are waiting";
         public const string TooSoon = "too soon";
+        public const string NoVehicles = "vehicles can't be anchored";
     }
 }

@@ -194,6 +194,39 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "settings.minutes = '10'", "settings can't be changed");
                 return "";
             });
+
+            Add(list, "RS1", () =>
+            {
+                foreach (var (api, spawn, busy, gone, vehicle, stopped, failed) in new[]
+                {
+                    ("1.2", "world.spawn('%s', position.new(0, 0, 0)", "still busy, try again in a moment", "it's gone",
+                        "vehicles can't be anchored", "not available right now", "the game didn't do it"),
+                    ("1.1", "world.spawn('%s', 0, 0, 0", "busy", "gone", "not for vehicles", "unavailable", "failed"),
+                })
+                {
+                    var rig = new Rig();
+                    rig.Approved.Add("case/spawn");
+                    var pack = rig.Start(Rig.Dir12("case", "", Asks("spawn"), api));
+                    string Spawn(string kind, string options = "") => spawn.Replace("%s", kind) + options + ")";
+                    const string fix = "local ok, why = o:%s() return tostring(why)";
+                    var anchor = fix.Replace("%s", "fix");
+
+                    rig.Host.HoldSpawns = true;
+                    Keep(rig, pack, "o = " + Spawn("flag"));
+                    Says(rig, pack, anchor, busy, api + " not there yet");
+                    rig.Host.AnswerSpawns();
+                    rig.Host.HoldSpawns = false;
+                    Says(rig, pack, "o:remove() local ok, why = o:loosen() return why", gone, api + " removed");
+                    Keep(rig, pack, "o = " + Spawn("taxi"));
+                    Says(rig, pack, anchor, vehicle, api + " a vehicle");
+                    rig.Host.SpawnAnswers.Enqueue("failed");
+                    Keep(rig, pack, Spawn("flag", ", { done = function(o, ok, why) said = why end }"));
+                    Says(rig, pack, "return said", failed, api + " done");
+                    rig.Host.Available = false;
+                    Says(rig, pack, "local o, why = " + Spawn("flag") + " return why", stopped, api + " no objects");
+                }
+                return "";
+            });
         }
 
         // A 1.2 pack with Alice and Bob there.

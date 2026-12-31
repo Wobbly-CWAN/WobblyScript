@@ -81,7 +81,7 @@ namespace WobblyScript.Core
             return Add(c, new AreaRef { Box = true, X = x, Y = y, Z = z, Sx = sx, Sy = sy, Sz = sz, Cos = Math.Cos(turn), Sin = Math.Sin(turn) });
         }
 
-        private string Refused(CallCtx c) => !Host.IsAuthority ? "not the host" : c.Scope.Ended ? "stopped" : null;
+        private string Refused(CallCtx c) => !Host.IsAuthority ? Reasons.NotHost : c.Scope.Ended ? Words.For(c.Pack, Refusal.Stopped) : null;
 
         // Both false for NaN.
         private static bool Fits(double v) => Math.Abs(v) <= Limits.MaxCoordinate;
@@ -91,7 +91,7 @@ namespace WobblyScript.Core
         {
             var pack = c.Pack;
             var scope = c.Scope;
-            if (areas.Count(a => a.Pack == pack) >= Limits.MaxAreas) return None("too many");
+            if (areas.Count(a => a.Pack == pack) >= Limits.MaxAreas) return None(Words.For(c.Pack, Refusal.TooMany));
             area.Pack = pack;
             area.Scope = scope;
             area.Number = ++pack.AreaNumber;

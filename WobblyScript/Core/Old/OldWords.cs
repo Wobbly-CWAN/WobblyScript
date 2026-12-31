@@ -11,7 +11,15 @@ namespace WobblyScript.Core
                 case Refusal.TooFast: return "too fast";
                 case Refusal.BannerRepeat: return "duplicate";
                 case Refusal.BannerFull: return "queue full";
-                default: return "vehicles can't be fixed";
+                case Refusal.VehiclesAnchored: return "vehicles can't be fixed";
+                case Refusal.NotForVehicles: return "not for vehicles";
+                case Refusal.TooMany: return "too many";
+                case Refusal.Busy: return "busy";
+                case Refusal.Gone: return "gone";
+                case Refusal.Stopped: return "stopped";
+                case Refusal.Unavailable: return "unavailable";
+                case Refusal.Refused: return "refused";
+                default: return "failed";
             }
         }
     }

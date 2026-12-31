@@ -418,6 +418,7 @@ namespace WobblyScript.GateTests
                 var pack = d.Pack();
                 Errors(d.Rig, pack, "players.all()[2]:drive('sports_cat')", "no kind 'sports_cat', did you mean 'sports_car'?");
                 Errors(d.Rig, pack, "players.all()[2]:drive('beach_ball')", "can't be driven");
+                Errors(d.Rig, pack, "players.all()[2]:drive('sports_car', position.new(20, 0, 0), 1)", "takes 2 arguments, got 3");
                 const string Why = "select(2, players.all()[2]:drive('sports_car'))";
                 Says(d.Rig, pack, "select(2, players.all()[2]:drive('sports_car', position.new(3000, 0, 0)))", "position out of range");
                 d.H.Available = false;
@@ -479,6 +480,21 @@ namespace WobblyScript.GateTests
                 Check.Equal(9f, d.H.Teleports.Last().X, "to the place");
                 Check.That(!d.H.VehiclesHeld.Contains(2), "the car is still held");
                 return "held in the car, on foot after getting out, moved by anchor(position)";
+            });
+
+            Add(list, "DR22", () =>
+            {
+                var d = new Driver();
+                d.H.Sit(2, true);
+                d.Run("p:anchor()");
+                d.For(2);
+                d.Calls();
+                for (int i = 0; i < 10; i++) d.H.SpawnAnswers.Enqueue("blocked");
+                d.Drive();
+                d.For(2);
+                Check.Equal("1|", d.Failures + "|" + d.Calls(), "failures, the car");
+                Check.That(d.H.VehiclesHeld.Contains(2), "the car isn't held");
+                return "a drive that fails leaves them held in their car";
             });
 
             Add(list, "DR20", () =>

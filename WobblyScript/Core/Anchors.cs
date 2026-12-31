@@ -176,8 +176,8 @@ namespace WobblyScript.Core
             if (move.Kind == MoveQueue.MoveKind.Drive)
             {
                 if (why == Reasons.NewerMove) return;
-                // In the new vehicle, or else held on foot wherever they are now.
-                b.Newest.InVehicle = why == null;
+                // In the new vehicle, still in the one they were held in, or held on foot wherever they are now.
+                b.Newest.InVehicle = why == null || b.Newest.InVehicle && host.State(id, PlayerState.Seated) == true;
                 b.Newest.Place = null;
                 return;
             }

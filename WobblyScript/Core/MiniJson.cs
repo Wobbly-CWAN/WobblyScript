@@ -12,9 +12,9 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class MiniJson
     {
-        internal static object Parse(string text)
+        internal static object Parse(string text, int depth = 8)
         {
-            var p = new Parser(text);
+            var p = new Parser(text, depth);
             p.Ws();
             object v = p.Value();
             p.Ws();
@@ -27,7 +27,8 @@ namespace WobblyScript.Core
             private readonly string _s;
             private int _i;
             private int _depth;
-            internal Parser(string s) { _s = s ?? ""; }
+            private readonly int _max;
+            internal Parser(string s, int max) { _s = s ?? ""; _max = max; }
             internal bool End => _i >= _s.Length;
 
             internal InvalidDataException Error(string what) => new InvalidDataException($"JSON: {what} at character {_i}");
@@ -59,7 +60,7 @@ namespace WobblyScript.Core
 
             private Dictionary<string, object> Obj()
             {
-                if (++_depth > 8) throw Error("nested deeper than 8");
+                if (++_depth > _max) throw Error("nested deeper than " + _max);
                 var d = new Dictionary<string, object>(StringComparer.Ordinal);
                 _i++;
                 Ws();
@@ -82,7 +83,7 @@ namespace WobblyScript.Core
 
             private List<object> Arr()
             {
-                if (++_depth > 8) throw Error("nested deeper than 8");
+                if (++_depth > _max) throw Error("nested deeper than " + _max);
                 var l = new List<object>();
                 _i++;
                 Ws();

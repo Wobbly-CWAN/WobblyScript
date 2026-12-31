@@ -566,8 +566,47 @@ namespace WobblyScript.GateTests
             return s;
         }
 
+        // Saved data.
+        public readonly Dictionary<uint, Account> Accounts = new Dictionary<uint, Account>();
+        public readonly Dictionary<string, TestFile> Files = new Dictionary<string, TestFile>(StringComparer.Ordinal);
+        public Account AccountOf(uint id) => Accounts.TryGetValue(id, out var account) ? account : default;
+        public string PcKey { get; set; } = "0123456789abcdef|test-pc|tester";
+
+        public IWorldFile WorldFile(string name)
+        {
+            if (!Files.TryGetValue(name, out var file)) Files[name] = file = new TestFile();
+            return file;
+        }
+
         public bool Logged(string part) => Logs.Any(l => l.Contains(part));
         public int LogCount(string part) => Logs.Count(l => l.Contains(part));
+    }
+
+    /// <summary>A world's file in memory.</summary>
+    internal sealed class TestFile : IWorldFile
+    {
+        /// <summary>Every text taken over, in order.</summary>
+        public readonly List<string> Saves = new List<string>();
+        public bool IsLoaded { get; set; } = true;
+        public bool CanSave { get; set; } = true;
+        public string Text { get; set; }
+        public string Trouble { get; set; }
+
+        public bool Save(IReadOnlyList<string> pieces)
+        {
+            if (!CanSave) return false;
+            Saves.Add(Text = string.Concat(pieces));
+            return true;
+        }
+
+        public bool Flush() => CanSave;
+
+        /// <summary>The world is loaded again: the text is what was taken over, and the last load's trouble is gone.</summary>
+        public void Reopen()
+        {
+            IsLoaded = CanSave = true;
+            Trouble = null;
+        }
     }
 
     internal sealed class TestScope : IHostScope

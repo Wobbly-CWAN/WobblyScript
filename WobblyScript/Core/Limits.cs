@@ -297,5 +297,15 @@ namespace WobblyScript.Core
         /// <summary>Another player this close takes a place; the driver this close to it goes so far up first.</summary>
         public const double DriveClearMeters = 3, DriveNearMeters = 4;
         public const float DriveAboveMeters = 5;
+
+        // Saved data.
+        /// <summary>Characters of one value as JSON, of one person's keys and values, and of a whole pack's in a world.</summary>
+        public const int StoredValueChars = 262_144, StoredPersonChars = 262_144, StoredPackChars = 8_388_608;
+        public const int StoredKeyChars = 100, StoredDepth = 8;
+        /// <summary>Table entries walked in one set.</summary>
+        public const int StoredSteps = 65_536;
+        public const double StoredWarnShare = 0.8;
+        /// <summary>A pack's script waits this long for its saved data to load.</summary>
+        public const double StorageReadySeconds = 5;
     }
 }

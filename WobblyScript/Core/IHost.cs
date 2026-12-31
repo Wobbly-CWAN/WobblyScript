@@ -207,6 +207,14 @@ namespace WobblyScript.Core
         string HoldVehicle(uint id);
         /// <summary>Whether the vehicle they sit in is held for them.</summary>
         bool VehicleHeld(uint id);
+
+        // Saved data.
+        /// <returns>The file of this name in the loaded world; null outside a world that is saved.</returns>
+        IWorldFile WorldFile(string name);
+        /// <returns>With a null <see cref="Account.Kind"/> when the player left or can't be recognised.</returns>
+        Account AccountOf(uint id);
+        /// <summary>What marks this PC, Windows user and install. Never logged, never given to a script.</summary>
+        string PcKey { get; }
     }
 
     internal interface IHostScope

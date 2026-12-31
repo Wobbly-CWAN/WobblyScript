@@ -315,6 +315,36 @@ namespace WobblyScript
 
         public IHostScope BeginScope(string name) => new HostScope(ModScope.Begin(plugin, "pack " + name));
 
+        // Saved data.
+        private string pcKey;
+
+        public IWorldFile WorldFile(string name) =>
+            ModWorld.IsFreeRoam && Net.IsAuthority ? new WorldFile(plugin, name) : null;
+
+        public Account AccountOf(uint id)
+        {
+            var p = Net.PlayerById(id);
+            if (p == null) return default;
+            var kind = p.Platform == ModPlatform.Steam ? "steam" : p.Platform == ModPlatform.Epic ? "epic" : null;
+            return new Account
+            {
+                Kind = kind, Key = kind == null ? null : p.PlatformId.ToLowerInvariant(),
+                Seat = p.LocalPlayerId, Connection = p.ConnectionId, Local = p.IsLocal,
+            };
+        }
+
+        public string PcKey
+        {
+            get
+            {
+                if (pcKey != null) return pcKey;
+                var id = plugin.Config.Bind("Host", "PcId", "", "A random id that tells this PC apart for scripts' saved data");
+                if (id.Value.Length == 0) id.Value = Guid.NewGuid().ToString("N");
+                // All three: players share config files, and names alone could be guessed from the hash.
+                return pcKey = (id.Value + "|" + Environment.MachineName + "|" + Environment.UserName).ToLowerInvariant();
+            }
+        }
+
         // The console call of each player's last cmd: the command answers after it has run.
         private readonly Dictionary<uint, ConsoleCall> asked = new Dictionary<uint, ConsoleCall>();
 

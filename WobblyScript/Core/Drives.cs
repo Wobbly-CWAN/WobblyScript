@@ -163,8 +163,10 @@ namespace WobblyScript.Core
                     job.Until = now + Limits.DriveCameraSeconds;
                     return true;
                 default:
-                    // A plane flies where its pilot looks, so it's let go once they look ahead.
-                    if (now < job.Until && !scheduler.Anchors.Holds(id) && Host.InTheAir(job.New.Key) && !Host.LooksAhead(job.New.Key))
+                    // A plane flies where its pilot looks, so it's let go once they look ahead; a script's camera
+                    // looks elsewhere for good.
+                    if (now < job.Until && !scheduler.Anchors.Holds(id) && !scheduler.Cameras.Has(id) &&
+                        Host.InTheAir(job.New.Key) && !Host.LooksAhead(job.New.Key))
                         return false;
                     End(id, job);
                     return false;

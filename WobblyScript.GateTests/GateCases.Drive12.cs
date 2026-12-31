@@ -133,6 +133,11 @@ namespace WobblyScript.GateTests
                 Check.Equal("prepare 2, let go 2, seat 2 1>2", d.Calls(), "never looking ahead, within a second");
                 d.For(0.4);
                 Check.Equal("free 2 fly", d.Calls(), "after a second");
+                d.Run("p:set_camera('fixed', at(0, 10), at(20))");
+                d.H.Airborne.Add(3);
+                d.Drive("at(120, 150)", "yellow_plane");
+                d.For(0.6);
+                Check.Equal("prepare 3, let go 2, seat 2 2>3, free 3 fly", d.Calls(), "with a script's camera");
                 return "flies off when the pilot looks ahead, at the latest after 1 s";
             });
 

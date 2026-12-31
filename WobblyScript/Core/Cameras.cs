@@ -59,6 +59,9 @@ namespace WobblyScript.Core
             return entry.Why;
         }
 
+        /// <summary>Whether a script has set this player's camera.</summary>
+        public bool Has(uint id) => players.ContainsKey(id);
+
         /// <summary>The pack's view of this player goes.</summary>
         public void Release(PackRuntime pack, uint id)
         {

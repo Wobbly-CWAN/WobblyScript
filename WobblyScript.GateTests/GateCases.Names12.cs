@@ -206,7 +206,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     rig.Approved.Add("case/world.spawn");
-                    var pack = rig.Start(Rig.Dir12("case", "", Asks(api == "1.1" ? "spawn" : "world.spawn"), api));
+                    var pack = rig.Start(Rig.Dir12("case", "", api == "1.1" ? Asks("spawn") : Permits("world.spawn"), api));
                     string Spawn(string kind, string options = "") => spawn.Replace("%s", kind) + options + ")";
                     const string fix = "local ok, why = o:%s() return tostring(why)";
                     var anchor = fix.Replace("%s", api == "1.1" ? "fix" : "anchor");
@@ -245,7 +245,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Load12("case", "", Asks("world.spawn"));
+                var pack = rig.Load12("case", "", Permits("world.spawn"));
                 rig.Host.KnownPrefabs = new HashSet<string> { "f1" };
                 const string spawn = "local o, why = world.spawn('%s', position.new(0, 0, 0)) return why or o.kind";
                 Says(rig, pack, "local k = world.kinds() return #k .. ' ' .. k[1].kind", "1 flag", "kinds of this version");
@@ -260,7 +260,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Load12("case", "", Asks("world.spawn"));
+                var pack = rig.Load12("case", "", Permits("world.spawn"));
                 Keep(rig, pack, "o = world.spawn('flag', position.new(0, 0, 0)) v = world.spawn('taxi', position.new(5, 0, 0))");
                 Says(rig, pack, "return tostring(o:anchor()) .. tostring(o:release())", "truetrue", "a prop");
                 Says(rig, pack, "local ok, why = v:anchor() return why", "vehicles can't be anchored", "a vehicle");
@@ -281,7 +281,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     if (ticked) rig.Approved.Add("case/world.spawn");
-                    var pack = rig.Load12("case", "", listed ? Asks("world.spawn") : "");
+                    var pack = rig.Load12("case", "", listed ? Permits("world.spawn") : "");
                     Says(rig, pack, spawn, wanted, wanted);
                     if (log != null) rig.Expect(log);
                 }
@@ -473,6 +473,29 @@ namespace WobblyScript.GateTests
                 rig.Expect("boom");
                 return "";
             });
+
+            Add(list, "MF1", () =>
+            {
+                string Toggle(string id) => ", \"settings\": [{ \"id\": \"" + id + "\", \"name\": \"S\", " +
+                    "\"type\": \"toggle\", \"default\": false }]";
+                const string named = " can only have letters, digits and _, like round_time";
+                foreach (var (extra, runtime, why) in new[]
+                {
+                    (", \"permissions\": [\"world.spawn\"]", "1.2", null),
+                    (", \"grants\": []", "1.2", "\"grants\" is called \"permissions\" since 1.2"),
+                    (", \"permissions\": [\"spawn\"]", "1.2", "the permission \"spawn\" is called \"world.spawn\" since 1.2"),
+                    (", \"permissions\": 1", "1.2", "permissions must be a list"),
+                    (", \"entry\": {}", "1.2", "\"entry\" is gone since 1.2: the script is always server/main.lua"),
+                    (Toggle("round_time2"), "1.2", null),
+                    (Toggle("round-time"), "1.2", "settings: 'round-time'" + named),
+                    (Toggle("2nd"), "1.2", "settings: '2nd'" + named),
+                    (Toggle("end"), "1.2", "settings: 'end'" + named),
+                    ("", "soon", "\"wobblyscript\" must be a version like \"1.2\""),
+                    (", \"grants\": [\"spawn\"], \"entry\": {}" + Toggle("round-time"), "1.1", null),
+                })
+                    Check.Equal(why, Rig.Info(Rig.Dir12("case", "", extra, runtime)).Reason, runtime + " " + extra);
+                return "";
+            });
         }
 
         // The manifest's "modes"; each is called by its id with a capital.
@@ -485,7 +508,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             rig.Approved.Add("case/world.spawn");
             var pack = rig.Load12("case", top + "modes.register{ on_start = function() " + onStart + " end, " +
-                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Asks("world.spawn") + Declares("hill"));
+                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn") + Declares("hill"));
             SwitchTo(rig, "case:hill");
             return (rig, pack);
         }

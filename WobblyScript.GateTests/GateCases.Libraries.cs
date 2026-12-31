@@ -25,7 +25,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             rig.Approved.Add("strict/world.spawn");
-            return (rig, rig.Load12("strict", "", Asks("world.spawn")));
+            return (rig, rig.Load12("strict", "", Permits("world.spawn")));
         }
 
         private static List<ModuleDef> CoreLibraries(Rig rig) => rig.S.Modules.All
@@ -86,7 +86,7 @@ namespace WobblyScript.GateTests
                 int ran = 0;
                 rig.Module("test.lib").Function("go", c => ran++);
                 rig.Approved.Add("strict/world.spawn");
-                var pack = rig.Load12("strict", "", Uses(("test.lib", 1)) + Asks("world.spawn"));
+                var pack = rig.Load12("strict", "", Uses(("test.lib", 1)) + Permits("world.spawn"));
                 Refuses(rig, pack, "players:all()", "call it with '.' like players.all(...)");
                 Refuses(rig, pack, "world:spawn('flag', 0, 0, 0)", "call it with '.' like world.spawn(...)");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned");

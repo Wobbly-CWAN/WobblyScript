@@ -32,8 +32,15 @@ namespace WobblyScript.Core
     {
         public const string FileName = "wobblyscript.json";
         internal static readonly Regex IdRule = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
-        /// <summary>A permission's name, in "grants", on a module and in <c>player:has_perm</c>.</summary>
+        /// <summary>A permission's name, in "permissions", on a module and in <c>player:has_permission</c>.</summary>
         internal static readonly Regex GrantRule = new Regex("^[a-z0-9_.-]{1,64}\\z");
+
+        private static readonly Regex LuaName = new Regex("^[a-z][a-z0-9_]{0,63}\\z");
+        private static readonly HashSet<string> LuaKeywords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or",
+            "repeat", "return", "then", "true", "until", "while",
+        };
 
         public string Id;
         public string Name;
@@ -48,7 +55,8 @@ namespace WobblyScript.Core
         public readonly Dictionary<string, int> Uses = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Modules the pack can do without ("optional"), by name, like <see cref="Uses"/>. Only from "wobblyscript" 1.1 on.</summary>
         public readonly Dictionary<string, int> Optional = new Dictionary<string, int>(StringComparer.Ordinal);
-        public readonly List<string> Grants = new List<string>();
+        /// <summary>What the pack asks the host for: "permissions", before 1.2 "grants".</summary>
+        public readonly List<string> Permissions = new List<string>();
         /// <summary>The game modes the pack declares ("modes").</summary>
         public readonly List<ModeDecl> Modes = new List<ModeDecl>();
         public readonly List<SettingDecl> Settings = new List<SettingDecl>();
@@ -75,7 +83,7 @@ namespace WobblyScript.Core
             Name = Str(o, "name");
             if (!Plain(Name, 64)) return "name must be 1 to 64 characters" + NoControl;
             if (!System.Version.TryParse(Str(o, "version") ?? "", out Version)) return "version must have 2 to 4 numbers";
-            if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "wobblyscript must be a version";
+            if (!System.Version.TryParse(Str(o, "wobblyscript") ?? "", out MinRuntime)) return "\"wobblyscript\" must be a version like \"1.2\"";
             if (MinRuntime > Limits.RuntimeVersion) return "needs WobblyScript " + MinRuntime + " or newer";
 
             var problem = ReadModules(o, "uses", Uses);
@@ -88,15 +96,22 @@ namespace WobblyScript.Core
                 foreach (var name in Optional.Keys)
                     if (Uses.ContainsKey(name)) return name + " is in uses and in optional";
             }
-            if (o.TryGetValue("grants", out var grants))
+            if (!Old)
             {
-                if (!(grants is List<object> g)) return "grants must be a list";
-                if (g.Count > Limits.MaxGrants) return "too many grants (max " + Limits.MaxGrants + ")";
+                if (o.ContainsKey("grants")) return "\"grants\" is called \"permissions\" since 1.2";
+                if (o.ContainsKey("entry")) return "\"entry\" is gone since 1.2: the script is always server/main.lua";
+            }
+            var key = Old ? "grants" : "permissions";
+            if (o.TryGetValue(key, out var grants))
+            {
+                if (!(grants is List<object> g)) return key + " must be a list";
+                if (g.Count > Limits.MaxGrants) return "too many " + key + " (max " + Limits.MaxGrants + ")";
                 foreach (var x in g)
                 {
-                    if (!(x is string grant) || !GrantRule.IsMatch(grant)) return "grants: each one must match [a-z0-9_.-]{1,64}";
-                    var named = Old && grant == "spawn" ? CorePermissions.Spawn : grant;
-                    if (!Grants.Contains(named)) Grants.Add(named);
+                    if (!(x is string grant) || !GrantRule.IsMatch(grant)) return key + ": each one must match [a-z0-9_.-]{1,64}";
+                    if (!Old && grant == "spawn") return "the permission \"spawn\" is called \"world.spawn\" since 1.2";
+                    var named = grant == "spawn" ? CorePermissions.Spawn : grant;
+                    if (!Permissions.Contains(named)) Permissions.Add(named);
                 }
             }
             if (o.TryGetValue("modes", out var modes))
@@ -154,6 +169,9 @@ namespace WobblyScript.Core
         {
             if (!(x is Dictionary<string, object> o)) return "each one must be an object";
             var s = new SettingDecl { Id = Str(o, "id"), Name = Str(o, "name") };
+            // 1.2 reads a setting as settings.<id>.
+            if (!Old && s.Id != null && (!LuaName.IsMatch(s.Id) || LuaKeywords.Contains(s.Id)))
+                return "'" + s.Id + "' can only have letters, digits and _, like round_time";
             if (s.Id == null || !IdRule.IsMatch(s.Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
             if (Settings.Exists(other => other.Id == s.Id)) return "'" + s.Id + "' is declared twice";
             if (!Plain(s.Name, Limits.MaxSettingName)) return s.Id + ": name must be 1 to " + Limits.MaxSettingName + " characters" + NoControl;

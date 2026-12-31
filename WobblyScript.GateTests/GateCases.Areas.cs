@@ -151,7 +151,7 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "a:contains()", "bad argument #1");
 
                 // An object is inside by where it is, while it's valid.
-                pack.Info.Manifest.Grants.Add("world.spawn");
+                pack.Info.Manifest.Permissions.Add("world.spawn");
                 rig.Approved.Add("case/world.spawn");
                 rig.Host.HoldSpawns = true;
                 In(rig, pack, scope, "o = world.spawn('flag', 1, 2, 0) far = world.spawn('flag', 9, 2, 0)");

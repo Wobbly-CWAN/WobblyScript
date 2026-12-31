@@ -30,7 +30,7 @@ namespace WobblyScript.Core
         /// <returns>null, or "not allowed", logged once per pack and permission.</returns>
         public static string Check(PackRuntime pack, string permission, string call)
         {
-            bool listed = pack.Info.Manifest.Grants.Contains(permission);
+            bool listed = pack.Info.Manifest.Permissions.Contains(permission);
             if (listed && pack.Scheduler.Options.GrantApproved?.Invoke(pack.Info.Id, permission) == true) return null;
             pack.Scheduler.Once.Log(LogLevel.Warning, "permission " + pack.Info.Id, permission,
                 "[" + pack.Info.Id + "] " + call + (listed

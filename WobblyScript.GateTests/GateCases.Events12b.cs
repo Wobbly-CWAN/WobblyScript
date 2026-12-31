@@ -27,7 +27,7 @@ namespace WobblyScript.GateTests
                 var rig = With(2);
                 Watch(rig, 2);
                 rig.Approved.Add("case/world.spawn");
-                var pack = Loaded12(rig, "case", SpawnGrant);
+                var pack = Loaded12(rig, "case", Permits("world.spawn"));
                 // The library's first, so that the order of connecting isn't the order of running.
                 Keep(rig, pack, "local function say(t) return function(a) log.info(t, a and a.name or '-') end end " +
                     "b = players.find('2') for _, e in ipairs{'died', 'respawned', 'seated', 'unseated', 'left'} do " +
@@ -122,7 +122,7 @@ namespace WobblyScript.GateTests
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Run(1);
                 rig.Approved.Add("case/world.spawn");
-                var pack = Loaded12(rig, "case", SpawnGrant);
+                var pack = Loaded12(rig, "case", Permits("world.spawn"));
                 Keep(rig, pack, "local b = players.find('2') local function f() log.info('heard') end " +
                     "task.delay(0, function() task.wait(1) " +
                     "for i = 1, 2 do c = b.died:connect(f) b.left:once(f) end c:disconnect() done = 1 end) " +
@@ -211,7 +211,7 @@ namespace WobblyScript.GateTests
                     "a.entered:connect(function() end) " +
                     "o.gone:connect(function(why) log.info('pack', why) end) end end) " +
                     "modes.register{ id = 'm', on_start = function() a = " + Near + " o = world.spawn('flag', position.new(0, 0, 0)) " +
-                    "o.gone:connect(function(why) log.info('mode', why) end) end }", SpawnGrant));
+                    "o.gone:connect(function(why) log.info('mode', why) end) end }", Permits("world.spawn")));
                 rig.Idle();
                 SwitchTo(rig, "case:m");
                 Play(rig, 1);
@@ -227,7 +227,7 @@ namespace WobblyScript.GateTests
                 var rig = With(2);
                 rig.Approved.Add("case/world.spawn");
                 var pack = rig.Start(Rig.Dir12("case", "commands.register{ id = 'rm', who = 'everyone', run = function() first:remove() end } " +
-                    "task.delay(1, function() second:remove() end)", SpawnGrant));
+                    "task.delay(1, function() second:remove() end)", Permits("world.spawn")));
                 rig.Idle();
                 Keep(rig, pack, "first = world.spawn('flag', position.new(0, 0, 0)) second = world.spawn('flag', position.new(1, 0, 0)) " +
                     "first.gone:connect(function() task.wait(10) end) second.gone:connect(function() task.wait(10) end)");
@@ -245,7 +245,7 @@ namespace WobblyScript.GateTests
                 // A spawn that fails raises no gone, and its connections go.
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = Loaded12(rig, "case", SpawnGrant);
+                var pack = Loaded12(rig, "case", Permits("world.spawn"));
                 rig.Host.HoldSpawns = true;
                 rig.Host.SpawnAnswers.Enqueue("blocked");
                 Keep(rig, pack, "local o = world.spawn('flag', position.new(0, 0, 0), { done = function(o, ok, why) log.info('done', ok, why) end }) " +

@@ -82,7 +82,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("opts", "p = players.all()[1] task.spawn(function() " +
                     "p:teleport(position.new(1, 2, 3), { done = function(who, ok) log.info('moved', who == p, ok) end }) " +
                     "made = world.spawn('flag', position.new(1, 2, 3), { done = function(o, ok) log.info('made', o == made, ok) end }) end)",
-                    Asks("world.spawn", CorePermissions.PlayersControl));
+                    Permits("world.spawn", CorePermissions.PlayersControl));
                 rig.Run(60);
                 Check.Equal(1, rig.Host.LogCount("moved true true"), "teleport's done: " + rig.LastErrors());
                 Check.Equal(1, rig.Host.LogCount("made true true"), "spawn's done: " + rig.LastErrors());

@@ -19,7 +19,7 @@ namespace WobblyScript.Core
             {
                 var def = reg.Find(pair.Key, pair.Value, side, session);
                 if (def?.Grant == null) continue;
-                if (!m.Grants.Contains(def.Grant)) return "uses " + def.Name + " but doesn't ask for " + def.Grant;
+                if (!m.Permissions.Contains(def.Grant)) return "uses " + def.Name + " but doesn't ask for " + def.Grant;
                 if (approved == null || !approved(m.Id, def.Grant)) return "needs your OK: " + def.Label;
             }
             return null;
@@ -30,7 +30,7 @@ namespace WobblyScript.Core
 
         /// <summary>The permissions a pack asks for that neither WobblyScript nor an installed module names; they are ignored.</summary>
         public static List<string> Unnamed(PackManifest m, ModuleRegistry reg) =>
-            m.Grants.Where(g => !IsCore(g) && !reg.All.Any(d => d.Grant == g)).ToList();
+            m.Permissions.Where(g => !IsCore(g) && !reg.All.Any(d => d.Grant == g)).ToList();
 
         /// <summary>Whether, of the modules the pack names, only optional ones need this permission: it loads without it.</summary>
         public static bool OptionalOnly(PackManifest m, string grant, ModuleRegistry reg)
@@ -46,14 +46,14 @@ namespace WobblyScript.Core
         public static List<(string Grant, string Label)> Asked(PackManifest m, ModuleRegistry reg)
         {
             var asked = new List<(string, string)>();
-            foreach (var grant in m.Grants)
+            foreach (var grant in m.Permissions)
             {
                 var named = reg.All.Where(d => d.Grant == grant).OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.Major).ToList();
                 if (named.Count == 0) continue;
                 var used = named.Where(d => m.Names(d.Name, d.Major)).ToList();
                 asked.Add((grant, string.Join(", ", (used.Count > 0 ? used : named).Select(d => d.Label).Distinct())));
             }
-            asked.AddRange(m.Grants.Where(IsCore).Select(g => (g, CorePermissions.Label(g))));
+            asked.AddRange(m.Permissions.Where(IsCore).Select(g => (g, CorePermissions.Label(g))));
             return asked;
         }
     }

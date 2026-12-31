@@ -620,7 +620,7 @@ namespace WobblyScript.Core
             // A required module's permission stopped the load already (Grants); an optional one answers here instead.
             if (def.Grant != null && c.Pack.Info.Manifest.Optional.ContainsKey(name))
             {
-                if (!c.Pack.Info.Manifest.Grants.Contains(def.Grant))
+                if (!c.Pack.Info.Manifest.Permissions.Contains(def.Grant))
                     return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " needs the permission " + def.Grant + " in " + list));
                 if (!c.Pack.Allowed(def))
                     return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(def.Label + ": not allowed by the host"));

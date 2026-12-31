@@ -38,7 +38,7 @@ namespace WobblyScript.GateTests
                     "notify.banner(nil, 'hello') " +
                     "m.spawn() " +
                     "players.find('2'):teleport(position.new(1, 2, 3)) " +
-                    "log.info('made', thing.is_valid, area.is_valid)", Asks("world.spawn", "players.control"));
+                    "log.info('made', thing.is_valid, area.is_valid)", Permits("world.spawn", "players.control"));
                 Running(rig, pack);
                 Says(rig, "[case] made true true");
                 Play(rig, 3);
@@ -62,7 +62,7 @@ namespace WobblyScript.GateTests
                 var pack = Started12(rig, "case",
                     "world.spawn('flag', position.new(0, 0, 0)) local area = areas.circle(position.new(0, 0, 0), 5) " +
                     "commands.register{ id = 'go', who = 'host', run = function() end } " +
-                    "log.info('made', area.is_valid) error('bad')", Asks("world.spawn"));
+                    "log.info('made', area.is_valid) error('bad')", Permits("world.spawn"));
                 Says(rig, "[case] made true");
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                 Check.That(pack.Info.Reason.StartsWith("failed to load: ") && pack.Info.Reason.EndsWith("bad"), pack.Info.Reason);
@@ -174,7 +174,7 @@ namespace WobblyScript.GateTests
                     rig.Host.TeleportsNow = true;
                     rig.Host.SlowMs = 200;
                     if (code != body) rig.S.StartingMode = "case:m";
-                    var pack = Started12(rig, "case", code, Asks("players.control"));
+                    var pack = Started12(rig, "case", code, Permits("players.control"));
                     Play(rig, 1);
                     Says(rig, "[case] first");
                     rig.Expect("aborted: deadline");
@@ -192,7 +192,7 @@ namespace WobblyScript.GateTests
                     "local count = 0 " +
                     "local function make() task.every(1, function() end) world.spawn('flag', position.new(0, 0, 0)) end " +
                     "modes.register{ id = 'm', on_start = function() count = count + 1 log.info('start', count) make() end }",
-                    Asks("world.spawn"));
+                    Permits("world.spawn"));
                 for (int i = 1; i <= 2; i++)
                 {
                     rig.S.RequestMode("case:m");
@@ -229,7 +229,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/world.spawn");
                 var pack = Started12(rig, "case",
                     "local o = world.spawn('flag', position.new(0, 0, 0)) log.info('here') " +
-                    "log.info('moved', o:teleport(position.new(1, 2, 3)), o:distance_to(position.new(1, 2, 3)))", Asks("world.spawn"));
+                    "log.info('moved', o:teleport(position.new(1, 2, 3)), o:distance_to(position.new(1, 2, 3)))", Permits("world.spawn"));
                 Play(rig, 1);
                 Says(rig, "[case] here");
                 Says(rig, "[case] moved true 0");

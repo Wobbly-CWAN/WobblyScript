@@ -81,7 +81,7 @@ namespace WobblyScript.GateTests
                     "util = require('shared/util') " +
                     "commands.register{ id = 'go', who = 'host', run = function() task.wait(0.1) log.info('in command') end } " +
                     "modes.register{ id = 'm', on_start = function() task.wait(0.1) log.info('in on_start') end } " +
-                    "task.wait(0.1) log.info('in main')", Asks("players.control"));
+                    "task.wait(0.1) log.info('in main')", Permits("players.control"));
                 dir.Memory["shared/util.lua"] = System.Text.Encoding.UTF8.GetBytes(
                     "return { go = function() task.wait(0.1) log.info('in required') end }");
                 rig.Host.TeleportsNow = true;
@@ -235,7 +235,7 @@ namespace WobblyScript.GateTests
                     "modes.register{ id = 'm', on_start = function() world.spawn('flag', position.new(0, 0, 0)) task.wait(1) log.info('mode went on') end } " +
                     "modes.register{ id = 'n', on_start = function() " +
                     "task.spawn(function() task.wait(1) use('test.lib').end_mode() end) " +
-                    "task.spawn(function() task.wait(1) log.info('woken went on') end) end }", Asks("world.spawn") + Uses(("test.lib", 1)));
+                    "task.spawn(function() task.wait(1) log.info('woken went on') end) end }", Permits("world.spawn") + Uses(("test.lib", 1)));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.Equal(1, rig.Host.AliveObjects, "spawned; " + rig.LastErrors());
@@ -402,7 +402,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/players.control");
                 rig.Host.AddPlayer(2, "Bob", false);
                 var pack = rig.Load12("case", "commands.register{ id = 'go', who = 'everyone', run = function(p) task.wait(1) " +
-                    "local ok, why = p:teleport(position.new(1, 2, 3)) log.info('tp', ok, why, p.position) end }", Asks("players.control"));
+                    "local ok, why = p:teleport(position.new(1, 2, 3)) log.info('tp', ok, why, p.position) end }", Permits("players.control"));
                 Cmd(rig, 2, "go", true);
                 Check.Equal(1, Sleepers(pack), "asleep; " + rig.LastErrors());
                 rig.Host.RemovePlayer(2);

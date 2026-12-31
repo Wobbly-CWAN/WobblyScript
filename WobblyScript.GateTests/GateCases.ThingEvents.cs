@@ -77,7 +77,7 @@ namespace WobblyScript.GateTests
                 var door = rig.Module("test.other");
                 door.Function("thing", c => c.Return(ScriptValue.Of(w.Thing, item)));
                 foreach (var id in new[] { "things", "two", "revoked" }) rig.Approved.Add(id + "/test.things");
-                var uses = UsesThings + Asks("test.things");
+                var uses = UsesThings + Permits("test.things");
                 const string connect = "lib = use('test.things') bell = lib.get('a') " +
                     "bell.button.pressed:connect(function(p, n) log.info('say own', p.name, n) end) " +
                     "lib.button.pressed:connect(function(t, p, n) log.info('say all', t == bell, p.name, n) end)";
@@ -90,7 +90,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, two, connect);
                 var revoked = Second(w, "revoked", "", uses);
                 Keep(rig, revoked, connect);
-                var none = Second(w, "none", "", ", \"uses\": { \"test.other\": 1 }" + Asks("test.things"));
+                var none = Second(w, "none", "", ", \"uses\": { \"test.other\": 1 }" + Permits("test.things"));
                 rig.Approved.Add("none/test.things");
                 Keep(rig, none, "use('test.other').thing().button.pressed:connect(function() log.info('say none') end)");
                 rig.Approved.Remove("revoked/test.things");

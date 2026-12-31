@@ -513,7 +513,7 @@ namespace WobblyScript.GateTests
                 w.Light.Property("level", l => ScriptValue.Of(1.0), (l, set) => Run("level"));
                 m.Function("get", c => c.Return(ScriptValue.Of(w.Thing, w.Items[c.Args.Text(0)])));
                 w.Put("a", "Lamp");
-                var pack = rig.Load12("things", "", UsesThings + Asks("test.things"));
+                var pack = rig.Load12("things", "", UsesThings + Permits("test.things"));
                 Check.That(rig.Eval(pack, "lib = use('test.things') a = lib.get('a') light = a.light") != null, rig.LastErrors());
 
                 // What the script runs, the text it fails with (null: it goes on), and the name the mod is told.
@@ -1196,7 +1196,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("the module already has light, a part|the module already has thing, a thing|" +
                     "the module already has get, a function|the module already has count, a fact",
                     string.Join("|", rig.Reports.Select(r => r.Error.Message)), "clashes");
-                var pack = rig.Load12("things", "", UsesThings + Asks("test.things"));
+                var pack = rig.Load12("things", "", UsesThings + Permits("test.things"));
                 Check.That(rig.Eval(pack, "lib = use('test.things')") != null, rig.LastErrors());
                 Check.Equal(0, reads, "read before a script asked");
                 Says(rig, pack, "return lib.count .. ',' .. lib.count .. ',' .. lib.count", "1,2,3", "anew each time");

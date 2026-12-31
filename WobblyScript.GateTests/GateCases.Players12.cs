@@ -30,7 +30,7 @@ namespace WobblyScript.GateTests
             rig.Approved.Add("kept/world.spawn");
             foreach (var what in new[] { PlayerState.Dead, PlayerState.KnockedOut, PlayerState.Seated, PlayerState.InWater })
                 rig.Host.States[(1, what)] = false;
-            var pack = rig.Load12("kept", "p = players.all()[1] a = " + Circle12 + " o = " + Spawn12, Asks("world.spawn"));
+            var pack = rig.Load12("kept", "p = players.all()[1] a = " + Circle12 + " o = " + Spawn12, Permits("world.spawn"));
             Check.That(pack.Info.State == PackState.Running, "not running: " + rig.LastErrors());
             Says(rig, pack, "return type(p) .. type(a) .. type(o)", "userdatauserdatauserdata", "kept");
             return (rig, pack);

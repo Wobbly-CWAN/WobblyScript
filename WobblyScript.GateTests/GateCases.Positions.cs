@@ -102,7 +102,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Approved.Add("newer/world.spawn");
                 rig.Approved.Add("older/world.spawn");
-                var newer = rig.Load12("newer", "", Asks("world.spawn"));
+                var newer = rig.Load12("newer", "", Permits("world.spawn"));
                 var older = rig.Start(Rig.Dir12("older", "", Asks("world.spawn"), runtime: "1.1"));
                 Check.That(older != null, "1.1 didn't load: " + rig.Last.Reason);
                 void Both(string what, string spawn12, string word12, string spawn11, string word11)
@@ -127,7 +127,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var grant = CorePermissions.PlayersControl;
                 rig.Approved.Add("spawns/" + grant);
-                var pack = rig.Load12("spawns", "", Asks(grant));
+                var pack = rig.Load12("spawns", "", Permits(grant));
                 int made = 0;
                 void Respawns(string args, Vec3? at, float? yaw, bool done)
                 {
@@ -241,7 +241,7 @@ namespace WobblyScript.GateTests
                     "o = world.spawn('flag', position.new(6, 8, 0, 45)) area = areas.circle(spot, 5) " +
                     "door = use('test.door').get() red = use('test.paint').red() " +
                     "function far(d) if d == math.huge then return 'huge' end return d end",
-                    Uses(("test.door", 1), ("test.paint", 1)) + Asks("world.spawn"));
+                    Uses(("test.door", 1), ("test.paint", 1)) + Permits("world.spawn"));
                 Says(rig, pack, "return type(o) .. type(door) .. type(red)", "userdatauserdatauserdata", "made");
                 Says(rig, pack, "return far(spot:distance_to(position.new(3, 4, 0, 10))) .. ' ' .. far(spot:distance_to(b)) " +
                     ".. ' ' .. far(spot:distance_to(o))", "5 5 10", "from a position");

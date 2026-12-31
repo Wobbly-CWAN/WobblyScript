@@ -14,6 +14,9 @@ namespace WobblyScript.GateTests
         private static string Asks(params string[] grants) =>
             ", \"grants\": [" + string.Join(", ", grants.Select(g => "\"" + g + "\"")) + "]";
 
+        // The same for a pack of 1.2.
+        private static string Permits(params string[] permissions) => Asks(permissions).Replace("grants", "permissions");
+
         /// <summary>A module that needs a permission, with one counted function and an event.</summary>
         private static ScriptModule Guarded(Rig rig, List<string> calls, string name = "t.admin", int major = 1,
             string grant = Manage, string label = "Kick and ban players")

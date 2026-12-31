@@ -146,7 +146,7 @@ namespace WobblyScript.GateTests
                     rig.Host.AddPlayer(2, "Bob", false);
                     rig.Host.TeleportsNow = true;
                     var pack = Started12(rig, "case", "commands.register{ id = 'go', who = 'everyone', run = function() " + code + " end }",
-                        Asks("players.control"));
+                        Permits("players.control"));
                     Check.Equal("sent to case", Cmd(rig, 2, "go", true), name);
                     Play(rig, 0.5);
                     if (name == "a handler")

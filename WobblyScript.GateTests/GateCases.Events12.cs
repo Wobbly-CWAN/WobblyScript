@@ -346,7 +346,7 @@ namespace WobblyScript.GateTests
                     "commands.register{ id = 'go', who = 'everyone', run = function() " +
                     "p:teleport(position.new(1, 2, 3), { done = f }) players.find('1'):respawn({ done = f }) " +
                     "world.spawn('flag', position.new(0, 0, 0), { done = f }) use('t.cb').later(f) end }",
-                    Uses(("t.cb", 1)) + ", \"grants\": [\"world.spawn\", \"players.control\"]");
+                    Uses(("t.cb", 1)) + Permits("world.spawn", "players.control"));
                 // What is asleep since the last call, and whom it is about.
                 var seen = new HashSet<WorkItem>();
                 string New() => string.Join(" ", pack.Scopes.SelectMany(s => s.Sleepers).Where(w => seen.Add(w)).OrderBy(w => w.SleepSeq)

@@ -153,7 +153,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack) = Sky();
                 var h = rig.Host;
                 var mode = Show(pack);
-                In(rig, pack, mode, "world.set_hour(15) world.set_hour(16) print('nil', world.set_hour(nil))");
+                In(rig, pack, mode, "world.set_hour(12.1) world.set_hour(12.2) print('nil', world.set_hour(nil))");
                 Logged(rig, "nil true");
                 Check.Equal(12.0, h.HourNow.Value, "put back at once");
                 int sets = h.HourSets.Count;
@@ -276,18 +276,18 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            // A command of no mode writes in the pack's own scope: what it sets stays.
+            // A command of no mode writes in the pack's own scope: what it sets stays, also the very value the mode set.
             Add(list, "WH8", () =>
             {
                 var rig = With(1);
                 var h = rig.Host;
                 Sky(rig, "case", "commands.register{ id = 'night', run = function() world.set_hour(23) end } " +
-                    "modes.register{ on_start = function() world.set_hour(14) end }");
+                    "modes.register{ on_start = function() world.set_hour(23) end }");
                 Check.Equal("sent to case", Cmd(rig, 1, "night", isHost: true), "answer");
                 Check.Equal(23.0, h.HourNow.Value, "night");
                 h.HourNow = 12;
                 SwitchTo(rig, "case:show");
-                Check.Equal(14.0, h.HourNow.Value, "the mode");
+                Check.Equal(23.0, h.HourNow.Value, "the mode");
                 Check.Equal("sent to case", Cmd(rig, 1, "night", isHost: true), "answer");
                 SwitchTo(rig, "none");
                 Check.Equal(23.0, h.HourNow.Value, "night after the mode");

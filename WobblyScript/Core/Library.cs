@@ -64,6 +64,17 @@ namespace WobblyScript.Core
                     return CoreApi.ModuleCode(def, pack, name, () => Values.One(pack, name, get(null)));
                 });
             }
+            if (def.Owner == ModuleRegistry.CoreOwner)
+            {
+                if (def.Name == "settings")
+                    foreach (var setting in pack.Info.Manifest.Settings)
+                    {
+                        var one = setting;
+                        lib.Facts.Add(one.Id, () => CoreApi.SettingValue(pack, one));
+                    }
+                // In core a value takes the place of the function of its name.
+                foreach (var name in lib.Facts.Keys) lib.Functions.Remove(name);
+            }
             // Another mod's events, for mod.event:connect(fn). A function or a fact of the name wins.
             if (def.Owner != ModuleRegistry.CoreOwner)
                 foreach (var name in def.Events)
@@ -100,7 +111,15 @@ namespace WobblyScript.Core
                 if (lib.Functions.TryGetValue(index.String, out var function)) return function;
                 if (lib.Facts.TryGetValue(index.String, out var fact)) return fact();
             }
-            throw Members.Unknown(lib.Name, index, lib.Names);
+            throw Members.Unknown(lib.Name, index, lib.Names,
+                lib.Name == "settings" ? () => NoSetting(lib, index) : (Func<string>)null);
+        }
+
+        private static string NoSetting(LibraryRef lib, DynValue index)
+        {
+            var asked = index.Type == DataType.String ? index.String : index.ToPrintString();
+            return "this pack has no setting '" + Texts.Cut(asked, Limits.TraceNameChars) + "'" +
+                Members.DidYouMean(asked, lib.Pack.Info.Manifest.Settings.Select(s => s.Id));
         }
 
         public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)

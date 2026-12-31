@@ -30,7 +30,7 @@ namespace WobblyScript.GateTests
                     Check.That(holders.TryGetValue(row.Where, out var holder), "no trigger for " + row.Where + "." + row.Old);
                     Refuses(rig, pack, "local _ = " + holder + "." + row.Old, row.Text);
                 }
-                Refuses(rig, pack, "local _ = use('events', 1).on", "events.on is gone since 1.2, use players.died:connect(fn)");
+                Refuses(rig, pack, "local _ = events.on", "events.on is gone since 1.2, use players.died:connect(fn)");
                 Refuses(rig, pack, "events.on('world_unloading', function() end)", "events.on is gone since 1.2, use players.died:connect(fn)");
                 Refuses(rig, pack, "p:valid()", "player has no valid() since 1.2, use player.is_valid");
                 Refuses(rig, pack, "p:position()", "player.position is a field since 1.2, no brackets");

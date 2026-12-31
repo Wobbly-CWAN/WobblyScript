@@ -78,11 +78,11 @@ namespace WobblyScript.GateTests
                 door.Function("thing", c => c.Return(ScriptValue.Of(w.Thing, item)));
                 foreach (var id in new[] { "things", "two", "revoked" }) rig.Approved.Add(id + "/test.things");
                 var uses = UsesThings + Asks("test.things");
-                const string connect = "lib = use('test.things', 1) bell = lib.get('a') " +
+                const string connect = "lib = use('test.things') bell = lib.get('a') " +
                     "bell.button.pressed:connect(function(p, n) log.info('say own', p.name, n) end) " +
                     "lib.button.pressed:connect(function(t, p, n) log.info('say all', t == bell, p.name, n) end)";
                 // The library's is connected first: the thing's own still run first.
-                Second(w, "things", "lib = use('test.things', 1) bell = lib.get('a')", uses);
+                Second(w, "things", "lib = use('test.things') bell = lib.get('a')", uses);
                 var pack = rig.S.Packs.Single(p => p.Info.Id == "things");
                 Keep(rig, pack, "lib.button.pressed:connect(function(t, p, n) log.info('say all', t == bell, p.name, n) end) " +
                     "bell.button.pressed:connect(function(p, n) log.info('say own', p.name, n) end)");
@@ -92,7 +92,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, revoked, connect);
                 var none = Second(w, "none", "", ", \"uses\": { \"test.other\": 1 }" + Asks("test.things"));
                 rig.Approved.Add("none/test.things");
-                Keep(rig, none, "use('test.other', 1).thing().button.pressed:connect(function() log.info('say none') end)");
+                Keep(rig, none, "use('test.other').thing().button.pressed:connect(function() log.info('say none') end)");
                 rig.Approved.Remove("revoked/test.things");
                 int at = rig.Host.Logs.Count;
                 w.Thing.Raise(item, "button.pressed", ScriptValue.PlayerWithId(1), ScriptValue.Of(5.0));
@@ -145,7 +145,7 @@ namespace WobblyScript.GateTests
                 w.Light.Property("mode", l => ScriptValue.Of("was"), (l, set) => sets++, l => resets++);
                 w.Switch.Method("arm", (sw, call) => call.OnEnd("k", () => undone++));
                 var pack = Holding(w, "a");
-                var two = Second(w, "two", "lib = use('test.things', 1) a = lib.get('a')");
+                var two = Second(w, "two", "lib = use('test.things') a = lib.get('a')");
                 const string connect = "a.gone:connect(function(why) log.info('say gone', why) end) " +
                     "a.button.pressed:connect(function() end) a.door.opened:connect(function() end) " +
                     "a.switch.is_on = true a.light.mode = 'x' a.switch:arm()";
@@ -248,7 +248,7 @@ namespace WobblyScript.GateTests
                     var press = how == "at once" ? "bell.button:press()"
                         : how == "through task.spawn" ? "task.spawn(function() bell.button:press() end)"
                         : "lib.later(function() bell.button:press() end)";
-                    var pack = rig.Load12("things", "lib = use('test.things', 1)\nbell = lib.get('a')\nruns = 0\n" +
+                    var pack = rig.Load12("things", "lib = use('test.things')\nbell = lib.get('a')\nruns = 0\n" +
                         "bell.button.pressed:connect(function() runs = runs + 1 " + press + " end)", UsesThings);
                     var other = rig.Load12("other", "task.every(0.1, function() log.info('say tick') end)");
                     const string warning = "things/server/main.lua:4: test.things.button.pressed: left out, 1000 events in a row set each other off. " +
@@ -274,7 +274,7 @@ namespace WobblyScript.GateTests
                     var rig = w.Rig;
                     w.Put("b", "B");
                     var packs = new[] { ("things", "a", "b"), ("two", "b", "a") }.Select(p => rig.Load12(p.Item1,
-                        "lib = use('test.things', 1)\nmine, yours = lib.get('" + p.Item2 + "'), lib.get('" + p.Item3 + "')\nruns = 0\n" +
+                        "lib = use('test.things')\nmine, yours = lib.get('" + p.Item2 + "'), lib.get('" + p.Item3 + "')\nruns = 0\n" +
                         "mine.button.pressed:connect(function() runs = runs + 1 yours.button:press() end)", UsesThings)).ToList();
                     Check.That(rig.Eval(packs[1], "yours.button:press()") != null, rig.LastErrors());
                     // A step for each pack's turn: it takes many frames.
@@ -290,7 +290,7 @@ namespace WobblyScript.GateTests
             {
                 var w = PressWorld(out var item);
                 var rig = w.Rig;
-                var pack = rig.Load12("things", "bell = use('test.things', 1).get('a') runs = 0 " +
+                var pack = rig.Load12("things", "bell = use('test.things').get('a') runs = 0 " +
                     "bell.button.pressed:connect(function() runs = runs + 1 task.wait(0.1) bell.button:press() end) " +
                     "bell.button:press()", UsesThings);
                 Play(rig, 140);
@@ -551,7 +551,7 @@ namespace WobblyScript.GateTests
                     "if type(t) == 'table' then t.n = 'changed' end end) " +
                     "a.button.pressed:connect(function(t) log.info('say', type(t) == 'function' and 'function' or t.n) end) " +
                     "lib.keep(function() end)");
-                var two = Second(w, "two", "lib = use('test.things', 1) a = lib.get('a')");
+                var two = Second(w, "two", "lib = use('test.things') a = lib.get('a')");
                 Keep(rig, two, "a.button.pressed:connect(function() log.info('say heard') end)");
                 var table = new ScriptTable();
                 table["n"] = ScriptValue.Of("first");
@@ -608,7 +608,7 @@ namespace WobblyScript.GateTests
                 var item = w.Put("a", "A");
                 w.Button.Method("press", (b, call) => w.Thing.Raise(item, "button.pressed", ScriptValue.Nil));
                 w.Button.Method("by", (b, call) => w.Thing.Raise(item, "button.pressed", ScriptValue.PlayerWithId(2)));
-                var pack = rig.Load12("things", "lib = use('test.things', 1) a = lib.get('a') " +
+                var pack = rig.Load12("things", "lib = use('test.things') a = lib.get('a') " +
                     "a.button.pressed:connect(function() task.wait(60) end) " +
                     "commands.register{ name = 'press', who = 'everyone', run = function() a.button:press() end } " +
                     "commands.register{ name = 'by', who = 'everyone', run = function() a.button:by() end }", UsesThings);
@@ -627,7 +627,7 @@ namespace WobblyScript.GateTests
                 Step("2", () => Check.Equal("sent to things", Cmd(rig, 3, "by", true), "the command"));
 
                 // Five errors in a row with one player stop the handler for that player only.
-                var other = Second(w, "two", "lib = use('test.things', 1)");
+                var other = Second(w, "two", "lib = use('test.things')");
                 Keep(rig, other, "lib.button.pressed:connect(function(t, p) log.info('say', p.name) if p.name == 'P2' then error('x') end end)");
                 int at = rig.Host.Logs.Count;
                 for (int i = 0; i < 7; i++)
@@ -665,7 +665,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("pack", Said(rig, at), "after the mode");
 
                 // While the main chunk is still cut into slices.
-                var sliced = rig.Start(Rig.Dir12("sliced", "use('test.things', 1).button.pressed:connect(function() log.info('say heard') end) " +
+                var sliced = rig.Start(Rig.Dir12("sliced", "use('test.things').button.pressed:connect(function() log.info('say heard') end) " +
                     "local s = 0 for i = 1, 120000 do s = s + 1 end log.info('say chunk')", UsesThings));
                 Check.That(sliced != null, "didn't start: " + rig.Last.Reason);
                 rig.Frame();

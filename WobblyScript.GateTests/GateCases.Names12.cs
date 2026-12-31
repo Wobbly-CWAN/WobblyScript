@@ -160,6 +160,40 @@ namespace WobblyScript.GateTests
                     "bad argument #1 to 'has_permission' (1 to 64 characters of a-z, 0-9, '_', '.' and '-')");
                 return "";
             });
+
+            Add(list, "US1", () =>
+            {
+                var rig = new Rig();
+                rig.Module("test.lib").Function("go", c => { });
+                rig.Module("test.paint", grant: "test.paint", label: "paint");
+                var pack = rig.Load12("case", "", ", \"optional\": { \"test.lib\": 1, \"test.gone\": 1, \"test.paint\": 1 }");
+                const string use = "local lib, why = use('%s') return why or tostring(lib)";
+                Says(rig, pack, use.Replace("%s", "test.lib"), "test.lib", "by name alone");
+                Says(rig, pack, use.Replace("%s", "test.gone"), "test.gone isn't installed", "optional and missing");
+                Says(rig, pack, use.Replace("%s", "test.paint"), "test.paint needs the permission test.paint in permissions", "not listed");
+                Refuses(rig, pack, "use('test.other')", "test.other isn't in this pack's \"uses\"");
+                Refuses(rig, pack, "use('players')", "players is there already, use(...) is for other mods");
+                Refuses(rig, pack, "use('color')", "color is there already, use(...) is for other mods");
+                Refuses(rig, pack, "use('test.lib', 1)", "use takes only the name: the number stands in wobblyscript.json");
+                return "";
+            });
+
+            Add(list, "SET1", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load12("case", "", ", \"settings\": [" +
+                    "{ \"id\": \"quiet\", \"name\": \"Quiet\", \"type\": \"toggle\", \"default\": false }, " +
+                    "{ \"id\": \"minutes\", \"name\": \"Minutes\", \"type\": \"choice\", \"values\": [\"5\", \"10\"], \"default\": \"5\" }]");
+                const string read = "return tostring(settings.quiet) .. ' ' .. type(settings.quiet) .. ' ' .. settings.minutes";
+                Says(rig, pack, read, "false boolean 5", "the defaults");
+                rig.Host.Settings["case/quiet"] = "true";
+                rig.Host.Settings["case/minutes"] = "10";
+                Says(rig, pack, read, "true boolean 10", "changed by the host while running");
+                Refuses(rig, pack, "local _ = settings.minuts", "this pack has no setting 'minuts', did you mean 'minutes'?");
+                Refuses(rig, pack, "local _ = settings.zzzzzzzz", "this pack has no setting 'zzzzzzzz'");
+                Refuses(rig, pack, "settings.minutes = '10'", "settings can't be changed");
+                return "";
+            });
         }
 
         // A 1.2 pack with Alice and Bob there.

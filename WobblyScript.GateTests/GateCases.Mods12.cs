@@ -193,7 +193,7 @@ namespace WobblyScript.GateTests
                     m.Function("zero", c => c.Return(ScriptValue.Of(0), ScriptValue.Of("text")));
                     m.Function("alone", c => c.Return(ScriptValue.Nil));
                     m.Function("code", c => c.Return(ScriptValue.Of(false), ScriptValue.Of(3)));
-                    var pack = rig.Load12("things", "local t = use('test.things', 1)\nfor i = 1, 3 do t.none() t.no() end\nt.none()\n" +
+                    var pack = rig.Load12("things", "local t = use('test.things')\nfor i = 1, 3 do t.none() t.no() end\nt.none()\n" +
                         "for i = 1, 50 do t.count() end\nt.yes() t.zero() t.alone() t.code()\nr = tostring(t.no())", UsesThings);
                     var lines = rig.Host.Logs.Where(l => l.Contains("test.things.")).ToList();
                     if (!dev)

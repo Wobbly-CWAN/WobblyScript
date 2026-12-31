@@ -50,7 +50,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var events = rig.Module("t.ev");
                 events.Event("hit");
-                var pack = Started12(rig, "case", "use('t.ev', 1).hit:connect(function() n = (n or 0) + 1 error('x') end)", Uses(("t.ev", 1)));
+                var pack = Started12(rig, "case", "use('t.ev').hit:connect(function() n = (n or 0) + 1 error('x') end)", Uses(("t.ev", 1)));
                 for (int i = 0; i < 7; i++)
                 {
                     events.Raise("hit");
@@ -123,7 +123,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("t.end").Function("leave", c => rig.S.StopAll("left", false));
-                var pack = Started12(rig, "case", "local e = use('t.end', 1) modes.register{ id = 'm', on_start = function() task.wait(0.1) return false, 'over' end, " +
+                var pack = Started12(rig, "case", "local e = use('t.end') modes.register{ id = 'm', on_start = function() task.wait(0.1) return false, 'over' end, " +
                     "on_stop = function() log.info('bye') e.leave() end }", Uses(("t.end", 1)));
                 SwitchTo(rig, "case:m");
                 Play(rig, 1);

@@ -234,7 +234,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("case",
                     "modes.register{ id = 'm', on_start = function() world.spawn('flag', position.new(0, 0, 0)) task.wait(1) log.info('mode went on') end } " +
                     "modes.register{ id = 'n', on_start = function() " +
-                    "task.spawn(function() task.wait(1) use('test.lib', 1).end_mode() end) " +
+                    "task.spawn(function() task.wait(1) use('test.lib').end_mode() end) " +
                     "task.spawn(function() task.wait(1) log.info('woken went on') end) end }", Asks("spawn") + Uses(("test.lib", 1)));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
@@ -370,7 +370,7 @@ namespace WobblyScript.GateTests
                 // Runs of a handler, not of a timer: the queue's cap leaves fired timers out anyway. The first to wake raises the
                 // event while the 255 others are still in the queue.
                 Keep(rig, pack, "players.died:connect(function() log.info('heard') end) " +
-                    "players.unseated:connect(function() task.wait(5) if not raised then raised = true use('test.lib', 1).raise() end " +
+                    "players.unseated:connect(function() task.wait(5) if not raised then raised = true use('test.lib').raise() end " +
                     "woke = (woke or 0) + 1 end)");
                 for (int i = 0; i < 256; i++) rig.S.RaisePlayer("player_unseated", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
                 rig.Run(10);

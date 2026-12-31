@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
@@ -19,6 +20,13 @@ namespace WobblyScript.Core
             if (renamed != null) return new ScriptRuntimeException(renamed);
             var there = index.Type == DataType.String ? elsewhere?.Invoke() : null;
             if (there != null) return new ScriptRuntimeException(there);
+            return new ScriptRuntimeException(type + " has no member '" + Texts.Cut(asked, Limits.TraceNameChars) + "'" +
+                DidYouMean(asked, names));
+        }
+
+        /// <summary>", did you mean 'x'?" with the name that was probably meant, or nothing.</summary>
+        internal static string DidYouMean(string asked, IEnumerable<string> names)
+        {
             string near = null;
             int best = 3;       // a suggestion is at most two edits away; the first of equals wins
             if (asked.Length <= Limits.TraceNameChars)
@@ -30,8 +38,7 @@ namespace WobblyScript.Core
                     best = edits;
                     near = name;
                 }
-            return new ScriptRuntimeException(type + " has no member '" + Texts.Cut(asked, Limits.TraceNameChars) + "'" +
-                (near == null ? "" : ", did you mean '" + near + "'?"));
+            return near == null ? "" : ", did you mean '" + near + "'?";
         }
 
         /// <summary>Why this member can't be set: it is one of the object's, or one it doesn't have at all.</summary>

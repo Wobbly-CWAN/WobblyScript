@@ -24,7 +24,7 @@ namespace WobblyScript.GateTests
             // A 1.1 pack can only connect once it has loaded.
             const string slow = "local s = 0 for i = 1, 120000 do s = s + 1 end log.info('chunk') ";
             var main = runtime == "1.2"
-                ? "players.died:connect(function() log.info('died') end) use('t.ev', 1).hit:connect(function() log.info('hit') end) " + slow + end
+                ? "players.died:connect(function() log.info('died') end) use('t.ev').hit:connect(function() log.info('hit') end) " + slow + end
                 : Rig.AddOn("events.on('player_died', function() log.info('died') end) events.on('t.ev.hit', function() log.info('hit') end)") + slow;
             var dir = Rig.Dir12("case", main, Uses(("t.ev", 1)), runtime);
             var pack = rig.Start(dir);
@@ -227,14 +227,14 @@ namespace WobblyScript.GateTests
 
             Add(list, "PL3-count", () =>
             {
-                const string raises = "local e = use('t.ev', 1) ";
+                const string raises = "local e = use('t.ev') ";
                 var shapes = new (string Name, string Run, string Extra)[]
                 {
                     ("direct", "e.raise()", ""),
                     ("task.spawn", "task.spawn(function() e.raise() end)", ""),
                     ("task.delay", "task.delay(0.1, function() e.raise() end)", ""),
                     ("task.every", "local t t = task.every(0.1, function() t:cancel() e.raise() end)", ""),
-                    ("a handler", "e.poke()", "use('t.ev', 1).poked:connect(function() e.raise() end) "),
+                    ("a handler", "e.poke()", "use('t.ev').poked:connect(function() e.raise() end) "),
                     ("another pack", "e.raise()", ""),
                 };
                 foreach (var (name, run, extra) in shapes)
@@ -246,7 +246,7 @@ namespace WobblyScript.GateTests
                     module.Function("raise", c => module.Raise("hit"));
                     module.Function("poke", c => module.Raise("poked"));
                     bool other = name == "another pack";
-                    const string listens = "use('t.ev', 1).hit:connect(function() n = (n or 0) + 1 error('x') end) ";
+                    const string listens = "use('t.ev').hit:connect(function() n = (n or 0) + 1 error('x') end) ";
                     var pack = rig.Load12("case", raises + (other ? "" : listens) + extra +
                         "commands.register{ name = 'go', who = 'everyone', run = function() " + run + " end }", Uses(("t.ev", 1)));
                     var hears = other ? rig.Load12("b", listens, Uses(("t.ev", 1))) : pack;
@@ -273,7 +273,7 @@ namespace WobblyScript.GateTests
                 var module = rig.Module("t.ev");
                 module.Event("hit");
                 var pack = Started12(rig, "case", "", Uses(("t.ev", 1)));
-                Keep(rig, pack, "use('t.ev', 1).hit:connect(function() n = (n or 0) + 1 error('x') end)");
+                Keep(rig, pack, "use('t.ev').hit:connect(function() n = (n or 0) + 1 error('x') end)");
                 for (int i = 0; i < 7; i++)
                 {
                     module.Raise("hit");
@@ -342,10 +342,10 @@ namespace WobblyScript.GateTests
                 module.Event("pair");
                 var pack = rig.Load12("case", "local function f() task.wait(60) end p = players.find('2') a = " + Near + " " +
                     "for _, e in ipairs{'joined', 'left', 'died', 'respawned', 'seated', 'unseated'} do players[e]:connect(f) end " +
-                    "p.died:connect(f) a.entered:connect(f) a.left:connect(f) use('t.cb', 1).pair:connect(f) " +
+                    "p.died:connect(f) a.entered:connect(f) a.left:connect(f) use('t.cb').pair:connect(f) " +
                     "commands.register{ name = 'go', who = 'everyone', run = function() " +
                     "p:teleport(position.new(1, 2, 3), { done = f }) players.find('1'):respawn({ done = f }) " +
-                    "world.spawn('flag', position.new(0, 0, 0), { done = f }) use('t.cb', 1).later(f) end }",
+                    "world.spawn('flag', position.new(0, 0, 0), { done = f }) use('t.cb').later(f) end }",
                     Uses(("t.cb", 1)) + ", \"grants\": [\"spawn\", \"players.control\"]");
                 // What is asleep since the last call, and whom it is about.
                 var seen = new HashSet<WorkItem>();
@@ -411,7 +411,7 @@ namespace WobblyScript.GateTests
                 rig.Module("test.lib").Function("raise", c => Happens(rig, "player_died"));
                 var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
                 Keep(rig, pack, "players.died:connect(function() log.info('heard') end) " +
-                    "players.seated:connect(function() task.wait(5) if not raised then raised = true use('test.lib', 1).raise() end " +
+                    "players.seated:connect(function() task.wait(5) if not raised then raised = true use('test.lib').raise() end " +
                     "woke = (woke or 0) + 1 end)");
                 // Never dropped, so that all of them get to sleep.
                 for (int i = 0; i < 256; i++)

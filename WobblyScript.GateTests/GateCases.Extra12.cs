@@ -59,13 +59,13 @@ namespace WobblyScript.GateTests
                     foreach (var pair in def.Functions)
                     {
                         var name = def.Name == pair.Key ? pair.Key : def.Name + "." + pair.Key;
-                        int max = (CoreApi.New.TryGetValue(name, out var newer) ? newer : pair.Value).Max;
+                        int max = (CoreApi.New.TryGetValue(def.Name + "." + pair.Key, out var newer) ? newer : pair.Value).Max;
                         Check.That(max != ModuleFn.Unset, name + " doesn't say how many arguments it takes");
                         if (max < 0) continue;
                         Refuses(rig, pack, name + "(" + string.Join(", ", Enumerable.Repeat("1", max + 1)) + ")", ", got " + (max + 1));
                         plain++;
                     }
-                Check.That(plain >= 22, "only " + plain + " functions");
+                Check.That(plain >= 21, "only " + plain + " functions");
                 // A 1.1 pack may go on passing more.
                 rig.Host.AddPlayer(2, "Bob", false);
                 var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));

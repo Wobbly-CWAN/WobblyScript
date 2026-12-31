@@ -240,7 +240,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("far", 
                     "a, b = players.find('1'), players.find('2') spot = position.new(0, 0, 0, 90) " +
                     "o = world.spawn('flag', position.new(6, 8, 0, 45)) area = areas.circle(spot, 5) " +
-                    "door = use('test.door', 1).get() red = use('test.paint', 1).red() " +
+                    "door = use('test.door').get() red = use('test.paint').red() " +
                     "function far(d) if d == math.huge then return 'huge' end return d end",
                     Uses(("test.door", 1), ("test.paint", 1)) + Asks("spawn"));
                 Says(rig, pack, "return type(o) .. type(door) .. type(red)", "userdatauserdatauserdata", "made");

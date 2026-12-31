@@ -44,7 +44,7 @@ namespace WobblyScript.GateTests
                 var libraries = CoreLibraries(rig);
                 Check.That(libraries.Count >= 10, "only " + libraries.Count + " libraries");
                 Refuses(rig, pack, "local _ = world.spwan", "world has no member 'spwan', did you mean 'spawn'?");
-                foreach (var def in libraries)
+                foreach (var def in libraries.Where(d => d.Name != "settings"))     // its own words: SE1
                 {
                     // A library that 1.2 emptied has nothing to suggest; ON1 has what its old names say.
                     if (!GoneIn12(def.Name))
@@ -86,9 +86,9 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "players:all()", "call it with '.' like players.all(...)");
                 Refuses(rig, pack, "world:spawn('flag', 0, 0, 0)", "call it with '.' like world.spawn(...)");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned");
-                Refuses(rig, pack, "local lib = use('test.lib', 1) lib:go()", "call it with '.' like test.lib.go(...)");
+                Refuses(rig, pack, "local lib = use('test.lib') lib:go()", "call it with '.' like test.lib.go(...)");
                 Check.Equal(0, ran, "runs with ':'");
-                Says(rig, pack, "use('test.lib', 1).go() return 'ran'", "ran", "with '.'");
+                Says(rig, pack, "use('test.lib').go() return 'ran'", "ran", "with '.'");
                 Check.Equal(1, ran, "runs with '.'");
                 return "";
             });
@@ -101,12 +101,12 @@ namespace WobblyScript.GateTests
                 // Core's libraries of 1.2 aren't in the registry, their names are core's all the same.
                 foreach (var name in new[] { "position", "color" })
                     Check.Equal(name + " is a core name", rig.S.Modules.Register(new ModuleDef { Name = name, Major = 1, Owner = "testmod" }), name);
-                Refuses(rig, pack, "local _ = use('test.lib', 1).og", "test.lib has no member 'og', did you mean 'go'?");
-                Refuses(rig, pack, "use('test.lib', 1).x = 1", "test.lib can't be changed");
+                Refuses(rig, pack, "local _ = use('test.lib').og", "test.lib has no member 'og', did you mean 'go'?");
+                Refuses(rig, pack, "use('test.lib').x = 1", "test.lib can't be changed");
                 foreach (var name in new[] { "world", "color", "position" })
-                    Refuses(rig, pack, "use('test.lib', 1).go(" + name + ")", "the library " + name + " can't be passed");
-                Says(rig, pack, "local a, b = use('test.lib', 1), use('test.lib', 1) " +
-                    "return tostring(a == b) .. ' ' .. tostring(use('world', 1) == world) .. ' ' .. tostring(a)", "true true test.lib", "twice");
+                    Refuses(rig, pack, "use('test.lib').go(" + name + ")", "the library " + name + " can't be passed");
+                Says(rig, pack, "local a, b = use('test.lib'), use('test.lib') " +
+                    "return tostring(a == b) .. ' ' .. tostring(a)", "true test.lib", "twice");
                 return "";
             });
 

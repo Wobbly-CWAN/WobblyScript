@@ -157,7 +157,7 @@ namespace WobblyScript.GateTests
                 w.Rig.Approved.Add("things/test.things");
                 w.Put("a", "Lamp");
                 var pack = w.Rig.Load12("things", "", UsesThings + ", \"grants\": [\"test.things\"]");
-                Check.That(w.Rig.Eval(pack, "a = use('test.things', 1).get('a') light = a.light fade = light.fade fade(light)") != null, w.Rig.LastErrors());
+                Check.That(w.Rig.Eval(pack, "a = use('test.things').get('a') light = a.light fade = light.fade fade(light)") != null, w.Rig.LastErrors());
                 int before = Made(w, "fade");
                 Check.Equal(1, before, "calls");
                 w.Rig.Approved.Clear();

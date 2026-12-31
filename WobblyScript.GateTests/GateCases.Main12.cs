@@ -31,7 +31,7 @@ namespace WobblyScript.GateTests
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Host.TeleportsNow = true;
                 var pack = Started12(rig, "case",
-                    "local m = use('test.spawn', 1) " +
+                    "local m = use('test.spawn') " +
                     "local thing = world.spawn('flag', position.new(0, 0, 0)) " +
                     "local area = areas.circle(position.new(0, 0, 0), 5) " +
                     "task.every(1, function() ticks = (ticks or 0) + 1 end) " +
@@ -147,10 +147,10 @@ namespace WobblyScript.GateTests
                 hook.OnScriptStop(c => ran.Add("stop " + c.PackId));
                 hook.Function("mark", c => ran.Add("line"));
                 string uses = Uses(("t.hook", 1));
-                Started12(rig, "good", "local m = use('t.hook', 1) m.mark()", uses);
+                Started12(rig, "good", "local m = use('t.hook') m.mark()", uses);
                 Check.Equal("start good, line", string.Join(", ", ran), "a 1.2 pack; " + rig.LastErrors());
                 ran.Clear();
-                Started12(rig, "bad", "local m = use('t.hook', 1) m.mark() error('x')", uses);
+                Started12(rig, "bad", "local m = use('t.hook') m.mark() error('x')", uses);
                 Check.Equal("start bad, line, stop bad", string.Join(", ", ran), "a pack that fails to load");
                 ran.Clear();
                 var old = rig.Start(Rig.Dir12("old", "log.info('line')", uses, "1.1"));

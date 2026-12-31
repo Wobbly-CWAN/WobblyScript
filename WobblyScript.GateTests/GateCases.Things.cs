@@ -247,7 +247,7 @@ namespace WobblyScript.GateTests
         private static PackRuntime Holding(ThingWorld w, params string[] items)
         {
             var pack = w.Rig.Load12("things", "", UsesThings);
-            Check.That(w.Rig.Eval(pack, "lib = use('test.things', 1) " +
+            Check.That(w.Rig.Eval(pack, "lib = use('test.things') " +
                 string.Join(" ", items.Select(i => i + " = lib.get('" + i + "')"))) != null, "setup: " + w.Rig.LastErrors());
             return pack;
         }
@@ -514,7 +514,7 @@ namespace WobblyScript.GateTests
                 m.Function("get", c => c.Return(ScriptValue.Of(w.Thing, w.Items[c.Args.Text(0)])));
                 w.Put("a", "Lamp");
                 var pack = rig.Load12("things", "", UsesThings + Asks("test.things"));
-                Check.That(rig.Eval(pack, "lib = use('test.things', 1) a = lib.get('a') light = a.light") != null, rig.LastErrors());
+                Check.That(rig.Eval(pack, "lib = use('test.things') a = lib.get('a') light = a.light") != null, rig.LastErrors());
 
                 // What the script runs, the text it fails with (null: it goes on), and the name the mod is told.
                 var rows = new[]
@@ -785,7 +785,7 @@ namespace WobblyScript.GateTests
                 var w = Settable(new ThingWorld());
                 var rig = w.Rig;
                 var item = w.Put("a", "Stage lamp");
-                var pack = rig.Load12("things", "lib = use('test.things', 1) modes.register{ id = 'm', name = 'M', on_start = function() " +
+                var pack = rig.Load12("things", "lib = use('test.things') modes.register{ id = 'm', name = 'M', on_start = function() " +
                     "local a = lib.get('a') for i = 1, 3000 do a.light.label = 'v' .. i end log.info('done') end }", UsesThings);
                 rig.S.RequestMode("things:m");
                 rig.Idle();
@@ -814,7 +814,7 @@ namespace WobblyScript.GateTests
                     if (two)
                     {
                         other = rig.Load12("other", "", UsesThings);
-                        Check.That(rig.Eval(other, "lib = use('test.things', 1) a = lib.get('a')") != null, rig.LastErrors());
+                        Check.That(rig.Eval(other, "lib = use('test.things') a = lib.get('a')") != null, rig.LastErrors());
                     }
                     var how = two ? "two packs: " : "one pack: ";
                     var own = Open(pack, "own");
@@ -1005,7 +1005,7 @@ namespace WobblyScript.GateTests
                 far.X = 100;
                 w.Put("c", "Old cart");
                 var pack = rig.Load12("things", "area = areas.circle(position.new(0, 0, 0), 10)", UsesThings);
-                Check.That(rig.Eval(pack, "lib = use('test.things', 1) a, f, c = lib.get('a'), lib.get('f'), lib.get_cart('c') " +
+                Check.That(rig.Eval(pack, "lib = use('test.things') a, f, c = lib.get('a'), lib.get('f'), lib.get_cart('c') " +
                     "p = players.all()[1]") != null, rig.LastErrors());
                 const string holds = "return tostring(area:contains(@))";
                 foreach (var (target, answer) in new[]
@@ -1067,7 +1067,7 @@ namespace WobblyScript.GateTests
 
                 // Another pack has its own.
                 var other = rig.Load12("other", "", UsesThings);
-                Check.That(rig.Eval(other, "lib = use('test.things', 1) lib.nth(16385).switch.is_on = true") != null, rig.LastErrors());
+                Check.That(rig.Eval(other, "lib = use('test.things') lib.nth(16385).switch.is_on = true") != null, rig.LastErrors());
 
                 // A thing that isn't valid makes room.
                 items[0].Alive = false;
@@ -1088,7 +1088,7 @@ namespace WobblyScript.GateTests
                 var w = Settable(new ThingWorld());
                 var rig = w.Rig;
                 var item = w.Put("a", "Stage lamp");
-                const string main = "lib = use('test.things', 1) modes.register{ id = 'm', name = 'M', on_start = function() " +
+                const string main = "lib = use('test.things') modes.register{ id = 'm', name = 'M', on_start = function() " +
                     "lib.get('a').light.label = 'set' end }";
                 foreach (var how in new[] { "fault", "reload" })
                 {
@@ -1127,7 +1127,7 @@ namespace WobblyScript.GateTests
                 w.Put("a", "Main gate");
                 w.Put("b", "Back gate");
                 var pack = rig.Load12("things", "", ", \"uses\": { \"test.things\": 1, \"test.other\": 1 }");
-                Check.That(rig.Eval(pack, "lib = use('test.things', 1) other = use('test.other', 1) a = lib.get('a') b = lib.get('b')") != null,
+                Check.That(rig.Eval(pack, "lib = use('test.things') other = use('test.other') a = lib.get('a') b = lib.get('b')") != null,
                     rig.LastErrors());
 
                 var own = Open(pack, "own");
@@ -1197,7 +1197,7 @@ namespace WobblyScript.GateTests
                     "the module already has get, a function|the module already has count, a fact",
                     string.Join("|", rig.Reports.Select(r => r.Error.Message)), "clashes");
                 var pack = rig.Load12("things", "", UsesThings + Asks("test.things"));
-                Check.That(rig.Eval(pack, "lib = use('test.things', 1)") != null, rig.LastErrors());
+                Check.That(rig.Eval(pack, "lib = use('test.things')") != null, rig.LastErrors());
                 Check.Equal(0, reads, "read before a script asked");
                 Says(rig, pack, "return lib.count .. ',' .. lib.count .. ',' .. lib.count", "1,2,3", "anew each time");
                 Check.Equal(3, reads, "reads");

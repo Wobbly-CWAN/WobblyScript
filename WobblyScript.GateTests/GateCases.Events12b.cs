@@ -265,17 +265,17 @@ namespace WobblyScript.GateTests
                 module.Event("hit");
                 module.Function("go", c => { });
                 module.Def.Events.Add("go");     // the facade refuses a function and an event of one name
-                var pack = rig.Load12("case", "local m = use('t.ev', 1) m.hit:connect(function(n) log.info('hit', n) end) " +
+                var pack = rig.Load12("case", "local m = use('t.ev') m.hit:connect(function(n) log.info('hit', n) end) " +
                     "log.info(tostring(m.hit), type(m.go), tostring(m.hit == m.hit))", Uses(("t.ev", 1)));
-                var other = rig.Load12("other", "local m, why = use('t.ev', 1) log.info(tostring(m), why) " +
-                    "local e = use('events', 1) log.info(tostring(pcall(function() return e.player_died end)))");
+                var other = rig.Load12("other", "local ok, why = pcall(use, 't.ev') log.info(tostring(ok), why) " +
+                    "log.info('core', (pcall(function() return events.player_died end)))");
                 rig.Host.Logs.RemoveAll(l => l.Contains("compiled"));
                 module.Raise("hit", ScriptValue.Of(3));
                 rig.Idle();
                 Check.Equal(1, rig.Host.LogCount("[case] hit 3"), "heard; " + rig.LastErrors());
                 Check.Equal(1, rig.Host.LogCount("[case] event t.ev.hit function true"), "as text; " + rig.LastErrors());
-                Check.Equal(1, rig.Host.LogCount("[other] nil t.ev 1 isn't in this pack's uses"), "the other pack; " + rig.LastErrors());
-                Check.Equal(1, rig.Host.LogCount("[other] false"), "core's own events");
+                Check.Equal(1, rig.Host.LogCount("t.ev isn't in this pack's \"uses\""), "the other pack; " + rig.LastErrors());
+                Check.Equal(1, rig.Host.LogCount("[other] core false"), "core's own events");
                 Check.Equal(0, rig.Host.LogCount("[other] hit"), "not listed");
                 return "";
             });
@@ -338,7 +338,7 @@ namespace WobblyScript.GateTests
                 var b = w.Put("b", "Lamp b");
                 var one = Holding(w, "a", "b");
                 var two = rig.Load12("two", "", UsesThings);
-                const string set = "local lib = use('test.things', 1) for _, k in ipairs{'a', 'b'} do " +
+                const string set = "local lib = use('test.things') for _, k in ipairs{'a', 'b'} do " +
                     "local l = lib.get(k).light l.color = lib.rgb(1, 2, 3) l.hue = 'mine' end";
                 var mine = rig.Load12("modes", "modes.register{ id = 'm', on_start = function() " + set + " end }", UsesThings);
                 var first = Open(one, "set");

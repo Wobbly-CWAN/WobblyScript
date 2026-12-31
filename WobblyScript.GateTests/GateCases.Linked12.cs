@@ -110,7 +110,7 @@ namespace WobblyScript.GateTests
             public PackRuntime Pack(string id, params string[] names)
             {
                 var pack = Rig.Load12(id, "", UsesLinks);
-                Check.That(Rig.Eval(pack, "lib = use('test.links', 1) " +
+                Check.That(Rig.Eval(pack, "lib = use('test.links') " +
                     string.Join(" ", names.Select(n => n + " = lib.get('" + n + "')"))) != null, "setup " + id + ": " + Rig.LastErrors());
                 return pack;
             }
@@ -265,8 +265,8 @@ namespace WobblyScript.GateTests
                     return ScriptValue.Of(1.0);
                 });
                 m.Module.Function("end_mode", c => mode.EndScope(m.Rig.S.ActiveMode.Scope, "end", true));
-                mode = m.Rig.Load12("moded", "modes.register{ id = 'm', name = 'M', on_start = function() b = use('test.links', 1).get('b') end, " +
-                    "on_stop = function() b.button:press() log.info('say', use('test.links', 1).seen) end }", UsesLinks);
+                mode = m.Rig.Load12("moded", "modes.register{ id = 'm', name = 'M', on_start = function() b = use('test.links').get('b') end, " +
+                    "on_stop = function() b.button:press() log.info('say', use('test.links').seen) end }", UsesLinks);
                 m.Rig.S.RequestMode("moded:m");
                 m.Rig.Run(3);
                 var caller = m.Pack("caller");
@@ -487,7 +487,7 @@ namespace WobblyScript.GateTests
                 };
                 m.Rig.Host.AddPlayer(2, "Bob", false);
                 Started12(m.Rig, "things", "commands.register{ name = 'go', who = 'everyone', run = function() " +
-                    "use('test.links', 1).get('b').button:press() end }", UsesLinks);
+                    "use('test.links').get('b').button:press() end }", UsesLinks);
                 Check.Equal("sent to things", Cmd(m.Rig, 2, "go", true), "cmd");
                 m.Rig.Host.RemovePlayer(2);
                 m.Rig.Diff.Poll(m.Rig.S, m.Rig.Host);
@@ -543,7 +543,7 @@ namespace WobblyScript.GateTests
                 Sends("1.2", "while true do end", 3, true);
                 Sends("1.2", "local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end", 3, true);
                 Sends("1.2", "f(200000)", 3, true);
-                Sends("1.2", "use('t.slow', 1).go()", 10, true);
+                Sends("1.2", "use('t.slow').go()", 10, true);
                 Sends("1.1", "error('x')", 3, true);
                 return "";
             });

@@ -26,6 +26,7 @@ namespace WobblyScript.Core
             { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
             { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
             { "players.find", new ModuleFn(PlayersNamed, max: 1) },
+            { "use.use", new ModuleFn(UseNamed, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
             { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
@@ -129,7 +130,11 @@ namespace WobblyScript.Core
             foreach (var def in pack.Scheduler.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner && m.Fits(pack.Side, pack.Session)))
             {
                 if (!pack.Old && def.Name == "wait") s.Globals.Set(def.Name, Removed(pack, def.Name));
-                else if (def.Functions.TryGetValue(def.Name, out var global)) s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
+                else if (def.Functions.TryGetValue(def.Name, out var global))
+                {
+                    if (!pack.Old && New.TryGetValue(def.Name + "." + def.Name, out var own)) global = own;
+                    s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
+                }
                 else s.Globals.Set(def.Name, pack.ModuleTable(s, def));
             }
             if (pack.Old) return;
@@ -468,7 +473,12 @@ namespace WobblyScript.Core
             var id = c.ArgString(0);
             var setting = pack.Info.Manifest.Settings.Find(s => s.Id == id)
                 ?? throw new ScriptRuntimeException(c.Name + ": the manifest has no setting '" + Texts.Cut(id, Limits.TraceNameChars) + "'");
-            var value = setting.Effective(pack.Host.Setting(pack.Info.Id, id));
+            return SettingValue(pack, setting);
+        }
+
+        internal static DynValue SettingValue(PackRuntime pack, SettingDecl setting)
+        {
+            var value = setting.Effective(pack.Host.Setting(pack.Info.Id, setting.Id));
             return setting.Toggle ? DynValue.NewBoolean(value == "true") : DynValue.NewString(value);
         }
 
@@ -527,20 +537,40 @@ namespace WobblyScript.Core
         {
             var name = c.ArgString(0);
             double major = c.ArgNumber(1);
+            var asked = name + " " + major.ToString(CultureInfo.InvariantCulture);
             // Another mod's module only with the name and major the manifest lists: UsesCheck and grants go by that list.
-            var modules = c.Pack.Scheduler.Modules;
-            if (!modules.Named(name).Any(d => d.Owner == ModuleRegistry.CoreOwner)
-                && !(major == (int)major && c.Pack.Info.Manifest.Names(name, (int)major)))
-                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(
-                    name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't in this pack's uses"));
-            var def = modules.Find(name, (int)major, c.Pack.Side, c.Pack.Session);
+            if (!IsCoreModule(c, name) && !(major == (int)major && c.Pack.Info.Manifest.Names(name, (int)major)))
+                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(asked + " isn't in this pack's uses"));
+            return Module(c, name, (int)major, asked, "grants");
+        }
+
+        // 1.2: the number is the manifest's.
+        private static DynValue UseNamed(CallCtx c)
+        {
+            var name = c.ArgString(0);
+            if (c.Args.Count > 1) throw new ScriptRuntimeException("use takes only the name: the number stands in wobblyscript.json");
+            if (IsCoreModule(c, name) || NewLibraries.Any(d => d.Name == name))
+                throw new ScriptRuntimeException(name + " is there already, use(...) is for other mods");
+            var manifest = c.Pack.Info.Manifest;
+            if (!manifest.Uses.TryGetValue(name, out int major) && !manifest.Optional.TryGetValue(name, out major))
+                throw new ScriptRuntimeException(name + " isn't in this pack's \"uses\"");
+            return Module(c, name, major, name, "permissions");
+        }
+
+        private static bool IsCoreModule(CallCtx c, string name) =>
+            c.Pack.Scheduler.Modules.Named(name).Any(d => d.Owner == ModuleRegistry.CoreOwner);
+
+        // The module, or nil and why not. "asked" is how the reason names it, "list" the manifest's key for permissions.
+        private static DynValue Module(CallCtx c, string name, int major, string asked, string list)
+        {
+            var def = c.Pack.Scheduler.Modules.Find(name, major, c.Pack.Side, c.Pack.Session);
             if (def == null)
-                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " " + major.ToString(CultureInfo.InvariantCulture) + " isn't installed"));
+                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(asked + " isn't installed"));
             // A required module's permission stopped the load already (Grants); an optional one answers here instead.
             if (def.Grant != null && c.Pack.Info.Manifest.Optional.ContainsKey(name))
             {
                 if (!c.Pack.Info.Manifest.Grants.Contains(def.Grant))
-                    return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " needs the permission " + def.Grant + " in grants"));
+                    return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " needs the permission " + def.Grant + " in " + list));
                 if (!c.Pack.Allowed(def))
                     return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(def.Label + ": not allowed by the host"));
             }

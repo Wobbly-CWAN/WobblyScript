@@ -163,6 +163,60 @@ namespace WobblyScript.GateTests
         public void LetGo(uint id) => HoldCalls.Add("let go " + id);
         public HoldLook? Look(uint id) => Looks.TryGetValue(id, out var look) ? look : (HoldLook?)null;
 
+        /// <summary>"view 2 1 2 3 > 4 5 6", "view 2 watches 3", "view 2 own", in the order of the calls.</summary>
+        public readonly List<string> ViewCalls = new List<string>();
+        /// <summary>Why the next view can't be shown; the answer comes inside the call.</summary>
+        public string ViewAnswer;
+        /// <summary>The done of each view set, for an answer that comes later.</summary>
+        public readonly List<Action<string>> ViewDone = new List<Action<string>>();
+        /// <summary>Whose camera the game has taken: HasView says so until the view is set again.</summary>
+        public readonly HashSet<uint> ViewTaken = new HashSet<uint>();
+        /// <summary>The signs that stand, by their places.</summary>
+        public readonly List<string> Signs = new List<string>();
+        private readonly Dictionary<uint, SharedSigns<string>.Sign> looking = new Dictionary<uint, SharedSigns<string>.Sign>();
+        private SharedSigns<string> signs;
+
+        private SharedSigns<string> SignList => signs ?? (signs = new SharedSigns<string>(key => Signs.Remove(key)));
+
+        public void SetView(uint id, View? view, Action<string> done)
+        {
+            var v = view.GetValueOrDefault();
+            ViewCalls.Add("view " + id + (!view.HasValue ? " own" : v.Other.HasValue ? " watches " + v.Other : " " +
+                string.Join(" ", new[] { v.From.X, v.From.Y, v.From.Z }) + " > " + string.Join(" ", new[] { v.At.X, v.At.Y, v.At.Z })));
+            ViewTaken.Remove(id);
+            if (view.HasValue && ViewAnswer != null)
+            {
+                var why = ViewAnswer;
+                ViewAnswer = null;
+                done(why);
+                return;
+            }
+            if (view.HasValue) ViewDone.Add(done);
+            Unlook(id);
+            if (view.HasValue && !v.Other.HasValue)
+                looking[id] = SignList.Take(v, _ =>
+                {
+                    Signs.Add(v.Key);
+                    return v.Key;
+                });
+        }
+
+        public bool HasView(uint id) => !ViewTaken.Contains(id);
+
+        private void Unlook(uint id)
+        {
+            if (!looking.TryGetValue(id, out var sign)) return;
+            looking.Remove(id);
+            SignList.Give(sign, RealTime);
+        }
+
+        /// <summary>The game's side of a frame: whoever left looks from no sign, and unused signs go.</summary>
+        public void PumpViews()
+        {
+            foreach (var id in looking.Keys.Where(id => PlayerById(id) == null).ToList()) Unlook(id);
+            SignList.Pump(RealTime);
+        }
+
         // The clock and the weather. A lock is another mod's: the call goes through and the value stays.
         public double? HourNow = 12;
         public bool HourLocked, WeatherLocked;

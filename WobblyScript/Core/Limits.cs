@@ -280,5 +280,11 @@ namespace WobblyScript.Core
         public const int MaxMovesPerPlayer = 8;
         /// <summary>A 1.2 move that the game answers busy is asked again this much later, until it has waited so long.</summary>
         public const double MoveAgainSeconds = 0.25, MoveWaitSeconds = 15;
+
+        /// <summary>How often a camera that a script set is looked at, and how long a sign stays after its last user.</summary>
+        public const double CameraCheckSeconds = 0.5, CameraSignStaysSeconds = 1;
+        /// <summary>Different places of a fixed camera that one pack may ask for in a second.</summary>
+        public const int CameraPlacesPerSecond = 5;
+        public const double MinCameraLookMeters = 0.1;
     }
 }

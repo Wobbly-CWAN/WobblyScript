@@ -104,6 +104,48 @@ namespace WobblyScript.Core
             return PlayerActions.Anchor(p, c, spot?.At, spot?.Yaw);
         }
 
+        // set_camera("fixed", from, at) and set_camera("player", other?).
+        public static DynValue SetCamera(PlayerRef p, CallCtx c)
+        {
+            var mode = c.ArgString(0);
+            if (mode == "player")
+            {
+                var v = c.Args[1];
+                var other = v.UserData?.Object as PlayerRef;
+                if (other == null && !v.IsNil())
+                    throw new ScriptRuntimeException("bad argument #2 to '" + c.Name + "' (a player)");
+                c.NoMore(2, true);
+                return PlayerActions.Camera(p, c, other == null ? (View?)null : new View { Other = other.Id }, null);
+            }
+            if (mode == "free") throw new ScriptRuntimeException(c.Name + ": \"free\" isn't built yet");
+            if (mode != "fixed") throw new ScriptRuntimeException(c.Name + ": the mode is \"fixed\" or \"player\"");
+            if (c.Args.Count < 3) throw new ScriptRuntimeException(c.Name + ": \"fixed\" needs from and at");
+            c.NoMore(3, true);
+            var from = Point(c, 1, "from", out var refusal);
+            var at = Point(c, 2, "at", out var other2);
+            refusal = refusal ?? other2;
+            var view = new View();
+            if (refusal == null)
+            {
+                double x = at.X - from.X, y = at.Y - from.Y, z = at.Z - from.Z;
+                if (Math.Sqrt(x * x + y * y + z * z) < Limits.MinCameraLookMeters)
+                    throw new ScriptRuntimeException(string.Format(CultureInfo.InvariantCulture,
+                        "{0}: from and at are closer than {1} m", c.Name, Limits.MinCameraLookMeters));
+                view.From = new Vec3 { X = (float)from.X, Y = (float)from.Y, Z = (float)from.Z };
+                view.At = new Vec3 { X = (float)at.X, Y = (float)at.Y, Z = (float)at.Z };
+            }
+            return PlayerActions.Camera(p, c, view, refusal);
+        }
+
+        // A position or a thing that a camera takes.
+        private static ScriptPosition Point(CallCtx c, int i, string where, out string refusal)
+        {
+            if (c.Args[i].IsNil()) CoreApi.LogRefusal(c, Reasons.NoPosition);
+            var spot = c.Args[i].IsNil() ? null : Places.Spot(c, c.Args[i], where);
+            refusal = !spot.HasValue ? Reasons.NoPosition : spot.Value.At.InRange ? null : Reasons.OutOfRange;
+            return spot?.At ?? default;
+        }
+
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.
         public static DynValue Respawn(PlayerRef p, CallCtx c)
         {

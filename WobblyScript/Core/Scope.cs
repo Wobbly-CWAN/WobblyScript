@@ -129,6 +129,8 @@ namespace WobblyScript.Core
         public bool AnchorUndo;
         /// <summary>The host was told that this scope has held players for a minute.</summary>
         public bool HoldTold;
+        /// <summary>One of <see cref="Ends"/> gives back the cameras this scope set.</summary>
+        public bool CameraUndo;
         /// <summary>One of <see cref="Ends"/> removes the areas this scope made.</summary>
         public bool AreaUndo;
         /// <summary>One of <see cref="Ends"/> removes the things this scope spawned.</summary>

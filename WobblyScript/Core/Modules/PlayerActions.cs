@@ -86,6 +86,25 @@ namespace WobblyScript.Core
             return DynValue.True;
         }
 
+        /// <summary>A null view: the player's own camera again. <paramref name="refusal"/>: the places couldn't be read.</summary>
+        internal static DynValue Camera(PlayerRef p, CallCtx c, View? view, string refusal)
+        {
+            var pack = c.Pack;
+            var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
+            if (denied != null) return No(denied);
+            if (refusal != null) return No(refusal);
+            if (!p.Host.IsAuthority) return No(Reasons.NotHost);
+            if (p.Host.PlayerById(p.Id) == null || view?.Other is uint other && p.Host.PlayerById(other) == null)
+                return No(Reasons.PlayerLeft);
+            if (view.HasValue && c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
+            long began = pack.Clock.Ticks();
+            string why = null;
+            if (view.HasValue) why = pack.Scheduler.Cameras.Set(c.Scope, p.Id, view.Value);
+            else pack.Scheduler.Cameras.Release(pack, p.Id);
+            Excuse(pack, began);
+            return why == null ? DynValue.True : No(why);
+        }
+
         private static bool Fits(ScriptPosition at, float? yaw) =>
             Fits(at.X) && Fits(at.Y) && Fits(at.Z) && !(yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)));
 

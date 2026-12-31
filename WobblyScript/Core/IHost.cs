@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace WobblyScript.Core
 {
@@ -26,6 +28,18 @@ namespace WobblyScript.Core
     internal struct Vec3
     {
         public float X, Y, Z;
+    }
+
+    /// <summary>A camera that a script gave a player: one fixed at a place, or the normal one following <see cref="Other"/>.</summary>
+    internal struct View
+    {
+        /// <summary>Where a fixed camera stands, and the point it looks at.</summary>
+        public Vec3 From, At;
+        public uint? Other;
+
+        /// <summary>The two places of a fixed camera, to 1 cm.</summary>
+        public string Key => string.Join(" ", new[] { From.X, From.Y, From.Z, At.X, At.Y, At.Z }
+            .Select(v => Math.Round(v * 100.0).ToString(CultureInfo.InvariantCulture)));
     }
 
     /// <summary>One thing a pack can spawn: our id, "prop" or "vehicle", the Sandbox group, the game's prefab and name.</summary>
@@ -162,6 +176,12 @@ namespace WobblyScript.Core
         void LetGo(uint id);
         /// <returns>null without a body.</returns>
         HoldLook? Look(uint id);
+
+        /// <summary>The player's camera; null: their own again. <paramref name="done"/> gets why when the view can't be shown,
+        /// maybe before this returns and maybe much later, and is otherwise not needed.</summary>
+        void SetView(uint id, View? view, Action<string> done);
+        /// <returns>False when the game no longer shows what <see cref="SetView"/> set.</returns>
+        bool HasView(uint id);
     }
 
     internal interface IHostScope

@@ -160,6 +160,7 @@ namespace WobblyScript.GateTests
             Frames++;
             if (Frames % PollEvery == 0) Diff.Poll(S, Host);
             S.Tick();
+            Host.PumpViews();
         }
 
         public void Run(int frames)

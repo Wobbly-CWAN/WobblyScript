@@ -117,3 +117,4 @@ method event.once JO4
 method connection.disconnect EV1
 method player.anchor AC1
 method player.release AC5
+method player.set_camera CM1

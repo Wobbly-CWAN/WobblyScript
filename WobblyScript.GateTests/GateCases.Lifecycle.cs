@@ -9,25 +9,24 @@ namespace WobblyScript.GateTests
     internal static partial class GateCases
     {
         private const string CyclePack = @"
-addons.register{ id = 'a', start = function()
-  timer.every(1, function() end)
-  events.on('player_joined', function(p) end)
-  coroutine.create(function() end)
-end }
+task.every(1, function() end)
+players.joined:connect(function(p) end)
+kept = coroutine.create(function() end)
 local n = 0
 modes.register{ id = 'm', on_start = function()
   n = n + 1
-  for i = 1, 10 do timer.every(0, function() end) end
-  for i = 1, 10 do events.on('player_left', function(p) end) end
-  notify.banner(nil, 'x' .. n) notify.banner(nil, 'y' .. n) notify.banner(nil, 'z' .. n) notify.banner(nil, 'w' .. n)
-  timer.after(0, function() for i = 1, 120000 do end end)
-  for i = 1, 5 do coroutine.create(function() end) end
-  use('test.spawn', 1).spawn()
+  for i = 1, 10 do task.every(0, function() end) end
+  for i = 1, 10 do players.left:connect(function(p) end) end
+  players.banner('x' .. n) players.banner('y' .. n) players.banner('z' .. n) players.banner('w' .. n)
+  task.delay(0, function() for i = 1, 120000 do end end)
+  held = {} for i = 1, 5 do held[i] = coroutine.create(function() end) end
+  use('test.spawn').spawn()
 end }
 ";
 
         private static void Lifecycle(List<GateCase> list)
         {
+            // Goes in 3c: old packs only (Main12).
             Add(list, "L1", () =>
             {
                 var rig = new Rig();
@@ -59,27 +58,26 @@ end }
             Add(list, "L2", () =>
             {
                 var rig = new Rig();
-                rig.Case("local ok,e=pcall(addons.register, {id='z', start=function() end}) log.info(ok, e) " +
-                    "ok,e=pcall(modes.register, {id='z', on_start=function() end}) log.info(ok, e)");
-                Check.Equal(2, rig.Host.LogCount("only works while the pack loads"), "late registration");
-                foreach (var main in new[]
-                {
-                    "addons.register{id='a', start=function() end} addons.register{id='a', start=function() end}",
-                    "modes.register{id='m', on_start=function() end} modes.register{id='m', on_start=function() end}",
-                })
-                {
-                    var pack = new Rig().Load("d", main);
-                    Check.That(pack.Info.State == PackState.Faulted && pack.Info.Reason.Contains("already registered"), pack.Info.Reason);
-                }
+                Case12(rig, "local ok,e=pcall(modes.register, {id='z', on_start=function() end}) print(ok, e)");
+                Check.Equal(1, rig.Host.LogCount("at the top of main.lua"), "late registration");
+                var pack = new Rig().Load12("d", "modes.register{id='m', on_start=function() end} modes.register{id='m', on_start=function() end}");
+                Check.That(pack.Info.State == PackState.Faulted && pack.Info.Reason.Contains("already registered"), pack.Info.Reason);
+
+                // Goes in 3c: add-ons are old packs only (nothing to cover).
+                var old = new Rig();
+                old.Case("local ok,e=pcall(addons.register, {id='z', start=function() end}) log.info(ok, e)");
+                Check.Equal(1, old.Host.LogCount("only works while the pack loads"), "late add-on");
+                pack = new Rig().Load("d", "addons.register{id='a', start=function() end} addons.register{id='a', start=function() end}");
+                Check.That(pack.Info.State == PackState.Faulted && pack.Info.Reason.Contains("already registered"), pack.Info.Reason);
                 return "";
             });
 
             Add(list, "L3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("p", CyclePack);
+                var pack = rig.Load12("p", CyclePack);
                 var script = pack.Script;
-                var addOn = pack.Scopes.Single(s => s.Id == "addon:a");
+                var addOn = pack.Scopes.Single(s => s.Id == "pack");
                 string addOnCounts = Counts(addOn);
                 int addOnCoroutines = pack.LiveCoroutines();
                 long afterFirst = 0, afterLast = 0;
@@ -92,7 +90,7 @@ end }
                     rig.Run(3);
                     if (pack.Pauses > pauses) paused++;
                     var mode = pack.Scopes.Single(s => s.Id == "mode:m");
-                    Check.That(mode.Timers.Count >= 10 && mode.Handlers.Count == 10 && mode.Coroutines.Count == 5 && mode.QueuedBanners >= 2,
+                    Check.That(mode.Timers.Count >= 10 && mode.Handlers.Count == 10 && mode.Coroutines.Count + mode.Own.Count == 5 && mode.QueuedBanners >= 2,
                         "mode scope: " + mode);
                     var order = new List<int>();
                     mode.OnEnd(() => order.Add(1));
@@ -100,8 +98,11 @@ end }
                     var hostScope = (TestScope)mode.HostScope;
                     rig.S.RequestMode("none");
                     rig.Run(1);
+                    // 1.2: what a mode's banners still wait to say is shown after it ended ("Blue wins!").
+                    Check.That(mode.QueuedBanners >= 2, "the waiting banners were dropped: " + mode);
+                    rig.S.Banners.DropScope(mode);
                     CheckEmpty(mode, rig.S.Banners);
-                    Check.Equal(addOnCounts, Counts(addOn), "add-on scope, cycle " + cycle);
+                    Check.Equal(addOnCounts, Counts(addOn), "pack scope, cycle " + cycle);
                     Check.Equal(0, rig.Modules.Spawned.Count, "spawned");
                     Check.That(order.Count == 2 && order[0] == 2, "Ends order");
                     Check.Equal(1, hostScope.EndCalls, "HostScope.End");
@@ -124,8 +125,8 @@ end }
             Add(list, "L4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("p", "modes.register{ id='m', on_start=function() timer.every(0, function() end) " +
-                    "use('test.spawn',1).spawn() end, on_stop=function() while true do end end }");
+                var pack = rig.Load12("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
+                    "use('test.spawn').spawn() end, on_stop=function() while true do end end }");
                 rig.S.RequestMode("p:m");
                 rig.Run(2);
                 var mode = pack.Scopes.Single(s => s.Id == "mode:m");
@@ -142,8 +143,8 @@ end }
                 foreach (var (body, text) in new[] { ("error('nope')", "nope"), ("while true do end", "aborted: budget") })
                 {
                     var rig = new Rig();
-                    var pack = rig.Load("p", "modes.register{ id='m', on_start=function() timer.every(0, function() end) " +
-                        "use('test.spawn',1).spawn() " + body + " end, on_stop=function() log.info('mode stopped') end }");
+                    var pack = rig.Load12("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
+                        "use('test.spawn').spawn() " + body + " end, on_stop=function() print('mode stopped') end }");
                     rig.S.RequestMode("p:m");
                     rig.Frame();
                     rig.Idle();
@@ -160,9 +161,9 @@ end }
             Add(list, "L6", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("p",
-                    "modes.register{ id='a', on_start=function() timer.every(0, function() end) end, on_stop=function() log.info('a stops') end }" +
-                    "modes.register{ id='b', on_start=function() log.info('b starts') end }");
+                var pack = rig.Load12("p",
+                    "modes.register{ id='a', on_start=function() task.every(0, function() end) end, on_stop=function() print('a stops') end }" +
+                    "modes.register{ id='b', on_start=function() print('b starts') end }");
                 rig.S.RequestMode("p:a");
                 rig.Run(2);
                 rig.S.RequestMode("p:b");
@@ -175,6 +176,7 @@ end }
                 return "";
             });
 
+            // Goes in 3c: old packs only (Errors12: errors no longer drop a 1.2 pack; add-ons are old).
             Add(list, "L7", () =>
             {
                 var rig = new Rig();
@@ -204,19 +206,25 @@ end }
 
             Add(list, "L8", () =>
             {
+                // The fault half goes in 3c (Errors12: errors no longer drop a 1.2 pack).
                 foreach (bool fault in new[] { false, true })
                 {
                     var rig = new Rig();
-                    var u = rig.Load("u",
+                    var u = fault ? rig.Load("u",
                         "addons.register{ id='u', start=function() " +
                         "ticks=0 timer.every(0, function() ticks=ticks+1 end) " +
                         "events.on('player_joined', function(p) log.info('u saw', p.name) end) " +
                         "events.on('player_left', function(p) if not p:valid() then while true do end end end) " +
-                        "use('test.spawn',1).spawn() log.info('u started', 1) end }");
+                        "use('test.spawn',1).spawn() log.info('u started', 1) end }")
+                        : rig.Load12("u",
+                        "ticks=0 task.every(0, function() ticks=ticks+1 end) " +
+                        "players.joined:connect(function(p) print('u saw', p.name) end) " +
+                        "players.left:connect(function(p) end) " +
+                        "use('test.spawn').spawn() print('u started', 1)");
                     Check.Equal("none", rig.S.ActiveMode?.Key ?? "none", "mode at start");
-                    rig.Load("g",
+                    rig.Load12("g",
                         "modes.register{ id='a', on_start=function() end } modes.register{ id='b', on_start=function() end }");
-                    var scope = u.Scopes.Single(s => s.Id == "addon:u");
+                    var scope = u.Scopes.Single(s => s.Id == (fault ? "addon:u" : "pack"));
                     bool ended = false;
                     scope.OnEnd(() => ended = true);
                     double ticks = u.Script.Globals.Get("ticks").Number;
@@ -255,7 +263,7 @@ end }
             Add(list, "L9", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("p", "log.info('nothing')");
+                var pack = rig.Load12("p", "print('nothing')");
                 Check.Equal(PackState.Running, pack.Info.State, "state");
                 Check.That(!rig.S.ModeKeys().Any(), "modes");
                 pack.Stop("world unloading", true);

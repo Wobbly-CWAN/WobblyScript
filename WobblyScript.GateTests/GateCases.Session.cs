@@ -173,7 +173,7 @@ namespace WobblyScript.GateTests
             Add(list, "F7", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Start(Rig.Dir("p", "for i = 1, 150000 do end modes.register{ id='m', on_start=function() end }"));
+                var pack = rig.Start(Rig.Dir12("p", "for i = 1, 150000 do end modes.register{ id='m', on_start=function() end }"));
                 rig.S.StartingMode = "p:m";
                 rig.Frame();
                 Check.Equal(PackState.Loading, pack.Info.State, "after one frame: " + rig.LastErrors());
@@ -201,9 +201,9 @@ namespace WobblyScript.GateTests
             Add(list, "F8", () =>
             {
                 var rig = new Rig();
-                var bad = rig.Start(Rig.Dir("bad", "error('nope')"));
+                var bad = rig.Start(Rig.Dir12("bad", "error('nope')"));
                 var badInfo = rig.Last;
-                var good = rig.Start(Rig.Dir("good", "modes.register{ id='m', on_start=function() end }"));
+                var good = rig.Start(Rig.Dir12("good", "modes.register{ id='m', on_start=function() end }"));
                 rig.S.StartingMode = "bad:m";
                 rig.Idle();
                 rig.Run(2);
@@ -233,7 +233,7 @@ namespace WobblyScript.GateTests
                     flow.WorldLoaded(true);
                     flow.WorldLoaded(false);
                     Check.Equal(FlowAction.Start, flow.Update(net, true), "start");
-                    var dir = Rig.Dir("p", "error('nope')");
+                    var dir = Rig.Dir12("p", "error('nope')");
                     rig.Start(dir);
                     var first = rig.Last;
                     rig.Idle();
@@ -265,9 +265,9 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.S.BeforeModeSwitch = () => rig.Diff.Poll(rig.S, rig.Host);
-                rig.Load("p", "modes.register{ id='m', on_start=function() " +
-                    "for _, p in ipairs(players.all()) do log.info('saw', p.name) end " +
-                    "events.on('player_joined', function(p) log.info('saw', p.name) end) end }");
+                // 1.2: connect runs for everybody there (M4), so it alone is the list.
+                rig.Load12("p", "modes.register{ id='m', on_start=function() " +
+                    "players.joined:connect(function(p) print('saw', p.name) end) end }");
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.S.RequestMode("p:m");
                 rig.S.Tick();       // no poll before this switch
@@ -301,7 +301,7 @@ namespace WobblyScript.GateTests
                 string Modes(IEnumerable<string> entries) => ", \"modes\": [" + string.Join(",", entries) + "]";
                 string M(string id, string name = "N") => "{\"id\": \"" + id + "\", \"name\": \"" + name + "\"}";
 
-                var good = Rig.Info(Rig.Dir("p", "", Modes(Enumerable.Range(0, 16).Select(i => M("m" + i)))));
+                var good = Rig.Info(Rig.Dir12("p", "", Modes(Enumerable.Range(0, 16).Select(i => M("m" + i)))));
                 Check.Equal(PackState.Off, good.State, "16 modes: " + good.Reason);
                 Check.Equal(16, good.Manifest.Modes.Count, "declared");
 
@@ -318,24 +318,25 @@ namespace WobblyScript.GateTests
                 };
                 foreach (var row in bad)
                 {
-                    var info = Rig.Info(Rig.Dir("p", "", row.Extra));
+                    var info = Rig.Info(Rig.Dir12("p", "", row.Extra));
                     Check.That(info.State == PackState.Refused && info.Reason.Contains(row.Reason), row.Name + ": " + info.State + " " + info.Reason);
                 }
 
-                const string Warning = "the manifest's modes don't match";
+                const string Warning = "no modes.register is for it";
                 const string Register = "modes.register{ id='a', on_start=function() end }";
                 var same = new Rig();
-                same.Load("p", Register, Modes(new[] { M("a") }));
+                same.Load12("p", Register, Modes(new[] { M("a") }));
                 Check.Equal(0, same.Host.LogCount(Warning), "matching modes");
                 var missing = new Rig();
-                var pack = missing.Load("p", Register, Modes(new[] { M("a"), M("b"), M("c") }));
+                var pack = missing.Load12("p", Register, Modes(new[] { M("a"), M("b"), M("c") }));
                 Check.Equal(PackState.Running, pack.Info.State, "state");
-                Check.Equal(1, missing.Host.LogCount(Warning), "one warning");
-                missing.Expect("declared but not registered: b, c");
+                Check.Equal(2, missing.Host.LogCount(Warning), "a warning each");
+                missing.Expect("lists the mode 'b'");
+                missing.Expect("lists the mode 'c'");
                 var extra = new Rig();
-                extra.Load("p", Register);
-                extra.Expect("registered but not declared: a");
-                return "";
+                var refused = extra.Load12("p", Register, Modes(new[] { M("b") }));
+                Check.That(refused.Info.State == PackState.Faulted && refused.Info.Reason.Contains("no mode 'a'"), refused.Info.State + " " + refused.Info.Reason);
+                return "[" + refused.Info.Reason + "]";
             });
 
             Add(list, "F13", () =>

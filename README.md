@@ -315,7 +315,7 @@ A pack that needs the new calls writes `"wobblyscript": "1.1"`. WobblyScript 1.0
 
 ### Spawning things
 
-`world.spawn(kind, x, y, z, options)` puts a prop or a vehicle into the world. This pack drops a beach ball beside the host:
+`world.spawn(kind, x, y, z, options)` puts a prop or a vehicle into the world. This pack drops a beach ball about 3 m from the host. A place where somebody stands is refused with `blocked`, so leave some room.
 
 ```json
 {
@@ -332,7 +332,7 @@ A pack that needs the new calls writes `"wobblyscript": "1.1"`. WobblyScript 1.0
 addons.register{ id = "ball", start = function()
   local x, y, z = players.all()[1]:position()
   if not x then return end
-  local ball, why = world.spawn("beach_ball", x + 2, y + 1, z)
+  local ball, why = world.spawn("beach_ball", x + 3, y + 1, z)
   if not ball then log.info("no ball: " .. why) end
 end }
 ```

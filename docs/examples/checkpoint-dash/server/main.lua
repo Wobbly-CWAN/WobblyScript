@@ -11,11 +11,11 @@ local gates = {}
 -- For each player id, the number of the next gate to reach. Nothing there means gate 1.
 local at = {}
 
--- Puts a gate's flag into the world. It stands 2 m beside the gate's middle, because a thing can't be put down where a
+-- Puts a gate's flag into the world. It stands 3 m beside the gate's middle, because a thing can't be put down where a
 -- player is standing, and the host stands right there when typing the command.
 local function place_flag(gate)
   -- world.spawn gives back nil and a reason when it can't, so always check.
-  local flag, why = world.spawn("flag", gate.x + 2, gate.y, gate.z, {
+  local flag, why = world.spawn("flag", gate.x + 3, gate.y, gate.z, {
     fixed = true, -- it stays put and can't be knocked over
     done = function(flag, ok, why)
       -- The game answers a moment later. If it said no, forget the flag so it is tried again.

@@ -121,7 +121,7 @@ namespace WobblyScript.GateTests
                 "back at the last gate");
 
             // The game takes gate 2's flag; walking into the gate puts it back.
-            host.Lose(host.Objects.Values.First(o => o.Alive && o.X == 102).Key);
+            host.Lose(host.Objects.Values.First(o => o.Alive && o.X == 103).Key);
             Seconds(rig, 1);
             Check.Equal(1, Alive(rig, "flag").Count, "flags after one was lost");
             host.Place(2, 100, 1, 0);

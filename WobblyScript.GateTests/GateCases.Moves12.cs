@@ -59,6 +59,8 @@ namespace WobblyScript.GateTests
             }
         }
 
+        private static string Who(Movers m) => string.Join(" ", m.Host.Teleports.Select(t => t.Id + ":" + t.X));
+
         private const string StillBusy = "still busy, try again in a moment";
 
         private static void Said(Rig rig, string line) =>
@@ -277,6 +279,75 @@ namespace WobblyScript.GateTests
                 Said(m.Rig, "full false too many at once");
                 Said(m.Rig, "replaced true");
                 return "8 moves of a player, 64 of a pack";
+            });
+
+            // A mode with these, started: player 2 has a move under way (1) and, when two, one that waits (2).
+            (Movers M, PackRuntime Pack) Ending(bool two, string onStop, params (string Id, string Runtime)[] others)
+            {
+                var m = new Movers(others);
+                var pack = m.Rig.Load12("case", "local function go(p, x) return p:teleport(position.new(x, 0, 0), { done = function() log.info('done', x) end }) end " +
+                    "modes.register{ id='m', on_start=function() local p = players.all()[2] go(p, 1) " + (two ? "go(p, 2) " : "") + "end, " +
+                    "on_stop=function() " + onStop + " end }");
+                m.Rig.S.RequestMode("case:m");
+                m.Rig.Run(3);
+                return (m, pack);
+            }
+
+            void End(Movers m)
+            {
+                m.Rig.S.RequestMode("none");
+                m.Rig.Run(3);
+            }
+
+            Add(list, "MQ12", () =>
+            {
+                var (m, pack) = Ending(false, "for _, p in ipairs(players.all()) do log.info('home', go(p, 9)) end");
+                m.Host.AddPlayer(3, "Cat", false);
+                m.Rig.Run(20);
+                End(m);
+                Check.Equal("2:1 1:9 3:9", Who(m), "asked at the end");
+                Check.Equal(3, m.Rig.Host.Logs.Count(l => l.EndsWith("] home true")), "answers of the calls");
+                m.Host.Moves[0](null);
+                m.Rig.Run(40);
+                Check.Equal("2:1 1:9 3:9 2:9", Who(m), "after the first's answer");
+                foreach (var answer in m.Host.Moves.Skip(1).ToList()) answer(null);
+                m.Rig.Run(3);
+                Check.Equal("", m.Done, "done after the mode ended");
+                Check.That(!m.Rig.S.Moves.Busy(2) && m.Rig.S.Moves.Waiting(pack) == 0, "still queued");
+                return "on_stop's moves go out, also behind one that is under way";
+            });
+
+            Add(list, "MQ13", () =>
+            {
+                var (m, pack) = Ending(true, "go(players.all()[2], 9)");
+                End(m);
+                m.Answer();
+                m.Rig.Run(3);
+                Check.Equal("1 9", m.Asked, "the waiting one");
+                // another mod is moving them: asked again, although the mode is over
+                m.Answer("Busy");
+                m.Rig.Run(40);
+                Check.Equal("1 9 9", m.Asked, "not asked again");
+                m.Answer();
+                Check.Equal("", m.Done, "done after the mode ended");
+                Check.That(!m.Rig.S.Moves.Busy(2), "still queued");
+                return "what waited is dropped, what on_stop asked for isn't";
+            });
+
+            Add(list, "MQ14", () =>
+            {
+                var (m, pack) = Ending(true, "local p = players.all()[2] go(p, 8) p:respawn() log.info('last', go(p, 9))", ("b", "1.2"));
+                m.Run("b", "go(3)");
+                End(m);
+                Said(m.Rig, "last true");
+                Check.Equal(2, m.Rig.S.Moves.Waiting(pack), "the started one and one from on_stop");
+                m.Answer();
+                m.Rig.Run(3);
+                Check.Equal("1 3", m.Asked, "another pack's move was replaced");
+                m.Answer();
+                m.Rig.Run(3);
+                Check.Equal("1 3 9|0", m.Asked + "|" + m.Host.Respawns.Count, "asked");
+                return "one move per player from on_stop, the last one";
             });
         }
     }

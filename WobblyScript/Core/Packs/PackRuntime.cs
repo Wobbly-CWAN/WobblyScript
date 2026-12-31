@@ -533,6 +533,8 @@ namespace WobblyScript.Core
         {
             if (scope.Ended || scope.Ending) return;
             scope.Ending = true;
+            // Ahead of on_stop: the moves that one asks for stay.
+            Scheduler.Moves.Drop(scope);
             if (runOnStop && scope.Mode?.OnStop != null && scope.StartItem != null && scope.StartItem.Started && Script != null)
                 Scheduler.RunNow(this, scope, scope.Mode.OnStop, new DynValue[0], scope.Id + " on_stop", null);
             scope.Ended = true;
@@ -541,7 +543,6 @@ namespace WobblyScript.Core
             // Ahead of the ends: what those remove raises events, which this scope's own connections mustn't hear.
             for (int i = scope.Handlers.Count - 1; i >= 0; i--) Listeners.Remove(scope.Handlers[i]);
             scope.Sleepers.Clear();
-            Scheduler.Moves.Drop(scope);
             Queue.RemoveAll(w => w.Scope == scope);
             // A 1.2 mode's waiting banners were said while it ran: they still go out, unless the pack stops too.
             if (Old || Stopping || scope.Mode == null) Scheduler.Banners.DropScope(scope);

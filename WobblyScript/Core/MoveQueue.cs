@@ -23,6 +23,8 @@ namespace WobblyScript.Core
             public double Asked, NotBefore;
             /// <summary>The game was asked and hasn't answered.</summary>
             public bool Started;
+            /// <summary>Asked for in on_stop: it goes out although its scope ends.</summary>
+            public bool AtEnd;
         }
 
         private readonly IHost host;
@@ -48,22 +50,21 @@ namespace WobblyScript.Core
             // A pack before 1.2 never waits.
             if (pack.Old && (queue != null || Waiting(pack) >= Limits.MaxPendingMoves)) return Words.For(pack, Refusal.Busy);
             move.Asked = host.RealTime;
-            if (queue != null && move.Kind == MoveKind.Teleport)
-            {
-                var last = queue[queue.Count - 1];
-                if (!last.Started && last.Kind == MoveKind.Teleport && last.Scope == move.Scope)
-                {
-                    move.NotBefore = last.NotBefore;
-                    queue[queue.Count - 1] = move;
-                    End(id, last, Reasons.NewerMove);
-                    return null;
-                }
-            }
-            if (queue?.Count >= Limits.MaxMovesPerPlayer || Waiting(pack) >= Limits.MaxPendingMoves) return Words.For(pack, Refusal.TooMany);
+            move.AtEnd = move.Scope.Ending;
+            int replaces = queue == null ? -1 : Replaced(queue, move);
+            if (replaces < 0 && (queue?.Count >= Limits.MaxMovesPerPlayer || Waiting(pack) >= Limits.MaxPendingMoves)) return Words.For(pack, Refusal.TooMany);
             if (move.Kind == MoveKind.Respawn)
             {
                 if (pack.RespawnAt.TryGetValue(id, out var last) && move.Asked - last < Limits.RespawnGapSeconds) return Reasons.TooSoon;
                 pack.RespawnAt[id] = move.Asked;
+            }
+            if (replaces >= 0)
+            {
+                var old = queue[replaces];
+                move.NotBefore = old.NotBefore;
+                queue[replaces] = move;
+                End(id, old, Reasons.NewerMove);
+                return null;
             }
             if (queue != null)
             {
@@ -74,6 +75,16 @@ namespace WobblyScript.Core
             var why = Start(id, move);
             if (why != null) Finished?.Invoke(id, move, why);
             return why;
+        }
+
+        // The waiting move this one takes the place of, or -1. A scope has at most one from its on_stop; else a teleport
+        // replaces the teleport asked for just before it.
+        private static int Replaced(List<Move> queue, Move move)
+        {
+            if (move.AtEnd) return queue.FindIndex(m => !m.Started && m.Scope == move.Scope);
+            var last = queue[queue.Count - 1];
+            return !last.Started && last.Kind == MoveKind.Teleport && move.Kind == MoveKind.Teleport && last.Scope == move.Scope
+                ? queue.Count - 1 : -1;
         }
 
         public void Tick()
@@ -91,7 +102,7 @@ namespace WobblyScript.Core
             ids.Clear();
         }
 
-        /// <summary>The scope has ended: its waiting moves go. A started one finishes.</summary>
+        /// <summary>The scope is ending: its waiting moves go. A started one finishes.</summary>
         public void Drop(Scope scope)
         {
             foreach (var id in queues.Keys.ToList())
@@ -156,7 +167,7 @@ namespace WobblyScript.Core
             if (!queues.TryGetValue(id, out var queue) || queue[0] != move) return;
             double now = host.RealTime;
             // Another mod is moving them: asked again, unless the script is one that was never made to wait.
-            if (status == "Busy" && !move.Pack.Old && !move.Scope.Ended && now - move.Asked < Limits.MoveWaitSeconds)
+            if (status == "Busy" && !move.Pack.Old && (!move.Scope.Ended || move.AtEnd) && now - move.Asked < Limits.MoveWaitSeconds)
             {
                 move.Started = false;
                 move.NotBefore = now + Limits.MoveAgainSeconds;

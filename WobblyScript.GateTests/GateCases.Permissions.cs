@@ -12,14 +12,14 @@ namespace WobblyScript.GateTests
         {
             Add(list, "GR1", () =>
             {
-                const string Control = ", \"grants\": [\"players.control\"]";
+                const string Control = ", \"permissions\": [\"players.control\"]";
                 const string NotAllowed = "false not allowed";
                 var gated = new[] { "p:respawn()", "p:shake(1, 0.1)" };
                 var rig = new Rig();
                 Ids(rig, 2);
-                var unlisted = rig.Load("unlisted", "");
+                var unlisted = rig.Load12("unlisted", "");
                 rig.Approved.Add("unlisted/players.control");       // a tick the manifest never asked for
-                var unticked = rig.Load("unticked", "", Control);
+                var unticked = rig.Load12("unticked", "", Control);
                 foreach (var pack in new[] { unlisted, unticked })
                 {
                     In(rig, pack, Open(pack, "p"), "p = players.find('1')");
@@ -27,7 +27,7 @@ namespace WobblyScript.GateTests
                         foreach (var call in gated) Says(rig, pack, call, NotAllowed);
                 }
                 Check.Equal(0, rig.Host.Respawns.Count + rig.Host.Shakes.Count, "game calls");
-                Check.Equal(1, rig.Host.LogCount("[unlisted] player.respawn needs \"players.control\" in the manifest's grants"), "manifest line");
+                Check.Equal(1, rig.Host.LogCount("[unlisted] player.respawn needs \"players.control\" in the manifest's \"permissions\""), "manifest line");
                 Check.Equal(1, rig.Host.LogCount("[unticked] player.respawn needs \"players.control\": the host hasn't allowed \"players.control\""),
                     "host line");
                 Check.Equal(2, rig.Host.LogCount("needs \"players.control\""), "one line per pack and permission");
@@ -40,18 +40,19 @@ namespace WobblyScript.GateTests
                 foreach (var call in gated) Says(rig, unticked, call, NotAllowed);
 
                 // Spawning, and what a spawned thing can do: removing needs no permission.
-                var spawns = rig.Load("spawns", "", Asks("world.spawn"));
+                var spawns = rig.Load12("spawns", "", Permits("world.spawn"));
                 var scope = Open(spawns, "s");
-                Says(rig, spawns, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
-                Says(rig, unlisted, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
+                Says(rig, spawns, "select(2, world.spawn('flag', position.new(0, 0, 0)))", "not allowed");
+                Says(rig, unlisted, "select(2, world.spawn('flag', position.new(0, 0, 0)))", "not allowed");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned without the tick");
                 rig.Approved.Add("spawns/world.spawn");
-                In(rig, spawns, scope, "a = world.spawn('flag', 0, 0, 0)");
-                Says(rig, spawns, "a:move(1, 1, 1), a:fix()", "true true");
+                In(rig, spawns, scope, "a = world.spawn('flag', position.new(0, 0, 0))");
+                Says(rig, spawns, "a:teleport(position.new(1, 1, 1))", "true");
+                Says(rig, spawns, "a:anchor(), a:release()", "true true");
                 rig.Approved.Remove("spawns/world.spawn");
-                foreach (var call in new[] { "a:move(2, 2, 2)", "a:fix()", "a:loosen()" }) Says(rig, spawns, call, NotAllowed);
-                Check.Equal(1, rig.Host.ObjectMoves.Count, "moved without the tick");
-                Says(rig, spawns, "a:remove()", "true");
+                foreach (var call in new[] { "a:teleport(position.new(2, 2, 2))", "a:anchor()", "a:release()" }) Says(rig, spawns, call, NotAllowed);
+                                Check.Equal(1, rig.Host.ObjectMoves.Count, "moved without the tick");
+                Says(rig, spawns, "select('#', a:remove())", "0");
                 Check.Equal(0, rig.Host.AliveObjects, "removed");
                 return gated.Length + " player calls and 4 spawning ones";
             });
@@ -67,15 +68,15 @@ namespace WobblyScript.GateTests
                     Check.That(!taken.Registered && taken.Problem.Contains("is WobblyScript's own"), name + ": " + taken.Problem);
                 }
 
-                const string Core = "\"players.control\", \"spawn\", \"world.weather\", \"players.rename\"";
-                var none = rig.Load("none", "", ", \"grants\": [" + Core + "]");
+                const string Core = "\"players.control\", \"world.spawn\", \"world.weather\", \"players.rename\"";
+                var none = rig.Load12("none", "", ", \"permissions\": [" + Core + "]");
                 Check.Equal(PackState.Running, none.Info.State, "core permissions only, none ticked");
 
-                const string Both = ", \"grants\": [\"spawn\", \"test.perm\", \"players.control\", \"nothing.here\"], \"uses\": { \"test.grant\": 1 }";
-                Check.That(rig.Start(Rig.Dir("waits", "", Both)) == null && rig.Last.Reason.Contains("needs your OK: Do it"),
+                const string Both = ", \"permissions\": [\"world.spawn\", \"test.perm\", \"players.control\", \"nothing.here\"], \"uses\": { \"test.grant\": 1 }";
+                Check.That(rig.Start(Rig.Dir12("waits", "", Both)) == null && rig.Last.Reason.Contains("needs your OK: Do it"),
                     "the module's own permission still stops a load: " + rig.Last.Reason);
                 rig.Approved.Add("case/test.perm");
-                var pack = rig.Load("case", "", Both);
+                var pack = rig.Load12("case", "", Both);
                 Check.Equal(PackState.Running, pack.Info.State, "only the module's ticked");
 
                 var asked = Grants.Asked(pack.Info.Manifest, rig.S.Modules);

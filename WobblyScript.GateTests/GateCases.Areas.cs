@@ -336,7 +336,7 @@ namespace WobblyScript.GateTests
                         "box(" + O + ", 0.5, 4000, 4000)" })
                     Says(rig, pack, "areas." + call + " ~= nil", "true");
                 Errors(rig, pack, "areas.circle(" + O + ", 5, {radius = 3})", "unknown option");
-                Errors(rig, pack, "areas.box(" + O + ", 1, 1, 1, {y = 3})", "areas.box");
+                Errors(rig, pack, "areas.box(" + O + ", 1, 1, 1, {y = 3})", "areas.box takes");
                 Errors(rig, pack, "areas.circle(" + O + ", 5, {y = 3})", "y is part of the position");
                 Errors(rig, pack, "areas.circle(" + O + ", 5, {height = 'a'})", "height must be a number");
                 Errors(rig, pack, "areas.circle(" + O + ")", "bad argument #2");

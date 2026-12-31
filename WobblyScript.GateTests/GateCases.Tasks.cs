@@ -369,11 +369,11 @@ namespace WobblyScript.GateTests
                         addOn, Uses(("t.slow", 1)));
                 }
                 // what joined players' commands leave waiting never takes the pack's own tasks and timers
-                foreach (var (left, own) in new[]
+                foreach (var (left, own, cap) in new[]
                 {
-                    ("task.spawn(function() task.wait(1000) end)", "task.spawn(function() task.wait(1) end)"),
-                    ("task.delay(1000, function() end)", "task.delay(1, function() end)"),
-                    ("task.every(1000, function() end)", "task.delay(1, function() end)"),
+                    ("task.spawn(function() task.wait(1000) end)", "task.spawn(function() task.wait(1) end)", "functions waiting already"),
+                    ("task.delay(1000, function() end)", "task.delay(1, function() end)", "too many timers (max 128)"),
+                    ("task.every(1000, function() end)", "task.delay(1, function() end)", "too many timers (max 128)"),
                 })
                 {
                     pack = Remote(left, "task.every(5, function() " + own + " end)");
@@ -383,7 +383,7 @@ namespace WobblyScript.GateTests
                         rig.Host.Time += 0.5;
                     }
                     Check.Equal(PackState.Running, pack.Info.State, left + ": " + pack.Info.Reason);
-                    Check.That(rig.Host.Logs.Any(l => l.Contains("joined players' commands have")), left + ": no cap " + string.Join(" / ", rig.Host.Logs.Where(l => !l.StartsWith("Info")).Take(2)));
+                    Check.That(rig.Host.Logs.Any(l => l.Contains("joined players' commands have") && l.Contains(cap)), left + ": no cap " + string.Join(" / ", rig.Host.Logs.Where(l => !l.StartsWith("Info")).Take(2)));
                 }
 
                 // two packs with one name; a full queue

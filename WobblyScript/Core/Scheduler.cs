@@ -662,6 +662,7 @@ namespace WobblyScript.Core
             foreach (var pack in Packs)
             {
                 if (!Hears(pack) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                if (!args.All(a => Values.Reaches(pack, a))) continue;
                 if (!DeliverMod(pack, def, new EventKey(full), full, args, about)) return;
             }
         }
@@ -693,6 +694,7 @@ namespace WobblyScript.Core
             {
                 // The cheap question first.
                 if (!Hears(pack) || !pack.Listeners.Hears(e.EventKey) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                if (!args.All(a => Values.Reaches(pack, a))) continue;
                 if (!DeliverMod(pack, def, new EventKey(e.EventKey, item), shown, args, about)) return;
                 if (!(e.Owner is PartDef)) continue;
                 if (withThing == null)

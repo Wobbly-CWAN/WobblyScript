@@ -170,6 +170,30 @@ namespace WobblyScript
             return null;
         }
 
+        /// <summary>The key of what this is; 0 for anything nobody spawned.</summary>
+        internal long KeyOf(GameObject g)
+        {
+            try
+            {
+                // Not through Valid, which removes entries. Unity's ==, as Game Pass makes new wrappers.
+                foreach (var entry in entries)
+                    if (entry.Value.Obj != null && entry.Value.Obj.GameObject == g) return entry.Key;
+            }
+            catch (Exception e) { Failed("key", e); }
+            return 0;
+        }
+
+        /// <summary>Null when there is none by this key.</summary>
+        internal GameObject GameObjectOf(long key)
+        {
+            try { return Valid(key)?.GameObject; }
+            catch (Exception e)
+            {
+                Failed("game object", e);
+                return null;
+            }
+        }
+
         /// <returns>null, or "busy", "blocked", "failed", "gone".</returns>
         public string Move(long key, float x, float y, float z, float? yaw)
         {

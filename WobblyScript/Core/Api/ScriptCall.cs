@@ -77,6 +77,8 @@ namespace WobblyScript
         /// <summary>Whether the script acts for a player, one who has left included. False: it acts for itself.</summary>
         public bool ForPlayer => ActorId.HasValue;
 
+        internal ObjectRef Spawned(long key) => pack.Scheduler.Objects.ByKey(key);
+
         internal Core.NoPosition Refuse(string reason)
         {
             if (Refusal == null) Refusal = reason;

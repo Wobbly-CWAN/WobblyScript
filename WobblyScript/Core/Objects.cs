@@ -55,6 +55,9 @@ namespace WobblyScript.Core
         /// <summary>Gone for their pack, still in the world.</summary>
         public int LeavingCount => leaving.Count;
 
+        /// <summary>The spawned thing the host knows by this key, of any pack; null once it's gone.</summary>
+        internal ObjectRef ByKey(long key) => key == 0 ? null : live.Find(o => o.Key == key);
+
         private static DynValue None(string why) => DynValue.NewTuple(DynValue.Nil, DynValue.NewString(why));
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 

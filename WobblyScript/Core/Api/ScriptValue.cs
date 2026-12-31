@@ -7,7 +7,8 @@ namespace WobblyScript
     {
         private readonly ScriptValueType type;
         private readonly double number;     // also a boolean, a player's id or a colour's bytes
-        private readonly object reference;  // a string, a ScriptTable, a ScriptFunction, a handle or a boxed position
+        // A string, a ScriptTable, a ScriptFunction, a handle, a boxed position, or an object's boxed stand-in for other packs.
+        private readonly object reference;
 
         private ScriptValue(ScriptValueType type, double number, object reference)
         {
@@ -36,6 +37,12 @@ namespace WobblyScript
 
         internal static ScriptValue PlayerWithId(uint id) => new ScriptValue(ScriptValueType.Player, id, null);
 
+        // A spawned thing by the host's key, for the pack that spawned it only. Key 0 belongs to nobody, so no pack hears it.
+        internal static ScriptValue OfObject(long key) => new ScriptValue(ScriptValueType.Object, key, null);
+
+        internal static ScriptValue OfObject(long key, ScriptValue otherwise) =>
+            key == 0 ? otherwise : new ScriptValue(ScriptValueType.Object, key, otherwise);
+
         public ScriptValueType Type => type;
         /// <summary>False unless the value is a boolean.</summary>
         public bool AsBool => type == ScriptValueType.Boolean && number != 0;
@@ -62,6 +69,12 @@ namespace WobblyScript
         internal Core.HandleValue AsHandle => reference as Core.HandleValue;
         /// <summary>null unless the value is a player. 0 is a player: the host's first in the first world after the game starts.</summary>
         internal uint? PlayerId => type == ScriptValueType.Player ? (uint)number : (uint?)null;
+        /// <summary>True for an object that other packs get nothing for.</summary>
+        internal bool OnlyOwner => type == ScriptValueType.Object && reference == null;
+        /// <summary>0 unless the value is an object.</summary>
+        internal long ObjectKey => type == ScriptValueType.Object ? (long)number : 0;
+        /// <summary>What a pack gets that didn't spawn the object; nil for anything else.</summary>
+        internal ScriptValue Otherwise => reference is ScriptValue v ? v : Nil;
 
         public bool Equals(ScriptValue other) => type == other.type && number.Equals(other.number) && Equals(reference, other.reference);
         public override bool Equals(object obj) => obj is ScriptValue v && Equals(v);

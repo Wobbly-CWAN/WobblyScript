@@ -96,6 +96,7 @@ namespace WobblyScript.Core
                     if (v.UserData.Object is PartRef part) return ScriptValue.OfHandle(new HandleValue(part.Part.Kind, part));
                     if (v.UserData.Object is ColorRef color) return ScriptValue.Of(color.Color);
                     if (v.UserData.Object is PositionRef position) return ScriptValue.Of(position.At);
+                    if (v.UserData.Object is ObjectRef o) return ScriptValue.OfObject(o.Key);
                     if (v.UserData.Object is LibraryRef library) throw budget.Fail("the library " + library.Name + " can't be passed");
                     throw budget.Fail("a value of this kind can't be passed");
                 case DataType.Function:     // Lua functions only: a CLR one has a type of its own
@@ -153,8 +154,30 @@ namespace WobblyScript.Core
             return list;
         }
 
+        /// <summary>Whether an event with this value is for this pack: an object of another one without a stand-in isn't.</summary>
+        internal static bool Reaches(PackRuntime pack, ScriptValue v, int depth = 1)
+        {
+            if (v.Type == ScriptValueType.Object)
+                return Owns(pack, v) || !v.OnlyOwner && Reaches(pack, v.Otherwise, depth);
+            // Too deep for To too, which then reports the table.
+            if (v.Type != ScriptValueType.Table || depth > Limits.MaxValueDepth) return true;
+            foreach (var pair in v.AsTable.Pairs)
+                if (!Reaches(pack, pair.Value, depth + 1)) return false;
+            return true;
+        }
+
+        private static bool Owns(PackRuntime pack, ScriptValue v) => pack.Scheduler.Objects.ByKey(v.ObjectKey)?.Pack == pack;
+
+        // What this pack gets for the value: another pack's object is its stand-in, or nil.
+        private static ScriptValue Settled(PackRuntime pack, ScriptValue v)
+        {
+            while (v.Type == ScriptValueType.Object && !Owns(pack, v)) v = v.Otherwise;
+            return v;
+        }
+
         private static DynValue To(PackRuntime pack, Script script, ScriptValue v, Budget budget, int depth)
         {
+            v = Settled(pack, v);
             switch (v.Type)
             {
                 case ScriptValueType.Boolean:
@@ -175,15 +198,31 @@ namespace WobblyScript.Core
                 case ScriptValueType.Function:
                     if (v.AsFunction.Pack != pack) throw budget.Foreign();
                     return v.AsFunction.Fn;
+                case ScriptValueType.Object:
+                    return pack.Scheduler.Objects.ByKey(v.ObjectKey).Handle;
                 case ScriptValueType.Table:
                     budget.Depth(depth);
+                    var from = v.AsTable;
                     var table = new Table(script);
-                    int keys = 0;
-                    foreach (var pair in v.AsTable.Pairs)
+                    int keys = 0, length = from.Length, kept = 0;
+                    // The list first: what is left out of it leaves no gap, so # and ipairs still work.
+                    for (int i = 1; i <= length; i++)
                     {
                         budget.Keys(++keys);
                         budget.Value();
-                        table.Set(To(pack, script, pair.Key, budget, depth + 1), To(pack, script, pair.Value, budget, depth + 1));
+                        var entry = Settled(pack, from[i]);
+                        if (entry.Type != ScriptValueType.Nil)
+                            table.Set(DynValue.NewNumber(++kept), To(pack, script, entry, budget, depth + 1));
+                    }
+                    foreach (var pair in from.Pairs)
+                    {
+                        double at = pair.Key.AsNumber;
+                        if (at >= 1 && at <= length && at == Math.Floor(at)) continue;
+                        budget.Keys(++keys);
+                        budget.Value();
+                        var value = Settled(pack, pair.Value);
+                        if (value.Type != ScriptValueType.Nil)
+                            table.Set(To(pack, script, pair.Key, budget, depth + 1), To(pack, script, value, budget, depth + 1));
                     }
                     return DynValue.NewTable(table);
                 default:

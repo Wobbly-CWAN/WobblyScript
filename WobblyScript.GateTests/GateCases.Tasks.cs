@@ -38,7 +38,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case("for i=1,10000 do timer.after(1000 + i, function() ran=(ran or 0)+1 end) end");
+                var pack = rig.Load12("case", "for i=1,10000 do task.delay(1000 + i, function() ran=(ran or 0)+1 end) end");
                 Check.Equal(10000, pack.Timers.Count, "waiting");
                 long looks = rig.S.TimerLooks;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -59,9 +59,9 @@ namespace WobblyScript.GateTests
             Add(list, "TM2", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case("last=0 for i=1,2000 do timer.after(1 + (i % 7) * 0.001, function() " +
+                var pack = rig.Load12("case", "last=0 for i=1,2000 do task.delay(1 + (i % 7) * 0.001, function() " +
                     "if i ~= last + 1 then bad = 1 end last = i end) end");
-                var other = rig.Load("other", Rig.AddOn("beats=0 timer.every(0, function() beats = beats + 1 end)", "other"));
+                var other = rig.Load12("other", "beats=0 task.every(0, function() beats = beats + 1 end)");
                 rig.Idle();
                 rig.Clock.Ticks = () => rig.Clock.Now += 100;      // 0.01 ms a look, so the budget is the same on every PC
                 rig.Host.Time += 2;
@@ -84,7 +84,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case("n=0 timer.every(1, function() n = n + 1 end)");
+                var pack = rig.Load12("case", "n=0 task.every(1, function() n = n + 1 end)");
                 rig.Host.Time += 10;
                 rig.Run(2);
                 Check.Equal(1.0, LuaNumber(pack, "n"), "behind");
@@ -94,7 +94,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(2.0, LuaNumber(pack, "n"), "a second after the late one");
 
                 rig = new Rig();
-                pack = rig.Case("n=0 timer.every(0, function() n = n + 1 for i=1,200000 do end end)");
+                pack = rig.Load12("case", "n=0 task.every(0, function() n = n + 1 for i=1,200000 do end end)");
                 for (int i = 0; i < 40; i++)
                 {
                     rig.Frame();
@@ -104,7 +104,7 @@ namespace WobblyScript.GateTests
 
                 // Made in any order, each fires at its own time.
                 rig = new Rig();
-                pack = rig.Case("n=0 for _, s in ipairs({ 50, 40, 9, 30, 2, 20, 7, 1, 60, 3 }) do timer.after(s, function() n = n + 1 end) end");
+                pack = rig.Load12("case", "n=0 for _, s in ipairs({ 50, 40, 9, 30, 2, 20, 7, 1, 60, 3 }) do task.delay(s, function() n = n + 1 end) end");
                 foreach (var (at, ran) in new[] { (1.5, 1), (5.0, 3), (8.0, 4), (25.0, 6), (45.0, 8), (65.0, 10) })
                 {
                     rig.Host.Time = at;
@@ -118,8 +118,8 @@ namespace WobblyScript.GateTests
             Add(list, "TM4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case("odd=0 even=0 local t={} for i=1,10000 do t[i] = timer.after(1 + i % 5, function() " +
-                    "if i % 2 == 1 then odd = odd + 1 else even = even + 1 end end) end for i=1,10000,2 do timer.cancel(t[i]) end");
+                var pack = rig.Load12("case", "odd=0 even=0 local t={} for i=1,10000 do t[i] = task.delay(1 + i % 5, function() " +
+                    "if i % 2 == 1 then odd = odd + 1 else even = even + 1 end end) end for i=1,10000,2 do t[i]:cancel() end");
                 Check.Equal(5000, pack.Timers.Count, "waiting after cancel");
                 Check.Equal(5000, pack.TimerCount, "counted after cancel");
                 rig.Host.Time += 10;
@@ -129,16 +129,15 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, pack.Timers.Count + pack.TimerCount, "left");
 
                 rig = new Rig();
-                pack = rig.Case("local b timer.after(1, function() timer.cancel(b) end) b = timer.after(1, function() late=1 end) " +
-                    "local e e = timer.every(1, function() timer.cancel(e) end)");
+                pack = rig.Load12("case", "local b task.delay(1, function() b:cancel() end) b = task.delay(1, function() late=1 end) " +
+                    "local e e = task.every(1, function() e:cancel() end)");
                 rig.Host.Time += 2;
                 rig.Idle();
                 Check.Equal(0.0, LuaNumber(pack, "late"), "cancelled while queued");
                 Check.Equal(0, pack.Timers.Count + pack.TimerCount, "a timer that cancelled itself came back");
 
                 rig = new Rig();
-                pack = rig.Load("case", "modes.register{ id='m', on_start=function() for i=1,100 do timer.every(i, function() end) end end }",
-                    ", \"modes\": [{\"id\":\"m\",\"name\":\"M\"}]");
+                pack = rig.Load12("case", "modes.register{ id='m', on_start=function() for i=1,100 do task.every(i, function() end) end end }");
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.Equal(100, pack.Timers.Count, "the mode's");
@@ -155,12 +154,12 @@ namespace WobblyScript.GateTests
             Add(list, "TM5", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", "commands.register{ name='say', run=function() said = said + 1 end }\n" +
-                    Rig.AddOn("ran=0 died=0 said=0 " +
-                    "events.on('player_died', function() died = died + 1 end) " +
-                    "for i=1,400 do timer.after(1, function() ran = ran + 1 " +
+                var pack = rig.Load12("case", "commands.register{ id='say', run=function() said = said + 1 end }\n" +
+                    "ran=0 died=0 said=0 " +
+                    "players.died:connect(function() died = died + 1 end) " +
+                    "for i=1,400 do task.delay(1, function() ran = ran + 1 " +
                     "if i == 1 then task.spawn(function() spawned = 1 end) " +
-                    "local ok = players.all()[1]:teleport(1, 2, 3, { done = function() end }) moved = ok and 1 or 0 end end) end"));
+                    "local ok = players.all()[1]:teleport(position.new(1, 2, 3), { done = function() end }) moved = ok and 1 or 0 end end) end", Permits("players.control"));
                 rig.Idle();
                 rig.Clock.Ticks = () => rig.Clock.Now += 100;
                 rig.Host.Time += 2;
@@ -185,15 +184,15 @@ namespace WobblyScript.GateTests
             Add(list, "TM6", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case("for i=1,10000 do timer.after(1, function() " +
-                    "if i == 1 then more = pcall(timer.after, 100, function() end) and 1 or 0 end end) end");
+                var pack = rig.Load12("case", "for i=1,10000 do task.delay(1, function() " +
+                    "if i == 1 then more = pcall(task.delay, 100, function() end) and 1 or 0 end end) end");
                 rig.Clock.Ticks = () => rig.Clock.Now += 100;
                 rig.Host.Time += 2;
                 rig.Frame();
                 Check.Equal(0.0, LuaNumber(pack, "more"), "a timer past the backstop");
                 for (int i = 0; i < 2000 && pack.Queue.Count > 0; i++) rig.Frame();
                 rig.NextCallWorks(pack);
-                Check.That(rig.Eval(pack, "return timer.after(1, function() end)") != null, "after the drain: " + rig.LastErrors());
+                Check.That(rig.Eval(pack, "return task.delay(1, function() end)") != null, "after the drain: " + rig.LastErrors());
                 return "";
             });
         }
@@ -203,9 +202,8 @@ namespace WobblyScript.GateTests
             Add(list, "T1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case(
-                    "task.spawn(function() log.info('task') local t = time.real() local r = wait(1) " +
-                    "log.info('woke', r, time.real() - t >= 1) end) log.info('spawned')");
+                var pack = rig.Load12("case",
+                    "task.spawn(function() log.info('task') task.wait(1) log.info('woke') end) log.info('spawned')");
                 var logs = rig.Host.Logs;
                 Check.That(logs.FindIndex(l => l.EndsWith("spawned")) < logs.FindIndex(l => l.EndsWith("task")), "it ran inside spawn");
                 Check.Equal(1, Sleepers(pack), "asleep");
@@ -213,61 +211,63 @@ namespace WobblyScript.GateTests
                 rig.Run((int)(0.9 / Rig.FrameSeconds));
                 Check.That(!rig.Host.Logged("woke"), "woke early");
                 rig.Run((int)(0.2 / Rig.FrameSeconds));
-                Logged(rig, "woke nil true");
+                Logged(rig, "woke");
                 Check.Equal(0, Sleepers(pack), "left asleep");
 
                 // negative and NaN are 0; each wake has its own budget; pcall is no obstacle
                 Keep(rig, pack,
-                    "task.spawn(function() wait(-5) wait(0/0) log.info('zero') end) " +
-                    "task.spawn(function() for i = 1, 5 do for j = 1, 300000 do end wait(0) end log.info('long done') end) " +
-                    "task.spawn(function() log.info('pcall', (pcall(function() wait(0) end)), (pcall(wait, 0))) end)");
+                    "task.spawn(function() task.wait(-5) task.wait(0/0) log.info('zero') end) " +
+                    "task.spawn(function() for i = 1, 5 do for j = 1, 300000 do end task.wait(0) end log.info('long done') end) " +
+                    "task.spawn(function() log.info('pcall', (pcall(function() task.wait(0) end)), (pcall(task.wait, 0))) end)");
                 rig.Run(300);
                 Logged(rig, "zero");
                 Logged(rig, "long done");
                 Logged(rig, "pcall true true");
                 Check.That(!rig.Host.Logged("aborted"), "aborted: " + rig.LastErrors());
 
-                // wait is only for the task's own function
-                rig.Eval(pack, "local ok, e = pcall(wait, 1) log.info('item', ok, e)");
-                Keep(rig, pack, "timer.after(0, function() local ok, e = pcall(wait, 1) log.info('timer', ok, e) end)");
-                Keep(rig, pack, "task.spawn(function() local c = coroutine.create(function() wait(1) end) local ok, e = coroutine.resume(c) " +
+                // Goes in 3c: an old pack's wait is only for the task's own function, and its 16 coroutines.
+                rig = new Rig();
+                var older = rig.Case("");
+                rig.Eval(older, "local ok, e = pcall(wait, 1) log.info('item', ok, e)");
+                Keep(rig, older, "timer.after(0, function() local ok, e = pcall(wait, 1) log.info('timer', ok, e) end)");
+                Keep(rig, older, "task.spawn(function() local c = coroutine.create(function() wait(1) end) local ok, e = coroutine.resume(c) " +
                     "log.info('made', ok, e) end)");
                 rig.Run(5);
                 foreach (var where in new[] { "item", "timer", "made" })
                     Check.That(rig.Host.Logs.Any(l => l.Contains("[case] " + where + " false") && l.Contains("only works in a task")), where + ": " + Lines(rig));
-                Keep(rig, pack, "task.spawn(function() table.sort({2,1}, function() wait(1) end) end)");
+                Keep(rig, older, "task.spawn(function() table.sort({2,1}, function() wait(1) end) end)");
                 rig.Run(3);
                 rig.Expect("yield");
-                Check.That(Sleepers(pack) == 0 && !rig.Host.Logged("raw exception"), "wait in a comparator: " + Lines(rig));
+                Check.That(Sleepers(older) == 0 && !rig.Host.Logged("raw exception"), "wait in a comparator: " + Lines(rig));
                 rig.Host.Time += 61;
-                Keep(rig, pack, "task.spawn(function() coroutine.yield() end)");
+                Keep(rig, older, "task.spawn(function() coroutine.yield() end)");
                 rig.Run(3);
                 rig.Expect("attempt to yield out of a handler");
-                Check.That(Sleepers(pack) == 0, "a raw yield sleeps");
-                Check.Equal(PackState.Running, pack.Info.State, "state");
+                Check.That(Sleepers(older) == 0, "a raw yield sleeps");
+                Check.Equal(PackState.Running, older.Info.State, "state");
 
                 // 16 with the coroutines, queued and sleeping alike
                 rig = new Rig();
-                pack = rig.Case(
+                older = rig.Case(
                     "local n = 0 for i = 1, 20 do if pcall(task.spawn, function() wait(5) end) then n = n + 1 end end " +
                     "log.info('queued', n, (pcall(coroutine.create, function() end)))");
                 Logged(rig, "queued 16 false");
-                Check.Equal(16, Sleepers(pack), "asleep");
-                Check.Equal(16, pack.LiveCoroutines(), "sleepers count");
-                var r = rig.Eval(pack, "local ok, e = pcall(task.spawn, function() end) return tostring(e)");
+                Check.Equal(16, Sleepers(older), "asleep");
+                Check.Equal(16, older.LiveCoroutines(), "sleepers count");
+                var r = rig.Eval(older, "local ok, e = pcall(task.spawn, function() end) return tostring(e)");
                 Check.That(r != null && r.String.Contains("too many live coroutines"), "17th: " + Lines(rig));
                 rig.Run((int)(6 / Rig.FrameSeconds));
-                rig.Eval(pack, "local n = 0 for i = 1, 6 do coroutine.create(function() end) end " +
+                rig.Eval(older, "local n = 0 for i = 1, 6 do coroutine.create(function() end) end " +
                     "for i = 1, 20 do if pcall(task.spawn, function() end) then n = n + 1 end end log.info('mixed', n)");
                 Logged(rig, "mixed 10");
 
                 // the scope's end takes its tasks, asleep or queued; 100 switches leave nothing
                 rig = new Rig();
-                pack = rig.Load("case",
+                pack = rig.Load12("case",
                     "modes.register{ id='m', on_start=function() " +
-                    "task.spawn(function() wait(3) log.info('late') end) " +
-                    "task.spawn(function() while true do wait(0) end end) " +
-                    "task.spawn(function() wait(1000) end) end, " +
+                    "task.spawn(function() task.wait(3) log.info('late') end) " +
+                    "task.spawn(function() while true do task.wait(0) end end) " +
+                    "task.spawn(function() task.wait(1000) end) end, " +
                     "on_stop=function() local ok = pcall(wait, 1) log.info('stop wait', ok) task.spawn(function() log.info('after stop') end) end }");
                 int scopes = pack.Scopes.Count;
                 for (int i = 0; i < 100; i++)
@@ -300,18 +300,19 @@ namespace WobblyScript.GateTests
                 var m = rig.Module("t.act");
                 m.Function("check", c => asked.Add(c.Require("t.act.go")));
                 string main =
-                    "commands.register{ name='hostonly', help='for the\\nhost', run=function(p, a) log.info('hostonly', p.name) end }\n" +
-                    "commands.register{ name='echo', who='everyone', run=function(p, a) log.info('echo', p.name, #a, table.concat(a, '|')) " +
-                    "pcall(use('t.act', 1).check) end }\n" +
-                    "commands.register{ name='boom', who='everyone', run=function() error('boom') end }\n" +
-                    "commands.register{ name='spin', who='everyone', run=function() while true do end end }\n" +
-                    "commands.register{ name='later', who='everyone', run=function() timer.every(0, function() error('later') end) end }\n" +
-                    "commands.register{ name='go', who='everyone', mode='m', run=function() log.info('go') timer.after(1, function() log.info('mode timer') end) end }\n" +
+                    "commands.register{ id='hostonly', help='for the\\nhost', run=function(p, a) log.info('hostonly', p.name) end }\n" +
+                    "commands.register{ id='echo', who='everyone', run=function(p, a) log.info('echo', p.name, #a, table.concat(a, '|')) " +
+                    "pcall(use('t.act').check) end }\n" +
+                    "commands.register{ id='boom', who='everyone', run=function() error('boom') end }\n" +
+                    "commands.register{ id='spin', who='everyone', run=function() while true do end end }\n" +
+                    "commands.register{ id='later', who='everyone', run=function() task.every(0, function() error('later') end) end }\n" +
+                    "commands.register{ id='go', who='everyone', mode='m', run=function() log.info('go') task.delay(1, function() log.info('mode timer') end) end }\n" +
                     "modes.register{ id='m', on_start=function() end }\n" +
-                    "addons.register{ id='a', start=function() local ok, e = pcall(commands.register, { name='x', run=function() end }) " +
-                    "log.info('late', ok, e) end }";
-                var pack = rig.Load("case", main, Uses(("t.act", 1)));
-                Check.That(rig.Host.Logs.Any(l => l.Contains("[case] late false") && l.Contains("only works while the pack loads")), Lines(rig));
+                    "task.delay(0, function() local ok, e = pcall(commands.register, { id='x', run=function() end }) " +
+                    "log.info('late', ok, e) end)";
+                var pack = rig.Load12("case", main, Uses(("t.act", 1)));
+                rig.Run(3);
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[case] late false") && l.Contains("at the top of main.lua")), Lines(rig));
                 Check.Equal(6, pack.Commands.Count, "commands");
 
                 // who, words, the player and the actor
@@ -346,6 +347,83 @@ namespace WobblyScript.GateTests
                 Check.Equal("echo\nboom\nspin\nlater", Cmd(rig, 2, "", remote: true), "a joined player's list");
                 Check.Equal("hostonly: for the host\necho\nboom\nspin\nlater", Cmd(rig, 1, "", isHost: true), "the host's list");
 
+                PackRuntime Remote(string body, string addOn = "")
+                {
+                    rig = new Rig();
+                    rig.Host.AddPlayer(2, "Bob", false, primary: true);
+                    rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
+                    return rig.Load12("case", "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end\n" +
+                        "commands.register{ id='x', who='everyone', run=function() " + body + " end }\n" +
+                        "commands.register{ id='ok', who='everyone', run=function() log.info('ok ran') end }\n" +
+                        addOn, Uses(("t.slow", 1)));
+                }
+                // what joined players' commands leave waiting never takes the pack's own tasks and timers
+                foreach (var (left, own) in new[]
+                {
+                    ("task.spawn(function() task.wait(1000) end)", "task.spawn(function() task.wait(1) end)"),
+                    ("task.delay(1000, function() end)", "task.delay(1, function() end)"),
+                    ("task.every(1000, function() end)", "task.delay(1, function() end)"),
+                })
+                {
+                    pack = Remote(left, "task.every(5, function() " + own + " end)");
+                    for (int i = 0; i < 240; i++)
+                    {
+                        Cmd(rig, 2, "x", remote: true);
+                        rig.Host.Time += 0.5;
+                    }
+                    Check.Equal(PackState.Running, pack.Info.State, left + ": " + pack.Info.Reason);
+                    Check.That(rig.Host.Logs.Any(l => l.Contains("joined players' commands have")), left + ": no cap " + string.Join(" / ", rig.Host.Logs.Where(l => !l.StartsWith("Info")).Take(2)));
+                }
+
+                // two packs with one name; a full queue
+                rig = new Rig();
+                var a = rig.Load12("pa", "commands.register{ id='x', run=function() log.info('A') end }");
+                rig.Load12("pb", "commands.register{ id='x', run=function() log.info('B') end }");
+                Check.Equal("error: more than one pack has x: pa:x, pb:x", Cmd(rig, 1, "x", isHost: true), "clash");
+                Check.Equal("sent to pb", Cmd(rig, 1, "pb:x", isHost: true), "by pack");
+                Check.That(rig.Host.Logged("[pb] B") && !rig.Host.Logged("[pa] A"), "the wrong one");
+                Check.Equal("pa:x\npb:x", Cmd(rig, 1, "", isHost: true), "list");
+                for (int i = 0; i < 256; i++) rig.S.Commands.Run(new[] { "pa:x" }, 1, false, true, out _);
+                Check.Equal("pa is busy", rig.S.Commands.Run(new[] { "pa:x" }, 1, false, true, out bool busy), "busy");
+                Check.That(busy, "not an error");
+
+                // what a load refuses
+                void Refused(string code, string reason)
+                {
+                    var bad = new Rig();
+                    bad.Start(Rig.Dir12("case", code));
+                    var info = bad.Last;
+                    bad.Idle();
+                    Check.That(info.State == PackState.Faulted && info.Reason.Contains(reason), code + ": " + info.State + " " + info.Reason);
+                }
+                Refused("commands.register{ id='x', mode='gone', run=function() end }", "failed to load: command x: no mode gone");
+                Refused("commands.register{ id='X', run=function() end }", "must match");
+                Refused("commands.register{ id='x', who='all', run=function() end }", "who must be");
+                Refused("commands.register{ id='x' }", "run must be a function");
+                Refused("commands.register{ id='x', run=function() end } commands.register{ id='x', run=function() end }", "already registered");
+                Refused("for i = 1, 33 do commands.register{ id='c' .. i, run=function() end } end", "too many commands");
+                // Goes in 3c: an old pack's plain errors shut a joined player out and drop the pack when the host makes them
+                // (1.2: they don't, RE5 and Errors12).
+                {
+                rig = new Rig();
+                rig.Host.AddPlayer(2, "Bob", false, primary: true);
+                rig.Host.AddPlayer(3, "Cat", false, primary: true);
+                rig.Host.Permissions.Add("2 t.act.go");
+                asked = new List<bool>();
+                m = rig.Module("t.act");
+                m.Function("check", c => asked.Add(c.Require("t.act.go")));
+                main =
+                    "commands.register{ name='hostonly', help='for the\\nhost', run=function(p, a) log.info('hostonly', p.name) end }\n" +
+                    "commands.register{ name='echo', who='everyone', run=function(p, a) log.info('echo', p.name, #a, table.concat(a, '|')) " +
+                    "pcall(use('t.act', 1).check) end }\n" +
+                    "commands.register{ name='boom', who='everyone', run=function() error('boom') end }\n" +
+                    "commands.register{ name='spin', who='everyone', run=function() while true do end end }\n" +
+                    "commands.register{ name='later', who='everyone', run=function() timer.every(0, function() error('later') end) end }\n" +
+                    "commands.register{ name='go', who='everyone', mode='m', run=function() log.info('go') timer.after(1, function() log.info('mode timer') end) end }\n" +
+                    "modes.register{ id='m', on_start=function() end }\n" +
+                    "addons.register{ id='a', start=function() local ok, e = pcall(commands.register, { name='x', run=function() end }) " +
+                    "log.info('late', ok, e) end }";
+                pack = rig.Load("case", main, Uses(("t.act", 1)));
                 // a joined player's errors and aborts don't count, and three shut that player out of this pack
                 for (int i = 0; i < 3; i++) Check.Equal("sent to case", Cmd(rig, 2, "boom", remote: true), "failure " + i);
                 double shut = rig.Host.Time;
@@ -367,7 +445,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(PackState.Faulted, pack.Info.State, "its repeating timers count");
 
                 // nor do a joined player's slow module calls, an engine overflow, or the tasks and one-shot timers they start
-                PackRuntime Remote(string body, string addOn = "")
+                PackRuntime OldRemote(string body, string addOn = "")
                 {
                     rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false, primary: true);
@@ -384,7 +462,7 @@ namespace WobblyScript.GateTests
                 };
                 foreach (var (body, limit) in bodies)
                 {
-                    pack = Remote(body);
+                    pack = OldRemote(body);
                     for (int i = 0; i < limit; i++)
                     {
                         Check.Equal("sent to case", Cmd(rig, 2, "x", remote: true), body + " " + i);
@@ -396,57 +474,13 @@ namespace WobblyScript.GateTests
                     Logged(rig, "ok ran");
                 }
 
-                // what joined players' commands leave waiting never takes the pack's own tasks and timers
-                foreach (var (left, own) in new[]
-                {
-                    ("task.spawn(function() wait(1000) end)", "task.spawn(function() wait(1) end)"),
-                    ("timer.after(1000, function() end)", "timer.after(1, function() end)"),
-                    ("timer.every(1000, function() end)", "timer.after(1, function() end)"),
-                })
-                {
-                    pack = Remote(left, "timer.every(5, function() " + own + " end)");
-                    for (int i = 0; i < 240; i++)
-                    {
-                        Cmd(rig, 2, "x", remote: true);
-                        rig.Host.Time += 0.5;
-                    }
-                    Check.Equal(PackState.Running, pack.Info.State, left + ": " + pack.Info.Reason);
-                    Check.That(rig.Host.Logs.Any(l => l.Contains("joined players' commands have too many")), left + ": no cap");
-                }
-
                 // the host's own errors do
                 rig = new Rig();
                 pack = rig.Load("case", "commands.register{ name='boom', run=function() error('boom') end }");
                 for (int i = 0; i < 5; i++) Cmd(rig, 1, "boom", isHost: true);
                 Check.Equal(PackState.Faulted, pack.Info.State, "host errors");
 
-                // two packs with one name; a full queue
-                rig = new Rig();
-                var a = rig.Load("pa", "commands.register{ name='x', run=function() log.info('A') end }");
-                rig.Load("pb", "commands.register{ name='x', run=function() log.info('B') end }");
-                Check.Equal("error: more than one pack has x: pa:x, pb:x", Cmd(rig, 1, "x", isHost: true), "clash");
-                Check.Equal("sent to pb", Cmd(rig, 1, "pb:x", isHost: true), "by pack");
-                Check.That(rig.Host.Logged("[pb] B") && !rig.Host.Logged("[pa] A"), "the wrong one");
-                Check.Equal("pa:x\npb:x", Cmd(rig, 1, "", isHost: true), "list");
-                for (int i = 0; i < 256; i++) rig.S.Commands.Run(new[] { "pa:x" }, 1, false, true, out _);
-                Check.Equal("pa is busy", rig.S.Commands.Run(new[] { "pa:x" }, 1, false, true, out bool busy), "busy");
-                Check.That(busy, "not an error");
-
-                // what a load refuses
-                void Refused(string code, string reason)
-                {
-                    var bad = new Rig();
-                    bad.Start(Rig.Dir("case", code));
-                    var info = bad.Last;
-                    bad.Idle();
-                    Check.That(info.State == PackState.Faulted && info.Reason.Contains(reason), code + ": " + info.State + " " + info.Reason);
                 }
-                Refused("commands.register{ name='x', mode='gone', run=function() end }", "failed to load: command x: no mode gone");
-                Refused("commands.register{ name='X', run=function() end }", "must match");
-                Refused("commands.register{ name='x', who='all', run=function() end }", "who must be");
-                Refused("commands.register{ name='x' }", "run must be a function");
-                Refused("commands.register{ name='x', run=function() end } commands.register{ name='x', run=function() end }", "already registered");
-                Refused("for i = 1, 33 do commands.register{ name='c' .. i, run=function() end } end", "too many commands");
                 return "";
             });
         }

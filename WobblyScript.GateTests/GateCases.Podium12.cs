@@ -108,6 +108,8 @@ namespace WobblyScript.GateTests
                     Errors(rig, pack, code, "flag has no number. These have one: number_board_blue, number_board_red");
                 Errors(rig, pack, "b.kind = 'x'", "kind");
                 Says(rig, pack, "b.number, b:anchor(), b:release()", "0 true true");
+                Says(rig, pack, "b:anchor()", "true");
+                Check.That(!rig.Host.Objects.Values.First(o => o.Row.Kind == SpawnRow.BoardKind).Fixed, "anchor changes nothing");
                 Keep(rig, pack, "b:remove()");
                 Errors(rig, pack, "b.number = 1", "number_board_red is gone");
                 Errors(rig, pack, "local x = b.number", "number_board_red is gone");

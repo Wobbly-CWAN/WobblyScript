@@ -77,7 +77,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack, scope) = Yard();
                 rig.Host.KnownPrefabs = new HashSet<string> { "b1", "g1" };
                 Errors(rig, pack, "world.spawn('nope', position.new(0, 0, 0))", "no kind 'nope'");
-                Says(rig, pack, "select(2, world.spawn('nope', position.new(3000, 0, 0)))", "position out of range");
+                Errors(rig, pack, "world.spawn('nope', position.new(3000, 0, 0))", "no kind 'nope'");
                 Says(rig, pack, Spawn("flag"), "not in this game version");
                 Says(rig, pack, "select(2, world.spawn('flag', position.new(3000, 0, 0)))", "position out of range");
                 Says(rig, pack, "select(2, world.spawn('beach_ball', position.new(0, -1991, 0)))", "position out of range");
@@ -402,7 +402,7 @@ namespace WobblyScript.GateTests
                 }
                 Cmd(1, "mine = {} for i = 1, " + Limits.RemoteObjects + " do mine[i] = assert(world.spawn('flag', position.new(0, 0, 0))) end");
                 Cmd(1, "print('ninth', select(2, world.spawn('flag', position.new(0, 0, 0))))");
-                Check.That(rig.Host.Logged("] ninth too many"), "the ninth: " + rig.LastErrors());
+                Check.That(rig.Host.Logged("] ninth too many at once"), "the ninth: " + rig.LastErrors());
                 Cmd(2, "print('another', world.spawn('flag', position.new(0, 0, 0)) ~= nil)");
                 Check.That(rig.Host.Logged("] another true"), "another player's share");
                 In(rig, pack, scope, "own = world.spawn('flag', position.new(0, 0, 0))");
@@ -461,7 +461,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack, scope) = Yard();
                 Ids(rig, 1);
                 In(rig, pack, scope, "o = world.spawn('flag', position.new(0, 0, 0)) a = areas.circle(position.new(0, 0, 0), 5) p = players.all()[1]");
-                foreach (var (handle, key) in new[] { ("o", "kind"), ("o", "extra"), ("a", "valid"), ("a", "extra"), ("p", "name"), ("p", "extra") })
+                foreach (var (handle, key) in new[] { ("o", "kind"), ("o", "extra"), ("a", "is_valid"), ("a", "extra"), ("p", "name"), ("p", "extra") })
                     Says(rig, pack, "pcall(function() " + handle + "." + key + " = 1 end) == false", "true");
                 Says(rig, pack, "o.kind, a.is_valid, p.id", "flag true 0");
                 Errors(rig, pack, "return p.extra", "player has no member 'extra'");

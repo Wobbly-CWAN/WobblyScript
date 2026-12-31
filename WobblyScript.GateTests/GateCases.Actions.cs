@@ -158,6 +158,7 @@ namespace WobblyScript.GateTests
                 rig.Run(3);
                 rig.S.RequestMode("none");
                 rig.Run(3);
+                Check.Equal(1, rig.Host.Moves.Count, "the mode's move");
                 foreach (var m in rig.Host.Moves.ToList()) m(null);
                 rig.Host.Moves.Clear();
                 rig.Idle();
@@ -182,6 +183,23 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "all[3]:teleport(position.new(1, 2, 3))", "false not available right now");
                 rig.Host.TeleportThrows = false;
                 Says(rig, pack, "all[3]:teleport(position.new(1, 2, 3))", "true");
+
+                // refused at once over and over: the queue has a limit, whatever done asks for
+                foreach (var m in rig.Host.Moves.ToList()) m(null);
+                rig.Host.Moves.Clear();
+                rig.Idle();
+                rig.Host.TeleportsNow = true;
+                rig.Host.TeleportStatus = "Dead";
+                rig.S.Enqueue(new WorkItem { Pack = pack, Scope = scope, What = "eval", Fn = pack.Script.LoadString("local n, no = 0 " +
+                    "for i = 1, 1000 do local ok, why = z:teleport(position.new(1, 2, 3), { done = function() end }) if ok then n = n + 1 else no = why end end " +
+                    "print('flood', n < 300, no)", null, "eval") });
+                int queued = 0;
+                for (int i = 0; i < 200 && !rig.Host.Logged("] flood"); i++) { rig.Frame(); queued = Math.Max(queued, pack.Queue.Count); }
+                Logged(rig, "flood true still busy, try again in a moment");
+                Check.That(queued <= Limits.MaxQueue, "queued: " + queued);
+                rig.Idle();
+                rig.Host.TeleportStatus = null;
+                rig.Host.TeleportsNow = false;
 
                 // done keeps who it acts for, and a joined player's command: its errors don't count against the pack
                 foreach (var m in rig.Host.Moves.ToList()) m(null);
@@ -1032,7 +1050,7 @@ namespace WobblyScript.GateTests
                     "{ \"id\": \"gather\", \"name\": \"Gather\", \"type\": \"toggle\", \"default\": true }," +
                     "{ \"id\": \"quiet\", \"name\": \"Quiet\", \"type\": \"toggle\", \"default\": false }," +
                     "{ \"id\": \"area\", \"name\": \"Area\", \"type\": \"choice\", \"values\": [\"off\",\"small\"], \"default\": \"small\" }]";
-                const string all = "settings.get('minutes'), type(settings.get('gather')), tostring(settings.get('gather')), tostring(settings.get('quiet')), settings.get('area')";
+                const string all = "settings.minutes, type(settings.gather), tostring(settings.gather), tostring(settings.quiet), settings.area";
                 var pack = rig.Load12("case", "print('loaded', " + all + ")", declared);
                 Check.That(rig.Host.Logged("loaded 3 boolean true false small"), "defaults while loading: " + rig.LastErrors());
 
@@ -1055,10 +1073,9 @@ namespace WobblyScript.GateTests
                 rig.Host.Settings["other/minutes"] = "10";      // another pack's
                 Line("3 boolean true false small");
 
-                Errors(rig, pack, "settings.get('nope')", "the manifest has no setting 'nope'");
-                Errors(rig, pack, "settings.get('Minutes')", "the manifest has no setting 'Minutes'");
-                Errors(rig, pack, "settings.get()", "string expected");
-                Errors(rig, rig.Load12("plain", ""), "settings.get('minutes')", "the manifest has no setting 'minutes'");
+                Errors(rig, pack, "return settings.nope", "this pack has no setting 'nope'");
+                Errors(rig, pack, "return settings.Minutes", "this pack has no setting 'Minutes'");
+                Errors(rig, rig.Load12("plain", ""), "return settings.minutes", "this pack has no setting 'minutes'");
 
                 // what the host window and the world page show
                 var minutes = pack.Info.Manifest.Settings[0];

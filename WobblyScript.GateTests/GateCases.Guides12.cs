@@ -51,6 +51,19 @@ namespace WobblyScript.GateTests
                 }
                 return "";
             });
+
+            // A pack that stops takes the waiting banners of its mode along.
+            Add(list, "GW3", () =>
+            {
+                var rig = With();
+                var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() players.banner('go') " +
+                    "players.banner('soon') end }");
+                SwitchTo(rig, "case:m");
+                pack.Stop("end", false);
+                Play(rig, 12);
+                Check.Equal("go", string.Join("|", rig.Host.Banners.Select(b => b.Text)), rig.LastErrors());
+                return "";
+            });
         }
     }
 }

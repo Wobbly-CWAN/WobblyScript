@@ -155,6 +155,7 @@ namespace WobblyScript.Core
         /// <summary>Files being required inside one another.</summary>
         public const int MaxRequireDepth = 8;
         public const int MaxModuleName = 64;
+        public const int MaxLuaFunctions = 16;
         public const int MaxGrants = 16;
         public const int MaxPackSettings = 12;
         public const int MaxSettingName = 40;

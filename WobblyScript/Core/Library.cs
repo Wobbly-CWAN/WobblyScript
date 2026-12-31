@@ -40,6 +40,15 @@ namespace WobblyScript.Core
                 pack.Charged.Add(function.Callback);
                 lib.Functions.Add(pair.Key, function);
             }
+            if (pack.LuaChunks.TryGetValue(def, out var chunks))
+                foreach (var (name, chunk) in chunks)
+                {
+                    var file = def.Name + "/" + name + ".lua";
+                    var function = Require.RunFile(pack, file, chunk, "use");
+                    if (pack.Script == null) break;
+                    if (function.Type != DataType.Function) throw new ScriptRuntimeException(file + " must return a function");
+                    lib.Functions.Add(name, function);
+                }
             if (def.Owner == ModuleRegistry.CoreOwner)
                 foreach (var pair in CoreApi.NewFacts.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
                 {

@@ -52,6 +52,9 @@ namespace WobblyScript.Core
         /// <summary>Values read on every access; only core's libraries have them.</summary>
         public Dictionary<string, Func<PackRuntime, DynValue>> Facts = new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal);
         public List<string> Events = new List<string>();
+        /// <summary>Functions written in Lua: each source is a file that returns one.</summary>
+        public readonly List<(string Name, string Source)> Lua = new List<(string, string)>();
+        public bool HasLua(string name) => Lua.Exists(f => f.Name == name);
         public readonly ThingTable Things = new ThingTable();
         public Action<ScriptCtx> OnStart = null, OnStop = null;
 

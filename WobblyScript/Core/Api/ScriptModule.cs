@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using WobblyScript.Core;
 
@@ -125,6 +126,25 @@ namespace WobblyScript
         }
 
         /// <summary>
+        /// A function written in Lua: <paramref name="source"/> is a file that returns it. It runs inside the script that
+        /// uses the module, with that script's permissions, limits, settings and storage, and it can wait. The file is compiled
+        /// when the script starts and run at its first <c>use</c>. The module's Lua files have globals of their own; a method
+        /// call on a string, such as <c>s:upper()</c>, still goes through the script's <c>string</c> table. A module with a
+        /// <c>grant</c> can't have Lua functions.
+        /// </summary>
+        public void LuaFunction(string name, string source)
+        {
+            if (!CanAdd(name)) return;
+            var problem = def.Grant != null ? "a module with a grant can't have Lua functions: taking the permission back wouldn't stop them"
+                : string.IsNullOrEmpty(source) ? "no source was given"
+                : Encoding.UTF8.GetByteCount(source) > Limits.MaxFileBytes ? "the source is over " + Limits.MaxFileBytes + " bytes"
+                : def.Lua.Count >= Limits.MaxLuaFunctions ? "too many Lua functions (max " + Limits.MaxLuaFunctions + ")"
+                : null;
+            if (problem != null) Complain("function " + Name + "." + name, problem);
+            else def.Lua.Add((name, source.TrimStart('\uFEFF')));
+        }
+
+        /// <summary>
         /// A function you declared before, to say more about it: <c>Function("kick").Needs("mymod.kick")</c>. Never null.
         /// </summary>
         public ScriptMember Function(string name)
@@ -207,7 +227,7 @@ namespace WobblyScript
             if (!Registered || !OnMainThread()) return false;
             string problem = null;
             if (name == null || !MemberName.IsMatch(name)) problem = "the name must match [a-z][a-z0-9_]{0,31}";
-            else if (def.Functions.ContainsKey(name) || def.Events.Contains(name)) problem = "the module already has that name";
+            else if (def.Functions.ContainsKey(name) || def.HasLua(name) || def.Events.Contains(name)) problem = "the module already has that name";
             else if (def.Things.Holds(name) != null) problem = ThingTable.Taken(name, def.Things.Holds(name));
             if (problem == null) return true;
             Complain(Name + "." + name, problem);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 
 namespace WobblyScript.Core
@@ -5,6 +6,14 @@ namespace WobblyScript.Core
     /// <summary>Why a pack doesn't load here, from what it says it uses. Nothing of the pack runs.</summary>
     internal static class UsesCheck
     {
+        /// <summary>The mod behind a module, where the module's name doesn't say it.</summary>
+        private static readonly Dictionary<string, string> Mods = new Dictionary<string, string>
+        {
+            { "hosttools", "Host Tools" }, { "utilities", "WobblyScript-Utilities" },
+        };
+
+        private static string ModOf(string module) => Mods.TryGetValue(module, out var mod) ? mod : null;
+
         /// <summary>
         /// A bundled pack that needs a module nothing here has isn't listed where the host picks packs: a player didn't
         /// install it, and couldn't use it. <c>ws list</c> still shows it with the reason.
@@ -17,7 +26,7 @@ namespace WobblyScript.Core
             var missing = info.Manifest.Uses.Keys.Where(n => !reg.Named(n).Any()).OrderBy(n => n, System.StringComparer.Ordinal).FirstOrDefault();
             // An old Host Tools is here: the pack is listed, since updating helps.
             if (missing == null || IsHostTools(missing) && reg.Refused.Count > 0) return null;
-            var mod = IsHostTools(missing) ? "Host Tools" : missing;
+            var mod = IsHostTools(missing) ? Mods["hosttools"] : ModOf(missing) ?? missing;
             return info.Manifest.Name + " needs " + mod + ".";
         }
 
@@ -36,9 +45,9 @@ namespace WobblyScript.Core
                 string name = pair.Key;
                 int major = pair.Value;
                 var named = reg.Named(name).ToList();
-                if (named.Count == 0 && name == "hosttools")
-                    return reg.Refused.Count > 0 ? "needs Host Tools 0.4.0 or newer, an older one is installed"
-                        : "needs Host Tools, which isn't installed";
+                if (named.Count == 0 && name == "hosttools" && reg.Refused.Count > 0)
+                    return "needs Host Tools 0.4.0 or newer, an older one is installed";
+                if (named.Count == 0 && ModOf(name) != null) return "needs " + ModOf(name) + ", which isn't installed";
                 if (named.Count == 0) return "needs " + name + " " + major + ", which isn't installed";
                 var same = named.FirstOrDefault(d => d.Major == major);
                 if (same == null)

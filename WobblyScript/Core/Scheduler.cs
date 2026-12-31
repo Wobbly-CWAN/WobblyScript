@@ -1046,7 +1046,7 @@ namespace WobblyScript.Core
             }
             else
             {
-                message = Texts.Cut(error.DecoratedMessage ?? error.Message, Limits.LogLineChars);   // script text
+                message = Texts.Cut(pack.ErrorText(error), Limits.LogLineChars);   // script text
                 var trace = Traceback(error);
                 Once.Log(LogLevel.Error, pack.Info.Id + " " + what, pack.ErrorKey(what, message), head + what + ": " + message + trace);
                 KeepError(pack.Info.Id, what + ": " + message + trace);

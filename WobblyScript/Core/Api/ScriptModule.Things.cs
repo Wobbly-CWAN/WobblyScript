@@ -111,7 +111,7 @@ namespace WobblyScript
 
         // What the module's functions and events make of a name.
         private string CallOrEvent(string name) =>
-            name == null ? null : def.Functions.ContainsKey(name) ? "a function" : def.Events.Contains(name) ? "an event" : null;
+            name == null ? null : def.Functions.ContainsKey(name) || def.HasLua(name) ? "a function" : def.Events.Contains(name) ? "an event" : null;
 
         internal bool CanDeclare(MemberSet set, string what, bool given)
         {

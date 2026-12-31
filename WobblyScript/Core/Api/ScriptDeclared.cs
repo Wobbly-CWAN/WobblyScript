@@ -90,7 +90,7 @@ namespace WobblyScript
             Name = def?.Name;
             Major = def?.Major ?? 0;
             Grant = def?.Grant;
-            Functions = def == null ? new List<string>() : def.Functions.Keys.ToList();
+            Functions = def == null ? new List<string>() : def.Functions.Keys.Concat(def.Lua.Select(f => f.Name)).ToList();
             Events = def == null ? new List<string>() : def.Events.ToList();
             var things = def?.Things ?? new ThingTable();
             Facts = things.Facts.Select(f => new Member(f)).ToList();
@@ -106,6 +106,7 @@ namespace WobblyScript
         public string Name { get; }
         public int Major { get; }
         public string Grant { get; }
+        /// <summary>The C# functions, then the Lua ones.</summary>
         public IReadOnlyList<string> Functions { get; }
         public IReadOnlyList<string> Events { get; }
         public IReadOnlyList<Member> Facts { get; }

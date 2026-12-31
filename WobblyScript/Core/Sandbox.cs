@@ -37,6 +37,29 @@ namespace WobblyScript.Core
             return s;
         }
 
+        /// <summary>
+        /// Globals for a module's Lua files: what a fresh pack has, without require, with tables of their own so that neither
+        /// side sees what the other sets. Take it before the pack's first line.
+        /// </summary>
+        public static Table ModuleGlobals(Script s)
+        {
+            var own = new Table(s);
+            foreach (var pair in s.Globals.Pairs.ToList())
+            {
+                if (pair.Key.String == "require") continue;
+                var value = pair.Value;
+                if (pair.Key.String == "_G") value = DynValue.NewTable(own);
+                else if (value.Type == DataType.Table)
+                {
+                    var copy = new Table(s);
+                    foreach (var member in value.Table.Pairs.ToList()) copy.Set(member.Key, member.Value);
+                    value = DynValue.NewTable(copy);
+                }
+                own.Set(pair.Key, value);
+            }
+            return own;
+        }
+
         private static void ChargeAll(Table t, PackRuntime pack, HashSet<Table> seen)
         {
             if (!seen.Add(t)) return;

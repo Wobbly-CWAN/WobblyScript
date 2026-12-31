@@ -103,6 +103,11 @@ namespace WobblyScript.Core
         public readonly Dictionary<string, DynValue> Required = new Dictionary<string, DynValue>(StringComparer.Ordinal);
         /// <summary>The files being required, outermost first.</summary>
         public readonly List<string> Requiring = new List<string>();
+        /// <summary>The compiled Lua functions of the modules the pack lists, by name.</summary>
+        public readonly Dictionary<ModuleDef, List<(string Name, DynValue Chunk)>> LuaChunks =
+            new Dictionary<ModuleDef, List<(string, DynValue)>>();
+        /// <summary>The files behind <see cref="LuaChunks"/>: <c>utilities/podium.lua</c> to <c>utilities.podium</c>.</summary>
+        private readonly Dictionary<string, string> luaFiles = new Dictionary<string, string>(StringComparer.Ordinal);
         public readonly List<CommandDef> Commands = new List<CommandDef>();
         private readonly Dictionary<uint, List<double>> remoteFailures = new Dictionary<uint, List<double>>();
         private readonly Dictionary<uint, List<double>> remoteSlow = new Dictionary<uint, List<double>>();
@@ -376,6 +381,7 @@ namespace WobblyScript.Core
             {
                 Script = Sandbox.NewScript(this);
                 compiled = Compiler.CompileAll(Script, Info.Id, Files.Files);
+                if (compiled.Error == null) compiled.Error = CompileModules();
             }
             catch (Exception e)
             {
@@ -414,6 +420,46 @@ namespace WobblyScript.Core
             });
             StartMs = watch.Elapsed.TotalMilliseconds;
             return true;
+        }
+
+        // The Lua files of the modules the pack lists, each module with globals of its own. Null, or why the pack is refused.
+        private string CompileModules()
+        {
+            foreach (var def in Scheduler.Modules.All.Where(d => d.Lua.Count > 0 && Lists(d)))
+            {
+                var files = def.Lua.Select(f => new PackFile { Path = f.Name + ".lua", Source = f.Source }).ToList();
+                var compiled = Compiler.CompileAll(Script, def.Name, files, globals: Sandbox.ModuleGlobals(Script));
+                if (compiled.Error != null) return compiled.Error;
+                LuaChunks[def] = def.Lua.Select(f => (f.Name, compiled.Chunks[f.Name + ".lua"])).ToList();
+                foreach (var f in def.Lua) luaFiles[def.Name + "/" + f.Name + ".lua"] = def.Name + "." + f.Name;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// A script error's text. One from a module's Lua function gets the script's own line in front:
+        /// <c>football/server/main.lua:87: in utilities.podium: utilities/podium.lua:31: ...</c>
+        /// </summary>
+        public string ErrorText(InterpreterException e)
+        {
+            var text = e.DecoratedMessage ?? e.Message;
+            if (Script == null || luaFiles.Count == 0 || e.CallStack == null) return text;
+            string called = null;
+            // Innermost first: the last module function before the script's own file is the one the script called.
+            foreach (var frame in e.CallStack)
+            {
+                var at = frame.Location;
+                if (at == null || at.IsClrLocation) continue;
+                var file = Script.GetSourceCode(at.SourceIdx).Name;
+                if (luaFiles.TryGetValue(file, out var function)) called = function;
+                else if (file.StartsWith(Info.Id + "/", StringComparison.Ordinal))
+                {
+                    // A module file that failed as it first ran left no frame: its own line starts the text.
+                    if (called == null) luaFiles.TryGetValue(text.Split(':')[0], out called);
+                    return called == null ? text : file + ":" + at.FromLine + ": in " + called + ": " + text;
+                }
+            }
+            return text;
         }
 
         // A module that isn't here, or a permission the pack doesn't ask for or the host hasn't approved.
@@ -541,6 +587,8 @@ namespace WobblyScript.Core
             Pool.Clear();
             moduleTables.Clear();
             Required.Clear();
+            LuaChunks.Clear();
+            luaFiles.Clear();
             Script.DetachDebugger();
             Script = null;
             NilParts = null;

@@ -75,7 +75,8 @@ namespace WobblyScript.Core
         private static void Modules(Scheduler scheduler, Action<string> reply)
         {
             foreach (var m in scheduler.Modules.All.OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.Major))
-                reply(m.Name + " " + m.Major + "." + m.Minor + ", " + m.Owner + (m.Grant == null ? "" : ", grant " + m.Grant));
+                reply(m.Name + " " + m.Major + "." + m.Minor + ", " + m.Owner + (m.Grant == null ? "" : ", grant " + m.Grant) +
+                    (m.Lua.Count == 0 ? "" : ", Lua: " + string.Join(" ", m.Lua.Select(f => f.Name))));
         }
 
         private static void Spawnables(Scheduler scheduler, string filter, Action<string> reply)

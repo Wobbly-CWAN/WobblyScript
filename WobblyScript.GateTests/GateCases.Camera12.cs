@@ -23,11 +23,11 @@ namespace WobblyScript.GateTests
         private static void For(Movers m, double seconds) => m.Rig.Run((int)Math.Ceiling(seconds / Rig.FrameSeconds));
 
         // Movers, with player 3 "Cat" as q.
-        private static Movers Watchers(params (string Id, string Runtime)[] packs)
+        private static Movers Watchers(params string[] packs)
         {
-            var m = new Movers(packs.Length > 0 ? packs : new[] { ("a", "1.2") });
+            var m = new Movers(packs.Length > 0 ? packs : new[] { "a" });
             m.Host.AddPlayer(3, "Cat", false);
-            foreach (var id in packs.Length > 0 ? packs.Where(p => p.Runtime == "1.2").Select(p => p.Id) : new[] { "a" })
+            foreach (var id in packs.Length > 0 ? packs : new[] { "a" })
                 m.Run(id, "q = players.all()[3]");
             return m;
         }
@@ -150,7 +150,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "CM7", () =>
             {
-                var m = Watchers(("a", "1.2"), ("b", "1.2"));
+                var m = Watchers("a", "b");
                 m.Run("a", Fixed);
                 m.Run("b", "p:set_camera('player', q)");
                 Check.Equal(FixedCall + ", view 2 watches 3", Views(m), "the newest shows");

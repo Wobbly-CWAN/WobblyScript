@@ -96,7 +96,7 @@ namespace WobblyScript.GateTests
                 return Takers.Length + " calls";
             });
 
-            // The three refusals whose words 1.2 changed, each beside what a 1.1 pack goes on getting.
+            // The three refusals whose words 1.2 changed.
             Add(list, "PO14", () =>
             {
                 var rig = new Rig();

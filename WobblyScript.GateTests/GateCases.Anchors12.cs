@@ -15,9 +15,9 @@ namespace WobblyScript.GateTests
             public readonly Movers M;
             public TestHost H => M.Host;
 
-            public Held(params (string Id, string Runtime)[] packs)
+            public Held(params string[] packs)
             {
-                M = new Movers(packs.Length > 0 ? packs : new[] { ("a", "1.2") });
+                M = new Movers(packs.Length > 0 ? packs : new[] { "a" });
                 H.TeleportsNow = H.TeleportsMove = true;
                 H.Looks[2] = new HoldLook(false, false, false);
                 H.BodyIds[2] = 1;
@@ -213,7 +213,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "AC8", () =>
             {
-                var h = new Held(("a", "1.2"), ("b", "1.2"));
+                var h = new Held("a", "b");
                 h.Anchor(10);
                 h.Anchor(40, "b");
                 h.Calls();
@@ -225,7 +225,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("let go 2", h.Calls(), "free");
 
                 // the newer one lets go while its move is on the way
-                h = new Held(("a", "1.2"), ("b", "1.2"));
+                h = new Held("a", "b");
                 h.Anchor(10);
                 h.H.TeleportsNow = false;
                 h.Anchor(100, "b");
@@ -277,7 +277,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "AC11", () =>
             {
-                var h = new Held(("a", "1.2"), ("b", "1.2"));
+                var h = new Held("a", "b");
                 h.Anchor(10);
                 h.Run("p:teleport(position.new(30, 0, 0))");
                 h.For(3);
@@ -371,7 +371,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("", h.Calls(), "after");
 
                 // another still holds them: to its place, and not let go
-                h = new Held(("a", "1.2"), ("b", "1.2"));
+                h = new Held("a", "b");
                 h.Anchor(10);
                 h.Calls();
                 h.H.TeleportsNow = false;
@@ -413,7 +413,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "AC18", () =>
             {
-                var h = new Held(("a", "1.2"), ("b", "1.2"));
+                var h = new Held("a", "b");
                 h.H.IsAuthority = false;
                 h.Run("print('host', p:anchor()) print('host2', p:release())");
                 Said(h.M.Rig, "host false not the host");
@@ -697,7 +697,7 @@ end }";
             Add(list, "AC26", () =>
             {
                 // What listens to the queue fails: the script has its answer, and the player's next move goes out.
-                var m = new Movers(("a", "1.2"));
+                var m = new Movers("a");
                 bool starting = true;
                 m.Rig.S.Moves.Starting += (id, move) => { if (starting) throw new InvalidOperationException("starting"); };
                 m.Rig.S.Moves.Finished += (id, move, why) => throw new InvalidOperationException("finished");

@@ -25,6 +25,8 @@ namespace WobblyScript.Core
             public bool Started;
             /// <summary>Asked for in on_stop: it goes out although its scope ends.</summary>
             public bool AtEnd;
+            /// <summary>The hold this move belongs to; null for a script's own teleport or respawn.</summary>
+            public Anchors.Entry Hold;
         }
 
         private readonly IHost host;

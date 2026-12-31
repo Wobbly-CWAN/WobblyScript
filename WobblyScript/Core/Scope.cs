@@ -125,6 +125,10 @@ namespace WobblyScript.Core
         public bool TintUndo;
         /// <summary>One of <see cref="Ends"/> gives back the outfits this scope holds off.</summary>
         public bool OutfitUndo;
+        /// <summary>One of <see cref="Ends"/> lets go of the players this scope holds.</summary>
+        public bool AnchorUndo;
+        /// <summary>The host was told that this scope has held players for a minute.</summary>
+        public bool HoldTold;
         /// <summary>One of <see cref="Ends"/> removes the areas this scope made.</summary>
         public bool AreaUndo;
         /// <summary>One of <see cref="Ends"/> removes the things this scope spawned.</summary>

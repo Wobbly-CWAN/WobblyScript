@@ -15,8 +15,8 @@ namespace WobblyScript.Core
 
         internal static readonly string[] Names =
         {
-            "banner", "body_position", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
-            "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "respawn", "respawned", "seated", "shake",
+            "anchor", "banner", "body_position", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
+            "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "release", "respawn", "respawned", "seated", "shake",
             "show_outfit", "teleport", "tint", "unseated",
         };
 
@@ -59,6 +59,8 @@ namespace WobblyScript.Core
                     return Method(p, "player.hide_outfit", "player:hide_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, false));
                 case "show_outfit":
                     return Method(p, "player.show_outfit", "player:show_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, true));
+                case "anchor": return Method(p, "player.anchor", "player:anchor(position)", 1, NewArguments.Anchor);
+                case "release": return Method(p, "player.release", "player:release()", 0, PlayerActions.Release);
                 case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, NewArguments.Respawn);
                 case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", 2, PlayerActions.Shake);
                 case "has_permission": return Method(p, "player.has_permission", "player:has_permission(name)", 1, HasPerm);

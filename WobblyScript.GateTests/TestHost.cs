@@ -108,6 +108,7 @@ namespace WobblyScript.GateTests
             if (SlowMs > 0) Clock.Advance(SlowMs);
             if (TeleportThrows) throw new InvalidOperationException("no teleport here");
             Teleports.Add((id, x, y, z, yaw));
+            HoldCalls.Add("teleport " + id);
             if (PlayerById(id) == null) done("TargetLeft");
             else if (TeleportsNow)
             {

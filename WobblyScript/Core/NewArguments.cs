@@ -94,6 +94,16 @@ namespace WobblyScript.Core
             return PlayerActions.TeleportTo(p, c, spot.At, spot.Yaw, done);
         }
 
+        public static DynValue Anchor(PlayerRef p, CallCtx c)
+        {
+            Spot? spot = null;
+            string refusal = null;
+            if (!c.Args[0].IsNil() && Places.Read(c, 0, out var read, out refusal)) spot = read;
+            c.NoMore(1, true);
+            if (refusal != null) return No(refusal);
+            return PlayerActions.Anchor(p, c, spot?.At, spot?.Yaw);
+        }
+
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.
         public static DynValue Respawn(PlayerRef p, CallCtx c)
         {

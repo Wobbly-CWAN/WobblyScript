@@ -12,7 +12,7 @@ namespace WobblyScript.Core
         public static readonly (string Name, string Label)[] All =
         {
             (Spawn, "spawn props and vehicles (some, like potions, affect players)"),
-            (PlayersControl, "respawn players and shake their cameras"),
+            (PlayersControl, "respawn and hold players, and shake their cameras"),
             (WorldWeather, "change the time of day and the weather, and start new days"),
             (PlayersRename, "change players' name tags"),
         };

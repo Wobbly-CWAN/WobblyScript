@@ -237,6 +237,14 @@ namespace WobblyScript.Core
         /// <summary>Free-place searches of one pack: this many at once, then so many a second.</summary>
         public const int SpotsBurst = 4, SpotsPerSecond = 1;
         public const double TintCheckSeconds = 0.5;
+        /// <summary>
+        /// <c>player:anchor</c>: how often a held player is looked at; without a place, the feet are still below this
+        /// between two looks and the place is where they are after so long anyway.
+        /// </summary>
+        public const double HoldCheckSeconds = 0.5, HoldStillMeters = 0.1, HoldSettleSeconds = 5;
+        /// <summary>Further than the slack they're put back, at most so often; further than "gone", that's the new place.</summary>
+        public const double HoldSlackMeters = 1, HoldGoneMeters = 15, HoldPutBackSeconds = 2;
+        public const double HoldRemindSeconds = 60;
         public const double TintGapSeconds = 0.25;
         public const int TintTries = 5;
         public const double OutfitCheckSeconds = 0.5;

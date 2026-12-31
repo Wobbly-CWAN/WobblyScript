@@ -39,7 +39,7 @@ namespace WobblyScript.Core
         /// <summary>Gives the move to the <see cref="MoveQueue"/>. Null, or why it was refused.</summary>
         internal static string Move(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
         {
-            if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)))
+            if (!Fits(at, yaw))
                 return Words.For(c.Pack, Refusal.BadPosition);
 
             if (!p.Host.IsAuthority) return Reasons.NotHost;
@@ -62,6 +62,32 @@ namespace WobblyScript.Core
             var why = Add(c, p.Id, MoveQueue.MoveKind.Respawn, at.HasValue ? Facing(at.Value, yaw) : (Spot?)null, done);
             return why == null ? DynValue.True : No(why);
         }
+
+        internal static DynValue Anchor(PlayerRef p, CallCtx c, ScriptPosition? at, float? yaw)
+        {
+            var pack = c.Pack;
+            var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
+            if (denied != null) return No(denied);
+            if (at.HasValue && !Fits(at.Value, yaw)) return No(Words.For(pack, Refusal.BadPosition));
+            if (!p.Host.IsAuthority) return No(Reasons.NotHost);
+            if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
+            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
+            long began = pack.Clock.Ticks();
+            var why = pack.Scheduler.Anchors.Anchor(c.Scope, p.Id, at.HasValue ? Facing(at.Value, yaw) : (Spot?)null);
+            Excuse(pack, began);
+            return why == null ? DynValue.True : No(why);
+        }
+
+        public static DynValue Release(PlayerRef p, CallCtx c)
+        {
+            if (!p.Host.IsAuthority) return No(Reasons.NotHost);
+            if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
+            c.Pack.Scheduler.Anchors.Release(c.Pack, p.Id);
+            return DynValue.True;
+        }
+
+        private static bool Fits(ScriptPosition at, float? yaw) =>
+            Fits(at.X) && Fits(at.Y) && Fits(at.Z) && !(yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)));
 
         private static Spot Facing(ScriptPosition at, float? yaw) =>
             new Spot(new ScriptPosition(at.X, at.Y, at.Z, yaw ?? 0), yaw.HasValue);

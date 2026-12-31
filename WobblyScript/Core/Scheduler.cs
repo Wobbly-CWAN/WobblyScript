@@ -192,6 +192,7 @@ namespace WobblyScript.Core
         public readonly Tints Tints;
         public readonly Outfits Outfits;
         public readonly MoveQueue Moves;
+        public readonly Anchors Anchors;
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
         public readonly WorldChanges World;
@@ -273,6 +274,17 @@ namespace WobblyScript.Core
             Outfits = new Outfits(host, Once);
             Moves = new MoveQueue(host);
             Areas = new AreaTable(this);
+            Anchors = new Anchors(host, Moves);
+            Moves.Starting += (id, move) =>
+            {
+                Anchors.Starting(id, move);
+                Areas.Moved(id);
+            };
+            Moves.Finished += (id, move, why) =>
+            {
+                Anchors.Finished(id, move, why);
+                Areas.Moved(id);
+            };
             Objects = new ObjectTable(this);
             World = new WorldChanges(this);
             host.BeforeSave += World.Saving;
@@ -360,6 +372,7 @@ namespace WobblyScript.Core
             Banners.Clear();
             Tints.Clear();
             Outfits.Clear();
+            Anchors.Clear();
             Moves.Clear();
             Areas.Clear();
             Objects.Clear();
@@ -441,6 +454,7 @@ namespace WobblyScript.Core
             Tints.Tick();
             Outfits.Tick();
             Moves.Tick();
+            Anchors.Tick();
             Objects.Tick();
             Areas.Tick();
             World.Tick();
@@ -579,6 +593,7 @@ namespace WobblyScript.Core
                 pack.ForgetRemote(id);
             }
             Moves.Left(id);
+            Anchors.Left(id);
         }
 
         /// <summary>

@@ -115,3 +115,5 @@ method task.cancel TK5
 method event.connect JO1
 method event.once JO4
 method connection.disconnect EV1
+method player.anchor AC1
+method player.release AC5

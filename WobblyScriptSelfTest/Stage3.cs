@@ -272,7 +272,12 @@ namespace WobblyScriptSelfTest
             foreach (var info in Ws.Registry.Packs)
             {
                 var box = Box(rows, info.Id);
-                Check("H2 a checkbox for " + info.Id + " with its version and an icon", box != null && box.HasIcon, box?.ToString() ?? RowLabel(info));
+                // A bundled pack without its module has a note in place of its checkbox.
+                var hidden = UsesCheck.HiddenNote(info, Ws.Scheduler.Modules);
+                if (hidden != null)
+                    Check("H2 " + info.Id + " has its note and no checkbox", box == null && rows.Any(r => r.Kind == "note" && r.Label == hidden), box?.ToString() ?? all);
+                else
+                    Check("H2 a checkbox for " + info.Id + " with its version and an icon", box != null && box.HasIcon, box?.ToString() ?? RowLabel(info));
             }
             var bad = Ws.Registry.Get(TestPacks.Bad);
             var badBox = Box(rows, TestPacks.Bad);

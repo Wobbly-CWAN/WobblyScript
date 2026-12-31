@@ -51,19 +51,36 @@ namespace WobblyScript.GateTests
             "string.startsWith", "string.endsWith", "string.contains", "(\"\").contains",
         };
 
+        private static string SameNames(ICollection<string> found, string[] listed)
+        {
+            var extra = found.Except(listed).ToList();
+            var missing = listed.Except(found).ToList();
+            Check.That(extra.Count == 0 && missing.Count == 0,
+                "extra: " + string.Join(" ", extra) + " missing: " + string.Join(" ", missing));
+            return found.Count + " names";
+        }
+
         private static void Sandbox(List<GateCase> list)
         {
-            // Allowlist.Names is the old environment until 3c rewrites it: this one moves then.
             Add(list, "A1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 var found = Reachable(pack.Script);
-                var extra = found.Except(Allowlist.Names).ToList();
-                var missing = Allowlist.Names.Except(found).ToList();
-                Check.That(extra.Count == 0 && missing.Count == 0,
-                    "extra: " + string.Join(" ", extra) + " missing: " + string.Join(" ", missing));
-                return found.Count + " names";
+                // NM1 checks every other library's members, and skips these five.
+                foreach (var name in new[] { "addons", "events", "log", "notify", "timer" })
+                {
+                    if (!(pack.Script.Globals.Get(name).UserData?.Object is LibraryRef library)) continue;
+                    foreach (var member in library.Functions.Keys.Concat(library.Facts.Keys)) found.Add(name + "." + member);
+                }
+                return SameNames(found, Allowlist.Names);
+            });
+
+            Add(list, "A1old", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Start(Rig.Dir12("case", "", runtime: "0.1"));
+                return SameNames(Reachable(pack.Script), Allowlist.Old);
             });
 
             Add(list, "A2", () =>

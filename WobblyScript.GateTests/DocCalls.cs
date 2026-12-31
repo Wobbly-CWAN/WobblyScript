@@ -68,17 +68,7 @@ namespace WobblyScript.GateTests
             }).ToList();
         }
 
-        // Lua's own names: the allowlist without WobblyScript's.
-        private static SortedSet<string> LuaNames()
-        {
-            var core = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var m in CoreModules(new Rig()))
-            {
-                core.Add(m.Name);
-                foreach (var f in m.Functions.Keys) core.Add(CoreKey(m.Name, f));
-            }
-            return new SortedSet<string>(Allowlist.Names.Where(n => !core.Contains(n)), StringComparer.Ordinal);
-        }
+        private static SortedSet<string> LuaNames() => new SortedSet<string>(Allowlist.Lua, StringComparer.Ordinal);
 
         static partial void CallsDocs(List<GateCase> list)
         {

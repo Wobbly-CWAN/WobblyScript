@@ -119,6 +119,17 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            // A state that was never read is only recorded when it first reads: nothing was seen to change.
+            Add(list, "PE4", () =>
+            {
+                var (rig, _) = Listening(2);
+                var states = rig.Host.States;
+                Check.Equal("", Events(rig, () => states[(1, PlayerState.Seated)] = true), "seated at the first read");
+                Check.Equal("unseated 1", Events(rig, () => states[(1, PlayerState.Seated)] = false), "then getting up");
+                Check.Equal("", Events(rig, () => states[(2, PlayerState.Dead)] = true), "dead at the first read");
+                return "";
+            });
+
             Add(list, "PE3", () =>
             {
                 var (rig, pack) = Listening(2);

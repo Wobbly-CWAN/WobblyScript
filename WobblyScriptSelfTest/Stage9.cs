@@ -300,7 +300,7 @@ namespace WobblyScriptSelfTest
             var stored = Stored(TestPacks.TagPack + "/minutes");
             var replies = new List<string>();
             int from = log.Count;
-            yield return Typed("ws run " + TestPacks.TagPack + " log.info(\"minutes=\" .. settings.get(\"minutes\"))", replies);
+            yield return Typed("ws run " + TestPacks.TagPack + " print(\"minutes=\" .. settings.minutes)", replies);
             var o = new Outcome();
             yield return Until(() => LoggedSince(from, "minutes="), 10f, o);
             var line = log.Since(from).LastOrDefault(l => l.Contains("minutes=")) ?? Joined(replies);

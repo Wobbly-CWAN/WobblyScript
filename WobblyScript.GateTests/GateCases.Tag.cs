@@ -184,10 +184,11 @@ namespace WobblyScript.GateTests
                 Is(r + ".names({'Ann'})", "Ann");
                 Is(r + ".names({'Ann','Bob'})", "Ann and Bob");
                 Is(r + ".names({'Ann','Bob','Cy'})", "Ann, Bob and Cy");
-                Is(r + ".clean('<b>Ann</b>')", "bAnn/b");
-                Is(r + ".clean('<<abcdefghijklmnopqrstu')", "abcdefghijklmnop");
-                Is(r + ".clean('Ann\\nBob')", "AnnBob");
-                Is(r + ".clean('< >')", "Player");
+                // The core drops what a banner would draw as markup, the pack cuts to the banner's width.
+                Check.Equal("bAnn/b", Texts.CleanName("<b>Ann</b>"), "markup");
+                Check.Equal("AnnBob", Texts.CleanName("Ann\nBob"), "a line break");
+                Check.Equal("Player", Texts.CleanName("< >"), "nothing left");
+                Is(r + ".fit('" + Texts.CleanName("<<abcdefghijklmnopqrstu") + "')", "abcdefghijklmnop");
                 string Line(string what, params (string Name, double Score)[] rows) => r + "." + what + "(" + r + ".ranking({" +
                     string.Join(",", rows.Select((x, i) => "{id=" + i + ",name='" + x.Name + "',score=" +
                         x.Score.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}")) + "}))";
@@ -630,6 +631,7 @@ namespace WobblyScript.GateTests
                 g.Until(out_ + 9);
                 Check.Equal(moves + 1, g.Host.Teleports.Count, "not sent back");
                 Check.Equal(runner, g.Host.Teleports.Last().Id, "who");
+                Check.Equal((float?)90f, g.Host.Teleports.Last().Yaw, "they keep looking the way they were");
 
                 // three times; the answer doesn't matter
                 g.Until(out_ + 40);
@@ -1127,7 +1129,7 @@ namespace WobblyScript.GateTests
   local raw = { " + names + @" }
   local n, bold, rows = {}, {}, {}
   for i = 1, 3 do
-    n[i] = R.clean(raw[i])
+    n[i] = R.fit(raw[i])
     local same = 1
     for j = 1, i - 1 do if raw[j] == raw[i] then same = same + 1 end end
     if same > 1 then n[i] = R.numbered(n[i], same + 13) end
@@ -1158,8 +1160,8 @@ namespace WobblyScript.GateTests
                 }
                 foreach (var text in Lines("'Bartholomew_2016', 'Maximiliana Rose', '" + wide + "'").Split('\n')) BannerFits(text);
                 foreach (var whole in new[] { "Bartholomew_2016", "Maximiliana Rose", "WOBBLY DUCKS", "xX_Shadow_Xx", "TheRealGamer_123", "Wobbly Ducks_1" })
-                    Says(g.Rig, g.Pack, "require('shared/rules').clean('" + whole + "')", whole);
-                Says(g.Rig, g.Pack, "require('shared/rules').clean('" + wide + "')", "WWWWWWWWWW");
+                    Says(g.Rig, g.Pack, "require('shared/rules').fit('" + whole + "')", whole);
+                Says(g.Rig, g.Pack, "require('shared/rules').fit('" + wide + "')", "WWWWWWWWWW");
                 Says(g.Rig, g.Pack, "require('shared/rules').numbered('Bartholomew_2016', 2)", "Bartholomew (2)");
                 // What the self-test sends as the longest banners is what the rules make.
                 var made = Lines("'Bartholomew_2016', 'Maximiliana Rose', '" + wide + "'").Split('\n');

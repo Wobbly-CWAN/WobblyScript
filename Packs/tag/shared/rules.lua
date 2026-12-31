@@ -9,8 +9,8 @@ function rules.it_count(n)
   return 1
 end
 
--- Whether a and b ({x, y, z}: centres) are close enough to tag. Two players pushed together come to rest 0.26 to 1.34 m
--- apart, mostly under 0.7 m, and everyone's screen shows both equally late, so a longer reach would only show as tags
+-- Whether a and b (positions, which are where their feet are) are close enough to tag. The reach was measured between
+-- bodies: two players pushed together come to rest 0.26 to 1.34 m apart, mostly under 0.7 m, and everyone's screen shows both equally late, so a longer reach would only show as tags
 -- from thin air. A seated runner's body sits inside the vehicle: 1.6 m from its own side of a delivery truck, about
 -- 2.3 m from the middle of one.
 function rules.touches(a, b, seated)
@@ -56,13 +56,8 @@ local function cut(name, room)
   return name
 end
 
--- Banners draw rich text.
-function rules.clean(name)
-  local plain = string.gsub(name, "[<>%c]", "")
-  plain = string.gsub(plain, "^%s+", "")
-  if plain == "" then return "Player" end
-  return cut(plain, NAME_ROOM)
-end
+-- A player's name at the width a banner line has room for.
+function rules.fit(name) return cut(name, NAME_ROOM) end
 
 -- "Name (2)" for the second player with one name.
 function rules.numbered(name, n)

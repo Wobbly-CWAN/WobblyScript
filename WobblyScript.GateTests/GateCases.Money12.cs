@@ -80,7 +80,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
             {
                 var (rig, pack) = Till();
                 foreach (var call in new[] { "take_money", "give_money" })
-                    foreach (var amount in new[] { "0", "-1", "1.5", "'5'", "nil", "1e999", "3e9", "0/0" })
+                    foreach (var amount in new[] { "0", "-1", "1.5", "'5'", "nil", "math.huge", "3e9", "0/0" })
                         Refuses(rig, pack, "who(2):" + call + "(" + amount + ")",
                             "bad argument #1 to '" + call + "' (a whole number from 1 to 2147483647)");
                 Refuses(rig, pack, "who(2).take_money(5)", "call it with ':' like player:take_money(amount)");

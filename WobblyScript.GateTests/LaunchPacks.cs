@@ -69,6 +69,24 @@ namespace WobblyScript.GateTests
             return found.Substring(found.IndexOf(part, StringComparison.Ordinal));
         }
 
+        private static void SelfTestModules(Rig rig)
+        {
+            var grant = rig.Module("test.grant", 1, "test.use", "the self-test's module");
+            grant.Event("ping");
+            grant.Function("go", c => c.Return(ScriptValue.Of(1.0)));
+            foreach (var name in new[] { "nop", "mark", "make" }) grant.Function(name, c => { });
+            grant.Function("thing", c => c.Return(ScriptValue.Of("thing")));
+            grant.Function("read", c => c.Return(ScriptValue.Of("thing")));
+            grant.Function("who", c => c.Return(ScriptValue.Of("who")));
+            foreach (var major in new[] { 1, 2 })
+            {
+                var admin = rig.Module("test.admin", major);
+                admin.Event("ping");
+                admin.Function("version", c => c.Return(ScriptValue.Of((double)major)));
+            }
+            rig.S.Modules.Register(new ModuleDef { Name = "test.cs", Major = 1, Owner = "testmod", Needs = SessionNeeds.CustomServers });
+        }
+
         // ---- LT1
 
         /// <summary>H1 (0) and H2 (1) on the host's PC, C (2) and G (3) on the client's, with the shipped pack and the copy.</summary>
@@ -129,6 +147,57 @@ namespace WobblyScript.GateTests
 
         static partial void LaunchPacks(List<GateCase> list)
         {
+            // Every pack the self-test writes for 1.2 loads, with fakes for the mods' modules it uses. Not Host Tools' two
+            // (Bridge, the Vote Kick copy) and not the 1.1 manual's examples.
+            Add(list, "SP1", () =>
+            {
+                int packs = 0;
+                Written(root =>
+                {
+                    TestPacks.Write(root);
+                    TestPacks.WriteStage8(root);
+                    TestPacks.WriteGone(root);
+                    TestPacks.WriteHold(root);
+                    TestPacks.WriteNew(root);
+                    TestPacks.WriteSteps(root);
+                    TestPacks.WriteStrictPack(root);
+                    TestPacks.WriteTier1(root);
+                    TestPacks.WriteTwoPc(root);
+                    Check.That(TestPacks.WriteTag(root) == null, "the Tag copy wasn't written");
+                    Check.That(TestPacks.WriteLoad(root, 1, 1) == null, "the load pack wasn't written");
+                    var not = new Dictionary<string, (PackState State, string Reason)>
+                    {
+                        [TestPacks.Needs] = (PackState.NotLoaded, "needs a CustomServers session (test.cs)"),
+                        ["Bad Id"] = (PackState.Refused, "id"),
+                        [TestPacks.LoadCall] = (PackState.Faulted, "task.wait doesn't work at the top of a required file"),
+                    };
+                    foreach (var dir in new FolderSource(root).List())
+                    {
+                        var rig = new Rig();
+                        SelfTestModules(rig);
+                        foreach (var grant in TestPacks.Tier1Grants.Concat(new[] { "test.use" })) rig.Approved.Add(dir.Id + "/" + grant);
+                        var pack = rig.Start(dir);
+                        rig.Idle();
+                        Advance(rig, 0.5);
+                        var info = pack?.Info ?? rig.Last;
+                        if (dir.Id == TestPacks.Bad || not.ContainsKey(dir.Id))
+                        {
+                            var want = not[dir.Id == TestPacks.Bad ? "Bad Id" : dir.Id];
+                            Check.Equal(want.State, info.State, dir.Id);
+                            Check.That(info.Reason.Contains(want.Reason), dir.Id + ": " + info.Reason);
+                        }
+                        else
+                        {
+                            Check.That(info.State == PackState.Running, dir.Id + ": " + info.State + " " + info.Reason);
+                            Quiet(rig, dir.Id);
+                        }
+                        Check.That(dir.Id == TestPacks.Gone || !rig.Host.Logged("must not run"), dir.Id + " ran");
+                        packs++;
+                    }
+                });
+                return packs + " packs";
+            });
+
             Add(list, "LT1", () =>
             {
                 Written(VoteCopy);
@@ -207,7 +276,7 @@ namespace WobblyScript.GateTests
                     Advance(rig, 1);
                     Check.That(host.Logged("t1 left yard 1") && host.Logged("t1 entered room 1"), "area events: " + rig.LastErrors());
                     T("unarea", "unarea");
-                    Check.Equal("t1 areafill " + Limits.MaxAreas + " too many", T("areafill " + (Limits.MaxAreas + 1), "areafill"), "areafill");
+                    Check.Equal("t1 areafill " + Limits.MaxAreas + " too many at once", T("areafill " + (Limits.MaxAreas + 1), "areafill"), "areafill");
                     Check.Equal("t1 cleared 0", T("clear", "cleared"), "clear");
                     host.RespawnAnswers.Enqueue(null);
                     Check.Equal("t1 respawn true", T("respawn", "respawn "), "respawn");
@@ -224,8 +293,8 @@ namespace WobblyScript.GateTests
                     Advance(rig, 3);        // past the gap between shakes, where there still is one
                     T("shake2 1 0.2", "shake2 true nil ");
                     Check.Equal("t1 spots 1 nil", T("spots 1", "spots"), "spots");
-                    T("hourtwice 11 12", "hourtwice true nil false too soon");
-                    Check.Equal(11.0, host.HourNow.Value, "the hour");
+                    T("hourtwice 11 12", "hourtwice true nil true nil");
+                    Check.Equal(12.0, host.HourNow.Value, "the hour");
                     Check.Equal(PackState.Running, pack.Info.State, "tier1");
                     Quiet(rig, "tier1");
                 });
@@ -254,7 +323,7 @@ namespace WobblyScript.GateTests
                     rig.S.Commands.Run(new[] { "tstrict", "1", "2", "3" }, 1, false, true, out bool error);
                     Advance(rig, 1);
                     rig.Expect("server/main.lua:" + Line("-- in command"));
-                    rig.Expect("call it with ':' like thing:move(x, y, z)");
+                    rig.Expect("call it with ':' like object:teleport(position)");
                     int ticks = rig.Host.LogCount("strict tick");
                     Advance(rig, 3);
                     Check.That(rig.Host.LogCount("strict tick") > ticks, "it stopped ticking");

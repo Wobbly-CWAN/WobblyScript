@@ -34,30 +34,23 @@ namespace WobblyScriptSelfTest
 
         private const int BigFileBytes = 250_000;
 
-        private const string HelloMain = @"addons.register{
-  id = ""greeter"",
-  name = ""Greeter"",
-  start = function()
-    log.info(""hello add-on"")
-    local count = 0
-    local first = players.all()[1]
-    log.info(""hello from "" .. (first and first.name or ""nobody"") .. "" host="" .. tostring(first and first.is_host))
-    local ok, why = notify.banner(nil, ""WobblyScript says hello"")
-    log.info(ok and ""banner ok"" or (""banner "" .. tostring(why)))
-    timer.every(2, function()
-      count = count + 1
-      log.info(""tick "" .. count)
-    end)
-    events.on(""player_joined"", function(p)
-      log.info(""joined "" .. p.name .. "" host="" .. tostring(p.is_host) .. "" local="" .. tostring(p.is_local))
-      notify.banner(nil, ""Hi "" .. p.name .. ""!"")
-    end)
-    events.on(""player_left"", function(p)
-      log.info(""left "" .. p.name .. "" valid="" .. tostring(p:valid()))
-    end)
-    events.on(""world_unloading"", function() log.info(""unloading"") end)
-  end,
-}
+        private const string HelloMain = @"print(""hello add-on"")
+local count = 0
+local first = players.all()[1]
+print(""hello from "" .. (first and first.name or ""nobody"") .. "" host="" .. tostring(first and first.is_host))
+local ok, why = players.banner(""WobblyScript says hello"")
+print(ok and ""banner ok"" or (""banner "" .. tostring(why)))
+task.every(2, function()
+  count = count + 1
+  print(""tick "" .. count)
+end)
+players.joined:connect(function(p)
+  print(""joined "" .. p.name .. "" host="" .. tostring(p.is_host) .. "" local="" .. tostring(p.is_on_host_pc))
+  players.banner(""Hi "" .. p.name .. ""!"")
+end)
+players.left:connect(function(p)
+  print(""left "" .. p.name .. "" valid="" .. tostring(p.is_valid))
+end)
 ";
 
         // The pack counts itself and says it all in one line at each start: a fast loop of switches can run into the log limit.
@@ -65,31 +58,34 @@ namespace WobblyScriptSelfTest
 
 modes.register{
   id = ""round"",
-  name = ""Round"",
   on_start = function()
     rounds = rounds + 1
-    log.info(""round started "" .. rounds .. "" stops="" .. stops .. "" saw="" .. saw)
+    print(""round started "" .. rounds .. "" stops="" .. stops .. "" saw="" .. saw)
     local t = 0
-    timer.every(0.5, function() t = t + 1 end)
-    events.on(""player_joined"", function(p)
+    task.every(0.5, function() t = t + 1 end)
+    -- players.joined also answers for those already there: only who comes during the round counts.
+    local here = {}
+    for _, p in ipairs(players.all()) do here[p.id] = true end
+    players.joined:connect(function(p)
+      if here[p.id] then return end
       saw = saw + 1
-      log.info(""round saw "" .. p.name)
+      print(""round saw "" .. p.name)
     end)
-    notify.banner(nil, ""Round "" .. rounds)
+    players.banner(""Round "" .. rounds)
   end,
   on_stop = function()
     stops = stops + 1
-    log.info(""round stopped "" .. rounds)
+    print(""round stopped "" .. rounds)
   end,
 }
 ";
 
         private const string SpinMain =
-            "addons.register{ id=\"spin\", start=function() timer.every(1, function() while true do end end) end }\n";
+            "task.every(1, function() while true do end end)\n";
 
         private const string CrashMain =
-            "addons.register{ id=\"crash\", start=function() log.info(\"crash pack fresh\") " +
-            "timer.every(3, function() local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000) end) end }\n";
+            "print(\"crash pack fresh\") " +
+            "task.every(3, function() local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000) end)\n";
 
         /// <summary>Writes every pack under <paramref name="root"/> (CWAN/scripts).</summary>
         /// <summary>Stage 14: spawned things, driven by its command <c>cmd t1 ...</c>.</summary>
@@ -106,55 +102,54 @@ local ring = {}     -- areas by name
 local function say(...)
   local words = {}
   for i = 1, select(""#"", ...) do words[#words + 1] = tostring((select(i, ...))) end
-  log.info(""t1 "" .. table.concat(words, "" ""))
+  print(""t1 "" .. table.concat(words, "" ""))
 end
 
 local function spawn(name, id, x, y, z, fixed)
-  local o, why = world.spawn(id, x, y, z, { fixed = fixed, done = function(_, ok, why) say(""done"", name, ok, why) end })
-  if o then made[name] = o else say(""refused"", name, why) end
+  local o, why = world.spawn(id, position.new(x, y, z), { anchored = fixed, done = function(_, ok, why) say(""done"", name, ok, why) end })
+  if o then
+    made[name] = o
+    o.gone:connect(function(how) say(""gone"", o.kind, how) end)
+  else say(""refused"", name, why) end
   return o, why
 end
 
-local function position(name)
+local function where(name)
   local o = made[name]
-  local x, y, z = o:position()
-  if not x then say(""state"", name, o:valid(), ""nowhere"") return end
-  say(""state"", name, o:valid(), string.format(""%.3f %.3f %.3f"", x, y, z))
+  local at = o.position
+  if not at then say(""state"", name, o.is_valid, ""nowhere"") return end
+  say(""state"", name, o.is_valid, string.format(""%.3f %.3f %.3f"", at.x, at.y, at.z))
 end
 
-local function named(area)
-  for name, a in pairs(ring) do if a == area then return name end end
-  return ""other""
+local function watch(name, a)
+  ring[name] = a
+  a.entered:connect(function(p) say(""entered"", name, p.id) end)
+  a.left:connect(function(p) say(""left"", name, p.id) end)
 end
 
-addons.register{ id = ""t1"", name = ""T1"", start = function()
-  events.on(""object_gone"", function(o, why) say(""gone"", o.kind, why) end)
-  for _, e in ipairs({ ""died"", ""respawned"", ""seated"", ""unseated"" }) do
-    events.on(""player_"" .. e, function(p) say(e, p.id) end)
-  end
-  events.on(""player_joined"", function(p) say(""joined"", p.id) end)
-  events.on(""player_left"", function(p) say(""playerleft"", p.id) end)
-  events.on(""area_entered"", function(a, p) say(""entered"", named(a), p.id) end)
-  events.on(""area_left"", function(a, p) say(""left"", named(a), p.id) end)
-end }
+for _, e in ipairs({ ""died"", ""respawned"", ""seated"", ""unseated"" }) do
+  players[e]:connect(function(p) say(e, p.id) end)
+end
+players.joined:connect(function(p) say(""joined"", p.id) end)
+players.left:connect(function(p) say(""playerleft"", p.id) end)
 
 -- The sky mode changes both and asks for them back: what it sets comes with ""cmd t1 sky <hour> <weather>"".
 local sky = {}
-modes.register{ id = ""sky"", name = ""Sky"", on_start = function()
-  say(""skyhour"", world.set_hour(sky[1], { restore = true }))
-  say(""skyweather"", world.set_weather(sky[2], { restore = true }))
+modes.register{ id = ""sky"", on_start = function()
+  say(""skyhour"", world.set_hour(sky[1]))
+  say(""skyweather"", world.set_weather(sky[2]))
 end }
 
-modes.register{ id = ""night"", name = ""Night"", on_start = function()
-  say(""night"", world.set_hour(23, { restore = true }))
+modes.register{ id = ""night"", on_start = function()
+  say(""night"", world.set_hour(23))
 end }
 
-modes.register{ id = ""m"", name = ""M"", on_start = function()
+modes.register{ id = ""m"", on_start = function()
   spawn(""modeball"", ""beach_ball"", base[1], base[2], base[3])
   spawn(""modecart"", ""golf_cart"", base[1] + 5, base[2], base[3])
 end }
 
-commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's spawned things"", run = function(player, args)
+commands.register{ id = ""t1"", who = ""everyone"", help = ""The self-test's spawned things"", run = function(player, args)
   local what, name = args[1], args[2]
   local function n(i) return tonumber(args[i]) end
   local function target(id)     -- the one who typed, or the player of that id
@@ -165,8 +160,8 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
   end
   local function respawn(p, to)
     if not p then return end
-    to.done = function(_, ok, why) say(""respawndone"", ok, why) end
-    say(""respawn"", p:respawn(to))
+    local options = { done = function(_, ok, why) say(""respawndone"", ok, why) end }
+    if to then say(""respawn"", p:respawn(to, options)) else say(""respawn"", p:respawn(options)) end
   end
   if what == ""spawn"" then spawn(name, args[3], n(4), n(5), n(6), args[7] == ""fixed"")
   elseif what == ""base"" then base = { n(2), n(3), n(4) } say(""base"")
@@ -184,36 +179,38 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
     for _, a in pairs(ring) do a:remove() end
     ring = {}
     say(""cleared"", #world.objects())
-  elseif what == ""state"" then position(name)
-  elseif what == ""move"" then say(""move"", name, made[name]:move(n(3), n(4), n(5)))
-  elseif what == ""fix"" then say(""fix"", name, made[name]:fix())
-  elseif what == ""loosen"" then say(""loosen"", name, made[name]:loosen())
+  elseif what == ""state"" then where(name)
+  elseif what == ""move"" then say(""move"", name, made[name]:teleport(position.new(n(3), n(4), n(5))))
+  elseif what == ""fix"" then say(""fix"", name, made[name]:anchor())
+  elseif what == ""loosen"" then say(""loosen"", name, made[name]:release())
   elseif what == ""remove"" then say(""remove"", name, made[name]:remove())
-  elseif what == ""count"" then say(""count"", #world.objects(), #world.spawnables())
+  elseif what == ""count"" then say(""count"", #world.objects(), #world.kinds())
   elseif what == ""at_once"" then
     local o = spawn(name, args[3], n(4), n(5), n(6))
     say(""at_once"", name, o and o:remove())
-  elseif what == ""hour"" then say(""hour"", world.hour())
+  elseif what == ""hour"" then say(""hour"", world.hour)
   elseif what == ""set_hour"" then say(""set_hour"", world.set_hour(n(2)))
   elseif what == ""weathers"" then say(""weathers"", table.concat(world.weathers(), "" ""))
-  elseif what == ""weather"" then say(""weather"", world.weather())
+  elseif what == ""weather"" then say(""weather"", world.weather)
   elseif what == ""set_weather"" then say(""set_weather"", world.set_weather(name))
   elseif what == ""sky"" then sky = { n(2), args[3] } say(""sky"")
-  elseif what == ""fault"" then timer.every(0.1, function() error(""t1 fault"") end)
+  elseif what == ""fault"" then task.every(0.1, function() error(""t1 fault"") end)
+  elseif what == ""spin"" then task.every(0.1, function() while true do end end)
   elseif what == ""tell"" then
     local text = table.concat(args, "" "", 3)
-    if name == ""all"" then say(""tell"", name, notify.banner(nil, text))
+    if name == ""all"" then say(""tell"", name, players.banner(text))
     else
       local p = target(name)
-      if p then say(""tell"", name, notify.banner(p, text)) end
+      if p then say(""tell"", name, p:banner(text)) end
     end
   elseif what == ""area"" then
     -- area circle <name> x z r, or area box <name> x y z sx sy sz yaw
     local a, why
-    if name == ""circle"" then a, why = areas.circle(n(4), n(5), n(6))
-    else a, why = areas.box(n(4), n(5), n(6), n(7), n(8), n(9), { yaw = n(10) }) end
+    if name == ""circle"" then a, why = areas.circle(position.new(n(4), 0, n(5)), n(6))
+    -- the position is the middle of the floor, and y is the middle of the box
+    else a, why = areas.box(position.new(n(4), n(5) - n(8) / 2, n(6), n(10)), n(7), n(8), n(9)) end
     if a then
-      ring[args[3]] = a
+      watch(args[3], a)
       say(""area"", args[3], true)
     else say(""area"", args[3], why) end
   elseif what == ""inside"" then say(""inside"", name, #ring[name]:players())
@@ -228,10 +225,10 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
   elseif what == ""areafill"" then
     local count, last = 0, nil
     for i = 1, n(2) do
-      local a, why = areas.circle(1900, 1900, 1)        -- far from everyone
+      local a, why = areas.circle(position.new(1900, 0, 1900), 1)        -- far from everyone
       if a then
         count = count + 1
-        ring[""#"" .. i] = a
+        watch(""#"" .. i, a)
       else last = why end
     end
     say(""areafill"", count, last)
@@ -242,8 +239,8 @@ commands.register{ name = ""t1"", who = ""everyone"", help = ""The self-test's s
       if list then count = count + 1 else last = why end
     end
     say(""spots"", count, last)
-  elseif what == ""respawn"" then respawn(target(name), {})
-  elseif what == ""respawnat"" then respawn(target(args[5]), { x = n(2), y = n(3), z = n(4) })
+  elseif what == ""respawn"" then respawn(target(name))
+  elseif what == ""respawnat"" then respawn(target(args[5]), position.new(n(2), n(3), n(4)))
   elseif what == ""shake"" then
     local p = target(args[4])
     if p then say(""shake"", p:shake(n(2), n(3))) end
@@ -264,7 +261,7 @@ end }
 ";
 
         public static void WriteTier1(string root) =>
-            Pack(root, Tier1, Manifest(Tier1, "Tier 1", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}, {\"id\": \"sky\", \"name\": \"Sky\"}, {\"id\": \"night\", \"name\": \"Night\"}], \"grants\": [\""
+            Pack(root, Tier1, Manifest(Tier1, "Tier 1", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}, {\"id\": \"sky\", \"name\": \"Sky\"}, {\"id\": \"night\", \"name\": \"Night\"}], \"permissions\": [\""
                 + string.Join("\", \"", Tier1Grants) + "\"]"), ("server/main.lua", Tier1Main));
 
         // ---- 1.1.0's launch tests: the small packs, the Vote Kick copy, the manual's examples and the load
@@ -277,24 +274,22 @@ end }
         // T1-11 finds each line that must raise by its mark: "-- in timer", "-- in handler", "-- in command".
         private const string StrictMain = @"local ticks = 0
 
-addons.register{ id = ""strict"", start = function()
-  local area = areas.circle(0, 0, 10)
-  local told = false
-  timer.after(1, function() log.info(area.nonsense) end) -- in timer
-  events.on(""player_respawned"", function()
-    if told then return end
-    told = true
-    log.info(area.nonsense) -- in handler
-  end)
-  timer.every(1, function()
-    ticks = ticks + 1
-    log.info(""strict tick "" .. ticks)
-  end)
-end }
+local area = areas.circle(position.new(0, 0, 0), 10)
+local told = false
+task.delay(1, function() print(area.nonsense) end) -- in timer
+players.respawned:connect(function()
+  if told then return end
+  told = true
+  print(area.nonsense) -- in handler
+end)
+task.every(1, function()
+  ticks = ticks + 1
+  print(""strict tick "" .. ticks)
+end)
 
-commands.register{ name = ""tstrict"", who = ""everyone"", run = function(player, args)
-  world.spawn(""beach_ball"", tonumber(args[1]), tonumber(args[2]), tonumber(args[3]), { done = function(ball, ok)
-    if ok then ball.move(1, 2, 3) end -- in command
+commands.register{ id = ""tstrict"", who = ""everyone"", run = function(player, args)
+  world.spawn(""beach_ball"", position.new(tonumber(args[1]), tonumber(args[2]), tonumber(args[3])), { done = function(ball, ok)
+    if ok then ball.teleport(position.new(1, 2, 3)) end -- in command
   end })
 end }
 ";
@@ -302,7 +297,7 @@ end }
         /// <summary>Writes ws-test-strict and returns its server/main.lua.</summary>
         public static string WriteStrictPack(string root)
         {
-            Pack(root, StrictId, Manifest11(StrictId, "Strict", ", \"grants\": [\"spawn\"]"), ("server/main.lua", StrictMain));
+            Pack(root, StrictId, Manifest(StrictId, "Strict", ", \"permissions\": [\"world.spawn\"]"), ("server/main.lua", StrictMain));
             return StrictMain;
         }
 
@@ -462,22 +457,25 @@ end }
 local function say(...)
   local words = {}
   for i = 1, select(""#"", ...) do words[#words + 1] = tostring((select(i, ...))) end
-  log.info(""load "" .. table.concat(words, "" ""))
+  print(""load "" .. table.concat(words, "" ""))
 end
 
-commands.register{ name = ""load"", who = ""everyone"", help = ""Where the load goes: base x y z"", run = function(player, args)
+commands.register{ id = ""load"", who = ""everyone"", help = ""Where the load goes: base x y z"", run = function(player, args)
   if args[1] == ""base"" then
     base = { tonumber(args[2]), tonumber(args[3]), tonumber(args[4]) }
     say(""base"")
   end
 end }
 
-modes.register{ id = ""load"", name = ""Load"", on_start = function()
+modes.register{ id = ""load"", on_start = function()
   local bx, by, bz
   if base then bx, by, bz = base[1], base[2], base[3]
   else
     for _, p in ipairs(players.all()) do
-      if p.is_host then bx, by, bz = p:position() end
+      if p.is_host then
+        local at = p.position
+        bx, by, bz = at.x, at.y, at.z
+      end
     end
     bx = bx + 10
   end
@@ -493,7 +491,7 @@ modes.register{ id = ""load"", name = ""Load"", on_start = function()
     end
     local function try(item)
       local x, z = place(item.slot)
-      local o, why = world.spawn(kind, x, by, z, { done = function(_, ok, why)
+      local o, why = world.spawn(kind, position.new(x, by, z), { done = function(_, ok, why)
         if ok then return settle(true) end
         if why == ""blocked"" and item.moves < 3 then
           item.moves = item.moves + 1
@@ -506,7 +504,7 @@ modes.register{ id = ""load"", name = ""Load"", on_start = function()
         settle(false)
       end })
       if o then return true end
-      if why == ""too fast"" or why == ""busy"" then return false end
+      if why == ""too soon"" or why == ""still busy, try again in a moment"" then return false end
       say(""failed"", kind, why)
       settle(false)
       return true
@@ -518,7 +516,7 @@ modes.register{ id = ""load"", name = ""Load"", on_start = function()
     if count == 0 then finished(0) else pump() end
   end
 
-  timer.every(0.2, function() pump() end)
+  task.every(0.2, function() pump() end)
   local rows = math.ceil(VEHICLES / 8)
   local function car(slot) return bx + 6 * (slot % 8), bz + 6 * math.floor(slot / 8) end
   local function ball(slot) return bx + 1.5 * (slot % 29), bz + 6 * rows + 1.5 * math.floor(slot / 29) end
@@ -540,13 +538,13 @@ end }
             if (vehicles > most) return vehicles + " vehicles, and a pack may have " + most;
             if (vehicles + props > things) return vehicles + " vehicles and " + props + " props are " + (vehicles + props)
                 + " things, and a pack may have " + things;
-            Pack(root, LoadPack, Manifest11(LoadPack, "Load", ", \"modes\": [{\"id\": \"load\", \"name\": \"Load\"}], \"grants\": [\"spawn\"]"),
+            Pack(root, LoadPack, Manifest(LoadPack, "Load", ", \"modes\": [{\"id\": \"load\", \"name\": \"Load\"}], \"permissions\": [\"world.spawn\"]"),
                 ("server/main.lua", "local VEHICLES, PROPS = " + vehicles + ", " + props + "\n" + LoadMain));
             return null;
         }
 
         private static string Manifest11(string id, string name, string extra = "") =>
-            Manifest(id, name, extra).Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.1\"");
+            Manifest(id, name, extra, "1.1");
 
         public static void Write(string root)
         {
@@ -554,48 +552,45 @@ end }
             Pack(root, Modes, Manifest(Modes, "Rounds", ", \"modes\": [{\"id\": \"round\", \"name\": \"Round\"}]"), ("server/main.lua", ModesMain));
             Pack(root, Spin, Manifest(Spin, "Spin"), ("server/main.lua", SpinMain));
             Pack(root, Crash, Manifest(Crash, "Crash"), ("server/main.lua", CrashMain));
-            Pack(root, Needs, Manifest(Needs, "Needs", ", \"uses\": {\"test.cs\": 1}"), ("server/main.lua", "log.info(\"must not run\")\n"));
-            Pack(root, Bad, Manifest("Bad Id", "Bad"), ("server/main.lua", "log.info(\"must not run\")\n"));
-            Pack(root, LoadCall, Manifest(LoadCall, "Load call"), ("server/main.lua", "timer.after(1, function() end)\n"));
+            Pack(root, Needs, Manifest(Needs, "Needs", ", \"uses\": {\"test.cs\": 1}"), ("server/main.lua", "print(\"must not run\")\n"));
+            Pack(root, Bad, Manifest("Bad Id", "Bad"), ("server/main.lua", "print(\"must not run\")\n"));
+            // Waiting at the top of a required file fails the load.
+            Pack(root, LoadCall, Manifest(LoadCall, "Load call"), ("server/main.lua", "require(\"server/late\")\n"), ("server/late.lua", "task.wait(1)\n"));
             WriteGrant(root);
 
-            var files = new List<(string, string)> { ("server/main.lua", "log.info(\"big loaded\")\n") };
+            var files = new List<(string, string)> { ("server/main.lua", "print(\"big loaded\")\n") };
             foreach (var name in new[] { "a", "b", "c", "d" }) files.Add(("server/" + name + ".lua", BigFile()));
             Pack(root, Big, Manifest(Big, "Big"), files.ToArray());
         }
 
         private const string AdminOneMain = @"local util = require(""shared/util"")
-local admin = use(""test.admin"", 1)
+local admin = use(""test.admin"")
 
-addons.register{ id = ""admin"", start = function()
-  log.info(""module v"" .. admin.version() .. "", "" .. util.tag)
-  local heard = false
-  events.on(""test.admin.ping"", function()
-    if not heard then heard = true log.info(""ping v1"") end
-  end)
-  task.spawn(function()
-    local began = time.real()
-    wait(1)
-    log.info(""task woke, a second on: "" .. tostring(time.real() - began >= 1))
-  end)
-end }
+print(""module v"" .. admin.version() .. "", "" .. util.tag)
+local heard = false
+admin.ping:connect(function()
+  if not heard then heard = true print(""ping v1"") end
+end)
+task.spawn(function()
+  local began = time.now()
+  task.wait(1)
+  print(""task woke, a second on: "" .. tostring(time.now() - began >= 1))
+end)
 
-commands.register{ name = ""echo"", who = ""everyone"", help = ""Says what you typed"", run = function(player, args)
-  log.info(""echo "" .. table.concat(args, ""|"") .. "" host="" .. tostring(player.is_host))
+commands.register{ id = ""echo"", who = ""everyone"", help = ""Says what you typed"", run = function(player, args)
+  print(""echo "" .. table.concat(args, ""|"") .. "" host="" .. tostring(player.is_host))
 end }
-commands.register{ name = ""hostonly"", run = function(player)
-  log.info(""hostonly ran"")
+commands.register{ id = ""hostonly"", run = function(player)
+  print(""hostonly ran"")
 end }
 ";
 
-        private const string AdminTwoMain = @"local admin = use(""test.admin"", 2)
-addons.register{ id = ""admin"", start = function()
-  log.info(""module v"" .. admin.version())
-  local heard = false
-  events.on(""test.admin.ping"", function()
-    if not heard then heard = true log.info(""ping v2"") end
-  end)
-end }
+        private const string AdminTwoMain = @"local admin = use(""test.admin"")
+print(""module v"" .. admin.version())
+local heard = false
+admin.ping:connect(function()
+  if not heard then heard = true print(""ping v2"") end
+end)
 ";
 
         public static void WriteStage8(string root)
@@ -608,36 +603,34 @@ end }
 
         /// <summary>The dev mode test's pack, which logs <paramref name="says"/> when it loads.</summary>
         public static void WriteDev(string root, string says) =>
-            Pack(root, Dev, Manifest(Dev, "Dev copy"), ("server/main.lua", "log.info(\"" + says + "\")\n"));
+            Pack(root, Dev, Manifest(Dev, "Dev copy"), ("server/main.lua", "print(\"" + says + "\")\n"));
 
         public static void WriteGone(string root) =>
-            Pack(root, Gone, Manifest(Gone, "Gone"), ("server/main.lua", "log.info(\"must not run\")\n"));
+            Pack(root, Gone, Manifest(Gone, "Gone"), ("server/main.lua", "print(\"must not run\")\n"));
 
         private static readonly string GrantMain = @"local calls, errs, pings, last = 0, 0, 0, ""none""
-addons.register{ id=""grant"", start=function()
-  local g = use(""test.grant"", 1)
-  log.info(""grant ran "" .. g.go())
-  g.make()
-  events.on(""test.grant.ping"", function() pings = pings + 1 end)
-  g.mark() for i = 1, " + TimedCalls + @" do g.nop() end g.mark()
-  local p = players.all()[1]
-  if p then
-    log.info(""grant player same="" .. tostring(g.who(p) == p.name) .. "" thing="" .. g.read(g.thing())
-      .. "" cap="" .. tostring(p:has_perm(""wobblyscript.selftest.cap""))
-      .. "" unknown="" .. tostring(p:has_perm(""wobblyscript.selftest.none"")))
-  else log.info(""grant has no player"") end
-  timer.every(0.25, function()
-    local ok, e = pcall(g.nop)
-    if ok then calls = calls + 1 else errs = errs + 1 last = tostring(e) end
-  end)
-  timer.every(1, function()
-    log.info(""grant state calls="" .. calls .. "" errs="" .. errs .. "" pings="" .. pings .. "" last="" .. last)
-  end)
-end }
+local g = use(""test.grant"")
+print(""grant ran "" .. g.go())
+g.make()
+g.ping:connect(function() pings = pings + 1 end)
+g.mark() for i = 1, " + TimedCalls + @" do g.nop() end g.mark()
+local p = players.all()[1]
+if p then
+  print(""grant player same="" .. tostring(g.who(p) == p.name) .. "" thing="" .. g.read(g.thing())
+    .. "" cap="" .. tostring(p:has_permission(""wobblyscript.selftest.cap""))
+    .. "" unknown="" .. tostring(p:has_permission(""wobblyscript.selftest.none"")))
+else print(""grant has no player"") end
+task.every(0.25, function()
+  local ok, e = pcall(g.nop)
+  if ok then calls = calls + 1 else errs = errs + 1 last = tostring(e) end
+end)
+task.every(1, function()
+  print(""grant state calls="" .. calls .. "" errs="" .. errs .. "" pings="" .. pings .. "" last="" .. last)
+end)
 ";
 
         public static void WriteGrant(string root) =>
-            Pack(root, Grant, Manifest(Grant, "Grant test", ", \"uses\": {\"test.grant\": 1}, \"grants\": [\"test.use\"]"),
+            Pack(root, Grant, Manifest(Grant, "Grant test", ", \"uses\": {\"test.grant\": 1}, \"permissions\": [\"test.use\"]"),
                 ("server/main.lua", GrantMain));
 
         // "local v<n> = <n>" lines in do blocks of 150 (under 200 locals per function), padded to the exact size.
@@ -675,12 +668,12 @@ commands.register{ id = ""hold"", who = ""everyone"", run = function(player, arg
   local what = args[1]
   local function at(i) return position.new(tonumber(args[i]), tonumber(args[i + 1]), tonumber(args[i + 2])) end
   local p = args[2] and players.find(args[2])
-  if what == ""anchor"" then log.info(""anchor"", p:anchor(at(3):facing(tonumber(args[6]))))
-  elseif what == ""release"" then log.info(""release"", p:release())
+  if what == ""anchor"" then print(""anchor"", p:anchor(at(3):facing(tonumber(args[6]))))
+  elseif what == ""release"" then print(""release"", p:release())
   elseif what == ""twice"" then
     p:teleport(at(3))
     p:teleport(at(6))
-  elseif what == ""body"" then log.info(""body "" .. p.position:distance_to(p.body_position))
+  elseif what == ""body"" then print(""body "" .. p.position:distance_to(p.body_position))
   elseif what == ""stop"" then modes.stop()
   end
 end }
@@ -693,8 +686,7 @@ end }
 ";
 
         public static void WriteHold(string root) =>
-            Pack(root, Hold, Manifest(Hold, "Hold", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}], \"permissions\": [\"players.control\"]")
-                .Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.2\""), ("server/main.lua", HoldMain));
+            Pack(root, Hold, Manifest(Hold, "Hold", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}], \"permissions\": [\"players.control\"]"), ("server/main.lua", HoldMain));
 
         // ---- sections NA, NS, NT, NM: what a script does in the game
 
@@ -707,7 +699,7 @@ end }
     i = i + 1
     local h, hw = world.set_hour(i % 2 == 0 and 23 or 1)
     local w, ww = world.set_weather(ids[math.floor(i / 3) % 2 == 0 and 2 or #ids])
-    if i % 4 == 1 then log.info(""sky "" .. i, h, hw, w, ww) end
+    if i % 4 == 1 then print(""sky "" .. i, h, hw, w, ww) end
   end)
 end }
 
@@ -717,43 +709,56 @@ commands.register{ id = ""nw"", who = ""everyone"", run = function(player, args)
   local what = args[1]
   local function n(i) return tonumber(args[i]) end
   local function at(i) return position.new(n(i), n(i + 1), n(i + 2)) end
-  if what == ""list"" then log.info(""list"", players.teleport({ at(2), at(5) }, { players.find(args[8]), players.find(args[9]) }))
-  elseif what == ""go"" then log.info(""go"", players.find(args[2]):teleport(at(3)))
+  if what == ""list"" then print(""list"", players.teleport({ at(2), at(5) }, { players.find(args[8]), players.find(args[9]) }))
+  elseif what == ""go"" then print(""go"", players.find(args[2]):teleport(at(3)))
   elseif what == ""area"" then
     if ring then ring:remove() end
     ring = areas.circle(position.new(n(2), 0, n(3)), n(4))
-    ring.entered:connect(function(p) log.info(""entered "" .. p.id) end)
-    ring.left:connect(function(p) log.info(""left "" .. p.id) end)
+    ring.entered:connect(function(p) print(""entered "" .. p.id) end)
+    ring.left:connect(function(p) print(""left "" .. p.id) end)
   elseif what == ""unarea"" then
     if ring then ring:remove() end
     ring = nil
   elseif what == ""spawn"" then
     local kind = args[2]
-    local o, why = world.spawn(kind, at(3), { done = function(_, ok, why) log.info(""spawned "" .. kind, ok, why) end })
-    if o then things[#things + 1] = o else log.info(""spawned "" .. kind, false, why) end
+    local o, why = world.spawn(kind, at(3), { done = function(_, ok, why) print(""spawned "" .. kind, ok, why) end })
+    if o then things[#things + 1] = o else print(""spawned "" .. kind, false, why) end
   elseif what == ""clear"" then
-    for _, o in ipairs(things) do log.info(""removed"", o:remove()) end
+    for _, o in ipairs(things) do print(""removed"", o:remove()) end
     things = {}
   elseif what == ""box"" then
     local b = areas.box(at(2), n(5), n(6), n(7))
-    b.object_entered:connect(function(o, by) log.info(""box in "" .. o.id .. "" "" .. tostring(by and by.id)) end)
-    b.object_left:connect(function(o) log.info(""box out "" .. o.id) end)
+    b.object_entered:connect(function(o, by) print(""box in "" .. o.id .. "" "" .. tostring(by and by.id)) end)
+    b.object_left:connect(function(o) print(""box out "" .. o.id) end)
     boxes[#boxes + 1] = b
   elseif what == ""unbox"" then
     for _, b in ipairs(boxes) do b:remove() end
     boxes = {}
-  elseif what == ""move"" then log.info(""moved"", things[#things]:teleport(at(2)))
-  elseif what == ""sky"" then log.info(""set"", world.set_hour(n(2)), world.set_weather(world.weathers()[1]))
+  elseif what == ""move"" then print(""moved"", things[#things]:teleport(at(2)))
+  elseif what == ""sky"" then print(""set"", world.set_hour(n(2)), world.set_weather(world.weathers()[1]))
   end
 end }
 ";
 
         public static void WriteNew(string root) =>
-            Pack(root, New, Manifest(New, "New", ", \"modes\": [{\"id\": \"sky\", \"name\": \"Sky\"}], \"permissions\": [\"players.control\", \"world.spawn\", \"world.weather\"]")
-                .Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.2\""), ("server/main.lua", NewMain));
+            Pack(root, New, Manifest(New, "New", ", \"modes\": [{\"id\": \"sky\", \"name\": \"Sky\"}], \"permissions\": [\"players.control\", \"world.spawn\", \"world.weather\"]"), ("server/main.lua", NewMain));
 
-        private static string Manifest(string id, string name, string extra = "") =>
-            "{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }\n";
+        // ---- the two-PC test's commands (TwoPc.cs)
+
+        public const string TwoPcCmd = "ws-test-twopc";
+
+        // A 1.2 script's errors shut nobody out: boom is stopped by the time budget, which still does.
+        private const string TwoPcMain = @"commands.register{ id = ""who"", who = ""everyone"", run = function(player, args)
+  print(""who id="" .. player.id .. "" host="" .. tostring(player.is_host) .. "" local="" .. tostring(player.is_on_host_pc) .. "" words="" .. table.concat(args, "" ""))
+end }
+commands.register{ id = ""hostonly"", run = function() print(""hostonly ran"") end }
+commands.register{ id = ""boom"", who = ""everyone"", run = function() while true do end end }
+";
+
+        public static void WriteTwoPc(string root) => Pack(root, TwoPcCmd, Manifest(TwoPcCmd, "Two PC commands"), ("server/main.lua", TwoPcMain));
+
+        private static string Manifest(string id, string name, string extra = "", string api = "1.2") =>
+            "{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"" + api + "\"" + extra + " }\n";
 
         private static void Pack(string root, string folder, string manifest, params (string Path, string Text)[] files)
         {

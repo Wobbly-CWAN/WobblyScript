@@ -1070,19 +1070,5 @@ namespace WobblyScriptSelfTest
                 + "; mode=" + (Ws.Scheduler.ActiveMode?.Key ?? "none") + " switched-on=" + Ws.PackSettings[TestPacks.Hello].Value;
         }
     }
-
-    internal static partial class TestPacks
-    {
-        public const string TwoPcCmd = "ws-test-twopc";
-
-        private const string TwoPcMain = @"commands.register{ name = ""who"", who = ""everyone"", run = function(player, args)
-  log.info(""who id="" .. player.id .. "" host="" .. tostring(player.is_host) .. "" local="" .. tostring(player.is_local) .. "" words="" .. table.concat(args, "" ""))
-end }
-commands.register{ name = ""hostonly"", run = function() log.info(""hostonly ran"") end }
-commands.register{ name = ""boom"", who = ""everyone"", run = function() error(""two-pc boom"") end }
-";
-
-        public static void WriteTwoPc(string root) => Pack(root, TwoPcCmd, Manifest(TwoPcCmd, "Two PC commands"), ("server/main.lua", TwoPcMain));
-    }
 }
 #endif

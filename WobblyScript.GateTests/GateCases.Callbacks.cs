@@ -41,16 +41,16 @@ namespace WobblyScript.GateTests
                 m.Function("take", c => stored = c.Args.Function(0));
                 m.Function("poke", c => results.Add(stored.Call(ScriptValue.Of(5.0))));
                 m.Function("give", c => c.Return(ScriptValue.Of(stored)));
-                var pack = rig.Load("case", Rig.AddOn(
-                    "local m = use('t.cb', 1) m.take(function(x) ran = x end) m.poke() log.info('inside', ran) " +
-                    "log.info('clr', (pcall(m.take, math.floor)), (pcall(m.take, coroutine.wrap(function() end))))"), Uses(("t.cb", 1)));
+                var pack = rig.Load12("case", Task12(
+                    "local m = use('t.cb') m.take(function(x) ran = x end) m.poke() print('inside', ran) " +
+                    "print('clr', (pcall(m.take, math.floor)), (pcall(m.take, coroutine.wrap(function() end))))"), Uses(("t.cb", 1)));
                 Logged(rig, "inside nil");
                 Logged(rig, "clr false false");
                 Check.Equal(ScriptCallResult.Queued, results[0], "result");
                 var r = rig.Eval(pack, "return ran");
                 Check.That(r != null && r.Number == 5, "it didn't run: " + Lines(rig));
                 // a looping callback ends on the budget, inside the pack
-                pack = rig.Load("loop", "local m = use('t.cb', 1) addons.register{ id='a', start=function() m.take(function() while true do end end) end }",
+                pack = rig.Load12("loop", "local m = use('t.cb') task.spawn(function() m.take(function() while true do end end) end)",
                     Uses(("t.cb", 1)));
                 Check.That(stored.Alive, "not alive");
                 Check.Equal(ScriptCallResult.Queued, stored.Call(), "queued");
@@ -59,11 +59,11 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Logged("aborted: budget"), "no budget abort: " + Lines(rig));
 
                 // its own pack gets the function back, another one doesn't
-                pack = rig.Load("own", "local m = use('t.cb', 1) addons.register{ id='a', start=function() " +
-                    "local f = function() return 9 end m.take(f) log.info('own', m.give() == f, m.give()()) end }", Uses(("t.cb", 1)));
+                pack = rig.Load12("own", "local m = use('t.cb') task.spawn(function() " +
+                    "local f = function() return 9 end m.take(f) print('own', m.give() == f, m.give()()) end)", Uses(("t.cb", 1)));
                 Logged2(rig, "[own] own true 9");
                 int reports = rig.Reports.Count;
-                rig.Load("thief", "local m = use('t.cb', 1) addons.register{ id='a', start=function() log.info('thief', (pcall(m.give))) end }",
+                rig.Load12("thief", "local m = use('t.cb') task.spawn(function() print('thief', (pcall(m.give))) end)",
                     Uses(("t.cb", 1)));
                 Logged2(rig, "[thief] thief false");
                 Check.That(rig.Reports.Count == reports + 1 && rig.Reports.Last().Error.Message.Contains("a function of another pack"), "no report");
@@ -90,7 +90,7 @@ namespace WobblyScript.GateTests
                 rig = new Rig();
                 m = rig.Module("t.cb");
                 m.Function("take", c => stored = c.Args.Function(0));
-                rig.Load("case", "local m = use('t.cb', 1) modes.register{ id='m', on_start=function() m.take(function() log.info('called') end) end }",
+                rig.Load12("case", "local m = use('t.cb') modes.register{ id='m', on_start=function() m.take(function() print('called') end) end }",
                     Uses(("t.cb", 1)));
                 rig.S.RequestMode("case:m");
                 rig.Run(3);
@@ -121,16 +121,16 @@ namespace WobblyScript.GateTests
                     new Thing { Id = (int)c.Args.Number(1), Throws = throws })));
                 m.Function("take", c => c.Return(ScriptValue.Of((double)c.Args.Handle(vehicle, 0).Id)));
                 m.Function("back", c => c.Return(c.Args.Table(0)[1]));
-                var pack = rig.Load("case", Rig.AddOn(
-                    "local m = use('t.h', 1) " +
+                var pack = rig.Load12("case", Task12(
+                    "local m = use('t.h') " +
                     "local a, b, c = m.make('vehicle', 1), m.make('vehicle', 1), m.make('boat', 1) " +
-                    "log.info('same', a == b, rawequal(a, b), a == c, a ~= m.make('vehicle', 2)) " +
-                    "log.info('index', a.x, a[1], a[true], a.__eq, a[{}]) " +
-                    "log.info('set', (pcall(function() a.x = 1 end))) " +
-                    "log.info('text', tostring(a), c) " +
-                    "log.info('take', m.take(a), m.back({ a }) == a) " +
-                    "local ok, e = pcall(m.take, c) log.info('kind', ok, e) " +
-                    "log.info('number', (pcall(m.take, 5))) keep = a"), Uses(("t.h", 1)));
+                    "print('same', a == b, rawequal(a, b), a == c, a ~= m.make('vehicle', 2)) " +
+                    "print('index', a.x, a[1], a[true], a.__eq, a[{}]) " +
+                    "print('set', (pcall(function() a.x = 1 end))) " +
+                    "print('text', tostring(a), c) " +
+                    "print('take', m.take(a), m.back({ a }) == a) " +
+                    "local ok, e = pcall(m.take, c) print('kind', ok, e) " +
+                    "print('number', (pcall(m.take, 5))) keep = a"), Uses(("t.h", 1)));
                 Logged(rig, "same true true false true");
                 Logged(rig, "index nil nil nil nil nil");
                 Logged(rig, "set false");
@@ -139,30 +139,30 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] kind false") && l.Contains("bad argument #1 to 'take' (vehicle expected)")), Lines(rig));
                 Logged(rig, "number false");
                 gone.Add(1);
-                rig.Eval(pack, "local ok, e = pcall(use('t.h', 1).take, keep) log.info('gone', ok, e)");
+                rig.Eval(pack, "local ok, e = pcall(use('t.h').take, keep) print('gone', ok, e)");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] gone false") && l.Contains("vehicle is gone")), Lines(rig));
                 gone.Clear();
                 askingThrows = true;
-                rig.Eval(pack, "local ok, e = pcall(use('t.h', 1).take, keep) log.info('throwing', ok, e)");
+                rig.Eval(pack, "local ok, e = pcall(use('t.h').take, keep) print('throwing', ok, e)");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] throwing false") && l.Contains("vehicle is gone")), Lines(rig));
                 askingThrows = false;
                 throws = true;     // an object that can't be compared still gets a handle
-                var r = rig.Eval(pack, "return use('t.h', 1).make('vehicle', 1) ~= nil");
+                var r = rig.Eval(pack, "return use('t.h').make('vehicle', 1) ~= nil");
                 Check.That(r != null && r.Boolean, "no handle for an object whose Equals throws: " + Lines(rig));
                 throws = false;
 
-                pack = rig.Load("full", "local m = use('t.h', 1) addons.register{ id='a', start=function() kept = {} " +
-                    "for i = 1, 1024 do kept[i] = m.make('vehicle', i) end log.info('made', #kept) " +
-                    "local ok, e = pcall(m.make, 'vehicle', 1025) log.info('over', ok, e) " +
-                    "log.info('known', m.make('vehicle', 7) == kept[7]) end }", Uses(("t.h", 1)));
+                pack = rig.Load12("full", "local m = use('t.h') task.spawn(function() kept = {} " +
+                    "for i = 1, 1024 do kept[i] = m.make('vehicle', i) end print('made', #kept) " +
+                    "local ok, e = pcall(m.make, 'vehicle', 1025) print('over', ok, e) " +
+                    "print('known', m.make('vehicle', 7) == kept[7]) end)", Uses(("t.h", 1)));
                 Logged2(rig, "[full] made 1024");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[full] over false") && l.Contains("too many handles")), Lines(rig));
                 Logged2(rig, "[full] known true");
                 gone.Add(3);
-                r = rig.Eval(pack, "return (pcall(use('t.h', 1).make, 'vehicle', 1025))");
+                r = rig.Eval(pack, "return (pcall(use('t.h').make, 'vehicle', 1025))");
                 Check.That(r != null && !r.Boolean, "the dead ones are dropped more than once a second");
                 rig.Run(70);
-                r = rig.Eval(pack, "local m = use('t.h', 1) return (pcall(m.make, 'vehicle', 1025)) and m.make('vehicle', 7) == kept[7] " +
+                r = rig.Eval(pack, "local m = use('t.h') return (pcall(m.make, 'vehicle', 1025)) and m.make('vehicle', 7) == kept[7] " +
                     "and tostring(kept[3]) == 'vehicle#3'");
                 Check.That(r != null && r.Boolean, "no room after a dead one: " + Lines(rig));
                 return "";
@@ -191,9 +191,9 @@ namespace WobblyScript.GateTests
                     c.OnEnd(() => throw new InvalidOperationException("undo-broke"));
                 });
                 m.Function("keep", c => kept = c);
-                var pack = rig.Load("case", "local m = use('t.q', 1) " +
-                    "modes.register{ id='m', on_start=function() log.info('mode', m.spawn(), m.spawn(), m.spawn()) m.broken() end } " +
-                    "addons.register{ id='a', start=function() log.info('addon', m.spawn()) end }", Uses(("t.q", 1)));
+                var pack = rig.Load12("case", "local m = use('t.q') " +
+                    "modes.register{ id='m', on_start=function() print('mode', m.spawn(), m.spawn(), m.spawn()) m.broken() end } " +
+                    "task.spawn(function() print('addon', m.spawn()) end)", Uses(("t.q", 1)));
                 Logged(rig, "addon true");
                 for (int i = 1; i <= 2; i++)
                 {
@@ -210,8 +210,8 @@ namespace WobblyScript.GateTests
                 rig.S.StopAll("end", false);
                 Check.Equal(0, alive.Count, "alive after the stop");
 
-                pack = rig.Load("many", "local m = use('t.q', 1) addons.register{ id='a', start=function() " +
-                    "for i = 1, 1024 do m.undo() end log.info('full') local ok, e = pcall(m.undo) log.info('over', ok, e) m.keep() end }",
+                pack = rig.Load12("many", "local m = use('t.q') task.spawn(function() " +
+                    "for i = 1, 1024 do m.undo() end print('full') local ok, e = pcall(m.undo) print('over', ok, e) m.keep() end)",
                     Uses(("t.q", 1)));
                 Logged2(rig, "[many] full");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[many] over false") && l.Contains("too many things to undo")), Lines(rig));
@@ -239,15 +239,15 @@ namespace WobblyScript.GateTests
                 m.Function("same", c => c.Return(ScriptValue.PlayerWithId(c.Args.PlayerId(0).Value)));
                 m.Function("opt", c => c.Return(ScriptValue.Of(c.Args.OptPlayerId(0, out var id) ? "id " + id : "none")));
                 m.Function("later", c => stored = c.Args.Function(0));
-                var pack = rig.Load("case", "local m = use('t.act', 1) local function who(x) pcall(m.who, x) end " +
-                    "addons.register{ id='a', start=function() " +
-                    "events.on('player_joined', function(p) log.info('joined', p.id, p.name, p.is_host) end) " +
-                    "events.on('player_left', function(p) log.info('left', p.id, p.name) end) end } " +
-                    "commands.register{ name='act', run=function(p) who('command') " +
-                    "timer.after(0, function() who('timer') end) task.spawn(function() who('task') end) " +
+                var pack = rig.Load12("case", "local m = use('t.act') local function who(x) pcall(m.who, x) end " +
+                    "task.spawn(function() " +
+                    "players.joined:connect(function(p) print('joined', p.id, p.name, p.is_host) end) " +
+                    "players.left:connect(function(p) print('left', p.id, p.name) end) end) " +
+                    "commands.register{ id='act', run=function(p) who('command') " +
+                    "task.delay(0, function() who('timer') end) task.spawn(function() who('task') end) " +
                     "m.later(function() who('function') end) " +
-                    "log.info('caller', p.id, p == players.all()[1], p == players.find('0'), m.same(p) == p, m.opt(p), m.opt(nil)) " +
-                    "log.info('banner', notify.banner(p, 'hi')) end }", Uses(("t.act", 1)));
+                    "print('caller', p.id, p == players.all()[1], p == players.find('0'), m.same(p) == p, m.opt(p), m.opt(nil)) " +
+                    "print('banner', p:banner('hi')) end }", Uses(("t.act", 1)));
                 rig.Host.AddPlayer(0, "Alice", true, primary: true);
                 rig.Diff.Poll(rig.S, rig.Host);
                 rig.Idle();
@@ -259,28 +259,29 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Banners.Count == 1 && rig.Host.Banners[0].Target == 0u, "the banner's target");
                 stored.Call();
                 rig.Run(3);
-                Check.Equal("running in case", Ws(rig, "ws run case pcall(use('t.act', 1).who, 'ws')", actor: 0), "ws run");
+                Check.Equal("running in case", Ws(rig, "ws run case pcall(use('t.act').who, 'ws')", actor: 0), "ws run");
                 // It acts for a player who may not, never for the pack itself; with the permission it may.
                 Check.Equal("command 0 True False, function 0 True False, task 0 True False, timer 0 True False, ws 0 True False",
                     string.Join(", ", seen.OrderBy(x => x)), "who it acts for");
                 seen.Clear();
                 rig.Host.Permissions.Add("0 kick");
-                Ws(rig, "ws run case pcall(use('t.act', 1).who, 'ws')", actor: 0);
-                Ws(rig, "ws run case pcall(use('t.act', 1).who, 'nobody')", actor: null);
+                Ws(rig, "ws run case pcall(use('t.act').who, 'ws')", actor: 0);
+                Ws(rig, "ws run case pcall(use('t.act').who, 'nobody')", actor: null);
                 Check.Equal("ws 0 True True, nobody none False True", string.Join(", ", seen), "with the permission, and for nobody");
                 // A joined player's errors don't count against the pack, whatever the id.
-                var own = rig.Load("own", "commands.register{ name='boom', who='everyone', run=function() " +
+                var own = rig.Load12("own", "commands.register{ id='boom', who='everyone', run=function() " +
                     "for i = 1, 6 do task.spawn(function() error('boom') end) end end }");
                 Cmd(rig, 0, "boom", remote: true);
                 rig.Run(3);
                 Check.Equal(PackState.Running, own.Info.State, "a joined player's errors");
-                Check.That(Cmd(rig, 0, "boom", remote: true).Contains("refuses your commands"), "shut out");
+                // 1.2: plain errors shut nobody out.
+                Check.Equal("sent to own", Cmd(rig, 0, "boom", remote: true), "still let in");
                 rig.Host.RemovePlayer(0);
                 rig.Diff.Poll(rig.S, rig.Host);
                 rig.Idle();
                 Logged(rig, "left 0 Alice");
-                // What nobody typed is no joined player's: errors in on_stop count.
-                var stops = rig.Load("stops", "modes.register{ id='m', on_start=function() end, on_stop=function() error('stop') end }");
+                // What nobody typed is no joined player's: an error in on_stop is logged.
+                var stops = rig.Load12("stops", "modes.register{ id='m', on_start=function() end, on_stop=function() error('stop') end }");
                 for (int i = 0; i < 5; i++)
                 {
                     rig.S.RequestMode("stops:m");
@@ -288,7 +289,9 @@ namespace WobblyScript.GateTests
                     rig.S.RequestMode("none");
                     rig.Run(3);
                 }
-                Check.Equal(PackState.Faulted, stops.Info.State, "5 errors in on_stop");
+                // 1.2: each error is logged and drops nothing (ER1 to ER8).
+                Check.Equal(PackState.Running, stops.Info.State, "5 errors in on_stop");
+                Check.That(rig.Host.Logged("mode:m on_stop: "), Lines(rig));
                 return "";
             });
 
@@ -303,17 +306,16 @@ namespace WobblyScript.GateTests
                 m.Function("who", c => seen.Add(c.Args.Text(0) + " " + (c.ActorId?.ToString() ?? "none") + " " + c.Require("kick")));
                 m.Function("later", c => stored = c.Args.Function(0));
                 m.Event("ping");
-                var pack = rig.Load("case", "local m = use('t.act', 1) " +
+                var pack = rig.Load12("case", "local m = use('t.act') " +
                     "local function who(x) pcall(m.who, x) end " +
                     "function act() " +
-                    "timer.after(0, function() who('timer') timer.after(0, function() who('nested') end) end) " +
-                    "events.on('player_joined', function() who('joined') end) " +
-                    "events.on('t.act.ping', function() who('ping') end) " +
-                    "events.on('world_unloading', function() who('unloading') end) " +
-                    "task.spawn(function() who('task') wait(0) who('woken') end) " +
+                    "task.delay(0, function() who('timer') task.delay(0, function() who('nested') end) end) " +
+                    "players.joined:connect(function() who('joined') end) " +
+                    "m.ping:connect(function() who('ping') end) " +
+                    "task.spawn(function() who('task') task.wait(0) who('woken') end) " +
                     "m.later(function() who('function') end) who('direct') end " +
-                    "function plain() timer.after(0, function() who('plain') end) end " +
-                    "function deny() local ok, e = pcall(m.who, 'denied') log.info('deny', ok, e) end " +
+                    "function plain() task.delay(0, function() who('plain') end) end " +
+                    "function deny() local ok, e = pcall(m.who, 'denied') print('deny', ok, e) end " +
                     "modes.register{ id='m', on_start=function() end, on_stop=function() who('on_stop') end }", Uses(("t.act", 1)));
                 Act(rig, pack, "plain", null);
                 Act(rig, pack, "act", 7);
@@ -327,12 +329,12 @@ namespace WobblyScript.GateTests
                 rig.S.RequestMode("none");
                 rig.Run(2);
                 rig.S.StopAll("end", true);
-                var expected = new[] { "plain none True", "direct 7 False", "timer 7 False", "nested 7 False", "joined 7 False", "ping 7 False",
-                    "function 7 False", "task 7 False", "woken 7 False", "on_stop none True", "unloading 7 False" };
+                var expected = new[] { "plain none True", "direct 7 False", "timer 7 False", "nested 7 False", "joined 7 False", "joined 7 False", "joined 7 False", "ping 7 False",
+                    "function 7 False", "task 7 False", "woken 7 False", "on_stop none True" };
                 Check.That(string.Join(", ", expected.OrderBy(x => x)) == string.Join(", ", seen.OrderBy(x => x)), "seen: " + string.Join(", ", seen) + "; " + Lines(rig));
 
                 // the capability; an actor who left
-                pack = rig.Load("two", "local m = use('t.act', 1) function deny() local ok, e = pcall(m.who, 'x') log.info('deny', ok, e) end", Uses(("t.act", 1)));
+                pack = rig.Load12("two", "local m = use('t.act') function deny() local ok, e = pcall(m.who, 'x') print('deny', ok, e) end", Uses(("t.act", 1)));
                 seen.Clear();
                 Act(rig, pack, "deny", 7);
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[two] deny false") && l.Contains("t.act.who: not allowed")), Lines(rig));
@@ -364,11 +366,11 @@ namespace WobblyScript.GateTests
                     context = c.Script;
                     c.Return(ScriptValue.Of((double)++c.Script.State<Box>().N));
                 });
-                string code = "addons.register{ id='a', start=function() log.info('n', use('t.hook', 1).count(), use('t.hook', 1).count()) end }";
-                var dir = Rig.Dir("case", code, Uses(("t.hook", 1), ("t.throws", 1)));
+                string code = "task.spawn(function() print('n', use('t.hook').count(), use('t.hook').count()) end)";
+                var dir = Rig.Dir12("case", code, Uses(("t.hook", 1), ("t.throws", 1)));
                 rig.Start(dir);
                 rig.Idle();
-                rig.Load("none", "log.info('x')");
+                rig.Load12("none", "print('x')");
                 Logged(rig, "n 1 2");
                 Check.Equal("start1 case", string.Join(", ", ran), "starts");
                 Check.That(rig.Reports.Any(r => r.What == "OnScriptStart of t.throws" && r.Error.Message == "hook-broke"), "no report of the hook");
@@ -401,7 +403,7 @@ namespace WobblyScript.GateTests
                     Check.That(!rig.Host.Logged("aborted") && !rig.Host.Logged("faulted") && !rig.Host.Logged("[" + id + "] after"),
                         what + ": " + Lines(rig));
                 }
-                var dir = Rig.Dir("case", "local m = use('t.end', 1) addons.register{ id='a', start=function() pcall(m.stop) log.info('after') end }",
+                var dir = Rig.Dir12("case", "local m = use('t.end') task.spawn(function() pcall(m.stop) print('after') end)",
                     Uses(("t.end", 1)));
                 for (int i = 0; i < 2; i++)
                 {
@@ -410,14 +412,14 @@ namespace WobblyScript.GateTests
                     rig.Idle();
                     Ended("case", info, "start " + i);
                 }
-                var mode = rig.Load("mode", "local m = use('t.end', 1) " +
-                    "modes.register{ id='m', on_start=function() end, on_stop=function() m.stop() log.info('after') end }", Uses(("t.end", 1)));
+                var mode = rig.Load12("mode", "local m = use('t.end') " +
+                    "modes.register{ id='m', on_start=function() end, on_stop=function() m.stop() print('after') end }", Uses(("t.end", 1)));
                 rig.S.RequestMode("mode:m");
                 rig.Run(3);
                 rig.S.RequestMode("none");
                 rig.Run(2);
                 Ended("mode", mode.Info, "on_stop");
-                var again = rig.Load("ok", "log.info('fine')");
+                var again = rig.Load12("ok", "print('fine')");
                 Check.Equal(PackState.Running, again.Info.State, "the next start");
                 return "";
             });

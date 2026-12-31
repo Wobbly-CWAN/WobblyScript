@@ -36,6 +36,46 @@ namespace WobblyScript.GateTests
         private static CompileResult Compile(string source) => Compiler.CompileAll(
             new Script(MoonSharpSetup.AllowedModules), "p", new[] { new PackFile { Path = "server/main.lua", Source = source } });
 
+        /// <summary>A pack's files whose second reading throws: the first is the pre-scan's, the second the compile thread's.</summary>
+        private sealed class Failing : IReadOnlyList<PackFile>
+        {
+            private readonly Func<Exception> thrown;
+            private int reads;
+            public Failing(Func<Exception> thrown) => this.thrown = thrown;
+            public int Count => 1;
+            public PackFile this[int i] => new PackFile { Path = "server/main.lua", Source = "return 1" };
+            public IEnumerator<PackFile> GetEnumerator()
+            {
+                if (++reads > 1) throw thrown();
+                return new List<PackFile> { this[0] }.GetEnumerator();
+            }
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        private static PackFile[] Largest() => new[]
+            { new PackFile { Path = "server/main.lua", Source = Times("a=1 ", Limits.MaxFileBytes / 4) } };
+
+        /// <summary>The calls CompileHold made to its switch while <paramref name="what"/> ran.</summary>
+        private static string Switched(Action what)
+        {
+            var calls = new List<string>();
+            var real = CompileHold.Switch;
+            CompileHold.Switch = on => calls.Add(on ? "on" : "off");
+            try { what(); }
+            finally { CompileHold.Switch = real; }
+            return string.Join(",", calls);
+        }
+
+        private static void Group(Action what)
+        {
+            CompileHold.Open();
+            try { what(); }
+            finally { CompileHold.Leave(); }
+        }
+
+        /// <summary>D9, in CollectorCases.cs: the gates only.</summary>
+        static partial void CollectorSwitching(List<GateCase> list);
+
         private static void Compiling(List<GateCase> list)
         {
             Add(list, "D1", () =>
@@ -118,6 +158,80 @@ namespace WobblyScript.GateTests
                 Check.Equal("table", plain, "MoonSharp has fixed issue 263: delete LocalNil");
                 return "";
             });
+            // Collections are off while the compile thread lives, after one collection.
+            Add(list, "D7", () =>
+            {
+                CompileResult r = null;
+                Check.Equal("on,off", Switched(() => r = Compile("return 1")), "a good file");
+                Check.That(r.Error == null && r.Chunks.Count == 1, "a good file: " + r.Error);
+                Check.Equal("on,off", Switched(() => r = Compile("local = 2")), "a syntax error");
+                Check.That(r.Error != null && r.Error.StartsWith("p/server/main.lua:1:"), "a syntax error: " + r.Error);
+                Check.Equal("on,off", Switched(() => r = Compiler.CompileAll(null, "p",
+                    new[] { new PackFile { Path = "server/main.lua", Source = "return 1" } })), "no script");
+                Check.That(r.Error != null && r.Error.StartsWith("compile failed"), "no script: " + r.Error);
+                Check.Equal("", Switched(() => r = Compile(Shape("paren", 300))), "nesting over 200");
+                Check.That(r.Error != null && r.Error.Contains("nested deeper than 200"), "nesting over 200: " + r.Error);
+                Check.Equal("on,off,on,off", Switched(() => { Compile("return 1"); Compile("return 2"); }), "two packs");
+                Check.Equal("on,off", Switched(() => Group(() => { Compile("return 1"); Compile("return 2"); })), "a group of two");
+                Check.Equal("", Switched(() => Group(() => { })), "a group without a compile");
+                Check.Equal("on,off", Switched(() => r = Compiler.CompileAll(new Script(MoonSharpSetup.AllowedModules), "p",
+                    Largest(), timeoutMs: 1)), "the time limit");
+                Check.That(r.Error != null && r.Error.Contains("longer than"), "the time limit: " + r.Error);
+                var own = CompileHold.Switch;
+                CompileHold.Switch = null;
+                try { Check.That(Compile("return 1").Error == null, "no switch"); }
+                finally { CompileHold.Switch = own; }
+                return "";
+            });
+            // Within a group, over 200 MB of growth since the last collection gets another one before the next pack.
+            Add(list, "D8", () =>
+            {
+                Check.Equal(200L * 1024 * 1024, Limits.CompileRecollectBytes, "the limit");
+                long step = Limits.CompileRecollectBytes, used = 1000;
+                var real = CompileHold.UsedBytes;
+                var own = CompileHold.Switch;
+                var seen = new List<string>();
+                CompileHold.UsedBytes = () => used;
+                try
+                {
+                    var calls = new List<string>();
+                    CompileHold.Switch = on => calls.Add(on ? "on" : "off");
+                    void Next(long grown)
+                    {
+                        used += grown;
+                        calls.Clear();
+                        Check.That(Compile("return 1").Error == null, "compile");
+                        seen.Add(string.Join(",", calls));
+                    }
+                    Group(() =>
+                    {
+                        Next(0);            // the first collects
+                        Next(step);         // just at the limit
+                        Next(1);            // over it
+                        Next(step);         // counted from the last collection, not the first
+                        Next(1);
+                        calls.Clear();
+                    });
+                    Check.Equal("off", string.Join(",", calls), "the group's end");
+                    Check.Equal("on||off,on||off,on", string.Join("|", seen), "a group");
+                    seen.Clear();
+                    Next(0);
+                    Next(2 * step);
+                    Check.Equal("on,off|on,off", string.Join("|", seen), "without a group");
+                }
+                finally { CompileHold.Switch = own; CompileHold.UsedBytes = real; }
+                // The measure the game uses: it sees what a pack leaves behind.
+                byte[] left = null;
+                Check.Equal("on,off,on,off", Switched(() => Group(() =>
+                {
+                    Compile("return 1");
+                    left = new byte[step + 32 * 1024 * 1024];
+                    Compile("return 1");
+                })), "real memory");
+                GC.KeepAlive(left);
+                return "";
+            });
+            CollectorSwitching(list);
         }
     }
 }

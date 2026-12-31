@@ -17,6 +17,9 @@ namespace WobblyScript.Core
         public const int MaxNesting = 200;
         public const int CompileStackBytes = 67_108_864;
         public const int CompileTimeoutMs = 10_000;
+        /// <summary>Collections are off while a group of packs compiles (CompileHold), so what they leave behind piles up: growth
+        /// of more than this gets another collection before the next pack.</summary>
+        public const long CompileRecollectBytes = 209_715_200;
         public const int SliceInstructions = 50_000;
         public const long CallInstructions = 2_000_000;
         public const int ResumeMs = 100;

@@ -6,33 +6,11 @@
 -- Players without mods see the flags and the banners, and are brought back to their last gate when they respawn. Only the
 -- host needs mods; `cmd gate` is the host's alone.
 
--- One entry per gate: its position and the flag that marks it.
+-- One entry per gate, with its position.
 local gates = {}
 -- For each player id, the number of the next gate to reach. Nothing there means gate 1.
 local at = {}
 local racing = false
-
--- Puts a gate's flag into the world. It stands 3 m beside the gate's middle, because a thing can't be put down where a
--- player is standing, and the host stands right there when typing the command.
-local function place_flag(gate)
-  -- world.spawn gives back nil and a reason when it can't, so always check.
-  local flag, why = world.spawn("flag", gate.position:offset(3, 0, 0), {
-    anchored = true, -- it stays put and can't be knocked over
-    done = function(flag, ok, why)
-      -- The game answers a moment later. If it said no, forget the flag so it is tried again.
-      if not ok and gate.flag == flag then
-        gate.flag = nil
-        print("no flag: " .. why)
-      end
-    end,
-  })
-  if not flag then return print("no flag: " .. why) end
-  gate.flag = flag
-  -- The game removes an anchored thing once every player is far from it. Forget it then, so it's put back.
-  flag.gone:connect(function(why)
-    if why == "lost" and gate.flag == flag then gate.flag = nil end
-  end)
-end
 
 local function reached(number, player)
   if number ~= (at[player.id] or 1) then return end -- not the gate they need next
@@ -48,14 +26,16 @@ end
 commands.register{ id = "gate", help = "Adds a checkpoint where you stand", run = function(player)
   local position = player.position
   if not position then return end -- no body right now
+  -- world.spawn and areas.circle give back nil and a reason when they can't, so always check.
   local area, why = areas.circle(position, 5) -- 5 m around you
   if not area then return print("no gate: " .. why) end
-  local gate, number = { position = position }, #gates + 1
-  gates[number] = gate
-  place_flag(gate)
-  -- Nobody can see an area. This one puts a lost flag back and counts the racers.
+  local number = #gates + 1
+  gates[number] = { position = position }
+  -- Beside the middle, because nothing can appear where a player stands. The game removes things nobody is near;
+  -- respawn brings the flag back.
+  world.spawn("flag", position:offset(3, 0, 0), { anchored = true, respawn = true })
+  -- Nobody can see an area. This one counts the racers.
   area.entered:connect(function(player)
-    if not gate.flag then place_flag(gate) end
     if racing then reached(number, player) end
   end)
   player:banner("Gate " .. number .. " added")

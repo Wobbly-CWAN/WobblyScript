@@ -54,7 +54,7 @@ end }
                     rig.Run(3);
                     if (pack.Pauses > pauses) paused++;
                     var mode = pack.Scopes.Single(s => s.Id == "mode:m");
-                    Check.That(mode.Timers.Count >= 10 && mode.Handlers.Count == 10 && mode.Coroutines.Count + mode.Own.Count == 5 && mode.QueuedBanners >= 2,
+                    Check.That(mode.Timers.Count >= 10 && mode.Handlers.Count == 10 && mode.Own.Count == 5 && mode.QueuedBanners >= 2,
                         "mode scope: " + mode);
                     var order = new List<int>();
                     mode.OnEnd(() => order.Add(1));

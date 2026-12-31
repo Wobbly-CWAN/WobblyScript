@@ -495,7 +495,7 @@ namespace WobblyScriptSelfTest
         private static Scope AddOnScope() => Pack(TestPacks.Hello)?.Scopes.FirstOrDefault(s => s.Id == "pack");
 
         private static string Counts(Scope s) =>
-            s == null ? "no scope" : "timers=" + s.Timers.Count + " handlers=" + s.Handlers.Count + " coroutines=" + (s.Coroutines.Count + s.Own.Count) + " ended=" + s.Ended;
+            s == null ? "no scope" : "timers=" + s.Timers.Count + " handlers=" + s.Handlers.Count + " coroutines=" + s.Own.Count + " ended=" + s.Ended;
 
         private readonly List<double> cycleMs = new List<double>();
 
@@ -563,7 +563,7 @@ namespace WobblyScriptSelfTest
                 yield return Switch("none", off);
                 if (Ws.Scheduler.ActiveMode != null) problems.Add(at + "the mode didn't stop");
                 // Not QueuedBanners: a 1.2 mode's waiting banners still go out after its end.
-                if (!scope.Ended || scope.Timers.Count != 0 || scope.Handlers.Count != 0 || scope.Items != 0 || scope.Coroutines.Count + scope.Own.Count != 0)
+                if (!scope.Ended || scope.Timers.Count != 0 || scope.Handlers.Count != 0 || scope.Items != 0 || scope.Own.Count != 0)
                     problems.Add(at + "left behind: " + scope);
                 if (AddOnScope() != addOn || addOn.Ended || Counts(addOn) != counts) problems.Add(at + "add-on scope changed: " + Counts(addOn));
                 done++;

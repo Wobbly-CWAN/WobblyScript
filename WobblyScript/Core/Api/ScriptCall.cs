@@ -13,7 +13,7 @@ namespace WobblyScript
         private readonly string name;       // "module.fn"
         private readonly ScriptArgs args;
         private readonly PackRuntime pack;
-        private readonly Scope scope;       // the calling add-on's or mode's
+        private readonly Scope scope;       // the calling pack's or mode's
         private readonly HandleValue thing; // the thing and the part whose method this is; null for a module's function
         private readonly PartDef part;
         private readonly ScriptExecutionContext exec;   // for the script's line
@@ -106,8 +106,8 @@ namespace WobblyScript
         }
 
         /// <summary>
-        /// Runs <paramref name="undo"/> when the calling add-on or game mode ends, newest first; at once when it has ended.
-        /// An add-on can run for hours and may hold 1,024 of these.
+        /// Runs <paramref name="undo"/> when the calling pack or game mode ends, newest first; at once when it has ended.
+        /// A pack can run for hours and may hold 1,024 of these.
         /// When the thing is gone before that, <see cref="ScriptUndo.Cancel"/> or <see cref="ScriptUndo.Run"/> what this returned.
         /// Undos with a key are dropped by <c>ScriptThing.Gone</c>. Never null.
         /// </summary>
@@ -163,13 +163,13 @@ namespace WobblyScript
 
         /// <summary>
         /// Counts one of <paramref name="name"/> for this pack, unless it already has <paramref name="max"/>. It is given back
-        /// when the calling add-on or game mode ends. False once that has ended. Undos with a key are dropped by
+        /// when the calling pack or game mode ends. False once that has ended. Undos with a key are dropped by
         /// <c>ScriptThing.Gone</c>.
         /// </summary>
         public bool Quota(string name, int max) => Quota(name, max, out _);
 
         /// <summary>
-        /// The same. When the thing it counts is gone before the add-on or mode ends, <c>slot.Run()</c> gives it back at once.
+        /// The same. When the thing it counts is gone before the pack or mode ends, <c>slot.Run()</c> gives it back at once.
         /// (<c>slot.Cancel()</c> would forget the give-back, and it stays counted.) Never null.
         /// </summary>
         public bool Quota(string name, int max, out ScriptUndo slot)

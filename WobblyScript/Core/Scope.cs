@@ -21,7 +21,7 @@ namespace WobblyScript.Core
         /// <summary>See <see cref="WorkItem.About"/>.</summary>
         public uint? About;
         public string What;
-        /// <summary>1.2, a repeating one: how many runs in a row ended in an error.</summary>
+        /// <summary>A repeating one: how many runs in a row ended in an error.</summary>
         public int Failures;
         /// <summary>The script's line that made it, or empty.</summary>
         public string Where;
@@ -96,8 +96,8 @@ namespace WobblyScript.Core
     }
 
     /// <summary>
-    /// Everything Lua creates belongs to a scope: the pack's load scope, an add-on's (until the session ends) or a
-    /// mode's (while it's active).
+    /// Everything Lua creates belongs to a scope: the pack's own scope (until it stops) or a mode's (while it's
+    /// active).
     /// </summary>
     internal sealed class Scope
     {
@@ -105,9 +105,8 @@ namespace WobblyScript.Core
         public readonly PackRuntime Pack;
         public readonly Dictionary<long, ScriptTimer> Timers = new Dictionary<long, ScriptTimer>();
         public readonly List<ScriptHandler> Handlers = new List<ScriptHandler>();
-        public readonly List<Coroutine> Coroutines = new List<Coroutine>();
         /// <summary>
-        /// The same for a 1.2 pack, held weakly: an unfinished one that nobody uses can be collected. With each, whether a
+        /// The coroutines the script made, held weakly: an unfinished one that nobody uses can be collected. With each, whether a
         /// joined player's cmd made it.
         /// </summary>
         public readonly List<(WeakReference<Coroutine> Ref, bool Remote)> Own = new List<(WeakReference<Coroutine>, bool)>();

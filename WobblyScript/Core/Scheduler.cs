@@ -45,7 +45,7 @@ namespace WobblyScript.Core
         public bool IsCommand;
         /// <summary>A pack's main chunk or a mode's on_start: it gets <see cref="Limits.StartResumeMs"/>.</summary>
         public bool IsStart;
-        /// <summary>A 1.2 pack's main chunk: at its first wait the pack is loaded.</summary>
+        /// <summary>A pack's main chunk: at its first wait the pack is loaded.</summary>
         public bool IsMain;
         /// <summary>Runs ahead of the first resume, outside the pack's time.</summary>
         public Action Before;
@@ -61,7 +61,7 @@ namespace WobblyScript.Core
         /// paused functions. <see cref="RemoteFrom"/> says who gets the blame.
         /// </summary>
         public bool FromRemote;
-        /// <summary>Back in the queue after a wait, not yet resumed (1.2 packs).</summary>
+        /// <summary>Back in the queue after a wait, not yet resumed.</summary>
         public bool Woken;
         /// <summary>It has waited in <c>task.wait</c>.</summary>
         public bool Waited;
@@ -173,7 +173,7 @@ namespace WobblyScript.Core
         public PackRuntime Pack;
         public ModeDef Mode;
         public Scope Scope;
-        /// <summary>1.2: what <c>modes.stop</c> was given, "" without a text, null while nobody asked.</summary>
+        /// <summary>What <c>modes.stop</c> was given, "" without a text, null while nobody asked.</summary>
         public string StopText;
         /// <summary>The run that asked.</summary>
         public WorkItem StopItem;
@@ -211,7 +211,7 @@ namespace WobblyScript.Core
         public readonly MeterKind MeterKind;
         public readonly List<PackRuntime> Packs = new List<PackRuntime>();
         public ActiveMode ActiveMode;
-        /// <summary>1.2: why a mode refused or ended itself, by its key: shown behind its name until it starts again.</summary>
+        /// <summary>Why a mode refused or ended itself, by its key: shown behind its name until it starts again.</summary>
         public readonly Dictionary<string, string> ModeNotes = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>How far below the resume point a script may take the stack.</summary>
         public long StackCap = Limits.StackBytes;
@@ -337,7 +337,7 @@ namespace WobblyScript.Core
 
         private double collected = double.NegativeInfinity;
 
-        /// <summary>So that a 1.2 pack at its limit of coroutines gets back those nobody uses.</summary>
+        /// <summary>So that a pack at its limit of coroutines gets back those nobody uses.</summary>
         public void CollectCoroutines(PackRuntime pack)
         {
             double now = Host.RealTime;

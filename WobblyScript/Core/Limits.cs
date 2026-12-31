@@ -107,11 +107,11 @@ namespace WobblyScript.Core
         /// <summary>%b scans to the end of the subject from every start: quadratic.</summary>
         public const int MaxBalanceSubject = 4_096;
         public const int MaxCoroutines = 16;
-        /// <summary>The functions of a 1.2 pack paused in <c>task.wait</c>: per pack, over all packs, and of joined players'
+        /// <summary>The functions of a pack paused in <c>task.wait</c>: per pack, over all packs, and of joined players'
         /// commands per pack. The Fallback ones hold where the small stacks don't work.</summary>
         public const int MaxPaused = 256, MaxPausedAll = 512, RemotePaused = 128;
         public const int FallbackPaused = MaxCoroutines, FallbackPausedAll = 64, FallbackRemotePaused = 8;
-        /// <summary>The coroutines a 1.2 pack makes itself with <c>coroutine.create</c> and <c>wrap</c>.</summary>
+        /// <summary>The coroutines a pack makes itself with <c>coroutine.create</c> and <c>wrap</c>.</summary>
         public const int MaxOwnCoroutines = 64;
         /// <summary>The share of those that joined players' commands can fill.</summary>
         public const int RemoteCoroutines = 32;
@@ -119,12 +119,12 @@ namespace WobblyScript.Core
         public const double CoroutineCollectSeconds = 10;
         /// <summary>And no sooner than this for a pack whose coroutines the last one didn't free.</summary>
         public const double CoroutineHeldSeconds = 30;
-        /// <summary>The stacks of a coroutine of a 1.2 pack, the depth from which a tail call reuses its frame (half the
-        /// smaller one), and how many ended coroutines such a pack keeps for reuse.</summary>
+        /// <summary>The stacks of a script's coroutine, the depth from which a tail call reuses its frame (half the
+        /// smaller one), and how many ended coroutines a pack keeps for reuse.</summary>
         public const int ValueSlots = 16_384, CallSlots = 4_096, TailCallDepth = 2_048, PoolSize = 8;
         /// <summary>Not a design limit (what timers run is held by the frame budget): a backstop against an endless loop making them.</summary>
         public const int MaxTimers = 10_000;
-        /// <summary>The same for a 1.2 pack, where every player may have their own.</summary>
+        /// <summary>The same for a pack, where every player may have their own.</summary>
         public const int MaxConnections = 1_024;
         /// <summary>
         /// Events that set each other off without a wait. Without an end, such a loop takes its share of every frame for as long
@@ -145,8 +145,8 @@ namespace WobblyScript.Core
         public const int MaxCommandWords = 16;
         public const int MaxWordChars = 200;
         /// <summary>
-        /// A joined player's commands in FaultWindowSeconds that ran out of time, memory or stack, or for a pack before 1.2
-        /// failed with an ordinary error too, before their cmd to that pack is refused.
+        /// A joined player's commands in FaultWindowSeconds that ran out of time, memory or stack, before their cmd to
+        /// that pack is refused.
         /// </summary>
         public const int RemoteFailures = 3;
         public const int RemoteShutOutSeconds = 60;
@@ -190,11 +190,11 @@ namespace WobblyScript.Core
         public const int LogBurstLines = 100;
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
-        /// <summary>1.2: a repeating timer or a connection that fails so often in a row is stopped.</summary>
+        /// <summary>A repeating timer or a connection that fails so often in a row is stopped.</summary>
         public const int ErrorsInARow = 5;
-        /// <summary>1.2: errors in a row about so many players stop a connection for everyone, so that two can't.</summary>
+        /// <summary>Errors in a row about so many players stop a connection for everyone, so that two can't.</summary>
         public const int ErrorPlayers = 3;
-        /// <summary>1.2: the different error texts of one place (a timer, a connection, a line that spawns) that are logged in
+        /// <summary>The different error texts of one place (a timer, a connection, a line that spawns) that are logged in
         /// full; the rest are only counted. And how often the host's feed names the same place as stopped.</summary>
         public const int ErrorTexts = 10;
         public const double StoppedFeedSeconds = 60;
@@ -221,7 +221,7 @@ namespace WobblyScript.Core
         /// <summary>What a mod prints for one of its things.</summary>
         public const int MaxPrintChars = 100;
         public const int BannerChars = 200;
-        /// <summary>A 1.2 banner in bytes of UTF-8, colour tags included. The game's Crossplay exe splits every message over
+        /// <summary>A banner in bytes of UTF-8, colour tags included. The game's Crossplay exe splits every message over
         /// 1,170 bytes and sends the pieces unordered, and nobody has shown that a split banner arrives whole.</summary>
         public const int BannerBytes = 1_000;
         public const int BannerGapSeconds = 4;
@@ -257,7 +257,7 @@ namespace WobblyScript.Core
         public const int MaxAreas = 128;
         /// <summary>How often objects and areas are looked at.</summary>
         public const double LookSeconds = 0.1;
-        /// <summary>1.2: a longer step between two looks is a jump, and no area on the way counts as crossed.</summary>
+        /// <summary>A longer step between two looks is a jump, and no area on the way counts as crossed.</summary>
         public const double MaxPathMeters = 15;
         /// <summary>How long after letting go a player still counts as who brought a thing.</summary>
         public const double HeldSeconds = 10;
@@ -278,7 +278,7 @@ namespace WobblyScript.Core
 
         /// <summary>Moves of one player that wait or are under way, over all packs.</summary>
         public const int MaxMovesPerPlayer = 8;
-        /// <summary>A 1.2 move that the game answers busy is asked again this much later, until it has waited so long.</summary>
+        /// <summary>A move that the game answers busy is asked again this much later, until it has waited so long.</summary>
         public const double MoveAgainSeconds = 0.25, MoveWaitSeconds = 15;
 
         /// <summary>How often a camera that a script set is looked at, and how long a sign stays after its last user.</summary>

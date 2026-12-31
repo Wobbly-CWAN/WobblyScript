@@ -6,7 +6,7 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// What a pack of 1.2 sees of an area: <c>is_valid</c>, its four events, <c>:contains(position, player, object or thing)</c>, <c>:players()</c> and
+    /// What Lua sees of an area: <c>is_valid</c>, its four events, <c>:contains(position, player, object or thing)</c>, <c>:players()</c> and
     /// <c>:remove()</c>. Strict and read-only.
     /// </summary>
     internal sealed class AreaDescriptor : IUserDataDescriptor

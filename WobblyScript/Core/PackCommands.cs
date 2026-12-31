@@ -113,7 +113,7 @@ namespace WobblyScript.Core
 
         private const string NoAnswer = "a command answers with text, a number or false and a reason";
 
-        // 1.2: what run returned goes to whoever typed the command.
+        // What run returned goes to whoever typed the command.
         private void Answer(uint player, bool remote, DynValue result)
         {
             var values = result.Type == DataType.Tuple ? result.Tuple : new[] { result };

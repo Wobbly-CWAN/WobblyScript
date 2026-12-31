@@ -18,7 +18,7 @@ namespace WobblyScript.Core
         public float? Yaw => Faces ? (float)At.Yaw : (float?)null;
     }
 
-    /// <summary>Where players stand, and the readers for a position or a place that a call of 1.2 takes.</summary>
+    /// <summary>Where players stand, and the readers for a position or a place that a call takes.</summary>
     internal static class Places
     {
         /// <summary>

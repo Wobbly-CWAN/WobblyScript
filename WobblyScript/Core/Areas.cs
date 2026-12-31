@@ -121,7 +121,7 @@ namespace WobblyScript.Core
         {
             var why = Refused(c);
             if (why != null) return None(why);
-            // A 1.2 box is placed by its floor: half a tall one's height may be beyond the world, the place isn't.
+            // A box is placed by its floor: half a tall one's height may be beyond the world, the place isn't.
             if (!Fits(x) || !Fits(floor ?? y) || !Fits(z) || double.IsNaN(yaw) || double.IsInfinity(yaw)) return None(Reasons.OutOfRange);
             if (!Within(sx, Limits.MaxAreaSize) || !Within(sy, Limits.MaxAreaSize) || !Within(sz, Limits.MaxAreaSize)) return None("bad size");
             double turn = yaw * Math.PI / 180;

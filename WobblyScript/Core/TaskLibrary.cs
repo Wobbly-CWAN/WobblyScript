@@ -6,7 +6,7 @@ using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What <c>task.spawn</c>, <c>delay</c> and <c>every</c> give a 1.2 pack: the function they made, to cancel it.</summary>
+    /// <summary>What <c>task.spawn</c>, <c>delay</c> and <c>every</c> give a script: the function they made, to cancel it.</summary>
     internal sealed class TaskRef
     {
         public PackRuntime Pack;

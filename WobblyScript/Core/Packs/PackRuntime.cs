@@ -25,7 +25,7 @@ namespace WobblyScript.Core
         public readonly Side Side;
         public readonly SessionKind Session;
         public Script Script;
-        /// <summary>The nil metatable's state, for a pack of 1.2; else null.</summary>
+        /// <summary>The nil metatable's state; null until the pack's Script is built.</summary>
         public MissingParts NilParts;
         public Guard Guard;
         public Phase Phase = Phase.Loading;
@@ -114,7 +114,7 @@ namespace WobblyScript.Core
         public long PeakInstructions;
         public double PeakMs;
         public long PeakAlloc;
-        /// <summary>1.2: when a collection for its coroutines may be forced again, if the last one freed too few.</summary>
+        /// <summary>When a collection for its coroutines may be forced again, if the last one freed too few.</summary>
         public double CollectAfter = double.NegativeInfinity;
         private readonly Dictionary<string, HashSet<string>> errorTexts = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         private readonly Dictionary<string, double> stoppedFeed = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -129,7 +129,7 @@ namespace WobblyScript.Core
         public string PendingFault;
         public bool Stopping;
         public PackFiles Files;
-        /// <summary>What the pack saves; null for a pack from before 1.2.</summary>
+        /// <summary>What the pack saves; null until it starts.</summary>
         public PackStorage Storage;
         public readonly Money Money;
         /// <summary>Every CLR function reachable from _G, each of which charges the guard.</summary>

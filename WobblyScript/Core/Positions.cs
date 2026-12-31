@@ -144,7 +144,7 @@ namespace WobblyScript.Core
         public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
     }
 
-    /// <summary>The library <c>position</c> of a pack of 1.2.</summary>
+    /// <summary>The library <c>position</c>.</summary>
     internal static class PositionLibrary
     {
         public static ModuleDef Make()

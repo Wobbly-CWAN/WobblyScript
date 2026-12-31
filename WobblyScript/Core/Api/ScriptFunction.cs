@@ -5,7 +5,7 @@ using WobblyScript.Core;
 namespace WobblyScript
 {
     /// <summary>
-    /// A Lua function a script passed to a module. It belongs to that pack, and to the add-on or game mode that passed it.
+    /// A Lua function a script passed to a module. It belongs to that pack, and to the game mode that passed it, if one did.
     /// </summary>
     public sealed class ScriptFunction
     {
@@ -35,7 +35,7 @@ namespace WobblyScript
 
         /// <summary>
         /// Queues the call; the script runs it later, never inside this method. <see cref="ScriptCallResult.Stopped"/> once
-        /// the add-on, mode or pack that passed the function is gone; <see cref="ScriptCallResult.Busy"/> when the
+        /// the mode or pack that passed the function is gone; <see cref="ScriptCallResult.Busy"/> when the
         /// pack has too much waiting; <see cref="ScriptCallResult.Refused"/> when an argument can't be passed (logged), so
         /// that trying again is no use. Only Queued means it was queued.
         /// </summary>

@@ -392,7 +392,7 @@ namespace WobblyScript.Core
             }
         }
 
-        /// <summary>Where it is and the way it faces, as a script of 1.2 gets it; null when it isn't valid.</summary>
+        /// <summary>Where it is and the way it faces, as a script gets it; null when it isn't valid.</summary>
         public ScriptPosition? Place(ObjectRef o)
         {
             long began = o.Pack.Clock.Ticks();

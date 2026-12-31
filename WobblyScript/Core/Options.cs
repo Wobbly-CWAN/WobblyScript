@@ -8,7 +8,7 @@ namespace WobblyScript.Core
     {
         /// <summary>False turns packs off where only the whole-game heap meter is available.</summary>
         public bool HeapMeterAllowed = true;
-        /// <summary>How the coroutines of 1.2 packs are made; null is <see cref="CoStacks.Shared"/>.</summary>
+        /// <summary>How scripts' coroutines are made; null is <see cref="CoStacks.Shared"/>.</summary>
         public CoStacks Stacks = null;
         /// <summary>Whether script authors' dev mode is on: the log says more.</summary>
         public Func<bool> DevMode = () => false;

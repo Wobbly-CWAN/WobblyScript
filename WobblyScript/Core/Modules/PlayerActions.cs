@@ -211,13 +211,6 @@ namespace WobblyScript.Core
             return why == null ? DynValue.True : No(Reasons.FromGame(why));
         }
 
-        public static DynValue Outfit(PlayerRef p, CallCtx c)
-        {
-            if (c.Args[0].Type != DataType.Boolean)
-                throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (boolean expected, got " + c.Args[0].Type.ToLuaTypeString() + ")");
-            return OutfitTo(p, c, c.Args[0].Boolean);
-        }
-
         internal static DynValue OutfitTo(PlayerRef p, CallCtx c, bool wear)
         {
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);

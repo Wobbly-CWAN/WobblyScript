@@ -5,7 +5,7 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// One banner per 4 s per target, a queue of 3 per target, repeats dropped. Shared by all packs. In a full queue, a
-    /// banner of 1.2 takes the place of an older one.
+    /// banner takes the place of an older one.
     /// </summary>
     internal sealed class BannerLimiter
     {

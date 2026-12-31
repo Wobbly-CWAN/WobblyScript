@@ -6,7 +6,7 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// What a pack of 1.2 sees of a spawned thing: <c>id</c>, <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
+    /// What Lua sees of a spawned thing: <c>id</c>, <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
     /// <c>:teleport</c>, <c>:distance_to</c>, <c>:remove()</c>, <c>:anchor()</c> and <c>:release()</c>. Strict and read-only.
     /// </summary>
     internal sealed class ObjectDescriptor : IUserDataDescriptor

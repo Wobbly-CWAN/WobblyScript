@@ -7,7 +7,7 @@ namespace WobblyScript.Core
     /// <summary>
     /// The error for <c>chair.light.color</c> when the chair has no light. A missing part is a nil of its own, and MoonSharp
     /// hands that very value to the metatable of nil when it is indexed. A copy, as in <c>local l = chair.light</c>, is a
-    /// different value: that gets Lua's own words. One per pack of 1.2.
+    /// different value: that gets Lua's own words. One per pack.
     /// </summary>
     internal sealed class MissingParts
     {

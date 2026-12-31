@@ -159,9 +159,7 @@ namespace WobblyScript
         }
 
         /// <summary>
-        /// An event scripts can listen to, as <c>use("name", 1).event:connect(fn)</c>; a script written for 1.1 writes
-        /// <c>events.on("name.event", fn)</c>.
-        /// </summary>
+        /// An event scripts can listen to, as <c>use("name", 1).event:connect(fn)</c>; </summary>
         public void Event(string name)
         {
             if (CanAdd(name)) def.Events.Add(name);
@@ -180,8 +178,8 @@ namespace WobblyScript
         }
 
         /// <summary>
-        /// Runs once for each pack that lists this module and major. For a pack written for 1.2 it runs before the first line of
-        /// its main.lua, also when that then fails; for an older one, after main.lua has run.
+        /// Runs once for each pack that lists this module and major. It runs before the first line of the
+        /// pack's main.lua, also when that then fails.
         /// </summary>
         public void OnScriptStart(Action<ScriptContext> a) => Hook(a, "OnScriptStart", h => def.OnStart += h);
 

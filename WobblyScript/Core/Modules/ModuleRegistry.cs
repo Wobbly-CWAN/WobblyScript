@@ -12,7 +12,7 @@ namespace WobblyScript.Core
         public Func<CallCtx, DynValue> Fn;
         /// <summary>Callable while the pack loads.</summary>
         public bool LoadSafe;
-        /// <summary>The most arguments a pack of 1.2 may pass; Any for as many as it likes, ByReader when the function looks itself.</summary>
+        /// <summary>The most arguments a script may pass; Any for as many as it likes, ByReader when the function looks itself.</summary>
         public int Max;
 
         /// <summary>The permission of its own that a call needs, or null.</summary>
@@ -49,7 +49,7 @@ namespace WobblyScript.Core
         /// <summary>Logs under the owning mod, once per "what"; null for modules without one.</summary>
         public Action<string, Exception> Report = null;
         public Dictionary<string, ModuleFn> Functions = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
-        /// <summary>Values read on every access; only core's libraries of 1.2 have them.</summary>
+        /// <summary>Values read on every access; only core's libraries have them.</summary>
         public Dictionary<string, Func<PackRuntime, DynValue>> Facts = new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal);
         public List<string> Events = new List<string>();
         public readonly ThingTable Things = new ThingTable();

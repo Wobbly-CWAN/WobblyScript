@@ -5,7 +5,7 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// What a pack of 1.2 sees of a player. Strict and read-only; the methods are called with <c>:</c>. After the player
+    /// What Lua sees of a player. Strict and read-only; the methods are called with <c>:</c>. After the player
     /// leaves, id, name, is_on_host_pc and is_host stay readable as last seen, is_valid is false, and the states and position
     /// are nil.
     /// </summary>

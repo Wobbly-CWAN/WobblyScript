@@ -1091,7 +1091,7 @@ namespace WobblyScriptSelfTest
             float took = Time.realtimeSinceStartup - off;
             Check("T7 both meshes show the default colour within 1.5 s", o.Ok && took <= 1.5f + 2f * slowFrame, Within(took, 1.5f) + "; " + Colours(p1) + "; " + Colours(p2));
             Check("T7 the mode's scope is ended and empty", scope != null && scope.Ended && scope.Items == 0 && scope.Timers.Count == 0
-                && scope.Handlers.Count == 0 && scope.Coroutines.Count + scope.Own.Count == 0 && scope.QueuedBanners == 0, scope?.ToString() ?? "no scope");
+                && scope.Handlers.Count == 0 && scope.Own.Count == 0 && scope.QueuedBanners == 0, scope?.ToString() ?? "no scope");
             yield return OutfitsBack("T7");
         }
 

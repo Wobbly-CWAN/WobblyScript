@@ -6,7 +6,7 @@ using MoonSharp.Interpreter;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// MoonSharp gives each coroutine two 131,072-slot arrays, 2 MB of them. Packs of 1.2 get theirs made with smaller ones,
+    /// MoonSharp gives each coroutine two 131,072-slot arrays, 2 MB of them. A script's are made with smaller ones,
     /// through MoonSharp's private members. Where one of those is missing, coroutines stay as MoonSharp makes them.
     /// </summary>
     internal sealed class CoStacks

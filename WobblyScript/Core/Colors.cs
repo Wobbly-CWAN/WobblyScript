@@ -93,7 +93,7 @@ namespace WobblyScript.Core
         public bool IsTypeCompatible(Type type, object obj) => type.IsInstanceOfType(obj);
     }
 
-    /// <summary>The library <c>color</c> of a pack of 1.2.</summary>
+    /// <summary>The library <c>color</c>.</summary>
     internal static class ColorLibrary
     {
         // Placeholders until there is a picture of tinted players.

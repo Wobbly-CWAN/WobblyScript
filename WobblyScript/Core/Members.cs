@@ -5,7 +5,7 @@ using MoonSharp.Interpreter;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// The strict side of the objects new in 1.1.0 (<c>area</c>, <c>object</c>) and of 1.2's libraries: a name they don't
+    /// The strict side of objects such as <c>area</c> and <c>object</c>, and of the libraries: a name they don't
     /// have is a script error rather than nil, and the objects' methods are called with <c>:</c>.
     /// </summary>
     internal static class Members

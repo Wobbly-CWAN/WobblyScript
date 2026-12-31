@@ -36,11 +36,11 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
-        /// Core's libraries that only packs of 1.2 have. Not in the registry: CALLS1 and LUA compare that with the 1.1 page.
+        /// Core's libraries that aren't in the registry.
         /// </summary>
         internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make(), StoredCalls.Library() };
 
-        /// <summary>Core's values that only a pack of 1.2 has, by "library.name": not in the registry either.</summary>
+        /// <summary>Core's values, by "library.name": not in the registry either.</summary>
         internal static readonly Dictionary<string, Func<PackRuntime, DynValue>> NewFacts =
             new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal)
             {
@@ -130,7 +130,7 @@ namespace WobblyScript.Core
             Global(s, pack, "warn", c => Log(c, LogLevel.Warning));
         }
 
-        // A global function that only a pack of 1.2 has.
+        // A global function that is none of the modules'.
         private static void Global(Script s, PackRuntime pack, string name, Func<CallCtx, DynValue> f)
         {
             var function = Boundary(pack, Def(name), name, new ModuleFn(f, true, ModuleFn.Any));
@@ -361,19 +361,6 @@ namespace WobblyScript.Core
                 c.Scope.Pack.Timers.Add(t);
             }
             return t;
-        }
-
-        private static DynValue TimerCancel(CallCtx c)
-        {
-            long token = (long)c.ArgNumber(0);
-            foreach (var scope in c.Pack.Scopes)
-            {
-                if (!scope.Timers.TryGetValue(token, out var t)) continue;
-                c.Pack.Timers.Remove(t);
-                scope.Timers.Remove(token);
-            }
-            c.Pack.Queue.RemoveAll(w => w.Token == token && !w.Started);
-            return DynValue.Nil;
         }
 
         // The host's players first, then by id. 0 is an id like any other: the host's player 1 has it in the first world after the game starts.

@@ -124,8 +124,9 @@ namespace WobblyScript
                 // Not Unity's null: a camera point that was destroyed still has the player's camera on it.
                 if ((object)p.Set != null)
                 {
-                    GiveBack(controller);
-                    if (Current(controller) == p.Set) return;
+                    var own = FocusOf(controller);
+                    if (own) Show(controller, own);
+                    else if (Current(controller) == p.Set) return;
                 }
                 Forget(id, p);
                 return;
@@ -270,13 +271,6 @@ namespace WobblyScript
             }
             var character = pc.GetPlayerCharacter();
             return character ? character.GetCameraFocus() : null;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void GiveBack(object controller)
-        {
-            var focus = FocusOf(controller);
-            if (focus) Show(controller, focus);
         }
     }
 }

@@ -15,9 +15,9 @@ namespace WobblyScript.Core
 
         internal static readonly string[] Names =
         {
-            "anchor", "banner", "body_position", "data", "died", "distance_to", "drive", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host",
+            "anchor", "banner", "body_position", "data", "died", "distance_to", "drive", "free_spots", "give_money", "has_permission", "hide_outfit", "id", "is_dead", "is_host",
             "is_in_water", "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "release", "respawn", "respawned", "seated",
-            "set_camera", "shake", "show_outfit", "teleport", "tint", "unseated",
+            "set_camera", "shake", "show_outfit", "take_money", "teleport", "tint", "unseated",
         };
 
         public string Name => "player";
@@ -72,6 +72,10 @@ namespace WobblyScript.Core
                         DynValue.NewNumber(Distance.Between(Places.Feet(from.Pack, from.Id), c.Args[0], "distance_to")));
 
                 case "data": return DataRef.Make(p.Pack, p.Id);
+                case "take_money":
+                    return Method(p, "player.take_money", "player:take_money(amount)", 1, (t, c) => c.Pack.Money.Call(t, c, true));
+                case "give_money":
+                    return Method(p, "player.give_money", "player:give_money(amount)", 1, (t, c) => c.Pack.Money.Call(t, c, false));
 
                 default: throw Members.Unknown("player", index, Names);
             }

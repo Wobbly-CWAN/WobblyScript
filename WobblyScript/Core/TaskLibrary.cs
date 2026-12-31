@@ -32,7 +32,7 @@ namespace WobblyScript.Core
                     Pack.Timers.Remove(t);
                     scope.Timers.Remove(Token);
                 }
-                scope.Sleepers.RemoveAll(w => w.Token == Token);
+                scope.Sleepers.RemoveAll(w => w.Token == Token && (w.Cancelled = true));
             }
             var current = Pack.CurrentItem;
             Pack.Queue.RemoveAll(w => w.Token == Token && w != current && (!w.Started || w.Woken));
@@ -131,6 +131,19 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             double seconds = c.Args[0].IsNil() ? 0 : c.ArgNumber(0);
             if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
+            var item = CanWait(c);
+            double now = pack.Host.RealTime;
+            item.WakeAt = now + seconds;
+            item.SleptAt = now;
+            item.SleepSeq = pack.Scheduler.NextToken();
+            item.Waited = true;
+            return DynValue.NewYieldReq(new DynValue[0]);
+        }
+
+        /// <returns>The running function, which may wait; throws where it can't.</returns>
+        public static WorkItem CanWait(CallCtx c)
+        {
+            var pack = c.Pack;
             var item = pack.CurrentItem;
             if (item == null) throw new ScriptRuntimeException(c.Name + " doesn't work here: the mode or the world is ending");
             if (c.Exec.GetCallingCoroutine() != item.Co.Coroutine)
@@ -139,12 +152,7 @@ namespace WobblyScript.Core
                     : " doesn't work in a coroutine the script made; use task.spawn(fn) for a function that waits"));
             if (pack.Nested > 0 || pack.Scheduler.Stacks.Entered(item.Co.Coroutine)) throw new ScriptRuntimeException(c.Name + " doesn't work inside table.sort, string.gsub or __tostring");
             Room(c, item);
-            double now = pack.Host.RealTime;
-            item.WakeAt = now + seconds;
-            item.SleptAt = now;
-            item.SleepSeq = pack.Scheduler.NextToken();
-            item.Waited = true;
-            return DynValue.NewYieldReq(new DynValue[0]);
+            return item;
         }
 
         private static void Room(CallCtx c, WorkItem item)

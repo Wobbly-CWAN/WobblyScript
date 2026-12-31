@@ -146,6 +146,7 @@ namespace WobblyScript.Core
         public PackFiles Files;
         /// <summary>What the pack saves; null for a pack from before 1.2.</summary>
         public PackStorage Storage;
+        public readonly Money Money;
         /// <summary>Every CLR function reachable from _G, each of which charges the guard.</summary>
         public readonly HashSet<CallbackFunction> Charged = new HashSet<CallbackFunction>();
 
@@ -160,6 +161,7 @@ namespace WobblyScript.Core
         {
             Scheduler = scheduler;
             Info = info;
+            Money = new Money(this);
             Side = side;
             Session = session;
             Handles = new HandleTable(this);
@@ -561,7 +563,11 @@ namespace WobblyScript.Core
             scope.Own.Clear();
             Scopes.Remove(scope);
             // After on_stop: a mode's end is when its results are set.
-            if (scope.Mode != null) Storage?.HandOver();
+            if (scope.Mode != null)
+            {
+                Storage?.HandOver();
+                Money.Reset();
+            }
         }
 
         /// <summary>Ends every scope and drops the Script. Without Lua when the authority is gone or the pack faulted.</summary>
@@ -598,6 +604,7 @@ namespace WobblyScript.Core
             Queue.Clear();
             Listeners.Clear();
             Storage?.Close();
+            Money.Reset();
             Handles.Clear();
             ObjectHandles.Clear();
             Pool.Clear();

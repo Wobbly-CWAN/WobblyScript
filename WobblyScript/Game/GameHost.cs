@@ -338,6 +338,9 @@ namespace WobblyScript
         // Saved data.
         private string pcKey;
 
+        // Taking needs a newer toolkit: until then nobody is asked for something that can't work.
+        public IMoney Money => null;
+
         public IWorldFile WorldFile(string name) =>
             ModWorld.IsFreeRoam && Net.IsAuthority ? new WorldFile(plugin, name) : null;
 

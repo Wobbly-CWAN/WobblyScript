@@ -68,6 +68,10 @@ namespace WobblyScript.Core
         /// <summary>When and in what order it last went to sleep in <c>task.wait</c>.</summary>
         public double SleptAt;
         public long SleepSeq;
+        /// <summary>What a call that waits for an answer returns, set when it has come (<see cref="Awaited"/>).</summary>
+        public DynValue[] Answer;
+        /// <summary>Taken out of its wait by <c>task:cancel()</c>: it never goes on.</summary>
+        public bool Cancelled;
         public Action<DynValue> Done;
         public Action<string> Failed;
     }
@@ -612,6 +616,7 @@ namespace WobblyScript.Core
                 pack.Listeners.EndTarget(id);
                 foreach (var h in pack.Scopes.SelectMany(s => s.Handlers)) h.Fails?.Remove(id);
                 pack.ForgetRemote(id);
+                pack.Money.Left(id);
             }
             Drives.Left(id);
             Moves.Left(id);
@@ -829,6 +834,8 @@ namespace WobblyScript.Core
                 bool woken = w.Woken;
                 if (woken) pack.Queue.Unwoke(w);
                 w.WakeAt = null;
+                var answer = w.Answer;
+                w.Answer = null;
                 if (!pack.Old)      // making a coroutine is on the pack's time
                 {
                     alloc = Meter();
@@ -845,6 +852,7 @@ namespace WobblyScript.Core
                 guard.Arm(Limits.CallInstructions - w.Used, w.IsStart ? Limits.StartResumeMs : Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 // task.wait answers how long it was; a paused slice goes on in the middle of its code and gets nothing.
                 result = !w.Started ? w.Co.Coroutine.Resume(w.Args)
+                    : answer != null ? w.Co.Coroutine.Resume(answer)
                     : woken && w.Waited ? w.Co.Coroutine.Resume(DynValue.NewNumber(Host.RealTime - w.SleptAt))
                     : w.Co.Coroutine.Resume();
             }
@@ -1237,6 +1245,7 @@ namespace WobblyScript.Core
             var active = new ActiveMode { Pack = pack, Mode = mode, Scope = scope };
             ActiveMode = active;
             ModeNotes.Remove(active.Key);
+            pack.Money.Reset();
             scope.StartItem = new WorkItem
             {
                 Pack = pack, Scope = scope, Fn = mode.OnStart, What = "mode:" + mode.Id + " on_start", IsStart = true,

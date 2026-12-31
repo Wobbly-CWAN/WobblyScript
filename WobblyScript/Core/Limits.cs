@@ -317,5 +317,10 @@ namespace WobblyScript.Core
 
         /// <summary>Between two numbers sent to one number board.</summary>
         public const double BoardNumberSeconds = 0.2;
+
+        /// <summary>Takes and gifts of one pack that the game hasn't answered yet.</summary>
+        public const int MaxMoneyMoves = 32;
+        /// <summary>Between a question about real money that got no answer and the next.</summary>
+        public const double MoneyAskAgainSeconds = 60;
     }
 }

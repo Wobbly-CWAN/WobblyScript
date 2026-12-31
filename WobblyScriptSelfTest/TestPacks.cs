@@ -667,25 +667,28 @@ end }
         public const string Hold = "ws-test-hold";
         public const string HoldMode = Hold + ":m";
 
-        private const string HoldMain = @"modes.register{ id = ""m"", name = ""M"", on_start = function()
+        private const string HoldMain = @"modes.register{ id = ""m"", on_start = function()
   for _, p in ipairs(players.all()) do p:anchor() end
 end }
 
-commands.register{ name = ""hold"", who = ""everyone"", run = function(player, args)
+commands.register{ id = ""hold"", who = ""everyone"", run = function(player, args)
   local what = args[1]
-  local function n(i) return tonumber(args[i]) end
-  local p = args[2] and players.find(n(2))
-  if what == ""anchor"" then log.info(""anchor"", p:anchor(position.new(n(3), n(4), n(5), n(6))))
+  local function at(i) return position.new(tonumber(args[i]), tonumber(args[i + 1]), tonumber(args[i + 2])) end
+  local p = args[2] and players.find(args[2])
+  if what == ""anchor"" then log.info(""anchor"", p:anchor(at(3):facing(tonumber(args[6]))))
   elseif what == ""release"" then log.info(""release"", p:release())
   elseif what == ""twice"" then
-    p:teleport(n(3), n(4), n(5))
-    p:teleport(n(6), n(7), n(8))
+    p:teleport(at(3))
+    p:teleport(at(6))
   elseif what == ""body"" then log.info(""body "" .. p.position:distance_to(p.body_position))
   elseif what == ""stop"" then modes.stop()
-  elseif what == ""banners"" then
-    for i = 1, 6 do notify.banner(nil, ""Hold banner "" .. i) end
-    modes.stop()
   end
+end }
+
+-- The mode's own banners: they still go out after its end.
+commands.register{ id = ""holdbanners"", mode = ""m"", who = ""everyone"", run = function()
+  for i = 1, 6 do players.banner(""Hold banner "" .. i) end
+  modes.stop()
 end }
 ";
 

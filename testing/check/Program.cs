@@ -78,6 +78,11 @@ internal static class Program
         Equal("nil \"Main gate\" has no light. It has: door \"Main gate\"", bench.Run("c", "return thing, why, p"), "a missing part");
         Equal("error: c/run6:1: \"Main gate\" has no light. It has: door", bench.Run("c", "return p.light.color"), "an error");
         Equal("1", bench.Log.Count(l => l.Contains("mymap.things.find: \"Main gate\" has no light")).ToString(), "refusals logged");
+        // Three packs hold it and the middle one ends: an older value that outlived Forget would show now.
+        foreach (var pack in new[] { "d", "e", "f" }) bench.Start(pack, open);
+        ByHand(false);
+        bench.Stop("e");
+        Equal("false", bench.Run("d", "return gate.door.is_open"), "an older value after a change by hand");
         Equal("", string.Join("|", bench.Problems), "problems");
         Console.WriteLine("RESULT testing fail=" + failed);
         return failed == 0 ? 0 : 1;

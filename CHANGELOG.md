@@ -6,7 +6,7 @@
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.
 - `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
 - For mod authors: `LuaFunction` on a script module adds a function written in Lua. It runs inside the script that uses the module, with that script's permissions and limits.
-- Fixed: endless recursion at the top of a required file logged "require failed" instead of stopping the pack for a stack overflow.
+- Fixed: endless recursion at the top of a required file is reported as a stack overflow, like anywhere else, instead of as "require failed" with an error from the script engine.
 
 ## 1.1.1 (2026-12-31)
 

@@ -447,7 +447,7 @@ A module can also offer functions written in Lua. `source` is a file that return
 
 ```csharp
 var tools = ScriptModules.Register(this, "mymod.tools", 1);
-tools.LuaFunction("countdown", "return function(seconds) for i = seconds, 1, -1 do notify.all(tostring(i)) task.wait(1) end end");
+tools.LuaFunction("countdown", "return function(seconds) for i = seconds, 1, -1 do players.banner(tostring(i)) task.wait(1) end end");
 ```
 
 It runs inside the script that uses the module, with that script's permissions, limits, settings and storage, and it can use `task.wait`. The files have globals of their own. An error in one starts with the script's line: `server/main.lua:12: in mymod.tools.countdown: mymod.tools/countdown.lua:1: ...`. One difference: `s:upper()` and other method calls on strings go through the script's own `string` table, so write `string.upper(s)` where that matters. A module with a `grant` can't have Lua functions, and a module has at most 16.

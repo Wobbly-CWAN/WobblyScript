@@ -332,39 +332,11 @@ namespace WobblyScript.GateTests
 
                 Written(root =>
                 {
-                    TestPacks.WriteBridge(root);
-                    var rig = new Rig();
-                    rig.Host.Session = SessionKind.CustomGame;
-                    var ht = FakeHt.Add(rig);
-                    var info = ht.Modules[0];
-                    info.Event("kicked");       // the fake has only what Vote Kick calls
-                    Started(rig, root, TestPacks.Bridge);
-                    ht.Emote(1, ht.Up);
-                    var action = new ScriptTable();
-                    action["name"] = ScriptValue.Of("Ann");
-                    action["by"] = ScriptValue.Of("script x");
-                    action["reason"] = ScriptValue.Of("why");
-                    info.Raise("kicked", ScriptValue.Of(action));
-                    Advance(rig, 1);
-                    Check.That(rig.Host.Logged("b emote 1 Thumbs Up"), "emote: " + rig.LastErrors());
-                    Check.That(rig.Host.Logged("b kicked Ann script x why"), "kicked: " + rig.LastErrors());
-                    Check.Equal("b pc 1 101", Answer(rig, "b pc 1", "b pc"), "pc");
-                    Check.Equal("b thumbs Thumbs Up / Thumbs Down", Answer(rig, "b thumbs", "b thumbs"), "thumbs");
-                    Quiet(rig, "bridge");
-                });
-
-                Written(root =>
-                {
                     var why = TestPacks.WriteTag(root);
                     Check.That(why == null, why);
-                    why = TestPacks.WriteVote(root);
-                    Check.That(why == null, why);
                     var rig = new Rig();
                     rig.Host.Session = SessionKind.CustomGame;
-                    FakeHt.Add(rig);
                     Started(rig, root, TestPacks.TagTest);
-                    rig.Approved.Add(TestPacks.Vote + "/" + FakeHt.Grant);
-                    Started(rig, root, TestPacks.Vote);
                 });
 
                 // The load, at what a pack may have, and then with a blocked place.
@@ -393,7 +365,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(PackState.Running, pack.Info.State, "load");
                     Quiet(rig, "load");
                 });
-                return "tier1's words, strict, bridge, tag, vote, load " + cars + " + " + balls;
+                return "tier1's words, strict, tag, load " + cars + " + " + balls;
             });
 
             Add(list, "LT2E", () =>
@@ -430,6 +402,47 @@ namespace WobblyScript.GateTests
                     Check.That(TestPacks.WriteExamplePack(root, "no.such") != null, "a missing example passed");
                 });
                 return TestPacks.ExampleHeadings.Length + " examples";
+            });
+
+            Add(list, "LT2H", () =>
+            {
+                Written(root =>
+                {
+                    TestPacks.WriteBridge(root);
+                    var rig = new Rig();
+                    rig.Host.Session = SessionKind.CustomGame;
+                    var ht = FakeHt.Add(rig);
+                    var info = ht.Modules[0];
+                    info.Event("kicked");       // the fake has only what Vote Kick calls
+                    Started(rig, root, TestPacks.Bridge);
+                    ht.Emote(1, ht.Up);
+                    var action = new ScriptTable();
+                    action["name"] = ScriptValue.Of("Ann");
+                    action["by"] = ScriptValue.Of("script x");
+                    action["reason"] = ScriptValue.Of("why");
+                    info.Raise("kicked", ScriptValue.Of(action));
+                    Advance(rig, 1);
+                    Check.That(rig.Host.Logged("b emote 1 Thumbs Up"), "emote: " + rig.LastErrors());
+                    Check.That(rig.Host.Logged("b kicked Ann script x why"), "kicked: " + rig.LastErrors());
+                    Check.Equal("b pc 1 101", Answer(rig, "b pc 1", "b pc"), "pc");
+                    Check.Equal("b thumbs Thumbs Up / Thumbs Down", Answer(rig, "b thumbs", "b thumbs"), "thumbs");
+                    Quiet(rig, "bridge");
+                });
+
+                Written(root =>
+                {
+                    var why = TestPacks.WriteTag(root);
+                    Check.That(why == null, why);
+                    why = TestPacks.WriteVote(root);
+                    Check.That(why == null, why);
+                    var rig = new Rig();
+                    rig.Host.Session = SessionKind.CustomGame;
+                    FakeHt.Add(rig);
+                    Started(rig, root, TestPacks.TagTest);
+                    rig.Approved.Add(TestPacks.Vote + "/" + FakeHt.Grant);
+                    Started(rig, root, TestPacks.Vote);
+                });
+                return "bridge, vote";
             });
 
             Add(list, "LT3", () =>

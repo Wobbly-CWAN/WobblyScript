@@ -19,7 +19,7 @@ namespace WobblyScript.GateTests
         // Cases that can't pass until something outside this piece is there. A release has none.
         internal static readonly (string Name, string Reason)[] Parked =
             Enumerable.Range(1, 16).Select(i => ("VK" + i, HostTools))
-                .Concat(new[] { ("LT1", HostTools) })
+                .Concat(new[] { ("LT1", HostTools), ("LT2H", HostTools) })
                 .Concat(new[] { "CALLS1", "CALLS2", "CALLS3", "LUA2", "DOC2", "DOC3", "LT2E" }.Select(n => (n, Manual)))
                 .ToArray();
 

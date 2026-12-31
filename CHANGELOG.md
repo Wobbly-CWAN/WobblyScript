@@ -16,7 +16,7 @@ Needs BepInEx and ModdingToolkit 0.7.0 or newer. No 1.0 call changed: packs writ
 
 ### For pack authors
 
-- Spawning: `world.spawn`, `world.spawnables`, `world.objects`, 212 kinds (see the Kinds you can spawn page). A spawned thing is an object handle with the fields `object.kind` and `object.is_vehicle` and the methods `object:valid`, `object:position`, `object:yaw`, `object:move`, `object:fix`, `object:loosen` and `object:remove`.
+- Spawning: `world.spawn`, `world.spawnables`, `world.objects`, 209 kinds (see the Kinds you can spawn page). A spawned thing is an object handle with the fields `object.kind` and `object.is_vehicle` and the methods `object:valid`, `object:position`, `object:yaw`, `object:move`, `object:fix`, `object:loosen` and `object:remove`.
 - Areas: `areas.circle` and `areas.box`, with `area:contains`, `area:players`, `area:remove` and `area:valid`.
 - Events: `player_died`, `player_respawned`, `player_seated`, `player_unseated`, `area_entered`, `area_left` and `object_gone`.
 - Players: `player:respawn` and `player:shake`.

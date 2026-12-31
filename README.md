@@ -322,7 +322,7 @@ end }
 
 The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on the handle, and `object.gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
 
-There are 212 kinds, 131 props and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `world.kinds()` or `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
+There are 209 kinds, 128 props and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
 
 ### Areas
 

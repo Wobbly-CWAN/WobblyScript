@@ -13,7 +13,10 @@ LEFT = {'MoneyBag': 'money bag', 'RocketCar': 'gives an unlock', 'IceCreamScoop'
         'FishingRod': "fills the fishing book in players' saves", 'Wardrobe': "writes players' saves"}
 SKIP = {'tnt_machine': 'spawns bombs and has no body the toolkit can hold',
         'falling_platform': 'no DynamicObject: the toolkit answers Failed',
-        'jungle_cog': 'the same prefab as cog'}
+        'jungle_cog': 'the same prefab as cog',
+        'bowling_pin_set': 'only its pins have a body, not the set: the toolkit answers Failed',
+        'chess_board': 'no prefab on Steam or Game Pass',
+        'king_of_the_jungle': 'no prefab on Steam or Game Pass'}
 # Things the game recognises by their prefab, read from the bundles of Steam 1.2: a copy would count in a mission or a job,
 # or give a museum artifact. Listed by hand, so check a new game version's things before keeping them.
 _HANDED_IN = 'a mission takes it as its delivery item'

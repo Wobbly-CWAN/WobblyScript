@@ -41,7 +41,6 @@ the game's own asset names, the same in every language.
 | `checker_white` | prop | board games | Checker White |
 | `chess_bishop_black` | prop | board games | Chess Bishop Black |
 | `chess_bishop_white` | prop | board games | Chess Bishop White |
-| `chess_board` | prop | board games | Chess Board |
 | `chess_king_black` | prop | board games | Chess King Black |
 | `chess_king_white` | prop | board games | Chess King White |
 | `chess_knight_black` | prop | board games | Chess Knight Black |
@@ -70,12 +69,6 @@ the game's own asset names, the same in every language.
 | `foam_half_oblong` | prop | building blocks | Foam half Oblong |
 | `foam_half_wedge` | prop | building blocks | Foam half Wedge |
 | `foam_half_wedge_tall` | prop | building blocks | Foam half WedgeTall |
-
-## Caves
-
-| Kind | Prop or vehicle | Group | Label |
-|---|---|---|---|
-| `king_of_the_jungle` | prop | caves | King Of The Jungle |
 
 ## Construction
 
@@ -221,7 +214,6 @@ the game's own asset names, the same in every language.
 | `bowling_aid` | prop | sports | Bowling Aid |
 | `bowling_ball` | prop | sports | Bowling Ball |
 | `bowling_pin` | prop | sports | Bowling Pin |
-| `bowling_pin_set` | prop | sports | Bowling Pin Set |
 | `football_large` | prop | sports | Football Large |
 | `golf_bag` | prop | sports | Golf Bag |
 | `golf_ball_green` | prop | sports | Golf Ball Green |

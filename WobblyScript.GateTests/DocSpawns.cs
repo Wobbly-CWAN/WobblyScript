@@ -36,10 +36,10 @@ namespace WobblyScript.GateTests
             Add(list, "ST1", () =>
             {
                 var (rows, left) = SpawnTsv("spawnables.tsv");
-                Check.Equal(212, rows.Count, "rows");
-                Check.Equal(131, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
+                Check.Equal(209, rows.Count, "rows");
+                Check.Equal(128, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
                 Check.Equal(81, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
-                Check.Equal(87, left.Count, "left out");
+                Check.Equal(90, left.Count, "left out");
                 var bad = rows.Where(r => !Regex.IsMatch(r[0], "^[a-z][a-z0-9_]{0,39}$") || !Regex.IsMatch(r[3], "^[0-9a-f]{32}$")).ToList();
                 Check.That(bad.Count == 0, "a bad id or prefab: " + string.Join(", ", bad.Select(r => r[0])));
                 Check.Equal(rows.Count, rows.Select(r => r[3]).Distinct().Count(), "prefabs, none twice");
@@ -65,8 +65,8 @@ namespace WobblyScript.GateTests
                         else rewards.AddRange(((List<object>)scripts).Cast<string>().Where(s => RewardScripts.Contains(s)).Select(s => row[0] + " " + s));
                 }
                 Check.That(rewards.Count == 0, "gives money or an unlock: " + string.Join(", ", rewards));
-                // Their scripts couldn't be listed (the bundle index lacks them); no other row may be like that.
-                Check.Equal("chess_board king_of_the_jungle", string.Join(" ", unread.OrderBy(i => i, StringComparer.Ordinal)), "rows with no script list");
+                // A thing whose scripts couldn't be listed (the bundle index lacks it) can't be judged: no row may be one.
+                Check.Equal("", string.Join(" ", unread.OrderBy(i => i, StringComparer.Ordinal)), "rows with no script list");
                 return rows.Count + " rows, " + left.Count + " left out, as docs/spawn-ids.md lists them";
             });
 

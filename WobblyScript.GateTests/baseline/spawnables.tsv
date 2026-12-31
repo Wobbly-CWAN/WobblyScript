@@ -19,7 +19,6 @@ bouncy_castle	prop	toys	47fecd2f235b49e4a9eafdadb734fb25	Bouncy Castle
 bowling_aid	prop	sports	dfb140c63bc082142ad8d466183569ae	Bowling Aid
 bowling_ball	prop	sports	69991e08243e93f47be0016526d08882	Bowling Ball
 bowling_pin	prop	sports	6a7edf2d8c92a5d42a73a709c353c97a	Bowling Pin
-bowling_pin_set	prop	sports	e138cded6df459c4fbf9f90b2c0c18bc	Bowling Pin Set
 breakable_crate	prop	jungle	a6384f8447cbfc142a51e5f9000410e7	Breakable crate
 brick_stack	prop	construction	60368c8419e50b442a24695d6d5491a7	Brick Stack
 bumper_boat_1	vehicle	sea vehicles	e9d628db5edcb5e42b2807c58491a3d1	BumberBoat1
@@ -43,7 +42,6 @@ checker_white	prop	board games	c8ad469972b0c3b4d9ee2cd005aba026	Checker White
 cheese	prop	food	af9d139562e33ed4c8ba96c3b49c505d	Cheese
 chess_bishop_black	prop	board games	c85b404782deb0f4aa04137b54fe2252	Chess Bishop Black
 chess_bishop_white	prop	board games	001ea52918bd79a47bacf04eb156a465	Chess Bishop White
-chess_board	prop	board games	9dc99e502b589cc489909b30029d01a8	Chess Board
 chess_king_black	prop	board games	b97b6bc2c11fa2345ae0547d258c5adf	Chess King Black
 chess_king_white	prop	board games	410a8ceb96ef5294e8f930a8162cc98f	Chess King White
 chess_knight_black	prop	board games	252605c21189e7b4fa952009c3aafeb1	Chess Knight Black
@@ -132,7 +130,6 @@ jackhammer	prop	tools	769e586d29cd8a046b352dab90cde86c	Jackhammer
 jeep	vehicle	land vehicles	5b207c266f587e947bd78d9adcb72a9c	Jeep
 jelly_car	vehicle	land vehicles	bc0d9f83fda514d4eab09363662514b7	JellyCar
 jet_ski	vehicle	sea vehicles	39108366795faf54dbd88f73d2025db6	JetSki
-king_of_the_jungle	prop	caves	89ba6265aaf34454e950d0f141a218ec	King Of The Jungle
 lab_race_car	vehicle	land vehicles	4f87b32d262ef9e428214f8a35c0def9	Lab Race Car
 lab_water_bottle	vehicle	land vehicles	6c279e26c51c84843b0374b32454121e	Lab Water Bottle
 large_plane	vehicle	air vehicles	93a6343ca380f324ba25bdf35e863ebc	Large Plane

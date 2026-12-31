@@ -105,7 +105,9 @@ namespace WobblyScript.Core
         /// <summary>Ends the connections to a mod's things that aren't valid any more.</summary>
         public void EndInvalid()
         {
-            foreach (var target in byTarget.Keys.OfType<HandleValue>().Where(v => !v.Kind.IsValid(v.Item)).ToList()) EndTarget(target);
+            // A copy first: a mod's isValid may call Gone, which ends connections itself.
+            foreach (var target in byTarget.Keys.OfType<HandleValue>().ToList())
+                if (!target.Kind.IsValid(target.Item)) EndTarget(target);
         }
 
         public void Clear()

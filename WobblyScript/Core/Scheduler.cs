@@ -212,6 +212,10 @@ namespace WobblyScript.Core
         /// <summary>How far below the resume point a script may take the stack.</summary>
         public long StackCap = Limits.StackBytes;
 
+        // Saved data.
+        public readonly People People;
+        public readonly Storages Storages;
+
         /// <summary>The mode to switch on once every started pack has loaded.</summary>
         public string StartingMode;
         /// <summary>
@@ -294,6 +298,9 @@ namespace WobblyScript.Core
             host.BeforeSave += World.Saving;
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
+
+            People = new People(host);
+            Storages = new Storages(this);
         }
 
         /// <summary>Whether this is the thread the scheduler was made on.</summary>
@@ -384,6 +391,10 @@ namespace WobblyScript.Core
             Objects.Clear();
             World.Clear();
             Holds.Clear();
+
+            Storages.Clear();
+            People.Clear();
+
             pendingMode = null;
             StartingMode = null;
             ModeNotes.Clear();
@@ -445,6 +456,7 @@ namespace WobblyScript.Core
                 for (int i = 0; i < order.Count; i++)
                 {
                     var pack = order[(start + i) % order.Count];
+                    if (pack.Storage != null && !pack.Storage.Ready()) continue;
                     while (pack.Live && pack.Queue.Count > 0 && pack.FrameMs < Limits.PackFrameMs && allMs < Limits.AllFrameMs
                         && pack.FrameAlloc < Limits.PackFrameAllocBytes)
                     {
@@ -466,6 +478,7 @@ namespace WobblyScript.Core
             Objects.Tick();
             Areas.Tick();
             World.Tick();
+            Storages.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();
         }

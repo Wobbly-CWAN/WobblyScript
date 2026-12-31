@@ -41,6 +41,8 @@ namespace WobblyScript.Core
                 now[p.Id] = p;
             var before = known;
             known = now;
+            // Ahead of player_joined, which may ask for their saved data.
+            foreach (var id in now.Keys) scheduler.People.See(id);
             // The game never hands a number out twice (handles rest on that), so say so if it ever does.
             foreach (var id in now.Keys)
                 if (left.Remove(id))

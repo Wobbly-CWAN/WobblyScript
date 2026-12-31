@@ -144,6 +144,8 @@ namespace WobblyScript.Core
         public string PendingFault;
         public bool Stopping;
         public PackFiles Files;
+        /// <summary>What the pack saves; null for a pack from before 1.2.</summary>
+        public PackStorage Storage;
         /// <summary>Every CLR function reachable from _G, each of which charges the guard.</summary>
         public readonly HashSet<CallbackFunction> Charged = new HashSet<CallbackFunction>();
 
@@ -410,6 +412,7 @@ namespace WobblyScript.Core
             Chunks = compiled.Chunks;
             Guard = new Guard(Clock, Scheduler.Meter);
             Script.AttachDebugger(Guard);
+            if (!Old) Storage = Scheduler.Storages.Open(Info.Id);
             if (!Old && Scheduler.Stacks.Small) Script.Options.TailCallOptimizationThreshold = Limits.TailCallDepth;
             Info.State = PackState.Loading;
             Phase = Phase.Loading;
@@ -557,6 +560,8 @@ namespace WobblyScript.Core
             scope.Coroutines.Clear();
             scope.Own.Clear();
             Scopes.Remove(scope);
+            // After on_stop: a mode's end is when its results are set.
+            if (scope.Mode != null) Storage?.HandOver();
         }
 
         /// <summary>Ends every scope and drops the Script. Without Lua when the authority is gone or the pack faulted.</summary>
@@ -592,6 +597,7 @@ namespace WobblyScript.Core
             foreach (var context in contexts.Values) context.Drop();
             Queue.Clear();
             Listeners.Clear();
+            Storage?.Close();
             Handles.Clear();
             ObjectHandles.Clear();
             Pool.Clear();

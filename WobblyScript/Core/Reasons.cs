@@ -26,5 +26,6 @@ namespace WobblyScript.Core
         public const string NewerMove = "a newer move took its place";
 
         public const string TooFast = "too fast";
+        public const string TooMuchData = "too much data";
     }
 }

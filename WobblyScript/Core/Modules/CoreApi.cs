@@ -51,12 +51,14 @@ namespace WobblyScript.Core
         /// <summary>
         /// Core's libraries that only packs of 1.2 have. Not in the registry: CALLS1 and LUA compare that with the 1.1 page.
         /// </summary>
-        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make() };
+        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make(), StoredCalls.Library() };
 
         /// <summary>Core's values that only a pack of 1.2 has, by "library.name": not in the registry either.</summary>
         internal static readonly Dictionary<string, Func<PackRuntime, DynValue>> NewFacts =
             new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal)
             {
+                { "storage.is_saved", p => DynValue.NewBoolean(p.Storage.Saved(p.Storage.World)) },
+
                 { "world.hour", p => p.Scheduler.World.Hour() },
                 { "world.weather", p => p.Scheduler.World.Weather() },
                 { "world.map", p => DynValue.NewString(MapName(p.Host.Map)) },

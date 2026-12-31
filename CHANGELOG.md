@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-31)
+
+Fixed: in the Steam version on Windows, the game could freeze for two to three seconds while script packs were loading.
+
 ## 1.1.0 (2026-12-31)
 
 Needs BepInEx and ModdingToolkit 0.7.2 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.

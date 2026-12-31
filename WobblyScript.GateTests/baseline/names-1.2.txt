@@ -62,6 +62,7 @@ global warn PT3
 method player.banner BA2
 event player.died PL1-count
 method player.distance_to PO8
+method player.drive DR1
 method player.free_spots PO10
 method player.has_permission PN3
 method player.hide_outfit PN3

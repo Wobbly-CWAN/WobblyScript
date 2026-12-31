@@ -148,6 +148,7 @@ namespace WobblyScript.GateTests
             {
                 var h = new Held();
                 h.Sit(true);
+                h.H.HoldVehicleAnswer = "not a vehicle";       // a seat that isn't a vehicle's
                 h.Run("log.info('a', p:anchor())");
                 Said(h.M.Rig, "a false seated");
                 h.For(1);

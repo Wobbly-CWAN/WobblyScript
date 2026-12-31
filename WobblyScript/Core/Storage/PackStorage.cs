@@ -60,6 +60,11 @@ namespace WobblyScript.Core
                 if (text == null) stored = new StoredPack { Pack = Pack, Salt = Guid.NewGuid().ToString("N") };
                 else stored = Read(text);
             }
+            if (file != null && !file.IsLoaded)
+            {
+                var unloaded = Pack + "'s saved data didn't load; nothing is saved in this world";
+                storages.Say("not loaded " + Pack, unloaded, unloaded);
+            }
             persistent = stored != null;
             data = stored ?? new StoredPack { Pack = Pack };
             chars = data.World.Chars + data.People.Sum(b => b.Chars);

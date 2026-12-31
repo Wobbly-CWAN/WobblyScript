@@ -384,6 +384,10 @@ namespace WobblyScript.GateTests
                     Pass(rig, 40);
                     rig.S.UnloadAll("world unloading");
                     Check.Equal(0, file.Saves.Count, what + ": saves");
+                    const string unloaded = "town's saved data didn't load; nothing is saved in this world";
+                    int told = what == "not loaded" ? 1 : 0;
+                    Check.Equal(told + " " + told,
+                        rig.Host.Feeds.Count(f => f.Contains(unloaded)) + " " + rig.Host.Logs.Count(l => l.Contains(unloaded)), what + ": feed, log");
                     if (what == "another pack's")
                         Check.Equal(1, rig.Host.Feeds.Count(f => f.Contains("belongs to another pack")), "told the host");
                 }

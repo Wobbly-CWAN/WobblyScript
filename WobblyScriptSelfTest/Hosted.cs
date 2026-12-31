@@ -57,12 +57,24 @@ namespace WobblyScriptSelfTest
             TestPacks.WriteGrant(ScriptsRoot);
             TestPacks.WriteSteps(ScriptsRoot);
             LoadPackToo();
+            if (Asked("PO")) WritePodium();
             Ws.Rescan();
+        }
+
+        private void WritePodium()
+        {
+            var dir = Path.Combine(ScriptsRoot, "podium");
+            Directory.CreateDirectory(Path.Combine(dir, "server"));
+            foreach (var file in new[] { "wobblyscript.json", "server/main.lua" })
+                using (var stream = typeof(SelfTest).Assembly.GetManifestResourceStream("examples/podium/" + file))
+                using (var to = File.Create(Path.Combine(dir, file)))
+                    stream.CopyTo(to);
         }
 
         private string[] HostedIds =>
             new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict, TestPacks.Hold, TestPacks.New, TestPacks.Grant, TestPacks.Steps }
-                .Concat(loadWritten ? new[] { TestPacks.LoadPack } : new string[0]).ToArray();
+                .Concat(loadWritten ? new[] { TestPacks.LoadPack } : new string[0])
+                .Concat(Asked("PO") ? new[] { "podium" } : new string[0]).ToArray();
 
         private void Approve(string pack, params string[] grants)
         {
@@ -94,6 +106,7 @@ namespace WobblyScriptSelfTest
             Approve("votekick", "hosttools.kick");
             Approve(TestPacks.Vote, "hosttools.kick");
             if (loadWritten) Approve(TestPacks.LoadPack, "world.spawn");
+            if (Asked("PO")) Approve("podium", "players.control", "world.spawn");
             // The test copy of Vote Kick has the shipped pack's name, so its row can't be told from the other by its label:
             // the picks are loaded, not pressed, and the copy joins them after the window has been looked at.
             Ws.Draft.Load(string.Join(",", HostedIds.Where(id => id != TestPacks.Vote)), "none");

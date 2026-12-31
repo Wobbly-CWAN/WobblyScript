@@ -70,7 +70,7 @@ namespace WobblyScriptSelfTest
             };
             MoreRows(rows);
             NewRows(rows, first);
-            var order = new List<string> { "FA", "SV", "J9", "J1", "J2", "TR", "CC" };
+            var order = new List<string> { "J1", "J2", "PO", "FA", "SV", "J9", "TR", "CC" };
             return rows.OrderBy(r => order.IndexOf(r.Id)).ToList();
         }
 
@@ -294,6 +294,24 @@ namespace WobblyScriptSelfTest
             }
         }
 
+        // Nobody turns the other PC's camera: a script's fixed view points it at what the picture is for.
+        private IEnumerator Aim(string id, Vector3 at, Vector3 from)
+        {
+            var client = Client();
+            if (client == null) yield break;
+            int mark = log.Count;
+            yield return St("cam " + client.NetworkId + " " + N(from) + " " + N(at));
+            yield return Wait(2f);
+            Info(id + " camera " + StSaid(mark));
+        }
+
+        private IEnumerator Unaim()
+        {
+            var client = Client();
+            if (client != null) yield return St("own " + client.NetworkId);
+            yield return Wait(1f);
+        }
+
         // ---------------------------------------------------------------- things
 
         private IEnumerator SpawnThing(string key, string kind, Vector3 at, bool fix, List<ModWorldObject> into)
@@ -370,9 +388,15 @@ namespace WobblyScriptSelfTest
             var still = new Outcome();
             yield return Ready(client, still);
             Step("J1", "placed things=" + Things(things.Concat(more)) + " fixed=" + Things(things.Take(2).Concat(more)) + " old=" + old);
+            yield return Aim("J1", things[0].GameObject.transform.position + Right, centre - ahead * 6f + Vector3.up * 3f);
             yield return Order("J1", "picture", 0, null, 10f, o);
             Check("J1 the client is told to take a picture", o.Ok, o.Detail);
-            yield return Wait(8f);
+            yield return Wait(3f);
+            var moved = more[0].GameObject.transform.position;
+            yield return Aim("J1", moved, moved - ahead * 6f + Vector3.up * 3f);
+            yield return Order("J1", "picture", 0, null, 10f, o);
+            yield return Wait(3f);
+            yield return Unaim();
             Check("J1 the client stayed, the things too", Client() != null && things.Concat(more).All(t => t.IsValid), Things(things.Concat(more)));
             if (Client() != null) yield return Place(Client(), was);
         }
@@ -398,7 +422,9 @@ namespace WobblyScriptSelfTest
             for (int i = 0; i < 3; i++) yield return SpawnThing("j2b" + i, kinds[i], places[i], i != 2, things);
             if (things.Count != 3) { Check("J2 the three things spawn again", false, things.Count.ToString()); yield break; }
             Step("J2", "there things=" + Things(things) + " fixed=" + Things(things.Take(2)));
-            yield return Wait(8f);
+            yield return Aim("J2", Ground(places[0]), places[0] - ahead * 7f + Vector3.up * 3f);
+            yield return Order("J2", "picture", 0, null, 10f, new Outcome());
+            yield return Wait(4f);
             var moved = new[] { things[0], things[2] };
             var old = Things(moved);
             var from = moved.Select(t => t.GameObject.transform.position).ToArray();
@@ -411,7 +437,11 @@ namespace WobblyScriptSelfTest
                 && Flat(moved[0].GameObject.transform.position, from[0]) > 8f && Flat(moved[1].GameObject.transform.position, from[1]) > 4f,
                 "answer " + (a[0] ?? "(nothing)") + ", " + Things(moved));
             Step("J2", "moved things=" + Things(moved) + " old=" + old);
-            yield return Wait(8f);
+            var flagNow = moved[0].GameObject.transform.position;
+            yield return Aim("J2", flagNow - ahead * 3f, flagNow - ahead * 14f + Vector3.up * 5f);
+            yield return Order("J2", "picture", 0, null, 10f, new Outcome());
+            yield return Wait(4f);
+            yield return Unaim();
             var last = Things(things);
             yield return T("clear");
             yield return Gone("J2 all removed");

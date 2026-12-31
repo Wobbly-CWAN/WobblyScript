@@ -124,7 +124,6 @@ namespace WobblyScript.Core
         public const int ValueSlots = 16_384, CallSlots = 4_096, TailCallDepth = 2_048, PoolSize = 8;
         /// <summary>Not a design limit (what timers run is held by the frame budget): a backstop against an endless loop making them.</summary>
         public const int MaxTimers = 10_000;
-        public const int MaxHandlers = 64;
         /// <summary>The same for a 1.2 pack, where every player may have their own.</summary>
         public const int MaxConnections = 1_024;
         /// <summary>
@@ -138,7 +137,6 @@ namespace WobblyScript.Core
         public const int MaxLinkDepth = 32;
         /// <summary>Linked changes in one call: the game stands still until it returns, and nothing can interrupt C#.</summary>
         public const int MaxLinkedSets = 4_096;
-        public const int MaxAddOns = 16;
         public const int MaxModes = 16;
         public const int MaxCommands = 32;
         public const int MaxHelpChars = 200;
@@ -192,7 +190,6 @@ namespace WobblyScript.Core
         public const int LogBurstLines = 100;
         public const int LogLinesPerSecond = 20;
         public const int LogLineChars = 500;
-        public const int FaultErrors = 5;
         /// <summary>1.2: a repeating timer or a connection that fails so often in a row is stopped.</summary>
         public const int ErrorsInARow = 5;
         /// <summary>1.2: errors in a row about so many players stop a connection for everyone, so that two can't.</summary>
@@ -267,8 +264,6 @@ namespace WobblyScript.Core
         public const double LeavingRetrySeconds = 1;
         public const double RespawnGapSeconds = 1;
         public const float MinShakeSeconds = 0.1f, MaxShakeSeconds = 5f, MaxShakeStrength = 0.5f;
-        /// <summary>A pack before 1.2 gets one change of the hour, and one of the weather, in this time.</summary>
-        public const double WorldGapSeconds = 1;
         /// <summary>How often the clock and the weather that a mode changed are looked at.</summary>
         public const double WorldLookSeconds = 0.5;
         /// <summary>How far, in hours, the clock may be from the hour asked for before the change counts as refused.</summary>

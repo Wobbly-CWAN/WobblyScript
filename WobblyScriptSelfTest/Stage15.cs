@@ -419,8 +419,7 @@ namespace WobblyScriptSelfTest
             if (grant == "players.control") { what = "shake"; yes = "true"; no = "false not allowed"; yield return T("shake 0.5 0.1"); }
             else
             {
-                double gap = Limit("WorldGapSeconds");
-                yield return Wait(double.IsNaN(gap) ? 1.5f : (float)gap + 0.5f);
+                yield return Wait(1.5f);
                 what = "set_hour"; yes = "true"; no = "false not allowed";
                 yield return T("set_hour 12");
             }
@@ -484,8 +483,7 @@ namespace WobblyScriptSelfTest
             var idle = spot;
             TestPacks.WriteExample(ScriptsRoot, "", ref idle);
             yield return Reload(check + " (before)", TestPacks.Example);
-            double gap = Limit("WorldGapSeconds");
-            float pause = double.IsNaN(gap) ? 1.5f : (float)gap + 0.5f;
+            const float pause = 1.5f;
             if (heading == "world.set_hour")
             {
                 yield return Wait(pause);

@@ -9,15 +9,6 @@ namespace WobblyScript.Core
 {
     internal enum Phase { Loading, Loaded }
 
-    internal sealed class AddOnDef
-    {
-        public string Id;
-        public string Name;
-        public DynValue Start;
-        public Scope Scope;
-        public bool Failed;
-    }
-
     internal sealed class ModeDef
     {
         public string Id;
@@ -38,13 +29,11 @@ namespace WobblyScript.Core
         public MissingParts NilParts;
         public Guard Guard;
         public Phase Phase = Phase.Loading;
-        /// <summary>The message of the first call refused during load.</summary>
-        public string LoadRefused;
+        /// <summary>The pack's own scope: the main chunk's, and where the commands without a mode run.</summary>
         public Scope LoadScope;
-        /// <summary>The live scopes: load, add-ons and the active mode.</summary>
+        /// <summary>The live scopes: the pack's own and the active mode.</summary>
         public readonly List<Scope> Scopes = new List<Scope>();
         public readonly TimerHeap Timers = new TimerHeap();
-        public readonly List<AddOnDef> AddOns = new List<AddOnDef>();
         public readonly List<ModeDef> Modes = new List<ModeDef>();
         public readonly WorkQueue Queue = new WorkQueue();
         public readonly Stack<DynValue> Pool = new Stack<DynValue>();
@@ -61,14 +50,12 @@ namespace WobblyScript.Core
         /// <summary>The player the running resume acts for, or 0.</summary>
         public uint? CurrentActor;
         /// <summary>A module event was dropped on a full queue: it is logged once.</summary>
-        public bool QueueFullLogged;
         /// <summary>The names <c>player:has_perm</c> asked the host about.</summary>
         public readonly HashSet<string> PermNames = new HashSet<string>(StringComparer.Ordinal);
         public bool PermCapLogged;
         /// <summary>When the pack last respawned each player, and last shook their camera.</summary>
         public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>();
         /// <summary>When the pack last changed the hour, and the weather.</summary>
-        public double HourAt = double.NegativeInfinity, WeatherAt = double.NegativeInfinity;
         /// <summary>Areas made so far: the next one is area#(AreaNumber + 1).</summary>
         public long AreaNumber;
         /// <summary>Things spawned so far: the next one is object#(ObjectNumber + 1).</summary>
@@ -103,7 +90,7 @@ namespace WobblyScript.Core
             foreach (var scope in Scopes)
             {
                 scope.Prune();
-                n += scope.Coroutines.Count + scope.Own.Count;
+                n += scope.Own.Count;
             }
             return n;
         }
@@ -117,8 +104,6 @@ namespace WobblyScript.Core
         /// <summary>The files being required, outermost first.</summary>
         public readonly List<string> Requiring = new List<string>();
         public readonly List<CommandDef> Commands = new List<CommandDef>();
-        /// <summary>Where the commands without a mode run; null when there are none.</summary>
-        public Scope CommandScope;
         private readonly Dictionary<uint, List<double>> remoteFailures = new Dictionary<uint, List<double>>();
         private readonly Dictionary<uint, List<double>> remoteSlow = new Dictionary<uint, List<double>>();
         private readonly Dictionary<uint, double> remoteShutOut = new Dictionary<uint, double>();
@@ -175,8 +160,6 @@ namespace WobblyScript.Core
             return context;
         }
 
-        /// <summary>See <see cref="PackManifest.Old"/>.</summary>
-        public bool Old => Info.Manifest.Old;
         /// <summary>Whether the pack has this module: core's, or one its manifest lists by name and major (uses or optional).</summary>
         public bool Lists(ModuleDef def) =>
             def.Fits(Side, Session) && (def.Owner == ModuleRegistry.CoreOwner
@@ -199,7 +182,7 @@ namespace WobblyScript.Core
             foreach (var scope in Scopes)
             {
                 scope.Prune();
-                n += scope.Coroutines.Count + scope.Own.Count + scope.Sleepers.Count;
+                n += scope.Own.Count + scope.Sleepers.Count;
             }
             return n + Queue.Count(w => w.IsTask);
         }
@@ -212,12 +195,11 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
-        /// What the log counts an error under. A 1.2 pack isn't dropped for errors, so one whose text always changes would fill
+        /// What the log counts an error under. A pack isn't dropped for errors, so one whose text always changes would fill
         /// the log: after <see cref="Limits.ErrorTexts"/> different ones the rest of a place are counted together.
         /// </summary>
         public string ErrorKey(string what, string message)
         {
-            if (Old) return message;
             if (!errorTexts.TryGetValue(what, out var texts)) errorTexts[what] = texts = new HashSet<string>(StringComparer.Ordinal);
             if (texts.Contains(message)) return message;
             if (texts.Count >= Limits.ErrorTexts) return "other errors";
@@ -249,7 +231,7 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
-        /// A joined player's cmd ran out of time, memory or stack, or for a pack before 1.2 ended in an error too.
+        /// A joined player's cmd ran out of time, memory or stack.
         /// </summary>
         public void RemoteFailed(uint player, double now) => RemoteCount(remoteFailures, player, now, Limits.RemoteFailures);
 
@@ -308,14 +290,11 @@ namespace WobblyScript.Core
             throw error;
         }
 
-        public DynValue ModuleTable(Script s, ModuleDef def)
+        public DynValue ModuleTable(ModuleDef def)
         {
             if (!moduleTables.TryGetValue(def, out var v))
             {
-                if (!Old) return moduleTables[def] = LibraryRef.Make(this, def);
-                var t = new Table(s);
-                foreach (var pair in def.Functions) t.Set(pair.Key, CoreApi.Boundary(this, def, pair.Key, pair.Value));
-                moduleTables[def] = v = DynValue.NewTable(t);
+                moduleTables[def] = v = LibraryRef.Make(this, def);
             }
             return v;
         }
@@ -414,22 +393,22 @@ namespace WobblyScript.Core
             Chunks = compiled.Chunks;
             Guard = new Guard(Clock, Scheduler.Meter);
             Script.AttachDebugger(Guard);
-            if (!Old) Storage = Scheduler.Storages.Open(Info.Id);
-            if (!Old && Scheduler.Stacks.Small) Script.Options.TailCallOptimizationThreshold = Limits.TailCallDepth;
+            Storage = Scheduler.Storages.Open(Info.Id);
+            if (Scheduler.Stacks.Small) Script.Options.TailCallOptimizationThreshold = Limits.TailCallDepth;
             Info.State = PackState.Loading;
             Phase = Phase.Loading;
             var stacks = Scheduler.Stacks;
-            if (!Old && !stacks.Small)
+            if (!stacks.Small)
                 Scheduler.Once.Log(LogLevel.Warning, "stacks", "missing", "scripts can have " + Limits.MaxCoroutines +
                     " paused functions instead of 256: this MoonSharp has no " + stacks.Missing);
             StartedAt = Host.RealTime;
-            // 1.2: the main chunk's scope is the pack's own.
-            LoadScope = NewScope(Old ? "load" : "pack");
-            var entry = Side == Side.Client ? Info.Manifest.EntryClient : Info.Manifest.EntryServer;
+            // The main chunk's scope is the pack's own.
+            LoadScope = NewScope("pack");
+            var entry = Side == Side.Client ? PackManifest.EntryClient : PackManifest.EntryServer;
             Scheduler.Enqueue(new WorkItem
             {
                 Pack = this, Scope = LoadScope, Fn = compiled.Chunks[entry], What = "main chunk " + Info.Id + "/" + entry, IsStart = true,
-                IsMain = !Old, Before = Old ? (Action)null : StartModules,
+                IsMain = true, Before = StartModules,
                 Done = _ => Loaded(),
                 Failed = why => Fault("failed to load: " + why),
             });
@@ -455,11 +434,6 @@ namespace WobblyScript.Core
 
         internal void Loaded()
         {
-            if (LoadRefused != null)
-            {
-                Fault("failed to load: " + LoadRefused);
-                return;
-            }
             var lost = Commands.FirstOrDefault(c => c.Mode != null && Modes.All(m => m.Id != c.Mode));
             if (lost != null)
             {
@@ -469,32 +443,9 @@ namespace WobblyScript.Core
             Phase = Phase.Loaded;
             Info.State = PackState.Running;
             CheckDeclaredModes();
-            if (!Old)
-            {
-                CommandScope = LoadScope;      // no add-ons: the main chunk is where the pack's code stands
-                return;
-            }
-            StartModules();
-            if (Script == null) return;
-            if (Commands.Any(c => c.Mode == null)) CommandScope = NewScope("commands");
-            foreach (var addOn in AddOns)
-            {
-                var a = addOn;
-                a.Scope = NewScope("addon:" + a.Id);
-                Scheduler.Enqueue(new WorkItem
-                {
-                    Pack = this, Scope = a.Scope, Fn = a.Start, What = "addon:" + a.Id + " start",
-                    Failed = why =>
-                    {
-                        a.Failed = true;
-                        Host.Log(LogLevel.Warning, "[" + Info.Id + "] add-on " + a.Id + " failed to start: " + Texts.Cut(why, Limits.ReasonChars));
-                        EndScope(a.Scope, "start failed", false);
-                    },
-                });
-            }
         }
 
-        // Old packs: after the main chunk. 1.2: before its first line, since the script uses a module at once.
+        // Before the main chunk's first line, since the script uses a module at once.
         private void StartModules()
         {
             foreach (var def in Scheduler.Modules.All.Where(m => Lists(m)).ToList())
@@ -509,20 +460,10 @@ namespace WobblyScript.Core
         private void CheckDeclaredModes()
         {
             var declared = Info.Manifest.Modes.Select(m => m.Id).ToList();
-            var registered = Modes.Select(m => m.Id).ToList();
-            var missing = declared.Except(registered).ToList();
-            if (!Old)        // modes.register refuses what the manifest doesn't list
-            {
-                foreach (var id in missing)
-                    Host.Log(LogLevel.Warning, "[" + Info.Id + "] wobblyscript.json lists the mode '" + id + "', but no modes.register is for it");
-                return;
-            }
-            var extra = registered.Except(declared).ToList();
-            if (missing.Count == 0 && extra.Count == 0) return;
-            var parts = new List<string>();
-            if (missing.Count > 0) parts.Add("declared but not registered: " + string.Join(", ", missing));
-            if (extra.Count > 0) parts.Add("registered but not declared: " + string.Join(", ", extra));
-            Host.Log(LogLevel.Warning, "[" + Info.Id + "] the manifest's modes don't match modes.register; " + string.Join("; ", parts));
+            var missing = declared.Except(Modes.Select(m => m.Id)).ToList();
+            // modes.register refuses what the manifest doesn't list.
+            foreach (var id in missing)
+                Host.Log(LogLevel.Warning, "[" + Info.Id + "] wobblyscript.json lists the mode '" + id + "', but no modes.register is for it");
         }
 
         private void RunHook(Action<ScriptCtx> hook, ModuleDef def)
@@ -549,8 +490,8 @@ namespace WobblyScript.Core
             for (int i = scope.Handlers.Count - 1; i >= 0; i--) Listeners.Remove(scope.Handlers[i]);
             scope.Sleepers.Clear();
             Queue.RemoveAll(w => w.Scope == scope);
-            // A 1.2 mode's waiting banners were said while it ran: they still go out, unless the pack stops too.
-            if (Old || Stopping || scope.Mode == null) Scheduler.Banners.DropScope(scope);
+            // A mode's waiting banners were said while it ran: they still go out, unless the pack stops too.
+            if (Stopping || scope.Mode == null) Scheduler.Banners.DropScope(scope);
             var caller = Scheduler.Enter(null, true);
             try
             {
@@ -559,7 +500,6 @@ namespace WobblyScript.Core
                 scope.Run(scope.HostScope.End);
             }
             finally { Scheduler.Leave(caller); }
-            scope.Coroutines.Clear();
             scope.Own.Clear();
             Scopes.Remove(scope);
             // After on_stop: a mode's end is when its results are set.

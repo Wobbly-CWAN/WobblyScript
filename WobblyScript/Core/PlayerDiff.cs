@@ -49,8 +49,8 @@ namespace WobblyScript.Core
                     scheduler.Once.Log(LogLevel.Error, "player number", "reused", "player number " + id +
                         " came back after its player left; scripts may take the new player for the old one. Please report this.");
             if (before == null)
-                // Packs of 1.2 hear who is there. A connect that came first has found nobody, so nobody is heard twice.
-                foreach (var p in CoreApi.Sorted(host, now.Values)) scheduler.RaisePlayer("player_joined", p.Id, p, true);
+                // Every pack hears who is there. A connect that came first has found nobody, so nobody is heard twice.
+                foreach (var p in CoreApi.Sorted(host, now.Values)) scheduler.RaisePlayer("player_joined", p.Id, p);
             else
             {
                 foreach (var id in now.Keys)

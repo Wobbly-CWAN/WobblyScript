@@ -64,7 +64,6 @@ namespace WobblyScript.Core
         // loses their only one to another pack.
         private static bool MakeRoom(Target t, PackRuntime pack)
         {
-            if (pack.Old) return false;
             var gone = t.Queue.Find(e => e.Scope.Pack == pack)
                 ?? t.Queue.Find(e => t.Queue.Exists(o => o != e && o.Scope.Pack == e.Scope.Pack));
             if (gone == null) return false;

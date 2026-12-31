@@ -43,7 +43,7 @@ namespace WobblyScript.Core
                 case "r": return DynValue.NewNumber(c.Color.R / 255.0);
                 case "g": return DynValue.NewNumber(c.Color.G / 255.0);
                 case "b": return DynValue.NewNumber(c.Color.B / 255.0);
-                default: throw Members.Unknown("color", index, Names, old: c.Pack.Old);
+                default: throw Members.Unknown("color", index, Names);
             }
         }
 

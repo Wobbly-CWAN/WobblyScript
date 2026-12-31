@@ -180,16 +180,14 @@ namespace WobblyScript.Core
         public void AddCoroutine(Coroutine c)
         {
             if (Ended) return;
-            if (Pack.Old) Coroutines.Add(c);
-            else Own.Add((new WeakReference<Coroutine>(c), Pack.FromRemote));
+            Own.Add((new WeakReference<Coroutine>(c), Pack.FromRemote));
         }
 
-        public bool Holds(Coroutine c) => Coroutines.Contains(c) || Own.Exists(o => o.Ref.TryGetTarget(out var x) && x == c);
+        public bool Holds(Coroutine c) => Own.Exists(o => o.Ref.TryGetTarget(out var x) && x == c);
 
         /// <summary>Drops the finished and the collected coroutines.</summary>
         public void Prune()
         {
-            Coroutines.RemoveAll(c => c.State == CoroutineState.Dead);
             Own.RemoveAll(o => !o.Ref.TryGetTarget(out var c) || c.State == CoroutineState.Dead);
         }
 
@@ -208,6 +206,6 @@ namespace WobblyScript.Core
         public override string ToString() =>
             "scope=" + Id + " timers=" + Timers.Count + " handlers=" + Handlers.Count + " items=" + Items +
             " sleepers=" + Sleepers.Count +
-            " coroutines=" + (Coroutines.Count + Own.Count) + " banners=" + QueuedBanners + " ends=" + Ends.Count;
+            " coroutines=" + Own.Count + " banners=" + QueuedBanners + " ends=" + Ends.Count;
     }
 }

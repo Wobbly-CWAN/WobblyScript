@@ -99,7 +99,6 @@ namespace WobblyScript
                 case PackState.Running:
                     var pack = plugin.Scheduler.Get(info.Id);
                     var text = "Running";
-                    if (pack != null && pack.AddOns.Count > 0) text += ", add-ons: " + string.Join(", ", pack.AddOns.Select(a => a.Name));
                     if (pack != null && pack.Modes.Count > 0) text += ", modes: " + string.Join(", ", pack.Modes.Select(m => m.Name + plugin.Scheduler.ModeNote(info.Id + ":" + m.Id)));
                     return text;
                 case PackState.Faulted:

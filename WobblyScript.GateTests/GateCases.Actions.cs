@@ -35,7 +35,7 @@ namespace WobblyScript.GateTests
         {
             var scope = Open(pack, "says" + rig.Frames);
             int at = rig.Host.Logs.Count;
-            In(rig, pack, scope, (pack.Old ? "log.info" : "print") + "('says', " + expression + ")");
+            In(rig, pack, scope, "print('says', " + expression + ")");
             var line = rig.Host.Logs.Skip(at).FirstOrDefault(l => l.Contains("] says ")) ?? "";
             Check.Equal(expected, line.Substring(line.IndexOf("] says ", StringComparison.Ordinal) + 7), expression);
             pack.EndScope(scope, "said", false);
@@ -865,7 +865,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("sent to case", Ask(1, "case:work", true), "after it ended");
                 rig.Idle();
                 // only a command counts, not what an earlier one left behind
-                rig.S.Enqueue(new WorkItem { Pack = pack, Scope = pack.CommandScope, What = "eval", RemoteFrom = 1, Fn = pack.Script.LoadString("", null, "eval") });
+                rig.S.Enqueue(new WorkItem { Pack = pack, Scope = pack.LoadScope, What = "eval", RemoteFrom = 1, Fn = pack.Script.LoadString("", null, "eval") });
                 Check.Equal("sent to case", Ask(1, "case:work", true), "with a timer of theirs waiting");
                 return "";
             });

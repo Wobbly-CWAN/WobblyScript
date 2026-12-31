@@ -502,13 +502,12 @@ namespace WobblyScript.Core
                         scope.Sleepers.RemoveAt(i);
                     }
                 if (woken.Count == 0) continue;
-                // 1.2: the one due first, and of two due at once the one that went to sleep first.
-                if (pack.Old) woken.Sort((a, b) => a.Token.CompareTo(b.Token));
-                else woken.Sort((a, b) => a.WakeAt != b.WakeAt ? a.WakeAt.Value.CompareTo(b.WakeAt.Value) : a.SleepSeq.CompareTo(b.SleepSeq));
+                // The one due first, and of two due at once the one that went to sleep first.
+                woken.Sort((a, b) => a.WakeAt != b.WakeAt ? a.WakeAt.Value.CompareTo(b.WakeAt.Value) : a.SleepSeq.CompareTo(b.SleepSeq));
                 foreach (var w in woken)
                 {
                     w.Used = 0;
-                    w.Woken = !pack.Old;
+                    w.Woken = true;
                     Enqueue(w);
                 }
                 woken.Clear();
@@ -561,18 +560,14 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
-        /// <c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting. With <c>newOnly</c>, only packs
-        /// of 1.2 hear it.
+        /// <c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting.
         /// </summary>
-        public void RaisePlayer(string name, uint id, PlayerInfo info, bool newOnly = false)
+        public void RaisePlayer(string name, uint id, PlayerInfo info)
         {
             // Nobody joins "a player": player_joined has the library's form only.
             object target = name == "player_joined" ? null : (object)id;
-            RaiseCore(name, target, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, false, newOnly);
+            RaiseCore(name, target, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, false);
         }
-
-        // A pack of 1.2 hears events while it loads too: what it connected runs after the chunk that is at the front of its queue.
-        private static bool Hears(PackRuntime pack) => pack.Live && (!pack.Old || pack.Info.State == PackState.Running);
 
         /// <summary>
         /// One of core's events, for one pack's connections or (with <c>only</c> null) every pack's: first those to
@@ -581,12 +576,12 @@ namespace WobblyScript.Core
         /// <c>about</c> is the player the event is about, or null: then the player the running function is about.
         /// </summary>
         public void RaiseCore(string name, object target, uint? about, PackRuntime only,
-            Func<PackRuntime, DynValue[]> own, Func<PackRuntime, DynValue[]> any, bool capped, bool newOnly = false)
+            Func<PackRuntime, DynValue[]> own, Func<PackRuntime, DynValue[]> any, bool capped)
         {
             about = about ?? Running?.About;
             foreach (var pack in Packs)
             {
-                if (only != null && pack != only || newOnly && pack.Old || !Hears(pack)) continue;
+                if (only != null && pack != only || !pack.Live) continue;
                 if (target != null && own != null && !Deliver(pack, new EventKey(name, target), about, own, capped)) continue;
                 if (any != null) Deliver(pack, new EventKey(name), about, any, capped);
             }
@@ -633,7 +628,7 @@ namespace WobblyScript.Core
             uint? about = Running?.About;
             foreach (var pack in Packs)
             {
-                if (!Hears(pack) || !pack.Listeners.Hears(key) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                if (!pack.Live || !pack.Listeners.Hears(key) || !pack.Lists(def) || !pack.Allowed(def)) continue;
                 foreach (var h in pack.Listeners.For(new EventKey(key, item)))
                     if (!StoppedFor(h, about)) Queue1(pack, h, new[] { DynValue.NewString(why) }, about);
             }
@@ -691,14 +686,12 @@ namespace WobblyScript.Core
             });
         }
 
-        // An event dropped on a full queue is logged once per pack; for 1.2, further ones are counted and summed up.
+        // An event dropped on a full queue is logged once per pack; further ones are counted and summed up.
         private bool QueueFull(PackRuntime pack, string name)
         {
             if (pack.Queue.Capped < Limits.MaxQueue) return false;
             var text = "[" + pack.Info.Id + "] too much waiting: event " + name + " dropped";
-            if (!pack.Old) Once.Log(LogLevel.Warning, pack.Info.Id + " queue", name, text);
-            else if (!pack.QueueFullLogged) Host.Log(LogLevel.Warning, text);
-            pack.QueueFullLogged = true;
+            Once.Log(LogLevel.Warning, pack.Info.Id + " queue", name, text);
             return true;
         }
 
@@ -709,7 +702,7 @@ namespace WobblyScript.Core
             uint? about = args.Select(a => a.PlayerId).FirstOrDefault(id => id.HasValue) ?? Running?.About;
             foreach (var pack in Packs)
             {
-                if (!Hears(pack) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                if (!pack.Live || !pack.Lists(def) || !pack.Allowed(def)) continue;
                 if (!args.All(a => Values.Reaches(pack, a))) continue;
                 if (!DeliverMod(pack, def, new EventKey(full), full, args, about)) return;
             }
@@ -719,7 +712,7 @@ namespace WobblyScript.Core
         public bool Heard(string name)
         {
             foreach (var pack in Packs)
-                if (Hears(pack) && pack.Listeners.Hears(name)) return true;
+                if (pack.Live && pack.Listeners.Hears(name)) return true;
             return false;
         }
 
@@ -737,7 +730,7 @@ namespace WobblyScript.Core
 
         // The cheap question first.
         private static bool Reaches(PackRuntime pack, ModuleDef def, ThingMember e) =>
-            Hears(pack) && pack.Listeners.Hears(e.EventKey) && pack.Lists(def) && pack.Allowed(def);
+            pack.Live && pack.Listeners.Hears(e.EventKey) && pack.Lists(def) && pack.Allowed(def);
 
         /// <summary>
         /// An event of a mod's thing: first those connected to this one, with <c>args</c>, then for a part those connected to it
@@ -776,7 +769,7 @@ namespace WobblyScript.Core
             foreach (var h in pack.Listeners.For(key))
             {
                 if (StoppedFor(h, about)) continue;
-                if (!pack.Old && (Running?.Chain ?? 0) >= Limits.MaxEventChain)
+                if ((Running?.Chain ?? 0) >= Limits.MaxEventChain)
                 {
                     // Said to the pack whose call goes round, with that call's line: another's handler may only listen.
                     Running.Pack.WarnAtLine(shown + ": left out, " +
@@ -836,19 +829,11 @@ namespace WobblyScript.Core
                 w.WakeAt = null;
                 var answer = w.Answer;
                 w.Answer = null;
-                if (!pack.Old)      // making a coroutine is on the pack's time
-                {
-                    alloc = Meter();
-                    began = Clock.Ticks();
-                }
+                alloc = Meter();        // making a coroutine is on the pack's time
+                began = Clock.Ticks();
                 if (w.Co == null) w.Co = Take(pack, w.Fn);
                 w.Co.Coroutine.AutoYieldCounter = Limits.SliceInstructions;
                 pack.CurrentScope = w.Scope;
-                if (pack.Old)
-                {
-                    alloc = Meter();
-                    began = Clock.Ticks();
-                }
                 guard.Arm(Limits.CallInstructions - w.Used, w.IsStart ? Limits.StartResumeMs : Limits.ResumeMs, CapNow(), Limits.ResumeAllocBytes);
                 // task.wait answers how long it was; a paused slice goes on in the middle of its code and gets nothing.
                 result = !w.Started ? w.Co.Coroutine.Resume(w.Args)
@@ -883,7 +868,7 @@ namespace WobblyScript.Core
             // A module call can end the world inside the pack's own resume: the pack is stopped, nothing more to judge.
             if (pack.Script == null) return true;
 
-            if (raw != null && !pack.Old && w.Co != null)
+            if (raw != null && w.Co != null)
             {
                 var overflow = Stacks.Overflow(w.Co.Coroutine, raw);
                 if (overflow != null)
@@ -919,8 +904,8 @@ namespace WobblyScript.Core
                         if (w.WakeAt != null)
                         {
                             pack.Queue.Remove(w);
-                            // 1.2: a main chunk or an on_start is starting until it first waits.
-                            if (w.IsStart && !pack.Old)
+                            // A main chunk or an on_start is starting until it first waits.
+                            if (w.IsStart)
                             {
                                 w.IsStart = false;
                                 if (w.IsMain)
@@ -991,7 +976,7 @@ namespace WobblyScript.Core
             }
 
             if (pack.Script == null) return;
-            if (raw != null && !pack.Old && co != null)
+            if (raw != null && co != null)
             {
                 var overflow = Stacks.Overflow(co.Coroutine, raw);
                 if (overflow != null)
@@ -1021,11 +1006,11 @@ namespace WobblyScript.Core
         // Only coroutines that ended cleanly are in the pool.
         internal static DynValue Take(PackRuntime pack, DynValue fn) =>
             pack.Pool.Count > 0 ? pack.Script.RecycleCoroutine(pack.Pool.Pop().Coroutine, fn)
-                : pack.Old ? pack.Script.CreateCoroutine(fn) : pack.Scheduler.Stacks.Create(pack.Script, fn);
+                : pack.Scheduler.Stacks.Create(pack.Script, fn);
 
         internal static void Return(PackRuntime pack, DynValue co)
         {
-            if (pack.Old || pack.Pool.Count < Limits.PoolSize) pack.Pool.Push(co);
+            if (pack.Pool.Count < Limits.PoolSize) pack.Pool.Push(co);
         }
 
         // An abort, a script error or a raw CLR exception: the coroutine is discarded.
@@ -1047,7 +1032,7 @@ namespace WobblyScript.Core
                 return;
             }
             string message;
-            bool limit, stalled = false, full = false;
+            bool limit = false, stalled = false, full = false;
             double now = Host.RealTime;
             if (abort != null)
             {
@@ -1067,25 +1052,24 @@ namespace WobblyScript.Core
                 KeepError(pack.Info.Id, what + ": " + message + trace);
                 // Too many functions waiting already is no mistake of this run: it counts against nobody.
                 full = error is PausedFull;
-                // Packs of 1.2 aren't dropped for errors: Ran stops the one timer or connection.
-                limit = !full && !remote.HasValue && pack.Old && pack.Faults.Error(now);
+                // A pack isn't dropped for errors: Ran stops the one timer or connection.
             }
             // A joined player can't kill a pack: what their cmd does wrong can only shut that player out for a while.
-            // A script's mistake shuts nobody out; what slows the game down does, and 1.1's packs keep 1.1's rule.
-            if (remote.HasValue && !full && (abort != null || pack.Old || error is OutOfStack)) pack.RemoteFailed(remote.Value, now);
+            // A script's mistake shuts nobody out; what slows the game down does.
+            if (remote.HasValue && !full && (abort != null || error is OutOfStack)) pack.RemoteFailed(remote.Value, now);
             // A load failure has its own reason, so it goes to the callback first.
             if (limit && pack.Phase == Phase.Loaded)
-                pack.Fault((abort == null ? Limits.FaultErrors + " errors" : stalled ? Limits.FaultStalls + " stalled calls" : Limits.FaultAborts + " aborts")
+                pack.Fault((stalled ? Limits.FaultStalls + " stalled calls" : Limits.FaultAborts + " aborts")
                     + " in " + Limits.FaultWindowSeconds + " s, last: " + message);
             if (run != null) Ran(run, abort != null || full ? RunEnd.Skipped : RunEnd.Error, message);
             failed?.Invoke(message);
         }
 
-        // 1.2: a repeating timer or a connection that fails ErrorsInARow times in a row is stopped. Counted as the runs end.
+        // A repeating timer or a connection that fails ErrorsInARow times in a row is stopped. Counted as the runs end.
         private void Ran(WorkItem w, RunEnd how, string message)
         {
             var pack = w.Pack;
-            if (pack.Old || pack.Script == null || how == RunEnd.Skipped) return;
+            if (pack.Script == null || how == RunEnd.Skipped) return;
             string where, only = "";
             var t = w.Timer;
             var h = w.Handler;
@@ -1252,18 +1236,18 @@ namespace WobblyScript.Core
                 Failed = message =>
                 {
                     if (scope.Ended) return;
-                    // 1.2: a mode that had waited was running, so it gets its on_stop.
-                    pack.EndScope(scope, "on_start failed", !pack.Old && scope.StartItem.Waited);
+                    // A mode that had waited was running, so it gets its on_stop.
+                    pack.EndScope(scope, "on_start failed", scope.StartItem.Waited);
                     if (ActiveMode == active) ActiveMode = null;
                     Host.ModeChanged("none");
-                    if (!pack.Old) Host.Feed(Texts.Cut(mode.Name + " stopped: " + message, Limits.ReasonChars));
+                    Host.Feed(Texts.Cut(mode.Name + " stopped: " + message, Limits.ReasonChars));
                 },
             };
-            if (!pack.Old) scope.StartItem.Done = result => Answered(active, result);
+            scope.StartItem.Done = result => Answered(active, result);
             Enqueue(scope.StartItem);
         }
 
-        // 1.2: on_start refuses to start with "false, why" before its first wait. Anything else than false goes on.
+        // on_start refuses to start with "false, why" before its first wait. Anything else than false goes on.
         private void Answered(ActiveMode active, DynValue result)
         {
             var scope = active.Scope;

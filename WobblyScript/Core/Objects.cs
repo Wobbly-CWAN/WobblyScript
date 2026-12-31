@@ -144,7 +144,6 @@ namespace WobblyScript.Core
             var found = Find(id, out bool listed);
             if (found.HasValue) return found;
             if (listed) why = Reasons.OtherVersion;
-            else if (c.Pack.Old) why = "unknown thing";
             else
                 throw new ScriptRuntimeException("no kind '" + Texts.Cut(id, Limits.TraceNameChars) + "'" +
                     Members.DidYouMean(id, Rows.Select(r => r.Id)));

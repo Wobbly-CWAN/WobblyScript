@@ -80,7 +80,6 @@ namespace WobblyScript.Core
             time.Functions["game"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.GameTime), true, 0);
 
             var addons = Def("addons");
-            addons.Functions["register"] = new ModuleFn(AddOnRegister, true, 1);
 
             var modes = Def("modes");
             modes.Functions["register"] = new ModuleFn(ModeRegister, true, 1);
@@ -149,16 +148,15 @@ namespace WobblyScript.Core
         {
             foreach (var def in pack.Scheduler.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner && m.Fits(pack.Side, pack.Session)))
             {
-                if (!pack.Old && def.Name == "wait") s.Globals.Set(def.Name, Removed(pack, def.Name));
+                if (def.Name == "wait") s.Globals.Set(def.Name, Removed(pack, def.Name));
                 else if (def.Functions.TryGetValue(def.Name, out var global))
                 {
-                    if (!pack.Old && New.TryGetValue(def.Name + "." + def.Name, out var own)) global = own;
+                    if (New.TryGetValue(def.Name + "." + def.Name, out var own)) global = own;
                     s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
                 }
-                else s.Globals.Set(def.Name, pack.ModuleTable(s, def));
+                else s.Globals.Set(def.Name, pack.ModuleTable(def));
             }
-            if (pack.Old) return;
-            foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(s, def));
+            foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(def));
             Global(s, pack, "print", c => Log(c, LogLevel.Info));
             Global(s, pack, "warn", c => Log(c, LogLevel.Warning));
         }
@@ -183,7 +181,7 @@ namespace WobblyScript.Core
             return function;
         }
 
-        /// <summary>Wraps a module function: refused during load unless load-safe, and no CLR exception reaches Lua raw.</summary>
+        /// <summary>Wraps a module function: no CLR exception reaches Lua raw.</summary>
         public static DynValue Boundary(PackRuntime pack, ModuleDef def, string fnName, ModuleFn f, LibraryRef library = null)
         {
             string name = def.Owner == ModuleRegistry.CoreOwner && def.Name == fnName ? fnName : def.Name + "." + fnName;
@@ -193,19 +191,13 @@ namespace WobblyScript.Core
                 // Before anything else, also before a module's own "not ':'": world:spawn() passes world first.
                 if (library != null && args.Count > 0 && ReferenceEquals(args[0].UserData?.Object, library))
                     throw new ScriptRuntimeException("call it with '.' like " + name + "(...)");
-                if (pack.Old && pack.Phase == Phase.Loading && !f.LoadSafe)
-                {
-                    var msg = name + " can't be called while the pack loads; do it in an add-on's start or a mode's on_start";
-                    if (pack.LoadRefused == null) pack.LoadRefused = msg;
-                    throw new ScriptRuntimeException(msg);
-                }
                 var call = new CallCtx { Pack = pack, Def = def, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };
                 if (def.Owner != ModuleRegistry.CoreOwner)
                 {
                     if (!pack.Allowed(def)) throw new ScriptRuntimeException(name + ": the host took back the permission");
                     return ModuleCall(def, f, call);
                 }
-                if (!pack.Old && f.Max >= 0) call.NoMore(f.Max);
+                if (f.Max >= 0) call.NoMore(f.Max);
                 Exception error;
                 try
                 {
@@ -291,8 +283,7 @@ namespace WobblyScript.Core
 
         /// <summary>A register call after the pack has loaded.</summary>
         internal static ScriptRuntimeException Late(CallCtx c) => new ScriptRuntimeException(c.Name +
-            (c.Pack.Old || c.Def.Name == "addons" ? " only works while the pack loads"
-                : ": register modes and commands at the top of main.lua, before the first task.wait"));
+            ": register modes and commands at the top of main.lua, before the first task.wait");
 
         private static (string id, string name, Table t) Registration(CallCtx c)
         {
@@ -303,16 +294,6 @@ namespace WobblyScript.Core
             var name = Field(c, t, "name", id);
             if (name.Length < 1 || name.Length > 64) throw new ScriptRuntimeException(c.Name + ": name must be 1 to 64 characters");
             return (id, name, t);
-        }
-
-        private static DynValue AddOnRegister(CallCtx c)
-        {
-            var (id, name, t) = Registration(c);
-            var start = Function(c, t, "start", true);
-            if (c.Pack.AddOns.Any(a => a.Id == id)) throw new ScriptRuntimeException(c.Name + ": add-on '" + id + "' is already registered");
-            if (c.Pack.AddOns.Count >= Limits.MaxAddOns) throw new ScriptRuntimeException(c.Name + ": too many add-ons (max " + Limits.MaxAddOns + ")");
-            c.Pack.AddOns.Add(new AddOnDef { Id = id, Name = name, Start = start });
-            return DynValue.Nil;
         }
 
         private static DynValue ModeRegister(CallCtx c)
@@ -402,12 +383,7 @@ namespace WobblyScript.Core
         internal static ScriptHandler Connect(CallCtx c, EventKey key, DynValue fn, string what)
         {
             var pack = c.Pack;
-            if (pack.Old)
-            {
-                if (pack.HandlerCount >= Limits.MaxHandlers)
-                    throw new ScriptRuntimeException(c.Name + ": too many handlers (max " + Limits.MaxHandlers + ")");
-            }
-            else if (pack.HandlerCount + pack.Queue.Onces >= Limits.MaxConnections)
+            if (pack.HandlerCount + pack.Queue.Onces >= Limits.MaxConnections)
             {
                 // With the queued runs of a "once": players.joined:once in its own handler would fill the memory.
                 // It asks the mods about every target, so at most once a second, and on their time: a script that tries again
@@ -556,9 +532,7 @@ namespace WobblyScript.Core
         private static DynValue Banner(CallCtx c)
         {
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
-            if (!c.Pack.Old) return Send(c, target, 1);
-            var text = Texts.Cut(c.ArgString(1), Limits.BannerChars);
-            return Show(c, target, text, ReplaceKey(c, 2));
+            return Send(c, target, 1);
         }
 
         private static DynValue BannerToAll(CallCtx c)
@@ -645,7 +619,7 @@ namespace WobblyScript.Core
                 if (!c.Pack.Allowed(def))
                     return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(def.Label + ": not allowed by the host"));
             }
-            return c.Pack.ModuleTable(c.Exec.GetScript(), def);
+            return c.Pack.ModuleTable(def);
         }
     }
 }

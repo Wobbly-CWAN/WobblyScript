@@ -651,8 +651,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator J7(ModPlayer c)
         {
             var a = new List<string>();
-            double gap = Limit("WorldGapSeconds");
-            float pause = double.IsNaN(gap) ? 1.5f : (float)gap + 0.5f;
+            const float pause = 1.5f;
             yield return Ask("weathers", "weathers", a);
             var ids = (a[0] ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             var wet = ids.FirstOrDefault(i => i.IndexOf("storm", StringComparison.OrdinalIgnoreCase) >= 0)

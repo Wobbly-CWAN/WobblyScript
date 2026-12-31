@@ -117,7 +117,6 @@ namespace WobblyScript.GateTests
             Add(list, "LB5", () =>
             {
                 var (rig, pack) = Libraries();
-                rig.OldNamesOnPurpose = true; // reads every library name, log.* too
                 int functions = 0;
                 foreach (var def in CoreLibraries(rig).Where(d => !GoneIn12(d.Name)))
                     foreach (var name in In12(def).Select(f => f.Key))

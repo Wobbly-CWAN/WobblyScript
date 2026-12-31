@@ -32,11 +32,10 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             if (pack.Phase != Phase.Loading) throw CoreApi.Late(c);
             var t = c.ArgTable(0);
-            if (!pack.Old && !t.Get("name").IsNil()) throw new ScriptRuntimeException("name is called id since 1.2");
-            var key = pack.Old ? "name" : "id";
-            var name = Text(c, t, key, null);
+            if (!t.Get("name").IsNil()) throw new ScriptRuntimeException("name is called id since 1.2");
+            var name = Text(c, t, "id", null);
             if (!NameRule.IsMatch(name))
-                throw new ScriptRuntimeException(c.Name + ": " + key + " '" + name + "' must match [a-z0-9][a-z0-9_-]{0,31}");
+                throw new ScriptRuntimeException(c.Name + ": id '" + name + "' must match [a-z0-9][a-z0-9_-]{0,31}");
             var help = Texts.Cut(Text(c, t, "help", ""), Limits.MaxHelpChars).Replace('\r', ' ').Replace('\n', ' ');
             var who = Text(c, t, "who", "host");
             if (who != "host" && who != "everyone") throw new ScriptRuntimeException(c.Name + ": who must be \"host\" or \"everyone\"");
@@ -87,7 +86,7 @@ namespace WobblyScript.Core
             if (command.HostOnly && !isHost) return "only the host can use " + command.Name;
             if (words.Count - 1 > Limits.MaxCommandWords) return "too many words (max " + Limits.MaxCommandWords + ")";
             if (words.Skip(1).Any(w => w.Length > Limits.MaxWordChars)) return "a word is too long (max " + Limits.MaxWordChars + " characters)";
-            var scope = command.Mode == null ? pack.CommandScope : ModeOf(pack, command);
+            var scope = command.Mode == null ? pack.LoadScope : ModeOf(pack, command);
             if (scope == null) return command.Name + " only works in game mode " + pack.Info.Id + ":" + command.Mode;
             if (remote && pack.ShutOut(player, scheduler.Host.RealTime))
                 return pack.Info.Id + " refuses your commands for a while: too many of them failed";
@@ -105,7 +104,7 @@ namespace WobblyScript.Core
             {
                 Pack = pack, Scope = scope, Fn = command.Fn, IsCommand = true, What = "command " + command.Name, Actor = player,
                 RemoteFrom = remote ? player : (uint?)null, FromRemote = remote, About = player,
-                Done = pack.Old ? (Action<DynValue>)null : result => Answer(player, remote, result),
+                Done = result => Answer(player, remote, result),
                 Args = new[] { pack.Handles.Get(player, info), DynValue.NewTable(args) },
             });
             error = false;

@@ -79,8 +79,6 @@ namespace WobblyScript.Core
         {
             var pack = move.Pack;
             queues.TryGetValue(id, out var queue);
-            // A pack before 1.2 never waits.
-            if (pack.Old && (queue != null || Waiting(pack) >= Limits.MaxPendingMoves)) return Reasons.Busy;
             move.Asked = host.RealTime;
             move.AtEnd = move.Scope.Ending;
             int replaces = queue == null ? -1 : Replaced(queue, move);
@@ -214,8 +212,8 @@ namespace WobblyScript.Core
             // Not there any more: the player left, or the world.
             if (!queues.TryGetValue(id, out var queue) || queue[0] != move) return;
             double now = host.RealTime;
-            // Another mod is moving them: asked again, unless the script is one that was never made to wait.
-            if (status == "Busy" && !move.Pack.Old && (!move.Scope.Ended || move.AtEnd) && now - move.Asked < Limits.MoveWaitSeconds)
+            // Another mod is moving them: asked again.
+            if (status == "Busy" && (!move.Scope.Ended || move.AtEnd) && now - move.Asked < Limits.MoveWaitSeconds)
             {
                 move.Started = false;
                 move.NotBefore = now + Limits.MoveAgainSeconds;

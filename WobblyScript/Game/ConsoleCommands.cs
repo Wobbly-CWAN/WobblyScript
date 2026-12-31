@@ -46,8 +46,6 @@ namespace WobblyScript
                 var pack = info.State == PackState.Duplicate ? null : plugin.Scheduler.Get(info.Id);
                 if (pack?.Files != null)
                     line += ", " + pack.Files.Files.Count + " files, " + pack.Files.Files.Sum(f => f.Bytes) + " bytes";
-                if (pack != null && pack.AddOns.Count > 0)
-                    line += ", add-ons: " + string.Join(" ", pack.AddOns.Select(a => a.Id + (a.Failed ? " (failed)" : "")));
                 if (pack != null && pack.Modes.Count > 0) line += ", modes: " + string.Join(" ", pack.Modes.Select(m => m.Id + plugin.Scheduler.ModeNote(info.Id + ":" + m.Id)));
                 call.Reply(line);
                 if (pack == null) continue;

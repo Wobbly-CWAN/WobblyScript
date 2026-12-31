@@ -66,23 +66,21 @@ namespace WobblyScript.Core
         public Version Version;
         /// <summary>The oldest runtime that runs it ("wobblyscript").</summary>
         public Version MinRuntime;
-        /// <summary>A pack that states this or a later version gets the 1.2 API.</summary>
+        /// <summary>A pack that states an older version is refused: scripts changed here.</summary>
         public static readonly Version Break = new Version(1, 2);
         /// <summary>How the reason of a pack older than <see cref="Break"/> starts.</summary>
         public const string TooOld = "made for WobblyScript ";
-        /// <summary>Whether the pack keeps the API of 1.0 and 1.1.</summary>
-        public bool Old => MinRuntime < Break;
         /// <summary>Module name to major version.</summary>
         public readonly Dictionary<string, int> Uses = new Dictionary<string, int>(StringComparer.Ordinal);
-        /// <summary>Modules the pack can do without ("optional"), by name, like <see cref="Uses"/>. Only from "wobblyscript" 1.1 on.</summary>
+        /// <summary>Modules the pack can do without ("optional"), by name, like <see cref="Uses"/>.</summary>
         public readonly Dictionary<string, int> Optional = new Dictionary<string, int>(StringComparer.Ordinal);
-        /// <summary>What the pack asks the host for: "permissions", before 1.2 "grants".</summary>
+        /// <summary>What the pack asks the host for ("permissions").</summary>
         public readonly List<string> Permissions = new List<string>();
         /// <summary>The game modes the pack declares ("modes").</summary>
         public readonly List<ModeDecl> Modes = new List<ModeDecl>();
         public readonly List<SettingDecl> Settings = new List<SettingDecl>();
-        public string EntryServer = "server/main.lua";
-        public string EntryClient = "client/main.lua";
+        public const string EntryServer = "server/main.lua";
+        public const string EntryClient = "client/main.lua";
 
         /// <summary>Parses and checks a manifest; <c>folder</c> is the pack folder's name, which the id must equal.</summary>
         public static PackManifest Parse(string json, string folder, out string error)
@@ -110,30 +108,21 @@ namespace WobblyScript.Core
 
             var problem = ReadModules(o, "uses", Uses);
             if (problem != null) return problem;
-            // A manifest for an older runtime may hold anything under this key: it was ignored, and still is.
-            if (MinRuntime >= new Version(1, 1))
+            problem = ReadModules(o, "optional", Optional);
+            if (problem != null) return problem;
+            foreach (var name in Optional.Keys)
+                if (Uses.ContainsKey(name)) return name + " is in uses and in optional";
+            if (o.ContainsKey("grants")) return "\"grants\" is called \"permissions\" since 1.2";
+            if (o.ContainsKey("entry")) return "\"entry\" is gone since 1.2: the script is always server/main.lua";
+            if (o.TryGetValue("permissions", out var permissions))
             {
-                problem = ReadModules(o, "optional", Optional);
-                if (problem != null) return problem;
-                foreach (var name in Optional.Keys)
-                    if (Uses.ContainsKey(name)) return name + " is in uses and in optional";
-            }
-            if (!Old)
-            {
-                if (o.ContainsKey("grants")) return "\"grants\" is called \"permissions\" since 1.2";
-                if (o.ContainsKey("entry")) return "\"entry\" is gone since 1.2: the script is always server/main.lua";
-            }
-            var key = Old ? "grants" : "permissions";
-            if (o.TryGetValue(key, out var grants))
-            {
-                if (!(grants is List<object> g)) return key + " must be a list";
-                if (g.Count > Limits.MaxGrants) return "too many " + key + " (max " + Limits.MaxGrants + ")";
-                foreach (var x in g)
+                if (!(permissions is List<object> asked)) return "permissions must be a list";
+                if (asked.Count > Limits.MaxGrants) return "too many permissions (max " + Limits.MaxGrants + ")";
+                foreach (var x in asked)
                 {
-                    if (!(x is string grant) || !GrantRule.IsMatch(grant)) return key + ": each one must match [a-z0-9_.-]{1,64}";
-                    if (!Old && grant == "spawn") return "the permission \"spawn\" is called \"world.spawn\" since 1.2";
-                    var named = grant == "spawn" ? CorePermissions.Spawn : grant;
-                    if (!Permissions.Contains(named)) Permissions.Add(named);
+                    if (!(x is string name) || !GrantRule.IsMatch(name)) return "permissions: each one must match [a-z0-9_.-]{1,64}";
+                    if (name == "spawn") return "the permission \"spawn\" is called \"world.spawn\" since 1.2";
+                    if (!Permissions.Contains(name)) Permissions.Add(name);
                 }
             }
             if (o.TryGetValue("modes", out var modes))
@@ -161,12 +150,6 @@ namespace WobblyScript.Core
                     if (problem != null) return "settings: " + problem;
                 }
             }
-            if (o.TryGetValue("entry", out var entry))
-            {
-                if (!(entry is Dictionary<string, object> e)) return "entry must be an object";
-                if (e.ContainsKey("server") && (EntryServer = Str(e, "server")) == null) return "entry.server must be a path";
-                if (e.ContainsKey("client") && (EntryClient = Str(e, "client")) == null) return "entry.client must be a path";
-            }
             return null;
         }
 
@@ -191,15 +174,15 @@ namespace WobblyScript.Core
         {
             if (!(x is Dictionary<string, object> o)) return "each one must be an object";
             var s = new SettingDecl { Id = Str(o, "id"), Name = Str(o, "name") };
-            // 1.2 reads a setting as settings.<id>.
-            if (!Old && s.Id != null && (!LuaName.IsMatch(s.Id) || LuaKeywords.Contains(s.Id)))
+            // A script reads a setting as settings.<id>.
+            if (s.Id != null && (!LuaName.IsMatch(s.Id) || LuaKeywords.Contains(s.Id)))
                 return "'" + s.Id + "' can only have letters, digits and _, like round_time";
             if (s.Id == null || !IdRule.IsMatch(s.Id)) return "id must match [a-z0-9][a-z0-9_.-]{0,63}";
             if (Settings.Exists(other => other.Id == s.Id)) return "'" + s.Id + "' is declared twice";
             if (!Plain(s.Name, Limits.MaxSettingName)) return s.Id + ": name must be 1 to " + Limits.MaxSettingName + " characters" + NoControl;
             var type = Str(o, "type");
-            s.Number = !Old && type == "number";
-            if (!s.Number && type != "toggle" && type != "choice") return s.Id + ": type must be toggle" + (Old ? " or choice" : ", choice or number");
+            s.Number = type == "number";
+            if (!s.Number && type != "toggle" && type != "choice") return s.Id + ": type must be toggle, choice or number";
             o.TryGetValue("default", out var fallback);
             if (s.Number)
             {

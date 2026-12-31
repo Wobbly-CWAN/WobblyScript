@@ -42,7 +42,6 @@ namespace WobblyScript.Core
             {
                 var pack = area.Pack;
                 pack.Charge();
-                if (pack.Old && pack.Phase == Phase.Loading) throw new ScriptRuntimeException(name + " can't be called while the pack loads");
                 Members.Colon(a, area, example);
                 var args = new CallbackArguments(a.GetArray(1), false);
                 var call = new CallCtx { Pack = pack, Scope = pack.CurrentScope, Args = args, Exec = exec, Name = name };

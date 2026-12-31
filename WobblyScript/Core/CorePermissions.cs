@@ -36,7 +36,7 @@ namespace WobblyScript.Core
             pack.Scheduler.Once.Log(LogLevel.Warning, "permission " + pack.Info.Id, permission,
                 "[" + pack.Info.Id + "] " + call + (listed
                     ? " needs \"" + permission + "\": the host hasn't allowed \"" + permission + "\""
-                    : " needs \"" + permission + "\" in the manifest's " + (pack.Old ? "grants" : "\"permissions\"")));
+                    : " needs \"" + permission + "\" in the manifest's \"permissions\""));
             return Reasons.NotAllowed;
         }
     }

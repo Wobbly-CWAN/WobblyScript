@@ -538,8 +538,7 @@ namespace WobblyScriptSelfTest
             DayNote("set_hour " + hour);
         }
 
-        // The game's own clock and weather through the calls (D158: no limit on new days; one pack's changes are
-        // Limits.WorldGapSeconds apart). The clock moved back starts no day, past midnight exactly one. The world is left three
+        // The game's own clock and weather through the calls (D158: no limit on new days). The clock moved back starts no day, past midnight exactly one. The world is left three
         // days on.
         private IEnumerator Tier1Sky()
         {
@@ -554,9 +553,8 @@ namespace WobblyScriptSelfTest
             yield return Ask("weather", "weather", a);
             var weather = a[0];
             Check("T1-8 the weather reads", ids.Contains(weather), weather ?? "(nothing)");
-            double gap = Limit("WorldGapSeconds");
-            if (!before.HasValue || ids.Length < 2 || double.IsNaN(gap)) yield break;
-            float pause = (float)gap + 0.5f;
+            if (!before.HasValue || ids.Length < 2) yield break;
+            const float pause = 1.5f;
 
             // 1: both in one call of the pack.
             int day = Today();

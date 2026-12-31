@@ -361,7 +361,7 @@ namespace WobblyScript.Core
                         here.Add(p.Id);
                         if (area.Inside.Add(p.Id)) Raise("area_entered", area, p.Id, p);
                     }
-                    else if (!pack.Old && !area.New && !area.Inside.Contains(p.Id) && Passed(area, p.Id))
+                    else if (!area.New && !area.Inside.Contains(p.Id) && Passed(area, p.Id))
                     {
                         Raise("area_entered", area, p.Id, p);
                         Raise("area_left", area, p.Id, p);

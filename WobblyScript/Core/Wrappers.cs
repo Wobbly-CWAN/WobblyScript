@@ -73,21 +73,21 @@ namespace WobblyScript.Core
             {
                 LuaFunctionOnly("coroutine.create", a);
                 CheckCoroutines(pack);
-                var r = pack.Old ? o() : pack.Scheduler.Stacks.Create(pack.Script, a[0]);
+                var r = pack.Scheduler.Stacks.Create(pack.Script, a[0]);
                 pack.CurrentScope?.AddCoroutine(r.Coroutine);
                 return r;
             });
-            // The original's wrapper function, which reads the coroutine from the running callback. A 1.2 pack's coroutines
+            // The original's wrapper function, which reads the coroutine from the running callback. A pack's coroutines
             // are its own, so the original is asked only once, for that function: each call of it makes a 2 MB coroutine.
             CallbackFunction wrapper = null;
             Wrap(co, "wrap", "coroutine.wrap", (o, c, a) =>
             {
                 LuaFunctionOnly("coroutine.wrap", a);
                 CheckCoroutines(pack);
-                var r = pack.Old || wrapper == null || !pack.Scheduler.Stacks.Small ? o() : null;
+                var r = wrapper == null || !pack.Scheduler.Stacks.Small ? o() : null;
                 var inner = r == null ? wrapper : wrapper = r.Callback;
-                var handle = pack.Old || !pack.Scheduler.Stacks.Small ? inner.AdditionalData as DynValue : pack.Scheduler.Stacks.Create(pack.Script, a[0]);
-                if (!pack.Old && pack.Scheduler.Stacks.Small) inner.AdditionalData = null;
+                var handle = !pack.Scheduler.Stacks.Small ? inner.AdditionalData as DynValue : pack.Scheduler.Stacks.Create(pack.Script, a[0]);
+                if (pack.Scheduler.Stacks.Small) inner.AdditionalData = null;
                 if (handle == null) throw new InvalidOperationException("coroutine.wrap has no coroutine");
                 pack.CurrentScope?.AddCoroutine(handle.Coroutine);
                 var guarded = DynValue.NewCallback((c2, a2) =>
@@ -121,7 +121,7 @@ namespace WobblyScript.Core
         // MoonSharp's frame reuse drops the mark of the frame C# entered at: no reuse while C# is calling Lua.
         private static DynValue WithTailCalls(PackRuntime pack, int depth, Func<DynValue> run)
         {
-            if (pack.Old || !pack.Scheduler.Stacks.Small) return run();
+            if (!pack.Scheduler.Stacks.Small) return run();
             var options = pack.Script.Options;
             int before = options.TailCallOptimizationThreshold;
             options.TailCallOptimizationThreshold = depth;
@@ -132,7 +132,6 @@ namespace WobblyScript.Core
         // A script's own coroutine running out of stack is the same as the scheduler's doing it.
         private static DynValue Watched(PackRuntime pack, Coroutine co, int args, Func<DynValue> resume)
         {
-            if (pack.Old) return resume();
             string overflow = null;
             try { return WithTailCalls(pack, Limits.TailCallDepth + args, resume); }
             catch (Exception e) when ((overflow = pack.Scheduler.Stacks.Overflow(co, e)) != null) { }     // no throw in here
@@ -445,8 +444,8 @@ namespace WobblyScript.Core
 
         private static void CheckCoroutines(PackRuntime pack)
         {
-            // 1.2 counts the script's own alone; without the small stacks everything shares the old 16.
-            bool alone = !pack.Old && pack.Scheduler.Stacks.Small;
+            // Only the script's own are counted; without the small stacks everything shares the old 16.
+            bool alone = pack.Scheduler.Stacks.Small;
             int max = alone ? Limits.MaxOwnCoroutines : Limits.MaxCoroutines;
             int live = alone ? pack.OwnCoroutines() : pack.LiveCoroutines();
             // A joined player's cmd can fill only its share: then that call fails, and nothing is collected for it.

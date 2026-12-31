@@ -102,7 +102,7 @@ namespace WobblyScript.Core
             catch (IOException e) { return Fail(result, "can't be read: " + e.Message); }
             catch (UnauthorizedAccessException e) { return Fail(result, "can't be read: " + e.Message); }
 
-            var entry = side == Side.Client ? result.Manifest.EntryClient : result.Manifest.EntryServer;
+            var entry = side == Side.Client ? PackManifest.EntryClient : PackManifest.EntryServer;
             if (!result.Files.Any(f => f.Path == entry && f.Side == side))
                 return Fail(result, "entry '" + entry + "' isn't one of the pack's " + own + " files");
             return result;

@@ -124,10 +124,9 @@ namespace WobblyScriptSelfTest
             var a = new List<string>();
             yield return Ask("weathers", "weathers", a);
             var ids = (a[0] ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            double gap = Limit("WorldGapSeconds");
             Check("G5 there are two weathers", ids.Length > 1, a[0] ?? "(nothing)");
-            if (ids.Length < 2 || double.IsNaN(gap)) yield break;
-            float pause = (float)gap + 0.5f;
+            if (ids.Length < 2) yield break;
+            const float pause = 1.5f;
 
             // The control: with no lock the same call changes the weather, and it stays.
             foreach (var id in new[] { ids[1], ids[0] })

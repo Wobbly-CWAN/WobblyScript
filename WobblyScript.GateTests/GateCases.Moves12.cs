@@ -285,9 +285,10 @@ namespace WobblyScript.GateTests
             (Movers M, PackRuntime Pack) Ending(bool two, string onStop, params (string Id, string Runtime)[] others)
             {
                 var m = new Movers(others);
+                m.Rig.Approved.Add("case/players.control");
                 var pack = m.Rig.Load12("case", "local function go(p, x) return p:teleport(position.new(x, 0, 0), { done = function() log.info('done', x) end }) end " +
                     "modes.register{ id='m', on_start=function() local p = players.all()[2] go(p, 1) " + (two ? "go(p, 2) " : "") + "end, " +
-                    "on_stop=function() " + onStop + " end }");
+                    "on_stop=function() " + onStop + " end }", Permits("players.control"));
                 m.Rig.S.RequestMode("case:m");
                 m.Rig.Run(3);
                 return (m, pack);

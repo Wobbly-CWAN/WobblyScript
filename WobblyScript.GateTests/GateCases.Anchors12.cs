@@ -213,11 +213,11 @@ namespace WobblyScript.GateTests
             {
                 var h = new Held(("a", "1.2"), ("b", "1.2"));
                 h.Anchor(10);
-                h.Anchor(20, "b");
+                h.Anchor(40, "b");
                 h.Calls();
                 h.Run("p:release()", "b");
                 h.For(1);
-                Check.Equal("10 20 10", h.M.Asked, "back to a's place");
+                Check.Equal("10 40 10", h.M.Asked, "back to a's place");
                 Check.Equal("keys off 2, teleport 2, keys off 2, stand 2", h.Calls(), "still held");
                 h.Run("p:release()");
                 Check.Equal("let go 2", h.Calls(), "free");
@@ -445,12 +445,21 @@ namespace WobblyScript.GateTests
 
             Add(list, "AC19", () =>
             {
-                var h = new Held();
-                h.Run("local a = areas.circle(position.new(8, 2, 3), 1) a.entered:connect(function() log.info('entered') end)");
-                h.For(1);
-                h.Run("p:anchor(position.new(14, 2, 3))");
-                h.For(1);
-                Check.That(!h.M.Rig.Host.Logs.Any(l => l.EndsWith("] entered")), "entered on the way: " + Lines(h.M.Rig));
+                // They cross the area before the first look after the move starts, or right before it ends.
+                foreach (var early in new[] { true, false })
+                {
+                    var h = new Held();
+                    h.H.TeleportsNow = false;
+                    h.Run("local a = areas.circle(position.new(8, 2, 3), 1) a.entered:connect(function() log.info('entered') end)");
+                    h.For(1);
+                    h.Run("p:anchor(position.new(14, 2, 3))");
+                    if (!early) h.For(1);
+                    h.H.Place(2, 14, 2, 3);
+                    if (early) h.For(1);
+                    h.M.Answer();
+                    h.For(1);
+                    Check.That(!h.M.Rig.Host.Logs.Any(l => l.EndsWith("] entered")), (early ? "start" : "end") + ": " + Lines(h.M.Rig));
+                }
                 return "a hold's move isn't a path";
             });
 

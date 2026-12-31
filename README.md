@@ -6,7 +6,7 @@ The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp)
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.1.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.1.0.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.1.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.1.0.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 

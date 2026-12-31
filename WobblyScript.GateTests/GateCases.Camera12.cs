@@ -173,7 +173,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, pack, "p = players.all()[2] q = players.all()[3] a = position.new(0, 5, 0) b = position.new(0, 1, 10)");
                 Errors(rig, pack, "p:set_camera()", "set_camera");
                 Errors(rig, pack, "p:set_camera('top')", "the mode is");
-                Errors(rig, pack, "p:set_camera('free')", "isn't built yet");
+                Errors(rig, pack, "p:set_camera('free')", "the mode is");
                 Errors(rig, pack, "p:set_camera('fixed', a)", "needs from and at");
                 Errors(rig, pack, "p:set_camera('fixed', a, a:offset(0, 0.05, 0))", "closer than 0.1 m");
                 Errors(rig, pack, "p:set_camera('fixed', q, b)", "not a player");

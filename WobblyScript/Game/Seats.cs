@@ -10,8 +10,6 @@ namespace WobblyScript
     /// <summary>Puts players into vehicles. Ours until the toolkit does it.</summary>
     internal interface ISeats
     {
-        bool Available { get; }
-
         /// <remarks><c>done</c> runs once: null when the host sees them drive, else "seat taken", "gone", "dead",
         /// "no character", "player left", "failed".</remarks>
         void Enter(ModPlayer player, GameObject vehicle, Action<string> done);
@@ -47,8 +45,6 @@ namespace WobblyScript
             this.host = host;
             this.plugin = plugin;
         }
-
-        public bool Available => true;
 
         public void Enter(ModPlayer player, GameObject vehicle, Action<string> done)
         {

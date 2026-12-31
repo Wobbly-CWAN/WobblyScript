@@ -190,7 +190,6 @@ namespace WobblyScript
             var old = from.HasValue ? Objects.GameObjectOf(from.Value) : null;
             if (p == null || !p.IsValid) done("player left");
             else if (!to) done("gone");
-            else if (!seats.Available) done("failed");
             else if (old) seats.Swap(old, to, done);
             else seats.Enter(p, to, done);
         }

@@ -117,13 +117,12 @@ namespace WobblyScript.Core
                 c.NoMore(2, true);
                 return PlayerActions.Camera(p, c, other == null ? (View?)null : new View { Other = other.Id }, null);
             }
-            if (mode == "free") throw new ScriptRuntimeException(c.Name + ": \"free\" isn't built yet");
             if (mode != "fixed") throw new ScriptRuntimeException(c.Name + ": the mode is \"fixed\" or \"player\"");
             if (c.Args.Count < 3) throw new ScriptRuntimeException(c.Name + ": \"fixed\" needs from and at");
             c.NoMore(3, true);
             var from = Point(c, 1, "from", out var refusal);
-            var at = Point(c, 2, "at", out var other2);
-            refusal = refusal ?? other2;
+            var at = Point(c, 2, "at", out var atRefusal);
+            refusal = refusal ?? atRefusal;
             var view = new View();
             if (refusal == null)
             {

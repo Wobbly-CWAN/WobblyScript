@@ -19,6 +19,12 @@ internal static class Program
     private static bool? scripts;
     private static ScriptThing<Place> thing;
 
+    // A press opens the main gate: by a script through SetByScript, else by hand.
+    private static void Press()
+    {
+        if (!thing.SetByScript(new Place { Id = "Main gate" }, "door.is_open", ScriptValue.Of(true))) ByHand(true);
+    }
+
     private static void Declare(ScriptModule m)
     {
         thing = m.Thing<Place>("thing", p => true);
@@ -30,6 +36,14 @@ internal static class Program
         }, p => scripts = null);
         thing.Add(door, p => p);
         thing.Add(m.Part<Place>("light"), p => null);
+        var button = m.Part<Place>("button");
+        button.Event("pressed");
+        button.Method("press", (p, call) =>
+        {
+            Press();
+            thing.Raise(p, "button.pressed", ScriptValue.Nil);
+        });
+        thing.Add(button, p => p);
         m.Function("find", c =>
         {
             var part = c.Args.OptPart(1, thing);
@@ -75,14 +89,31 @@ internal static class Program
         bench.Stop("b");
         Equal("", scripts.ToString(), "after pack b");
         bench.Start("c", "local things = use('mymap.things', 1) thing, why = things.find('Main gate', 'light') p = things.find('Main gate')");
-        Equal("nil \"Main gate\" has no light. It has: door \"Main gate\"", bench.Run("c", "return thing, why, p"), "a missing part");
-        Equal("error: c/run6:1: \"Main gate\" has no light. It has: door", bench.Run("c", "return p.light.color"), "an error");
+        Equal("nil \"Main gate\" has no light. It has: door, button \"Main gate\"", bench.Run("c", "return thing, why, p"), "a missing part");
+        Equal("error: c/run6:1: \"Main gate\" has no light. It has: door, button", bench.Run("c", "return p.light.color"), "an error");
         Equal("1", bench.Log.Count(l => l.Contains("mymap.things.find: \"Main gate\" has no light")).ToString(), "refusals logged");
         // Three packs hold it and the middle one ends: an older value that outlived Forget would show now.
         foreach (var pack in new[] { "d", "e", "f" }) bench.Start(pack, open);
         ByHand(false);
         bench.Stop("e");
         Equal("false", bench.Run("d", "return gate.door.is_open"), "an older value after a change by hand");
+        foreach (var pack in new[] { "d", "f" }) bench.Stop(pack);
+        // A pressed button opens the gate for the pack that pressed, until it stops.
+        ByHand(false);
+        const string find = "gate = use('mymap.things', 1).find('Main gate') ";
+        bench.Start("g", find + "gate.button:press()");
+        Equal("true", bench.Run("g", "return gate.door.is_open"), "pressed by a script");
+        bench.Stop("g");
+        Equal("", scripts.ToString(), "after the pack that pressed");
+        bench.Start("h", find + "gate.button.pressed:connect(function() gate.door.is_open = true end)");
+        bench.Start("i", find + "gate.button:press()");
+        bench.Stop("i");
+        bench.Wait(0.1);
+        Equal("True", scripts.ToString(), "opened by a handler");
+        ByHand(false);
+        Equal("false", bench.Run("h", "return gate.door.is_open"), "a change by hand wins");
+        bench.Stop("h");
+        Equal("False False", (scripts ?? false) + " " + map, "nothing put back over it");
         Equal("", string.Join("|", bench.Problems), "problems");
         Console.WriteLine("RESULT testing fail=" + failed);
         return failed == 0 ? 0 : 1;

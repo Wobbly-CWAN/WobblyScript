@@ -56,7 +56,7 @@ namespace WobblyScript.GateTests
             }
         }
 
-        private static string GateUses() => Uses(("t.gate", 1)) + Asks(UseGates);
+        private static string GateUses() => Uses(("t.gate", 1)) + Permits(UseGates);
 
         // A rig with the module, and a 1.2 pack that holds it as m and the gate as g.
         private static (Rig, GateMod, PackRuntime) Gates(string main = "", string id = "case", string extra = null)
@@ -254,7 +254,7 @@ namespace WobblyScript.GateTests
                 // The tick is for the name that was meant.
                 rig.Approved.Add("case/t.gate.all");
                 rig.Approved.Add("case/" + UseGates);
-                var pack = rig.Load12("case", "", Uses(("t.gate", 1)) + Asks("t.gate.all", UseGates));
+                var pack = rig.Load12("case", "", Uses(("t.gate", 1)) + Permits("t.gate.all", UseGates));
                 Check.Equal("false not allowed", Text(rig, pack,
                     "local a, b = use('t.gate').kick() return tostring(a) .. ' ' .. b"), "the mistyped one");
                 Check.Equal(0, ran, "ran");
@@ -268,18 +268,18 @@ namespace WobblyScript.GateTests
                 gates.Permission(UseGates, "use the gates");
                 rig.Module("t.door").Permission(UseGates, "use the doors");
                 PackManifest Manifest(string extra) => Rig.Info(Rig.Dir12("case", "", extra)).Manifest;
-                var both = Manifest(Uses(("t.gate", 1), ("t.door", 1)) + Asks("t.gate.all", UseGates, "t.none.x", "world.spawn"));
+                var both = Manifest(Uses(("t.gate", 1), ("t.door", 1)) + Permits("t.gate.all", UseGates, "t.none.x", "world.spawn"));
 
                 var reg = rig.S.Modules;
                 Check.Equal("t.gate.all=everything about gates|t.gate.use=use the doors, use the gates|world.spawn=" +
                     CorePermissions.Label("world.spawn"),
                     string.Join("|", Grants.Asked(both, reg).Select(a => a.Grant + "=" + a.Label)), "asked");
-                Check.Equal("t.gate.use=use the gates", string.Join("|", Grants.Asked(Manifest(Uses(("t.gate", 1)) + Asks(UseGates)), reg)
+                Check.Equal("t.gate.use=use the gates", string.Join("|", Grants.Asked(Manifest(Uses(("t.gate", 1)) + Permits(UseGates)), reg)
                     .Select(a => a.Grant + "=" + a.Label)), "asked for one of the two");
                 Check.Equal("t.none.x", string.Join("|", Grants.Unnamed(both, reg)), "unnamed");
                 Check.Equal("False True True", Grants.CallsOnly("t.gate.all", reg) + " " + Grants.CallsOnly(UseGates, reg) + " " +
                     Grants.CallsOnly("world.spawn", reg), "calls only");
-                var optional = Manifest(", \"optional\": { \"t.gate\": 1 }" + Asks("t.gate.all", UseGates));
+                var optional = Manifest(", \"optional\": { \"t.gate\": 1 }" + Permits("t.gate.all", UseGates));
                 Check.Equal("True False", Grants.OptionalOnly(optional, "t.gate.all", reg) + " " +
                     Grants.OptionalOnly(optional, UseGates, reg), "optional only");
                 return "";

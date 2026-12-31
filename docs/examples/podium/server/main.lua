@@ -39,7 +39,7 @@ local function show_podium(ranking, points, middle, seconds)
   end
   task.wait(2)                                         -- the blocks have to be there first
   for place, player in ipairs(ranking) do
-    -- Without its block (a car is parked there, say) a player stays on the ground.
+    -- A player whose block couldn't be placed stays on the ground.
     if blocks[place] and blocks[place].is_valid then player:anchor(spots[place]) end
     player:banner("You came in place " .. place .. " with " .. (points[player.id] or 0) .. " points. " ..
       ranking[1].name .. " won!")

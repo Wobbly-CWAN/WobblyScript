@@ -106,18 +106,18 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 string Padded(int bytes) => "--" + new string('x', bytes - 2);
-                Check.That(rig.Start(Rig.Dir("big", Padded(262144))) != null, "256 KB refused: " + rig.Last.Reason);
-                Check.That(rig.Start(Rig.Dir("over", Padded(262145))) == null && rig.Last.Reason.Contains("file too big"),
+                Check.That(rig.Start(Rig.Dir12("big", Padded(262144))) != null, "256 KB refused: " + rig.Last.Reason);
+                Check.That(rig.Start(Rig.Dir12("over", Padded(262145))) == null && rig.Last.Reason.Contains("file too big"),
                     "one byte over: " + rig.Last.Reason);
                 var files = Enumerable.Range(0, 5).Select(i => ("server/f" + i + ".lua", Padded(262144))).ToArray();
-                Check.That(rig.Start(Rig.Dir("heavy", "", "", files)) == null && rig.Last.Reason.Contains("pack too big"),
+                Check.That(rig.Start(Files12("heavy", "", files)) == null && rig.Last.Reason.Contains("pack too big"),
                     "over 1 MB: " + rig.Last.Reason);
                 return "";
             });
             Add(list, "D4", () =>
             {
                 var rig = new Rig();
-                Check.That(rig.Start(Rig.Dir("bad", "local a = 1\nlocal = 2\n")) == null, "it started");
+                Check.That(rig.Start(Rig.Dir12("bad", "local a = 1\nlocal = 2\n")) == null, "it started");
                 Check.Equal(PackState.Refused, rig.Last.State, "state");
                 Check.That(rig.Last.Reason.Contains("server/main.lua:2"), rig.Last.Reason);
                 return rig.Last.Reason;

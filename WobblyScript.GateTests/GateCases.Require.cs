@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -12,15 +13,22 @@ namespace WobblyScript.GateTests
     {
         private static (string Path, string Text) Lua(string name, string text) => (name + ".lua", text);
 
+        private static PackDir Files12(string id, string main, params (string Path, string Text)[] files)
+        {
+            var dir = Rig.Dir12(id, main);
+            foreach (var f in files) dir.Memory[f.Path] = Encoding.UTF8.GetBytes(f.Text);
+            return dir;
+        }
+
         private static PackRuntime StartFiles(Rig rig, string main, params (string Path, string Text)[] files)
         {
-            var pack = rig.Start(Rig.Dir("case", main, "", files));
+            var pack = rig.Start(Files12("case", main, files));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();
             return pack;
         }
 
-        private const string Secret = "log.info('OUTSIDE RAN') return 'secret'";
+        private const string Secret = "print('OUTSIDE RAN') return 'secret'";
         private const string Util = "return { ok = true }";
 
         /// <summary>
@@ -39,13 +47,13 @@ namespace WobblyScript.GateTests
                 File.WriteAllText(Path.Combine(folder, "shared", "util.lua"), Util);
                 var note = prepare?.Invoke(root, folder);
                 var all = names(root, folder).ToList();
-                var code = "log.info('control', require('shared/util').ok)\nlocal n = {" +
+                var code = "print('control', require('shared/util').ok)\nlocal n = {" +
                     string.Join(",", all.Select(s => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"")) + "}\n" +
                     "for i = 1, #n do local ok, e = pcall(require, n[i])\n" +
-                    "  if ok or not string.find(tostring(e), 'the pack has no file', 1, true) then log.info('BAD', n[i], ok, e) end end\n" +
-                    "log.info('tried', #n)";
+                    "  if ok or not string.find(tostring(e), 'the pack has no file', 1, true) then print('BAD', n[i], ok, e) end end\n" +
+                    "print('tried', #n)";
                 File.WriteAllText(Path.Combine(folder, "server", "main.lua"), code);
-                File.WriteAllText(Path.Combine(folder, PackManifest.FileName), Rig.Manifest("case"));
+                File.WriteAllText(Path.Combine(folder, PackManifest.FileName), Rig.Manifest("case", "", "1.2"));
                 var rig = new Rig();
                 var pack = rig.Start(new PackDir { Id = "case", Folder = folder, Where = folder });
                 Check.That(pack != null, "didn't start: " + rig.Last.Reason);
@@ -81,20 +89,20 @@ namespace WobblyScript.GateTests
                 var files = new List<(string, string)>
                 {
                     Lua("shared/util", "runs = (runs or 0) + 1 return {}, 'second'"),
-                    Lua("server/own", "log.info('own side') "),
+                    Lua("server/own", "print('own side') "),
                     Lua("client/other", "return 1"),
                     Lua("shared/a", "require('shared/b')"), Lua("shared/b", "require('shared/c')"), Lua("shared/c", "require('shared/a')"),
                     Lua("shared/bad", "tries = (tries or 0) + 1 if tries == 1 then error('first time') end return tries"),
                     Lua("shared/spin", "while true do end"),
                     Lua("shared/pause", "require('shared/util') coroutine.yield() return 1"),
-                    Lua("shared/sleep", "wait(1)"),
+                    Lua("shared/sleep", "task.wait(1)"),
                     Lua("shared/leaf", "return 1"),
                 };
                 for (int i = 1; i <= 9; i++) files.Add(Lua("shared/n" + i, i < 9 ? "return require('shared/n" + (i + 1) + "')" : "return 'deep'"));
                 var pack = StartFiles(rig,
-                    "local u = require('shared/util') log.info('once', u == require('shared/util'), runs, type(u))\n" +
-                    "log.info('nil is', require('server/own'), require('server/own'))\n" +
-                    "local function try(name) local ok, e = pcall(require, name) log.info(name, ok, e) end\n" +
+                    "local u = require('shared/util') print('once', u == require('shared/util'), runs, type(u))\n" +
+                    "print('nil is', require('server/own'), require('server/own'))\n" +
+                    "local function try(name) local ok, e = pcall(require, name) print(name, ok, e) end\n" +
                     "try('client/other') try('shared/nothere') try('server/main') try('shared/util.lua')\n" +
                     "try('shared/a') try('shared/a')\n" +
                     "try('shared/n1') try('shared/n2')\n" +
@@ -132,13 +140,15 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Eval(pack, "require('shared/leaf') coroutine.yield() return 1") == null, "yield returned");
                 rig.Expect("attempt to yield out of a handler");
                 r = rig.Eval(pack, "local ok, e = pcall(require, 'shared/sleep') return tostring(e)");
-                Check.That(r != null && r.String.Contains("only works in a task"), "wait in a file: " + Lines(rig));
+                Check.That(r != null && r.String.Contains("doesn't work at the top of a required file"), "wait in a file: " + Lines(rig));
                 Check.That(!rig.Host.Logged("raw exception"), "raw: " + Lines(rig));
                 Check.Equal(PackState.Running, pack.Info.State, "state");
 
                 // load-safe itself, but the file's top level is still the pack loading
+                // Goes in 3c: old packs only (Main12).
                 rig = new Rig();
-                StartFiles(rig, "require('shared/early')", Lua("shared/early", "timer.after(1, function() end)"));
+                rig.Start(Rig.Dir("case", "require('shared/early')", "", Lua("shared/early", "timer.after(1, function() end)")));
+                rig.Idle();
                 Check.Equal(PackState.Faulted, rig.Last.State, "a call refused at load");
                 rig.Expect("can't be called while the pack loads");
                 return "";

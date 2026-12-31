@@ -114,6 +114,8 @@ internal static class Program
         Equal("false", bench.Run("h", "return gate.door.is_open"), "a change by hand wins");
         bench.Stop("h");
         Equal("False False", (scripts ?? false) + " " + map, "nothing put back over it");
+        bench.Start("j", "joined = '' players.joined:connect(function(p) joined = joined .. p.name end)");
+        Equal("Alice", bench.Run("j", "return joined"), "the player who was there");
         Equal("", string.Join("|", bench.Problems), "problems");
         Console.WriteLine("RESULT testing fail=" + failed);
         return failed == 0 ? 0 : 1;

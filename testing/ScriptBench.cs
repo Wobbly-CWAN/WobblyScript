@@ -18,6 +18,7 @@ namespace WobblyScript.Testing
 
         private readonly TestHost host = new TestHost();
         private readonly Scheduler scheduler;
+        private readonly PlayerDiff players = new PlayerDiff();
         private readonly List<ScriptModule> modules = new List<ScriptModule>();
         private readonly List<string> problems = new List<string>();
         private int runs;
@@ -33,6 +34,7 @@ namespace WobblyScript.Testing
             host.Clock = Clock.Real();
             scheduler = new Scheduler(host, host.Clock, new Options { DevMode = () => devMode, GrantApproved = (pack, grant) => true });
             scheduler.Init();
+            scheduler.Diff = players;
         }
 
         /// <summary>A module that scripts can use: give it to the method that makes your declarations.</summary>
@@ -124,6 +126,7 @@ namespace WobblyScript.Testing
         private void Frame()
         {
             host.Time += FrameSeconds;
+            players.Poll(scheduler, host);      // what raises players.joined and the rest
             scheduler.Tick();
         }
 

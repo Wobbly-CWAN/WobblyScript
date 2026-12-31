@@ -61,7 +61,7 @@ namespace WobblyScriptSelfTest
             if (Hosts && !IsNetClient && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
             RegisterGrantModule();
-            if (Full || stage == 15) RegisterAdminModules();
+            if (Full || stage == 14 || stage == 15) RegisterAdminModules();
             var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
             var refused = Ws.Scheduler.Modules.Register(def);
             if (refused != null) Check("test.cs registers", false, refused);
@@ -285,13 +285,28 @@ namespace WobblyScriptSelfTest
         protected override IEnumerator WorldChecks()
         {
             log = new LogCapture(true);
-            if (Tier1) { yield return Tier1Checks(); AskedRan(); yield break; }
+            if (Tier1)
+            {
+                yield return Tier1Checks();
+                if (stage == 14)
+                {
+                    // The stage 0 rows too, so that one single-player launch runs both (the ThinkPad's).
+                    yield return Guard("T1 leave the offline world", Tier1Leave(), 200f);
+                    if (OnMainMenu)
+                    {
+                        yield return Guard("M6 packs on disk", Sync(PackChecks));
+                        yield return OfflineRows();
+                    }
+                }
+                AskedRan();
+                yield break;
+            }
             yield return StageZeroRows();
         }
 
         private IEnumerator StageZeroRows()
         {
-            var extra = stage == 15 ? new[] { TestPacks.AdminOne, TestPacks.AdminTwo } : new string[0];
+            var extra = stage == 14 || stage == 15 ? new[] { TestPacks.AdminOne, TestPacks.AdminTwo } : new string[0];
             foreach (var id in extra) Ws.PackSettings[id].Value = true;
             var loaded = new Outcome();
             yield return Guard("W0 switch on", SwitchOn(loaded));
@@ -314,7 +329,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("W4 spin", SpinChecks());
             yield return Guard("W5 crash", CrashChecks());
             yield return Guard("W6 mode cycles", CycleChecks(40, i => i >= 20));
-            yield return Guard("W7 cost", CostChecks());
+            if (stage != 14) yield return Guard("W7 cost", CostChecks());     // no timing on the ThinkPad
             yield return Guard("W8 unload", UnloadChecks());
             Info("W-later (hosting mid-session) is untested: the kit has no way to host an offline world in this run");
         }

@@ -209,7 +209,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator NoHostTools()
         {
             const string vote = "votekick", note = "Vote Kick needs Host Tools.";
-            if (Ws.Scheduler.Modules.Named("hosttools.kick").Any()) { Skip("1.10 Vote Kick without Host Tools", "Host Tools is loaded"); yield break; }
+            if (Ws.Scheduler.Modules.Named("hosttools").Any()) { Skip("1.10 Vote Kick without Host Tools", "Host Tools is loaded"); yield break; }
             var info = Ws.Registry.Get(vote);
             Check("1.10 the mod has Vote Kick", info != null && Ws.PackSettings.ContainsKey(vote));
             if (info == null || !Ws.PackSettings.ContainsKey(vote)) yield break;
@@ -230,11 +230,11 @@ namespace WobblyScriptSelfTest
                 Check("1.10 the world reloads", o.Ok);
                 if (!o.Ok) yield break;
                 yield return Until(() => Ws.Registry.Get(vote).State == PackState.NotLoaded, 30f, o);
-                Check("1.10 Vote Kick is not loaded, for want of Host Tools", o.Ok && Ws.Registry.Get(vote).Reason.StartsWith("needs hosttools.", StringComparison.Ordinal)
-                    && LoggedSince(from, "[" + vote + "] not loaded: needs hosttools."), State(vote));
+                Check("1.10 Vote Kick is not loaded, for want of Host Tools", o.Ok && Ws.Registry.Get(vote).Reason.StartsWith("needs Host Tools", StringComparison.Ordinal)
+                    && LoggedSince(from, "[" + vote + "] not loaded: needs Host Tools"), State(vote));
                 var replies = new List<string>();
                 yield return Typed("ws list", replies);
-                Check("1.10 ws list gives the reason", replies.Any(r => r.StartsWith(vote + " NotLoaded: needs hosttools.", StringComparison.Ordinal)), Joined(replies));
+                Check("1.10 ws list gives the reason", replies.Any(r => r.StartsWith(vote + " NotLoaded: needs Host Tools", StringComparison.Ordinal)), Joined(replies));
                 const string control = "selftest feed control";
                 Ws.Host.Feed(control);
                 yield return Until(() => FeedTexts().Any(t => t.Contains(control)), 10f, o);

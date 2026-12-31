@@ -60,6 +60,7 @@ namespace WobblyScript.GateTests
             Guides12(list);
             LettingGo(list);
             Main12(list);
+            Moves12(list);
             Modes12(list);
             Needs12(list);
             Remote12(list);

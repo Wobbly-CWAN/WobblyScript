@@ -101,7 +101,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack) = Code12("task.spawn(function() for k in setmetatable({}, {__iterator = function() " + nothing +
                     "task.wait(0.1) return next, {b=1} end}) do end print('end') end)", 1);
                 rig.Expect("task.wait doesn't work inside table.sort, string.gsub or __tostring");
-                Check.That(!rig.Host.Logged("raw exception"), rig.LastErrors());
+                Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), rig.LastErrors());
                 Running(rig, pack);
                 return "";
             });

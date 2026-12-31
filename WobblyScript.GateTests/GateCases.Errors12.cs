@@ -302,7 +302,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(1, rig.Host.Logs.Count(l => l.Contains("boom")), "error lines");
                 Check.Equal(0, Stops(rig), "stopped lines");
                 Check.Equal(0, rig.Host.Feeds.Count, "feed lines");
-                Check.That(!rig.Host.Logged("raw exception"), rig.LastErrors());
+                Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), rig.LastErrors());
                 Check.Equal(PackState.Running, pack.Info.State, rig.LastErrors());
                 return "";
             });

@@ -309,7 +309,7 @@ namespace WobblyScript.GateTests
             Check.Equal(PackState.Faulted, pack.Info.State, "state: " + rig.LastErrors());
             Check.That(pack.Info.Reason.Contains("stack overflow (a function that keeps calling itself?)"), pack.Info.Reason);
             Check.That(pack.Script == null, "the Script is kept");
-            Check.That(!rig.Host.Logged("raw exception") && !rig.Host.Logged("[case] ran"), rig.LastErrors());
+            Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript.") && !rig.Host.Logged("[case] ran"), rig.LastErrors());
             int ticks = rig.Host.LogCount("[other] tick");
             rig.Run(3);
             Check.That(rig.Host.LogCount("[other] tick") >= ticks + 3, "the other pack stopped ticking");

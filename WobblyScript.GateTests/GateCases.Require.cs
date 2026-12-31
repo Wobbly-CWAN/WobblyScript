@@ -141,7 +141,7 @@ namespace WobblyScript.GateTests
                 rig.Expect("attempt to yield out of a handler");
                 r = rig.Eval(pack, "local ok, e = pcall(require, 'shared/sleep') return tostring(e)");
                 Check.That(r != null && r.String.Contains("doesn't work at the top of a required file"), "wait in a file: " + Lines(rig));
-                Check.That(!rig.Host.Logged("raw exception"), "raw: " + Lines(rig));
+                Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), "raw: " + Lines(rig));
                 Check.Equal(PackState.Running, pack.Info.State, "state");
 
                 // load-safe itself, but the file's top level is still the pack loading

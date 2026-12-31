@@ -210,8 +210,8 @@ namespace WobblyScript.GateTests
                 var two = rig.Load12("two", Listen(""), Uses(("t.ver", 2)));
                 var none = rig.Load12("three", Task12("print('unlisted', pcall(use, 't.ver')) " +
                     "local n = players.joined:connect(function() end) n:disconnect()"));
-                Check.That(rig.Host.Logs.Any(l => l.Contains("[one] false") && l.Contains("nope")), Lines(rig));
-                Check.That(rig.Host.Logs.Any(l => l.Contains("[three] unlisted false") && l.Contains("t.ver")), Lines(rig));
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[one] false") && l.Contains("t.ver has no member 'nope', did you mean 'done'?")), Lines(rig));
+                Check.That(rig.Host.Logs.Any(l => l.Contains("[three] unlisted false") && l.Contains("t.ver isn't in this pack's \"uses\"")), Lines(rig));
 
                 var table = new ScriptTable();
                 table["n"] = ScriptValue.Of(7.0);

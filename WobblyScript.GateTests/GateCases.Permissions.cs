@@ -40,7 +40,7 @@ namespace WobblyScript.GateTests
                 foreach (var call in gated) Says(rig, unticked, call, NotAllowed);
 
                 // Spawning, and what a spawned thing can do: removing needs no permission.
-                var spawns = rig.Load("spawns", "", SpawnGrant);
+                var spawns = rig.Load("spawns", "", Asks("world.spawn"));
                 var scope = Open(spawns, "s");
                 Says(rig, spawns, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");
                 Says(rig, unlisted, "select(2, world.spawn('flag', 0, 0, 0))", "not allowed");

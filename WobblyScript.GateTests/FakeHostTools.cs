@@ -6,13 +6,14 @@ using WobblyScript.Core;
 namespace WobblyScript.GateTests
 {
     /// <summary>
-    /// Host Tools 0.3.0's hosttools.info, hosttools.kick and hosttools.emotes as docs/script-calls.md there describes them,
-    /// only the calls Vote Kick makes (Packs/votekick/hosttools-contract.txt, VK15), over the fake host's players.
+    /// Host Tools 0.4.0's module "hosttools" as docs/script-calls.md there describes it, only what Vote Kick uses
+    /// (Packs/votekick/hosttools-contract.txt, VK15), over the fake host's players.
     /// </summary>
     internal sealed class FakeHt
     {
         public const string Grant = "hosttools.kick";
         public const string Label = "Kick joined players (they can come back)";
+        private const string NotCustom = "not a custom game";
 
         public sealed class Made
         {
@@ -30,12 +31,11 @@ namespace WobblyScript.GateTests
         public readonly List<Made> Kicks = new List<Made>();
         /// <summary>Null as on a game version whose emote keys aren't known.</summary>
         public string Up = "Thumbs Up", Down = "Thumbs Down";
-        /// <summary>A failure word kick.kick answers with, though can says yes.</summary>
+        /// <summary>A failure word kick answers with, though can_kick says yes.</summary>
         public string KickFails;
         /// <summary>Too many kicks by scripts lately.</summary>
         public bool Rated;
-        public readonly List<ScriptModule> Modules = new List<ScriptModule>();
-        private ScriptModule emotes;
+        public ScriptModule Module { get; private set; }
 
         private FakeHt(Rig rig) => this.rig = rig;
 
@@ -45,31 +45,29 @@ namespace WobblyScript.GateTests
             .OrderBy(q => Guests.Contains(q)).ThenBy(q => q).ToList();
 
         public void Emote(uint id, string key) =>
-            emotes.Raise("played", ScriptValue.PlayerWithId(id), ScriptValue.Of(key));
+            Module.Raise("emoted", ScriptValue.PlayerWithId(id), ScriptValue.Of(key));
 
         public static FakeHt Add(Rig rig)
         {
             var ht = new FakeHt(rig);
-            var info = rig.Module("hosttools.info");
-            info.Function("same_pc", c =>
+            var m = ht.Module = rig.Module("hosttools", owner: "Host Tools");
+            m.Permission(Grant, Label);
+            m.Function("same_pc", c => ht.Read(c, id =>
             {
-                uint id = ht.Player(c, 0);
                 var t = new ScriptTable();
                 var all = ht.SamePc(id);
                 for (int i = 0; i < all.Count; i++) t[i + 1] = ScriptValue.PlayerWithId(all[i]);
                 c.Return(ScriptValue.Of(t));
-            });
-            info.Function("pc", c => c.Return(ScriptValue.Of((double)ht.PcOf(ht.Player(c, 0))), ScriptValue.Of(true)));
-
-            var kick = rig.Module("hosttools.kick", 1, Grant, Label);
-            kick.Function("can", c =>
+            }));
+            m.Function("pc", c => ht.Read(c, id => c.Return(ScriptValue.Of((double)ht.PcOf(id)), ScriptValue.Of(true))));
+            m.Function("can_kick", c =>
             {
                 uint id = ht.Player(c, 0);
                 var scope = ht.Scope(id, c.Args.OptText(1, "player"));
                 var why = ht.Why(id, scope);
                 c.Return(ScriptValue.Of(why == null), ScriptValue.Of(why ?? scope));
             });
-            kick.Function("kick", c =>
+            m.Function("kick", c =>
             {
                 uint id = ht.Player(c, 0);
                 var opts = c.Args.OptTable(1, null);
@@ -82,19 +80,22 @@ namespace WobblyScript.GateTests
                     ht.Kicks.Add(new Made { Id = id, Scope = scope, Reason = opts?["reason"].AsText, Message = opts?["message"].AsText, ForPlayer = c.ForPlayer });
                 c.Return(ScriptValue.Of(why == null), ScriptValue.Of(why ?? scope));
             });
-
-            ht.emotes = rig.Module("hosttools.emotes");
-            ht.emotes.Function("thumbs_up", c => Key(c, ht.Up));
-            ht.emotes.Function("thumbs_down", c => Key(c, ht.Down));
-            ht.emotes.Event("played");
-            ht.Modules.AddRange(new[] { info, kick, ht.emotes });
+            m.Function("can_kick").Needs(Grant);
+            m.Function("kick").Needs(Grant);
+            m.Property("thumbs_up", () => Key(ht.Up));
+            m.Property("thumbs_down", () => Key(ht.Down));
+            m.Event("emoted");
             return ht;
         }
 
-        private static void Key(ScriptCall c, string key)
+        private static ScriptValue Key(string key) => key == null ? ScriptValue.Nil : ScriptValue.Of(key);
+
+        // A read about a player answers only in a custom game.
+        private void Read(ScriptCall c, Action<uint> answer)
         {
-            if (key != null) c.Return(ScriptValue.Of(key));
-            else c.Return(ScriptValue.Nil, ScriptValue.Of("unknown"));
+            uint id = Player(c, 0);
+            if (rig.Host.Session != SessionKind.CustomGame) c.Return(ScriptValue.Nil, ScriptValue.Of(NotCustom));
+            else answer(id);
         }
 
         private uint Player(ScriptCall c, int i)
@@ -110,11 +111,11 @@ namespace WobblyScript.GateTests
         private string Why(uint id, string scope)
         {
             var leaving = scope == "pc" ? SamePc(id) : new List<uint> { id };
-            if (rig.Host.Session != SessionKind.CustomGame) return "not_custom_game";
-            if (leaving.Any(q => PcOf(q) == 0)) return "host";
-            if (leaving.Any(q => Staff.Contains(q))) return "staff";
-            if (leaving.Any(q => Leaving.Contains(q))) return "leaving";
-            if (Rated) return "rate";
+            if (rig.Host.Session != SessionKind.CustomGame) return NotCustom;
+            if (leaving.Any(q => PcOf(q) == 0)) return "the host";
+            if (leaving.Any(q => Staff.Contains(q))) return "a staff member";
+            if (leaving.Any(q => Leaving.Contains(q))) return "already leaving";
+            if (Rated) return "too soon";
             return null;
         }
     }

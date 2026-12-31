@@ -1,7 +1,7 @@
-hosttools.emotes.thumbs_down
-hosttools.emotes.thumbs_up
-hosttools.info.pc
-hosttools.info.same_pc
-hosttools.kick.can
-hosttools.kick.kick
-event hosttools.emotes.played
+event hosttools.emoted
+fact hosttools.thumbs_down
+fact hosttools.thumbs_up
+hosttools.can_kick
+hosttools.kick
+hosttools.pc
+hosttools.same_pc

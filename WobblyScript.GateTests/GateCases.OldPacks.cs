@@ -89,6 +89,15 @@ namespace WobblyScript.GateTests
                 rig.S.StartPack(updated, Side.Server, SessionKind.Offline);
                 rig.Idle();
                 Check.That(rig.Host.Logged("updated runs") && updated.State == PackState.Running, updated.Reason + " " + rig.LastErrors());
+
+                // What a host stored for Vote Kick 1.1.1, its settings and the tick, counts for the new one.
+                var g = new VoteGame(3, null, "starters=host", "needed=all", "min_players=3", "seconds=45", "guest=pc");
+                Says(g.Rig, g.Pack, "table.concat({ settings.starters, settings.needed, settings.min_players, settings.seconds, settings.guest }, ' ')",
+                    "host all 3 45 pc");
+                g.Cmd(0, "votekick P1");
+                g.Emote(0, true);
+                g.Emote(2, true);
+                Check.Equal(1, g.Ht.Kicks.Count, "the tick: " + g.Heard.LastOrDefault());
                 return "";
             });
 

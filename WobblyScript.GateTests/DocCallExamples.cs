@@ -51,7 +51,7 @@ namespace WobblyScript.GateTests
             if (needs.Count > 0) extra += ", \"grants\": [" + string.Join(",", needs.Select(n => "\"" + n + "\"")) + "]";
             if (code.Contains("modes.register{")) extra += ", \"modes\": [ { \"id\": \"round\", \"name\": \"Round\" } ]";
             if (code.Contains("settings.get(")) extra += ", \"settings\": [ { \"id\": \"gather\", \"name\": \"Gather\", \"type\": \"toggle\", \"default\": true } ]";
-            if (code.Contains("use(\"hosttools.kick\"")) extra += ", \"optional\": { \"hosttools.kick\": 1 }";
+            if (code.Contains("use(\"hosttools")) extra += ", \"optional\": { \"hosttools\": 1 }";
             var manifest = Rig.Manifest("example", extra).Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.1\"");
             var memory = new Dictionary<string, byte[]>(StringComparer.Ordinal)
             {

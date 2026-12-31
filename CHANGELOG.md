@@ -3,6 +3,7 @@
 ## 1.2.0 (unreleased)
 
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.
+- `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
 
 ## 1.1.0 (unreleased)
 

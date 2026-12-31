@@ -14,6 +14,7 @@ namespace WobblyScript.GateTests
         public double GameTime { get; set; }
         public bool IsAuthority { get; set; } = true;
         public bool CheatsOn { get; set; }
+        public MapKind Map { get; set; }
         public SessionKind Session { get; set; } = SessionKind.Offline;
         public readonly List<PlayerInfo> PlayerList = new List<PlayerInfo>();
         public readonly List<string> Logs = new List<string>();

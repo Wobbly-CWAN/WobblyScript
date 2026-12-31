@@ -297,6 +297,37 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "MP1", () =>
+            {
+                foreach (var (map, name) in new[]
+                {
+                    (MapKind.Island, "island"), (MapKind.Space, "space"), (MapKind.ArcadeLobby, "arcade_lobby"),
+                    (MapKind.Arcade, "arcade"), (MapKind.Other, "other"),
+                })
+                {
+                    var rig = new Rig();
+                    rig.Host.Map = map;
+                    var pack = rig.Load12("case", "log.warn('at load ' .. world.map)");
+                    rig.Expect("at load " + name);
+                    Says(rig, pack, "return world.map", name, name);
+                }
+                return "";
+            });
+
+            Add(list, "MP2", () =>
+            {
+                var rig = new Rig();
+                const string main = "log.warn('on ' .. world.map)";
+                rig.Load12("case", main);
+                rig.Expect("on island");
+                rig.S.StopAll("world unloading", true);
+                rig.S.Packs.Clear();
+                rig.Host.Map = MapKind.Space;
+                rig.Load12("case", main);
+                rig.Expect("on space");
+                return "";
+            });
+
             Add(list, "MR1", () =>
             {
                 const string start = "on_start = function() end }";

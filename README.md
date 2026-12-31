@@ -342,6 +342,29 @@ Every event is connected with `:connect(fn)` or `:once(fn)`.
 
 A player has the same events for that player alone, like `player.died`.
 
+### Which map
+
+`world.map` is `"island"`, `"space"`, `"arcade_lobby"`, `"arcade"` or `"other"` (a map this version doesn't know). It needs no permission and can be read while the pack loads. It never changes while a pack runs: when the host changes the map, every pack stops and starts again on the new one. A mode that only works on one map says so itself:
+
+```json
+{
+  "id": "beachday",
+  "name": "Beach Day",
+  "version": "0.1.0",
+  "wobblyscript": "1.2",
+  "modes": [ { "id": "beach", "name": "Beach" } ]
+}
+```
+
+```lua
+-- server/main.lua
+modes.register{
+  on_start = function()
+    if world.map ~= "island" then return false, "this game is for the island" end
+  end,
+}
+```
+
 ### Time and weather
 
 `world.hour` and `world.weather` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change a second per pack). Both are kept in the world's save, like the game's own.

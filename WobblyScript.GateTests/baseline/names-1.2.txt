@@ -28,6 +28,7 @@ call world.kinds WO2
 fact world.hour WO1
 fact world.weather WO1
 fact world.is_cheats_on CH1
+fact world.map MP1
 library settings SET1
 global use US1
 global require TK1

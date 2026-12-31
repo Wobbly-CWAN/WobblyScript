@@ -36,6 +36,18 @@ namespace WobblyScript.Core
             { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
 
+        private static string MapName(MapKind map)
+        {
+            switch (map)
+            {
+                case MapKind.Island: return "island";
+                case MapKind.Space: return "space";
+                case MapKind.ArcadeLobby: return "arcade_lobby";
+                case MapKind.Arcade: return "arcade";
+                default: return "other";
+            }
+        }
+
         /// <summary>
         /// Core's libraries that only packs of 1.2 have. Not in the registry: CALLS1 and LUA compare that with the 1.1 page.
         /// </summary>
@@ -47,6 +59,7 @@ namespace WobblyScript.Core
             {
                 { "world.hour", p => p.Scheduler.World.Hour() },
                 { "world.weather", p => p.Scheduler.World.Weather() },
+                { "world.map", p => DynValue.NewString(MapName(p.Host.Map)) },
                 { "world.is_cheats_on", p => DynValue.NewBoolean(p.Host.CheatsOn) },
                 { "players.joined", p => EventDescriptor.Make(p, "player_joined", "players.joined") },
                 { "players.left", p => EventDescriptor.Make(p, "player_left", "players.left") },

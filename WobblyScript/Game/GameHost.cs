@@ -42,6 +42,21 @@ namespace WobblyScript
         public bool CheatsOn => ModCheats.On;
         public SessionKind Session => plugin.Flow.Kind ?? SessionKind.Vanilla;
 
+        public MapKind Map
+        {
+            get
+            {
+                switch (ModWorld.Kind)
+                {
+                    case WorldKind.Island: return MapKind.Island;
+                    case WorldKind.Space: return MapKind.Space;
+                    case WorldKind.ArcadeLobby: return MapKind.ArcadeLobby;
+                    case WorldKind.Arcade: return MapKind.Arcade;
+                    default: return MapKind.Other;
+                }
+            }
+        }
+
         public IReadOnlyList<PlayerInfo> Players()
         {
             var list = new List<PlayerInfo>();

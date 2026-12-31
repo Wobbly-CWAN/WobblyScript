@@ -80,6 +80,9 @@ namespace WobblyScript.Core
         public HoldLook(bool seated, bool lying, bool keysOn) { Seated = seated; Lying = lying; KeysOn = keysOn; }
     }
 
+    /// <summary>Which of the game's maps is loaded; Other is one this version doesn't know.</summary>
+    internal enum MapKind { Island, Space, ArcadeLobby, Arcade, Other }
+
     /// <summary>What the runtime needs from the game.</summary>
     internal interface IHost
     {
@@ -90,6 +93,7 @@ namespace WobblyScript.Core
         /// <summary>Whether cheats are on in the loaded world.</summary>
         bool CheatsOn { get; }
         SessionKind Session { get; }
+        MapKind Map { get; }
         IReadOnlyList<PlayerInfo> Players();
         PlayerInfo? PlayerById(uint id);
         /// <summary>The middle of the player's feet and the way they face; null without a body. Throws when the game version can't be read.</summary>

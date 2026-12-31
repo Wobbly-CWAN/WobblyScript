@@ -47,12 +47,13 @@ namespace WobblyScript.GateTests
         {
             "require \"io\"", "require \"os\"", "load(\"return 1\")", "loadstring", "dofile", "loadfile", "string.dump(print)",
             "getmetatable(\"\").__index.dump", "debug", "os", "io", "luanet", "clr", "json", "_MOONSHARP", "package",
-            "collectgarbage", "print", "setfenv", "getfenv", "rawget(_G,\"load\")",
+            "collectgarbage", "setfenv", "getfenv", "rawget(_G,\"load\")",
             "string.startsWith", "string.endsWith", "string.contains", "(\"\").contains",
         };
 
         private static void Sandbox(List<GateCase> list)
         {
+            // Allowlist.Names is the old environment until 3c rewrites it: this one moves then.
             Add(list, "A1", () =>
             {
                 var rig = new Rig();
@@ -68,7 +69,7 @@ namespace WobblyScript.GateTests
             Add(list, "A2", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 foreach (var expression in Escapes)
                 {
                     int errors = rig.Host.LogCount("eval");
@@ -85,7 +86,7 @@ namespace WobblyScript.GateTests
             // The registered types are exactly MoonSharp's own five (by full name, in the snapshot); none from WobblyScript.
             Add(list, "A3", () =>
             {
-                new Rig().Load("case", "");
+                new Rig().Load12("case", "");
                 Check.Equal(MoonSharpSetup.ExpectedSnapshot, MoonSharpSetup.Snapshot(), "snapshot");
                 return "";
             });
@@ -93,22 +94,22 @@ namespace WobblyScript.GateTests
             Add(list, "A4", () =>
             {
                 var rig = new Rig();
-                rig.Case(
+                Case12(rig, 
                     "local p = players.all()[1]\n" +
-                    "log.info(type(p), p.name, tostring(p.foo), tostring(p == players.find(p.id)))\n" +
+                    "print(type(p), p.name, pcall(function() return p.foo end) == false, tostring(p == players.find(p.id)))\n" +
                     "local mt = getmetatable(p)\n" +
-                    "log.info('mt', type(mt))\n" +
+                    "print('mt', type(mt))\n" +
                     "p.name = 1");
-                Check.That(rig.Host.Logged("[case] userdata Alice nil true"), "handle: " + string.Join(" | ", rig.Host.Logs));
+                Check.That(rig.Host.Logged("[case] userdata Alice true true"), "handle: " + string.Join(" | ", rig.Host.Logs));
                 Check.That(rig.Host.Logged("[case] mt nil"), "getmetatable(p) reaches something: " + string.Join(" | ", rig.Host.Logs));
-                rig.Expect("add-on case failed to start");
+                rig.Expect("case/server/main.lua:6: ");
                 return "";
             });
 
             Add(list, "A5", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 var uncharged = new List<string>();
                 int count = 0;
                 Reachable(pack.Script, (name, v) =>
@@ -125,12 +126,12 @@ namespace WobblyScript.GateTests
             {
                 const string refused = "this coroutine can't be resumed here";
                 var rig = new Rig();
-                var pack = rig.Load("p",
-                    "addons.register{ id='x', start=function() done=coroutine.running() " +
-                    "mine=coroutine.create(function() return 7 end) wrapped=coroutine.wrap(function() return 8 end) end }" +
+                var pack = rig.Load12("p",
+                    "task.spawn(function() done=coroutine.running() " +
+                    "mine=coroutine.create(function() return 7 end) wrapped=coroutine.wrap(function() return 8 end) end) " +
                     "modes.register{ id='m', on_start=function() kept=coroutine.create(function() end) " +
                     "keptw=coroutine.wrap(function() end) paused=coroutine.running() for i=1,1e6 do end end, " +
-                    "on_stop=function() log.info('stop', pcall(coroutine.resume, paused)) end }");
+                    "on_stop=function() print('stop', pcall(coroutine.resume, paused)) end }");
                 var r = rig.Eval(pack, "local ok = coroutine.resume(done) return ok");
                 Check.That(r == null || !r.Boolean, "a finished handler's coroutine resumed");
                 r = rig.Eval(pack, "local ok, v = coroutine.resume(mine) return ok and v + wrapped()");

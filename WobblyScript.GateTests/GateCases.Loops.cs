@@ -44,7 +44,7 @@ namespace WobblyScript.GateTests
                 Add(list, s.Name, () =>
                 {
                     var rig = new Rig();
-                    var pack = rig.Case(s.Code);
+                    var pack = Case12(rig, s.Code);
                     rig.Expect("aborted: budget");
                     if (s.Pauses) Check.That(pack.Pauses >= 30, "paused only " + pack.Pauses + " times");
                     else Check.Equal(0L, pack.Pauses, "pauses");
@@ -58,7 +58,7 @@ namespace WobblyScript.GateTests
                 string Stopped(string code, string key, params string[] by)
                 {
                     var rig = new Rig(realClock: true);
-                    var pack = rig.Load("case", Rig.AddOn(""));
+                    var pack = rig.Load12("case", "");
                     var watch = Stopwatch.StartNew();
                     rig.Eval(pack, code);
                     double ms = watch.Elapsed.TotalMilliseconds;
@@ -78,7 +78,7 @@ namespace WobblyScript.GateTests
             Add(list, "B27", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", Rig.AddOn(""));
+                var pack = rig.Load12("case", "");
                 rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
                 rig.Eval(pack, "local n = 0 for i = 1, 60 do n = n + i end");
                 rig.Clock.Ticks = () => rig.Clock.Now;
@@ -108,7 +108,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig(realClock: true);
                     var resume = HoldClock(rig);
-                    var pack = rig.Load("case", setup[0]);
+                    var pack = rig.Load12("case", setup[0]);
                     foreach (var more in setup.Skip(1)) rig.Eval(pack, more);
                     CheckSetup(rig, pack, made, size, name + ", ");
                     resume();
@@ -126,7 +126,7 @@ namespace WobblyScript.GateTests
             Add(list, "B29", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", "T = {} for i = 1, 400 do T[i] = (i % 2 == 0) and 'a' or 'b' end");
+                var pack = rig.Load12("case", "T = {} for i = 1, 400 do T[i] = (i % 2 == 0) and 'a' or 'b' end");
                 rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
                 rig.Eval(pack, "table.sort(T)");
                 rig.Clock.Ticks = () => rig.Clock.Now;
@@ -135,7 +135,7 @@ namespace WobblyScript.GateTests
 
                 rig = new Rig(realClock: true);
                 var resume = HoldClock(rig);
-                pack = rig.Load("case", "A = string.rep('x', 4000000)");
+                pack = rig.Load12("case", "A = string.rep('x', 4000000)");
                 rig.Eval(pack, "local a, b = A, string.rep('x', 3999999) .. 'x' T = {} for i = 1, 200 do T[i] = (i % 2 == 0) and a or b end");
                 CheckSetup(rig, pack, "return #T * 10000000 + #T[1] + #T[2]", 2008000000, "");
                 resume();
@@ -150,9 +150,9 @@ namespace WobblyScript.GateTests
             Add(list, "B11", () =>
             {
                 var rig = new Rig();
-                var other = rig.Load("other", Rig.AddOn("timer.every(0, function() log.info('other ran') end)"));
-                var pack = rig.Start(Rig.Dir("case",
-                    Rig.AddOn("local s=0 for i=1,30000 do s=s+i end log.info(s)") + Rig.AddOn("log.info('behind')", "second")));
+                var other = rig.Load12("other", Task12("task.every(0, function() print('other ran') end)"));
+                var pack = rig.Start(Rig.Dir12("case",
+                    Task12("local s=0 for i=1,30000 do s=s+i end print(s)") + Task12("print('behind')")));
                 rig.Idle();
                 var log = rig.Host.Logs;
                 int sum = log.FindIndex(l => l.Contains("[case] 450015000"));
@@ -169,7 +169,7 @@ namespace WobblyScript.GateTests
             Add(list, "B12", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case(SortInSort(100000));
+                var pack = Case12(rig, SortInSort(100000));
                 rig.Expect("aborted: stack");
                 rig.NextCallWorks(pack);
                 return "";
@@ -178,7 +178,7 @@ namespace WobblyScript.GateTests
             Add(list, "B13", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case(
+                var pack = Case12(rig, 
                     "local function f(n) if n==0 then return end local c=coroutine.create(function() f(n-1) end) " +
                     "local ok,e=coroutine.resume(c) if not ok then error(e,0) end end f(10000)");
                 rig.Expect("too many live coroutines");
@@ -194,7 +194,7 @@ namespace WobblyScript.GateTests
             Add(list, "B16", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Case(SortLoop);
+                var pack = Case12(rig, SortLoop);
                 rig.Expect("aborted: budget");
                 rig.NextCallWorks(pack);
                 return "";
@@ -209,15 +209,15 @@ namespace WobblyScript.GateTests
                 {
                     int mid = (low + high + 1) / 2;
                     var probe = new Rig();
-                    probe.Case(SortInSort(mid) + " log.info('fits')");
+                    Case12(probe, SortInSort(mid) + " print('fits')");
                     if (probe.Host.Logged("[case] fits")) low = mid;
                     else high = mid - 1;
                 }
                 var rig = new Rig();
-                var pack = rig.Case(
-                    "local function f(n) if n==0 then log.info(string.find(('a'):rep(500), ('a?'):rep(199)..('a'):rep(100))) return end " +
+                var pack = Case12(rig, 
+                    "local function f(n) if n==0 then print(string.find(('a'):rep(500), ('a?'):rep(199)..('a'):rep(100))) return end " +
                     "local done=false local t={1,2} table.sort(t, function(a,b) if not done then done=true f(n-1) end return a<b end) end " +
-                    "f(" + low + ") log.info('done')");
+                    "f(" + low + ") print('done')");
                 bool normal = rig.Host.Logged("[case] done");
                 if (!normal) Check.That(rig.Host.Logged("aborted: stack") || rig.Host.Logged("pattern too complex"), rig.LastErrors());
                 return "depth " + low + (normal ? " ran" : " " + rig.LastErrors());
@@ -240,7 +240,7 @@ namespace WobblyScript.GateTests
             Add(list, "B23", () =>
             {
                 var rig = new Rig(realClock: true);
-                rig.Start(Rig.Dir("case", Rig.AddOn("local t=setmetatable({}, {__pairs=pairs}) table.sort({t,t}, pairs)")));
+                rig.Start(Rig.Dir12("case", Task12("local t=setmetatable({}, {__pairs=pairs}) table.sort({t,t}, pairs)")));
                 rig.Frame();    // the main chunk
                 var watch = Stopwatch.StartNew();
                 rig.Idle();
@@ -253,7 +253,7 @@ namespace WobblyScript.GateTests
             Add(list, "B24", () =>
             {
                 var rig = new Rig(realClock: true);
-                var pack = rig.Start(Rig.Dir("case", Rig.AddOn(
+                var pack = rig.Start(Rig.Dir12("case", Task12(
                     "local t={} for i=1,50000 do t[i]=50000-i end for i=1,300 do table.sort(t) end")));
                 double longest = 0;
                 for (int i = 0; i < 200 && (i == 0 || rig.Busy); i++)
@@ -291,12 +291,13 @@ namespace WobblyScript.GateTests
         private static string Aborts(string code, string kind)
         {
             var rig = new Rig();
-            var pack = rig.Case(code);
+            var pack = Case12(rig, code);
             rig.Expect("aborted: " + kind);
             rig.NextCallWorks(pack);
             return "";
         }
 
+        // Goes in 3c or moves then: the raw exception needs old packs, 1.2 gives a script error (Stacks12).
         // A stack of Lua frames that fills the value stack: a raw exception, so the pack is dropped.
         private static string RawRecursion(string code, bool budgetToo)
         {

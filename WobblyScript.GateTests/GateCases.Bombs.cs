@@ -13,10 +13,12 @@ namespace WobblyScript.GateTests
 
         private static bool OnMono => Type.GetType("Mono.Runtime") != null;
 
+        private static string Task12(string code) => "task.spawn(function()\n" + code + "\nend)\n";
+
         /// <summary>A 1.2 pack that runs the code in a task of its own, so an error there leaves the pack running.</summary>
         private static PackRuntime Case12(Rig rig, string code)
         {
-            var pack = Started12(rig, "case", "task.spawn(function()\n" + code + "\nend)");
+            var pack = Started12(rig, "case", Task12(code));
             Check.That(!rig.Busy, "still busy after 200 frames");
             return pack;
         }

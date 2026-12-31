@@ -14,7 +14,7 @@ namespace WobblyScript
         void Teleport(ModPlayer player, Vector3 feet, float? yaw, Action<string> done);
     }
 
-    /// <summary>The toolkit's move, then someone who lies there is stood up.</summary>
+    /// <summary>The toolkit's move, then someone who lies there, or came out of a seat, is stood up.</summary>
     internal sealed class OwnMover : IPlayerMover
     {
         private readonly WobblyScriptPlugin plugin;
@@ -32,6 +32,7 @@ namespace WobblyScript
             // Always a rotation: without one the toolkit turns a lying player north.
             float facing = yaw ?? player.Yaw ?? LyingYaw(player);
             var rotation = Quaternion.Euler(0f, facing, 0f);
+            bool wasSeated = player.IsSeated == true;
             player.Teleport(plugin, feet, rotation, r =>
             {
                 if (r.Status != ModMoveStatus.Done)
@@ -39,7 +40,7 @@ namespace WobblyScript
                     done(r.Status.ToString());
                     return;
                 }
-                try { Land(player.GameController, feet, rotation, facing); }
+                try { Land(player.GameController, feet, rotation, facing, wasSeated); }
                 catch (Exception e)
                 {
                     if (!landingWarned)
@@ -67,13 +68,15 @@ namespace WobblyScript
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void Land(object controller, Vector3 feet, Quaternion rotation, float yaw)
+        private void Land(object controller, Vector3 feet, Quaternion rotation, float yaw, bool wasSeated)
         {
             var character = ((PlayerController)controller).GetPlayerCharacter();
             if (!character) return;
             var ragdoll = character.GetRagdollController();
             var movement = character.GetPlayerCharacterMovement();
-            if (!ragdoll || ragdoll.IsActiveRagdoll() || Locked(ragdoll))
+            bool limp = ragdoll && !ragdoll.IsActiveRagdoll() && !Locked(ragdoll);
+            // Out of a seat the legs are still stretched out: unless they're laid straight, the player ends up beside the place.
+            if (!limp && !(wasSeated && ragdoll && ragdoll.IsActiveRagdoll()))
             {
                 movement.SetRotation(yaw, 0f);
                 return;
@@ -82,7 +85,7 @@ namespace WobblyScript
             if (noclip) movement.SetNoClipEnabled(false);
             try
             {
-                ragdoll.Wakeup(true);
+                if (limp) ragdoll.Wakeup(true);
                 // Twice, the legs laid straight in between: once leaves them sunk or lying.
                 character.SetPlayerPositionAndRotation(feet, rotation, true);
                 character.GetPlayerBody().ResetBodyPose();

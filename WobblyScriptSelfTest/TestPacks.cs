@@ -662,6 +662,37 @@ end }
             return s.ToString();
         }
 
+        // ---- section LH: what a script does to hold players
+
+        public const string Hold = "ws-test-hold";
+        public const string HoldMode = Hold + ":m";
+
+        private const string HoldMain = @"modes.register{ id = ""m"", name = ""M"", on_start = function()
+  for _, p in ipairs(players.all()) do p:anchor() end
+end }
+
+commands.register{ name = ""hold"", who = ""everyone"", run = function(player, args)
+  local what = args[1]
+  local function n(i) return tonumber(args[i]) end
+  local p = args[2] and players.find(n(2))
+  if what == ""anchor"" then log.info(""anchor"", p:anchor(position.new(n(3), n(4), n(5), n(6))))
+  elseif what == ""release"" then log.info(""release"", p:release())
+  elseif what == ""twice"" then
+    p:teleport(n(3), n(4), n(5))
+    p:teleport(n(6), n(7), n(8))
+  elseif what == ""body"" then log.info(""body "" .. p.position:distance_to(p.body_position))
+  elseif what == ""stop"" then modes.stop()
+  elseif what == ""banners"" then
+    for i = 1, 6 do notify.banner(nil, ""Hold banner "" .. i) end
+    modes.stop()
+  end
+end }
+";
+
+        public static void WriteHold(string root) =>
+            Pack(root, Hold, Manifest(Hold, "Hold", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}], \"permissions\": [\"players.control\"]")
+                .Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.2\""), ("server/main.lua", HoldMain));
+
         private static string Manifest(string id, string name, string extra = "") =>
             "{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }\n";
 

@@ -104,6 +104,8 @@ namespace WobblyScriptPartner
             _folder = Path.Combine(Paths.GameRootPath, "WobblyScriptPartner-shots");
             Directory.CreateDirectory(_folder);
             StartCoroutine(WatchBanners());
+            new Harmony(Guid + ".keys").Patch(AccessTools.Method(typeof(PlayerCharacterInput), "HandleInput"),
+                prefix: new HarmonyMethod(typeof(Partner), nameof(WalkPrefix)));
             StartCoroutine(WatchFrames());
             StartCoroutine(Pictures());
             Say("ORDERS ready");
@@ -251,6 +253,8 @@ namespace WobblyScriptPartner
                     while (why == null && LocalPcs().Count > 1 && Now - u0 < 60f) yield return null;
                     if (why == null && LocalPcs().Count > 1) why = "the guest is still in";
                     break;
+                case "walk": _walk = true; break;              // forward held down, until "halt"
+                case "halt": _walk = false; break;
                 case "quiet": _quiet = true; break;          // no periodic pictures (the load section)
                 case "resume": _quiet = false; break;
                 case "picture":
@@ -311,6 +315,44 @@ namespace WobblyScriptPartner
             catch (Exception e) { return e.GetType().Name + ": " + e.Message; }
         }
 
+        // ================================================================== keys
+
+        private static bool _walk;
+        private bool? _controls;
+
+        // The game calls HandleInput only while the controls are on: what it would read from the keyboard is replaced.
+        private static bool WalkPrefix(PlayerCharacterInput __instance)
+        {
+            if (!_walk || !__instance.IsNetworkReady() || !__instance.playerCharacter || !__instance.networkObject.IsOwner()) return true;
+            var input = new PlayerInput { vertical = 1f };
+            var focus = __instance.cameraFocus;
+            input.bGameplayCameraExists = focus != null;
+            if (focus)
+            {
+                var follow = focus as CameraFocusPlayerCharacter;
+                if (follow && follow.HasDoneInitialRotation())
+                {
+                    Vector3 axis = follow.GetRotationAxis();
+                    input.xRotationAngle = axis.x;
+                    input.yRotationAngle = axis.y;
+                }
+                else input.yRotationAngle = focus.transform.eulerAngles.y;
+                input.bCameraInit = true;
+            }
+            __instance.EnqueueInput(input);
+            return false;
+        }
+
+        private void SayControls()
+        {
+            var pc = _first;
+            var character = pc ? pc.GetPlayerCharacter() : null;
+            var input = character ? character.GetPlayerCharacterInput() : null;
+            if (!input || input.IsControlsEnabled() == _controls) return;
+            _controls = input.IsControlsEnabled();
+            Say("KEYS controls=" + _controls);
+        }
+
         // ================================================================== what this PC sees
 
         private float _upSince = -1f, _nextSample, _lastAngleSum;
@@ -330,6 +372,7 @@ namespace WobblyScriptPartner
             if (!_on) return;
             try
             {
+                SayControls();
                 // "World up": in a stay, the loading screen gone for 1 s. A death or a respawn doesn't end it.
                 if (_staying && !_menu && _island && !Loading()) { if (_upSince < 0f) _upSince = Now; }
                 else _upSince = -1f;

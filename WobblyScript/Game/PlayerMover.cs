@@ -9,8 +9,8 @@ namespace WobblyScript
     /// <summary>Moves a player so that they stand when they arrive. Ours until the toolkit does it.</summary>
     internal interface IPlayerMover
     {
-        /// <param name="yaw">null: the way they face now.</param>
-        /// <param name="done">once: null when they stand there, else the toolkit's status name.</param>
+        /// <remarks><c>yaw</c> null: the way they face now. <c>done</c> runs once: null when they stand there, else the
+        /// toolkit's status name.</remarks>
         void Teleport(ModPlayer player, Vector3 feet, float? yaw, Action<string> done);
     }
 

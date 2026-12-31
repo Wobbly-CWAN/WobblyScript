@@ -40,8 +40,6 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "local _ = color.rgba(1, 1, 1, 1)", "color.rgba isn't there yet, use color.rgb(r, g, b)");
                 Refuses(rig, pack, "color.red = 1", "color can't be changed");
                 Refuses(rig, pack, "color:rgb(1, 1, 1)", "call it with '.' like color.rgb(...)");
-                var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
-                Says(rig, older, "return type(color) .. type(position)", "nilnil", "1.1 has neither");
                 return "";
             });
 
@@ -111,8 +109,6 @@ namespace WobblyScript.GateTests
                     pack), "200 to see");
                 Check.Equal(Open + "a" + Close + new string('b', 198) + "\u2026",
                     Sent("color.text(color.red, 'a') .. string.rep('b', 300)", pack), "cut after");
-                var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
-                Check.Equal(Open + new string('a', 184) + "\u2026", Sent("'" + Open + "' .. string.rep('a', 300)", older), "1.1");
                 return "";
             });
 

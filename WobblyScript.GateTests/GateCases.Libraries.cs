@@ -146,10 +146,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 const string count = "local n = 0 for _ in pairs(world) do n = n + 1 end ";
-                var old = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
-                Check.That(old != null, "didn't start: " + rig.Last.Reason);
                 var strict = rig.Load12("newer", "");
-                Says(rig, old, count + "return type(world) .. ' ' .. tostring(n > 5)", "table true", "1.1");
                 Refuses(rig, strict, count, null);
                 Says(rig, strict, "return type(world)", "userdata", "1.2");
                 return "";

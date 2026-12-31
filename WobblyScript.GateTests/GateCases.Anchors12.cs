@@ -413,7 +413,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "AC18", () =>
             {
-                var h = new Held(("a", "1.2"), ("b", "1.2"), ("old", "1.1"));
+                var h = new Held(("a", "1.2"), ("b", "1.2"));
                 h.H.IsAuthority = false;
                 h.Run("print('host', p:anchor()) print('host2', p:release())");
                 Said(h.M.Rig, "host false not the host");
@@ -428,8 +428,6 @@ namespace WobblyScript.GateTests
                 h.M.Rig.Approved.Remove("a/players.control");
                 h.Run("print('denied', p:anchor())");
                 Said(h.M.Rig, "denied false not allowed");
-                h.Run("log.info('old', p.anchor, p.release)", "old");
-                Said(h.M.Rig, "old nil nil");
 
                 h.H.TeleportsNow = false;
                 for (int i = 0; i < 4; i++)

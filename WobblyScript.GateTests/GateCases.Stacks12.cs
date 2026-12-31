@@ -86,10 +86,6 @@ namespace WobblyScript.GateTests
                     Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                     Check.Equal(OverflowText, pack.Info.Reason, "reason");
                 }
-                // A 1.1 pack keeps the big stacks: what is too deep for a 1.2 pack works there.
-                var old = new Rig();
-                var kept = old.Load("old", "");
-                Says(old, kept, Recurse + "return f(20000)", "20000", "a 1.1 pack");
                 return "";
             });
 

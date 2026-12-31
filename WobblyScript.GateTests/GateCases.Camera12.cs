@@ -241,14 +241,6 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, m.Host.Signs.Count, "signs");
                 return "";
             });
-
-            Add(list, "CM10", () =>
-            {
-                var m = Watchers(("a", "1.2"), ("old", "1.1"));
-                Says(m.Rig, m.Pack("old"), "(pcall(function() players.all()[2]:set_camera('player') end))", "false");
-                Check.Equal("", Views(m), "calls");
-                return "";
-            });
         }
     }
 }

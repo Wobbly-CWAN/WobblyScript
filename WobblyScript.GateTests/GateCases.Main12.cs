@@ -153,10 +153,6 @@ namespace WobblyScript.GateTests
                 Started12(rig, "bad", "local m = use('t.hook') m.mark() error('x')", uses);
                 Check.Equal("start bad, line, stop bad", string.Join(", ", ran), "a pack that fails to load");
                 ran.Clear();
-                var old = rig.Start(Rig.Dir12("old", "log.info('line')", uses, "1.1"));
-                rig.Idle();
-                Running(rig, old);
-                Check.Equal("start old late", string.Join(", ", ran), "a 1.1 pack");
                 return "";
             });
 

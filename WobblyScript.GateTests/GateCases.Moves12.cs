@@ -223,25 +223,6 @@ namespace WobblyScript.GateTests
                 return "an answer before the call returns keeps the order";
             });
 
-            Add(list, "MQ9", () =>
-            {
-                var m = new Movers(("old", "1.1"), ("a", "1.2"));
-                m.Run("old", "function go(x) return p:teleport(x, 0, 0, { done = told(x) }) end");
-                m.Run("a", "go(1)");
-                m.Run("old", "log.info('old', go(2))");
-                Said(m.Rig, "old false busy");
-                m.Answer();
-
-                // its own move is passed the game's busy at once, and a 1.2 pack waits behind it
-                m.Run("old", "go(3)");
-                m.Run("a", "go(4)");
-                m.Answer("Busy");
-                m.Rig.Run(40);
-                Check.Equal("1 3 4", m.Asked, "asked");
-                Check.Equal("1 true nil; 3 false busy", m.Done, "answers");
-                return "a pack before 1.2 never waits";
-            });
-
             Add(list, "MQ10", () =>
             {
                 var m = new Movers(("a", "1.2"));

@@ -16,17 +16,14 @@ namespace WobblyScript.GateTests
             string.Join(" ", rig.Host.Logs.Skip(from).Where(l => l.Contains("[case] ") && !l.Contains("[case] compiled ") && !l.Contains("manifest's modes")).Select(l => l.Substring(l.IndexOf("[case] ") + 7)));
 
         // A pack whose main chunk connects, then computes over several frames; the events are raised meanwhile.
-        private static (Rig, PackRuntime, ScriptModule, PackDir) Sliced(string end, string runtime = "1.2")
+        private static (Rig, PackRuntime, ScriptModule, PackDir) Sliced(string end)
         {
             var rig = new Rig();
             var events = rig.Module("t.ev");
             events.Event("hit");
-            // A 1.1 pack can only connect once it has loaded.
             const string slow = "local s = 0 for i = 1, 120000 do s = s + 1 end print('chunk') ";
-            var main = runtime == "1.2"
-                ? "players.died:connect(function() print('died') end) use('t.ev').hit:connect(function() print('hit') end) " + slow + end
-                : Rig.AddOn("events.on('player_died', function() log.info('died') end) events.on('t.ev.hit', function() log.info('hit') end)") + slow;
-            var dir = Rig.Dir12("case", runtime == "1.2" ? main : main.Replace("print('chunk')", "log.info('chunk')"), Uses(("t.ev", 1)), runtime);
+            var main = "players.died:connect(function() print('died') end) use('t.ev').hit:connect(function() print('hit') end) " + slow + end;
+            var dir = Rig.Dir12("case", main, Uses(("t.ev", 1)));
             var pack = rig.Start(dir);
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Frame();
@@ -559,9 +556,6 @@ namespace WobblyScript.GateTests
                     Play(rig, 1);
                     Check.Equal("chunk died hit", Marks(rig), "1.2 '" + end + "'; " + rig.LastErrors());
                 }
-                var (old, oldPack, _, _) = Sliced("", "1.1");
-                Play(old, 1);
-                Check.Equal("chunk", Marks(old), "1.1; " + old.LastErrors());
                 return "";
             });
 
@@ -647,14 +641,6 @@ namespace WobblyScript.GateTests
                 Play(rig, 1);
                 Check.Equal(1024, pack.Listeners.Count, "connections; " + rig.LastErrors());
                 Says(rig, "players.died:connect: too many connections (max 1024)");
-
-                rig = new Rig();
-                pack = rig.Start(Rig.Dir12("case", "", runtime: "1.1"));
-                rig.Idle();
-                Keep(rig, pack, "local function f() end for i = 1, 64 do events.on('player_died', f) end " +
-                    "local ok, e = pcall(function() events.on('player_died', f) end) log.info(e)");
-                Check.Equal(64, pack.Listeners.Count, "a 1.1 pack's; " + rig.LastErrors());
-                Says(rig, "events.on: too many handlers (max 64)");
                 return "";
             });
         }

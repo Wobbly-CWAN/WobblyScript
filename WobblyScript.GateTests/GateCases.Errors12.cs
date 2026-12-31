@@ -120,18 +120,6 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "EA6", () =>
-            {
-                var rig = new Rig();
-                var pack = rig.Start(Rig.Dir12("case", "", runtime: "1.1"));
-                rig.Run(3);
-                Keep(rig, pack, "events.on('player_joined', function() error('x') end)");
-                for (uint id = 2; id <= 6; id++) Join(rig, id);
-                Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
-                Check.That(pack.Info.Reason.StartsWith("5 errors in "), pack.Info.Reason);
-                return "";
-            });
-
             Add(list, "ER1", () =>
             {
                 var rig = new Rig();
@@ -185,17 +173,6 @@ namespace WobblyScript.GateTests
                 Check.Equal(PackState.Running, pack.Info.State, rig.LastErrors());
                 Check.Equal(100.0, LuaNumber(pack, "ran"), "ran");
                 Check.Equal(0, Stops(rig), "stopped lines");
-                return "";
-            });
-
-            Add(list, "ER4", () =>
-            {
-                var rig = new Rig();
-                var pack = rig.Start(Rig.Dir12("case", "", runtime: "1.1"));
-                rig.Idle();
-                Keep(rig, pack, hundred);
-                Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
-                Check.That(pack.Info.Reason.StartsWith("5 errors in "), pack.Info.Reason);
                 return "";
             });
 

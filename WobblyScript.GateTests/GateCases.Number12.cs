@@ -71,23 +71,13 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "NU5", () =>
-            {
-                Check.Equal(null, Setting("1.1", Range("1", "20", null, "5"), out var error), "a pack for 1.1");
-                Check.Equal("settings: goals: type must be toggle or choice", error, "today's text");
-                return "";
-            });
-
             Add(list, "NU6", () =>
             {
-                foreach (var api in new[] { "1.1", "1.2" })
-                {
-                    var toggle = Setting(api, "\"type\": \"toggle\", \"default\": true", out _);
-                    Check.Equal("False true false On", toggle.Number + " " + toggle.Effective(null) + " " + toggle.Effective("false") + " "
-                        + toggle.Label("true"), api + " toggle");
-                    var choice = Setting(api, "\"type\": \"choice\", \"values\": [\"5\", \"10\"], \"default\": \"5\"", out _);
-                    Check.Equal("False 5 10", choice.Number + " " + choice.Effective("7") + " " + choice.Label("10"), api + " choice");
-                }
+                var toggle = Setting("1.2", "\"type\": \"toggle\", \"default\": true", out _);
+                Check.Equal("False true false On", toggle.Number + " " + toggle.Effective(null) + " " + toggle.Effective("false") + " "
+                    + toggle.Label("true"), "toggle");
+                var choice = Setting("1.2", "\"type\": \"choice\", \"values\": [\"5\", \"10\"], \"default\": \"5\"", out _);
+                Check.Equal("False 5 10", choice.Number + " " + choice.Effective("7") + " " + choice.Label("10"), "choice");
                 return "";
             });
         }

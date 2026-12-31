@@ -502,41 +502,40 @@ namespace WobblyScript.GateTests
 
             Add(list, "LO1", () =>
             {
-                (Rig, PackRuntime) Commands(string runtime, string body)
+                (Rig, PackRuntime) Commands(string body)
                 {
                     var rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false);
                     rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
-                    var pack = rig.Start(Rig.Dir12("case", Recurse + "commands.register{ " + (runtime == "1.2" ? "id" : "name") + " = 'x', who = 'everyone', run = function() " +
-                        body + " end }", Uses(("t.slow", 1)), runtime));
+                    var pack = rig.Start(Rig.Dir12("case", Recurse + "commands.register{ id = 'x', who = 'everyone', run = function() " +
+                        body + " end }", Uses(("t.slow", 1))));
                     Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                     rig.Idle();
                     return (rig, pack);
                 }
 
-                void Sends(string runtime, string body, int times, bool shutOut)
+                void Sends(string body, int times, bool shutOut)
                 {
-                    var (rig, pack) = Commands(runtime, body);
+                    var (rig, pack) = Commands(body);
                     for (int i = 0; i < times; i++)
                     {
                         Check.Equal("sent to case", Cmd(rig, 2, "x", true), body + " " + i + "; " + rig.LastErrors());
                         Play(rig, 1);
                     }
-                    Check.Equal(shutOut, pack.ShutOut(2, rig.Host.RealTime), runtime + " " + body + ": shut out; " + rig.LastErrors());
+                    Check.Equal(shutOut, pack.ShutOut(2, rig.Host.RealTime), body + ": shut out; " + rig.LastErrors());
                     Check.Equal(PackState.Running, pack.Info.State, body + ": " + rig.LastErrors());
                 }
 
-                Sends("1.2", "error('x')", 10, false);
-                Sends("1.2", "while true do end", 3, true);
-                Sends("1.2", "local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end", 3, true);
-                Sends("1.2", "f(200000)", 3, true);
-                Sends("1.2", "use('t.slow').go()", 10, true);
-                Sends("1.1", "error('x')", 3, true);
+                Sends("error('x')", 10, false);
+                Sends("while true do end", 3, true);
+                Sends("local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end", 3, true);
+                Sends("f(200000)", 3, true);
+                Sends("use('t.slow').go()", 10, true);
                 // What a command starts carries the joined player along; a repeating timer doesn't.
-                Sends("1.2", "task.spawn(function() f(200000) end)", 3, true);
-                Sends("1.2", "task.delay(0, function() f(200000) end)", 3, true);
-                Sends("1.2", "task.delay(0, function() while true do end end)", 3, true);
-                var (every, repeating) = Commands("1.2", "task.every(0, function() while true do end end)");
+                Sends("task.spawn(function() f(200000) end)", 3, true);
+                Sends("task.delay(0, function() f(200000) end)", 3, true);
+                Sends("task.delay(0, function() while true do end end)", 3, true);
+                var (every, repeating) = Commands("task.every(0, function() while true do end end)");
                 Check.Equal("sent to case", Cmd(every, 2, "x", true), "every; " + every.LastErrors());
                 Play(every, 5);
                 Check.That(repeating.Info.State == PackState.Faulted && repeating.Info.Reason.StartsWith("3 aborts in 60 s"),

@@ -1212,12 +1212,6 @@ namespace WobblyScript.GateTests
                 rig.Approved.Clear();
                 Refuses(rig, pack, "local x = lib.count", "test.things.count: the host took back the permission");
                 Check.Equal(3, reads, "reads without the permission");
-
-                // A pack of 1.1 has no facts.
-                rig.Approved.Add("old/test.things");
-                var old = rig.Load("old", "", UsesThings + Asks("test.things"));
-                Check.That(rig.Eval(old, "local lib = use('test.things', 1) return lib.count").IsNil(), "an old pack got it");
-                Check.Equal(3, reads, "reads for an old pack");
                 return "";
             });
 

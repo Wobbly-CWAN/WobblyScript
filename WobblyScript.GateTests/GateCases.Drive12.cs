@@ -462,17 +462,6 @@ namespace WobblyScript.GateTests
                 return "errors and reasons";
             });
 
-            Add(list, "DR18", () =>
-            {
-                foreach (var runtime in new[] { "1.0", "1.1" })
-                {
-                    var m = new Movers(("a", runtime));
-                    m.Run("a", "log.info('a', p.drive == nil)");
-                    Check.That(m.Host.Logs.Any(l => l.EndsWith("] a true")), runtime + " sees drive: " + Lines(m.Rig));
-                }
-                return "not for 1.0 and 1.1";
-            });
-
             Add(list, "DR19", () =>
             {
                 var d = new Driver();

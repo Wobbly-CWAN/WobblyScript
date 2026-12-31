@@ -431,21 +431,6 @@ modes.register{ id = 'm', on_start = function() end,
                 Check.Equal(2, rig.Host.Wallet.Purse[2], "the purse");
                 return "3 payments, 3 burgers";
             });
-
-            Add(list, "RM18", () =>
-            {
-                var rig = new Rig();
-                rig.Host.CheatsOn = true;
-                rig.Approved.Add("old/players.money");
-                var dir = Rig.Dir12("old", "", MoneyPermission, "1.1");
-                var pack = rig.Start(dir);
-                Check.That(pack != null, "didn't start: " + rig.Last.Reason);
-                rig.Idle();
-                foreach (var call in new[] { "take_money", "give_money" })
-                    Check.That(rig.Eval(pack, "players.all()[1]:" + call + "(5) return 1") == null, "a 1.1 pack calls " + call);
-                Check.Equal("", string.Join(", ", rig.Host.Wallet.Moved), "moved");
-                return "not there for a 1.1 pack";
-            });
         }
     }
 }

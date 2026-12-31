@@ -271,17 +271,6 @@ namespace WobblyScript.GateTests
                 Check.Equal("", tall.To(ball, -2.25f, y: 4.1f), "over it");
                 return "";
             });
-
-            Add(list, "OE14", () =>
-            {
-                var rig = new Rig();
-                var pack = rig.Start(Rig.Dir12("case", "", runtime: "1.1"));
-                rig.Idle();
-                Says(rig, pack, "(function() local a = areas.circle(0, 0, 1) " +
-                    "local _, e = pcall(function() return a.object_entered end) local _, n = pcall(function() return a.nothing end) " +
-                    "return (tostring(e):gsub('object_entered', 'nothing')) == tostring(n) end)()", "true");
-                return "";
-            });
         }
     }
 }

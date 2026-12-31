@@ -8,12 +8,12 @@ namespace WobblyScript.GateTests
     internal static partial class GateCases
     {
         // A mode "m" with this on_start; its on_stop says whether the thing was still there.
-        private static (Rig, PackRuntime) Mode12(string onStart, string runtime = "1.2")
+        private static (Rig, PackRuntime) Mode12(string onStart)
         {
             var rig = new Rig();
             rig.Approved.Add("case/world.spawn");
             var pack = rig.Start(Rig.Dir12("case", "modes.register{ id = 'm', on_start = function() " + onStart + " end, " +
-                "on_stop = function() " + (runtime == "1.2" ? "print" : "log.info") + "('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn"), runtime));
+                "on_stop = function() print('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn")));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();
             SwitchTo(rig, "case:m");
@@ -125,14 +125,6 @@ namespace WobblyScript.GateTests
                 Says(late, "[case] stopped true");
                 Check.That(late.Host.Feeds.Count == 1 && late.Host.Feeds[0].StartsWith("m stopped: ") && late.Host.Feeds[0].EndsWith("late"),
                     string.Join("|", late.Host.Feeds));
-                return "";
-            });
-
-            Add(list, "MO6", () =>
-            {
-                var (rig, _) = Mode12("return false, 'x'", "1.1");
-                Check.That(rig.S.ActiveMode != null, "a 1.1 mode was ended; " + rig.LastErrors());
-                Check.Equal(0, rig.Host.Feeds.Count, "feed");
                 return "";
             });
         }

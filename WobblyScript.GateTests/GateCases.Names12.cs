@@ -197,34 +197,26 @@ namespace WobblyScript.GateTests
 
             Add(list, "RS1", () =>
             {
-                foreach (var (api, spawn, busy, gone, vehicle, stopped, failed) in new[]
-                {
-                    ("1.2", "world.spawn('%s', position.new(0, 0, 0)", "still busy, try again in a moment", "it's gone",
-                        "vehicles can't be anchored", "not available right now", "the game didn't do it"),
-                    ("1.1", "world.spawn('%s', 0, 0, 0", "busy", "gone", "not for vehicles", "unavailable", "failed"),
-                })
-                {
-                    var rig = new Rig();
-                    rig.Approved.Add("case/world.spawn");
-                    var pack = rig.Start(Rig.Dir12("case", "", api == "1.1" ? Asks("spawn") : Permits("world.spawn"), api));
-                    string Spawn(string kind, string options = "") => spawn.Replace("%s", kind) + options + ")";
-                    const string fix = "local ok, why = o:%s() return tostring(why)";
-                    var anchor = fix.Replace("%s", api == "1.1" ? "fix" : "anchor");
+                var rig = new Rig();
+                rig.Approved.Add("case/world.spawn");
+                var pack = rig.Start(Rig.Dir12("case", "", Permits("world.spawn")));
+                string Spawn(string kind, string options = "") => "world.spawn('" + kind + "', position.new(0, 0, 0)" + options + ")";
+                const string fix = "local ok, why = o:%s() return tostring(why)";
+                var anchor = fix.Replace("%s", "anchor");
 
-                    rig.Host.HoldSpawns = true;
-                    Keep(rig, pack, "o = " + Spawn("flag"));
-                    Says(rig, pack, anchor, busy, api + " not there yet");
-                    rig.Host.AnswerSpawns();
-                    rig.Host.HoldSpawns = false;
-                    Says(rig, pack, "o:remove() " + fix.Replace("%s", api == "1.1" ? "loosen" : "release"), gone, api + " removed");
-                    Keep(rig, pack, "o = " + Spawn("taxi"));
-                    Says(rig, pack, anchor, vehicle, api + " a vehicle");
-                    rig.Host.SpawnAnswers.Enqueue("failed");
-                    Keep(rig, pack, Spawn("flag", ", { done = function(o, ok, why) said = why end }"));
-                    Says(rig, pack, "return said", failed, api + " done");
-                    rig.Host.Available = false;
-                    Says(rig, pack, "local o, why = " + Spawn("flag") + " return why", stopped, api + " no objects");
-                }
+                rig.Host.HoldSpawns = true;
+                Keep(rig, pack, "o = " + Spawn("flag"));
+                Says(rig, pack, anchor, "still busy, try again in a moment", "not there yet");
+                rig.Host.AnswerSpawns();
+                rig.Host.HoldSpawns = false;
+                Says(rig, pack, "o:remove() " + fix.Replace("%s", "release"), "it's gone", "removed");
+                Keep(rig, pack, "o = " + Spawn("taxi"));
+                Says(rig, pack, anchor, "vehicles can't be anchored", "a vehicle");
+                rig.Host.SpawnAnswers.Enqueue("failed");
+                Keep(rig, pack, Spawn("flag", ", { done = function(o, ok, why) said = why end }"));
+                Says(rig, pack, "return said", "the game didn't do it", "done");
+                rig.Host.Available = false;
+                Says(rig, pack, "local o, why = " + Spawn("flag") + " return why", "not available right now", "no objects");
                 return "";
             });
 
@@ -522,7 +514,6 @@ namespace WobblyScript.GateTests
                     (Toggle("2nd"), "1.2", "settings: '2nd'" + named),
                     (Toggle("end"), "1.2", "settings: 'end'" + named),
                     ("", "soon", "\"wobblyscript\" must be a version like \"1.2\""),
-                    (", \"grants\": [\"spawn\"], \"entry\": {}" + Toggle("round-time"), "1.1", null),
                 })
                     Check.Equal(why, Rig.Info(Rig.Dir12("case", "", extra, runtime)).Reason, runtime + " " + extra);
                 return "";

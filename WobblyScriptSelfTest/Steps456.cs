@@ -435,7 +435,7 @@ namespace WobblyScriptSelfTest
             int from = log.Count;
             yield return St("facts");
             yield return Wait(1f);
-            Check("SV world.map is island, the number setting reads as a number", StSaid(from).Contains("facts island laps 3"), StSaid(from));
+            Check("SV world.map is island, the number setting reads as a number", StSaid(from).Contains("facts island laps 3 number"), StSaid(from));
             yield return St("save " + host.NetworkId + " 10");
             yield return St("save " + c.NetworkId + " 20");
             yield return Wait(1f);

@@ -60,7 +60,7 @@ commands.register{ id = ""st"", who = ""everyone"", run = function(player, a)
   elseif what == ""read"" then
     read(""world"", { get = world_data.get, is_saved = storage.is_saved })
     read(""person"", p.data)
-  elseif what == ""facts"" then log.info(""facts "" .. world.map .. "" laps "" .. tostring(settings.laps))
+  elseif what == ""facts"" then log.info(""facts "" .. world.map .. "" laps "" .. tostring(settings.get(""laps"")) .. "" "" .. type(settings.get(""laps"")))
   end
 end }
 ";

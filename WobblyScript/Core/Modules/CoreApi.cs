@@ -26,6 +26,7 @@ namespace WobblyScript.Core
             { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
             { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
+            { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
 
         /// <summary>

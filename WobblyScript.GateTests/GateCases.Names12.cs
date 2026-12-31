@@ -111,6 +111,16 @@ namespace WobblyScript.GateTests
                 Check.Equal(Limits.LogLineChars, line.Length - "Warning ".Length, "a long line");
                 return "";
             });
+
+            Add(list, "TI1", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "t = time.now()");
+                Play(rig, 30);
+                Says(rig, pack, "local d = time.now() - t return d >= 30 and d < 31", "true", "30 seconds later");
+                Refuses(rig, pack, "time.now(1)", "time.now takes no arguments, got 1");
+                return "";
+            });
         }
 
         // A 1.2 pack with Alice and Bob there.

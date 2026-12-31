@@ -122,6 +122,32 @@ end }
                 return "";
             });
 
+            Add(list, "L7", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("p", "use('test.spawn').spawn() " +
+                    "modes.register{ id='m', on_start=function() use('test.spawn').spawn() " +
+                    "task.every(1, function() while true do end end) end, on_stop=function() print('mode stopped') end }");
+                rig.S.RequestMode("p:m");
+                rig.Run(2);
+                Check.Equal("p:m", rig.S.ActiveMode?.Key ?? "none", "the mode runs: " + rig.LastErrors());
+                Check.Equal(2, rig.Modules.Spawned.Count, "spawned before");
+                var scopes = pack.Scopes.ToList();
+                for (int i = 0; i < 1000 && pack.Info.State != PackState.Faulted; i++) rig.Frame();
+                Check.Equal(PackState.Faulted, pack.Info.State, "state");
+                Check.That(rig.S.ActiveMode == null, "a mode is active");
+                Check.Equal("none", rig.Host.ModeKeys.Last(), "ModeChanged");
+                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
+                Check.Equal(0, rig.Host.LogCount("[p] mode stopped"), "on_stop ran");
+                foreach (var s in scopes) CheckEmpty(s, rig.S.Banners);
+                Check.Equal(0, rig.Modules.Spawned.Count, "spawned");
+                Check.That(!rig.S.ModeKeys().Any(), "its mode is listed");
+                rig.S.RequestMode("p:m");
+                rig.Run(1);
+                rig.Expect("game mode p:m can't start");
+                return "";
+            });
+
             Add(list, "L6", () =>
             {
                 var rig = new Rig();

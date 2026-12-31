@@ -269,7 +269,8 @@ local function start_round(S)
   S.ends = now + S.length
   S.played = 0
   S.lonely_since = nil
-  S.said_minute, S.said_ten = false, false
+  -- A round of a minute or less has no "1 minute left": that banner would take the place of the start banner, still waiting.
+  S.said_minute, S.said_ten = S.length <= 60, false
   for _, P in ipairs(S.order) do
     P.score, P.wait_until, P.safe_until = 0, 0, 0
   end

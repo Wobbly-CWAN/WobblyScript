@@ -9,7 +9,7 @@ namespace WobblyScript.GateTests
     // The bundled Tag pack: TG1 rules.lua, TG2 a whole round, TG3 "it" leaving, dying and being two, TG4 joining, TG5 waiting
     // and gathering, TG6 the play area, TG13 a busy teleport is asked again, TG7 seats, knock-outs and height, TG8 switching off, TG9 16 players for 10 minutes,
     // TG10 every banner fits the game's box, TG14 "it" without an outfit, TG11 the self-test's copy of the pack and the lines it types,
-    // TG12 the first start of a session, with .NET still compiling.
+    // TG12 the first start of a session, with .NET still compiling, TG15 a round of one minute.
     internal static partial class GateCases
     {
         /// <summary>The bundled Tag on a fake world. Ids from 0; player i stands at x = 10 i.</summary>
@@ -1073,6 +1073,24 @@ namespace WobblyScript.GateTests
                 g.It();
                 g.Clean();
                 return "load " + load.ToString("F1") + " ms, start " + start.ToString("F1") + " ms, then at most " + g.Pack.PeakMs.ToString("F1") + " ms";
+            });
+
+            // Only the self-test's copy has a round this short.
+            Add(list, "TG15", () =>
+            {
+                var root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ws-tg15-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var why = TestPacks.WriteTag(root);
+                    Check.That(why == null, why);
+                    var g = new TagGame(2, TestPacks.OneMinute, from: new FolderSource(root).List().Single());
+                    g.Play();
+                    g.Heard("<b>P" + g.It() + "</b> is it! 5 seconds to run", "the start");
+                    Check.Equal(0, g.Count("1 minute left"), "a minute left of a minute: " + g.Said());
+                    g.Clean();
+                }
+                finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
+                return "";
             });
 
             Add(list, "TG10", () =>

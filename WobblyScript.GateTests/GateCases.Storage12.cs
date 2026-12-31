@@ -304,6 +304,10 @@ namespace WobblyScript.GateTests
                 Check.Equal("nil", Ask(rig, pack, Alice + ":get('mine')"), "another Steam account");
                 Do(rig, pack, Alice + ":set('mine', 'B') return 1");
                 rig.S.UnloadAll("world unloading");
+                rig.Host.Accounts[1] = Unknown(local: true);
+                pack = Again(rig);
+                Check.Equal("B", Ask(rig, pack, Alice + ":get('mine')"), "without an account, after B");
+                rig.S.UnloadAll("world unloading");
                 rig.Host.Accounts[1] = Signed(SteamA, local: true);
                 pack = Again(rig);
                 Check.Equal("A", Ask(rig, pack, Alice + ":get('mine')"), "the first one back");
@@ -447,13 +451,13 @@ namespace WobblyScript.GateTests
                 Pass(rig, 31);
                 var stored = Stored(rig);
                 var over = stored.People.Single();
-                over.Values["b"] = over.Values["c"] = "\"" + new string('x', 200000) + "\"";
+                over.Values["b"] = over.Values["c"] = over.Values["d"] = "\"" + new string('x', 200000) + "\"";
                 over.Text = null;
                 rig.S.UnloadAll("world unloading");
                 FileOf(rig).Text = string.Concat(StorageText.Pieces(stored));
                 pack = Again(rig);
                 Check.Equal("true", Ask(rig, pack, Alice + ":set('b', 'small')"), "smaller, while over the limit");
-                Do(rig, pack, Alice + ":set('c', string.rep('x', 100000)) " + Alice + ":set('b', string.rep('x', 20000)) return 1");
+                Do(rig, pack, Alice + ":remove('d') " + Alice + ":set('c', string.rep('x', 100000)) " + Alice + ":set('b', string.rep('x', 20000)) return 1");
                 for (int i = 0; i < 40; i++)
                     if (Ask(rig, pack, "storage.set('v" + i + "', string.rep('x', 260000))") != "true")
                     {

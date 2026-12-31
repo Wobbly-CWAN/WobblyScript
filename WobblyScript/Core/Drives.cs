@@ -153,20 +153,14 @@ namespace WobblyScript.Core
                 case Phase.Arriving: return Arriving(id, job);
                 case Phase.Waiting:
                     if (job.New.State == ObjectRef.Life.Gone) return Again(id, job, "gone");
-                    if (scheduler.Moves.NoBody(id))
-                    {
-                        // They drive once they have a body.
-                        Abandon(job, true);
-                        jobs.Remove(id);
-                        scheduler.Moves.Wait(id);
-                        return false;
-                    }
+                    if (scheduler.Moves.NoBody(id)) return BackToWaiting(id, job);
                     if (now < job.Until) return false;
                     Seat(id, job);
                     return true;
                 case Phase.Seating:
                     if (!job.Sat) return false;
                     if (job.Why == "seat taken" || job.Why == "gone") return Again(id, job, job.Why);
+                    if (job.Why == "dead" || job.Why == "no character") return BackToWaiting(id, job);
                     if (job.Why != null)
                     {
                         Fail(id, job, job.Why);
@@ -184,6 +178,15 @@ namespace WobblyScript.Core
                     End(id, job);
                     return false;
             }
+        }
+
+        // They drive once they have a body.
+        private bool BackToWaiting(uint id, Job job)
+        {
+            Abandon(job, true);
+            jobs.Remove(id);
+            scheduler.Moves.Wait(id);
+            return false;
         }
 
         // The places beside the asked one can lie higher or lower, and a land vehicle would appear inside a hill.
@@ -368,6 +371,8 @@ namespace WobblyScript.Core
         {
             jobs.Remove(id);
             Abandon(job, true);
+            // A change of vehicle that failed halfway has switched the old one off.
+            if (job.Phase == Phase.Seating && why == "failed" && job.Old != null) scheduler.Objects.Discard(job.Old);
             Host.Log(LogLevel.Warning, "[" + job.Move.Pack.Info.Id + "] player:drive: " + Texts.CleanName(Host.PlayerById(id)?.Name) +
                 " couldn't be put in " + job.Move.Row.Id + ": " + why);
             job.Answer(why);

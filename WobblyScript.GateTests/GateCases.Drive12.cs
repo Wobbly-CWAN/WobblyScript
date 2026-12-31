@@ -703,6 +703,51 @@ namespace WobblyScript.GateTests
                 Check.Equal("20 5 0", up.X + " " + up.Y + " " + up.Z, "up first");
                 return "a car is longer than it's wide";
             });
+
+            Add(list, "DR31", () =>
+            {
+                foreach (var why in new[] { "dead", "no character" })
+                {
+                    var d = new Driver();
+                    var answers = new List<string>();
+                    d.Rig.S.Moves.Finished += (id, move, answer) => answers.Add(answer ?? "null");
+                    d.H.HoldSeats = true;
+                    d.H.SeatAnswers.Enqueue(why);
+                    d.Drive();
+                    d.For(0.7);
+                    d.H.AnswerSeats();
+                    d.H.Looks.Remove(2);
+                    d.H.HoldSeats = false;
+                    d.For(2);
+                    Check.Equal("|", d.Alive + "|" + string.Join(" ", answers), why + ": while they have no body");
+                    d.H.Looks[2] = new HoldLook(false, false, false);
+                    d.For(2);
+                    Check.Equal("2|1|null", d.Alive + "|" + d.H.Driving.Count + "|" + string.Join(" ", answers), why);
+                    d.NoneHeld();
+                    d.EachPlaceLeftOnce();
+                }
+                return "dead while being seated: waits for a body";
+            });
+
+            Add(list, "DR32", () =>
+            {
+                var d = new Driver();
+                d.Drive();
+                d.For(1);
+                d.H.SeatAnswers.Enqueue("failed");
+                d.Drive("at(60)");
+                d.For(2);
+                Check.Equal("|1", d.Alive + "|" + d.Failures, "a change that failed");
+
+                var t = new Driver();
+                t.Drive();
+                t.For(1);
+                for (int i = 0; i < 3; i++) t.H.SeatAnswers.Enqueue("seat taken");
+                t.Drive("at(60)");
+                t.For(4);
+                Check.That(t.H.Objects[1].Alive && t.Failures == 1, "the car they still drive went");
+                return "the old vehicle goes after a failed change, not after a taken seat";
+            });
         }
 
         // plan-120-modes.md's race, with areas for the checkpoints.

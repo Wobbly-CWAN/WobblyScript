@@ -21,6 +21,8 @@ namespace WobblyScript.Core
         /// <summary>A box's full sizes, and its turn about the vertical.</summary>
         public double Sx, Sy, Sz, Cos, Sin;
         public bool Removed;
+        /// <summary>Until its first look: what crossed the place before doesn't count.</summary>
+        public bool New = true;
         public readonly HashSet<uint> Inside = new HashSet<uint>();
         public DynValue Handle;
 
@@ -31,6 +33,42 @@ namespace WobblyScript.Core
             // Into the box's own axes: turned back by its yaw, as Unity turns.
             double lx = dx * Cos - dz * Sin, lz = dx * Sin + dz * Cos;
             return Math.Abs(lx) <= Sx / 2 && Math.Abs(y - Y) <= Sy / 2 && Math.Abs(lz) <= Sz / 2;
+        }
+
+        /// <summary>Whether the straight line from one place to the other touches the area.</summary>
+        public bool Crosses(double ax, double ay, double az, double bx, double by, double bz)
+        {
+            double dx = ax - X, dz = az - Z, ex = bx - ax, ez = bz - az, from = 0, to = 1;
+            if (Box)
+                // In the box's own axes, as in Contains.
+                return Clip(dx * Cos - dz * Sin, ex * Cos - ez * Sin, -Sx / 2, Sx / 2, ref from, ref to)
+                    && Clip(ay - Y, by - ay, -Sy / 2, Sy / 2, ref from, ref to)
+                    && Clip(dx * Sin + dz * Cos, ex * Sin + ez * Cos, -Sz / 2, Sz / 2, ref from, ref to);
+            // |start + t * step - middle|^2 <= radius^2 across the ground.
+            double a = ex * ex + ez * ez, b = 2 * (dx * ex + dz * ez), c = dx * dx + dz * dz - Radius * Radius;
+            if (a == 0)
+            {
+                if (c > 0) return false;        // straight up or down, beside it
+            }
+            else
+            {
+                double under = b * b - 4 * a * c;
+                if (under < 0) return false;
+                from = Math.Max(from, (-b - Math.Sqrt(under)) / (2 * a));
+                to = Math.Min(to, (-b + Math.Sqrt(under)) / (2 * a));
+                if (from > to) return false;
+            }
+            return !HasY || Clip(ay, by - ay, Y, Y + Height, ref from, ref to);
+        }
+
+        // Narrows from..to to where start + t * step lies between min and max; false when nothing is left.
+        private static bool Clip(double start, double step, double min, double max, ref double from, ref double to)
+        {
+            if (step == 0) return start >= min && start <= max;
+            double one = (min - start) / step, other = (max - start) / step;
+            from = Math.Max(from, Math.Min(one, other));
+            to = Math.Min(to, Math.Max(one, other));
+            return from <= to;
         }
     }
 
@@ -48,6 +86,15 @@ namespace WobblyScript.Core
         // Each look's working lists, kept so that looking allocates nothing per area.
         private readonly HashSet<uint> dead = new HashSet<uint>(), here = new HashSet<uint>();
         private readonly List<uint> gone = new List<uint>();
+        // Where everyone alive with a position was at the last look and at this one, for the path between the two.
+        private Dictionary<uint, Last> last = new Dictionary<uint, Last>(), seen = new Dictionary<uint, Last>();
+
+        private struct Last
+        {
+            public double X, Y, Z;
+            public int? Body;
+            public bool? Seated;
+        }
 
         public AreaTable(Scheduler scheduler) { this.scheduler = scheduler; }
 
@@ -130,9 +177,13 @@ namespace WobblyScript.Core
         {
             foreach (var a in areas) a.Removed = true;
             areas.Clear();
+            last.Clear();
             next = 0;
             announced = null;
         }
+
+        /// <summary>The player was moved, not on their own way: no path from where they were.</summary>
+        internal void Moved(uint id) => last.Remove(id);
 
         /// <summary>PlayerDiff's look. Areas see nobody else, so area_entered never comes before player_joined.</summary>
         public void See(IEnumerable<uint> ids) => announced = new HashSet<uint>(ids);
@@ -140,6 +191,7 @@ namespace WobblyScript.Core
         /// <summary>A player left the game: area_left for every area that held them. PlayerDiff calls it before player_left.</summary>
         public void Left(uint id, PlayerInfo info)
         {
+            Moved(id);
             foreach (var area in areas)
             {
                 if (!area.Inside.Remove(id)) continue;
@@ -164,10 +216,31 @@ namespace WobblyScript.Core
             try { return Host.State(id, PlayerState.Dead) == true; }
             catch (Exception e)
             {
-                scheduler.Once.Log(LogLevel.Warning, "areas", e.GetType().Name,
-                    "reading whether a player is dead failed: " + e.GetType().Name + ": " + e.Message);
+                Failed("whether a player is dead", e);
                 return false;
             }
+        }
+
+        // What this look remembers of a player; a read that fails leaves them without a path.
+        private void See(PlayerInfo p)
+        {
+            try
+            {
+                seen[p.Id] = new Last { X = p.X, Y = p.Y, Z = p.Z, Body = Host.BodyId(p.Id), Seated = Host.State(p.Id, PlayerState.Seated) };
+            }
+            catch (Exception e) { Failed("a player's body", e); }
+        }
+
+        private void Failed(string what, Exception e) =>
+            scheduler.Once.Log(LogLevel.Warning, "areas", e.GetType().Name, "reading " + what + " failed: " + e.GetType().Name + ": " + e.Message);
+
+        // Whether they went through the area since the last look, on the same body, sitting or not as before, and no further
+        // than somebody gets by themselves.
+        private bool Passed(AreaRef area, uint id)
+        {
+            if (!last.TryGetValue(id, out var a) || !seen.TryGetValue(id, out var b) || a.Body != b.Body || a.Seated != b.Seated) return false;
+            double x = b.X - a.X, y = b.Y - a.Y, z = b.Z - a.Z;
+            return x * x + y * y + z * z <= Limits.MaxPathMeters * Limits.MaxPathMeters && area.Crosses(a.X, a.Y, a.Z, b.X, b.Y, b.Z);
         }
 
         public void Tick()
@@ -178,8 +251,10 @@ namespace WobblyScript.Core
             next = now + Limits.LookSeconds;
             var players = Host.Players();
             dead.Clear();
+            seen.Clear();
             foreach (var p in players)
                 if (Dead(p.Id)) dead.Add(p.Id);
+                else if (p.HasPosition) See(p);
             foreach (var area in areas)
             {
                 var pack = area.Pack;
@@ -188,10 +263,19 @@ namespace WobblyScript.Core
                 foreach (var player in players)
                 {
                     var p = player;
-                    if (!p.HasPosition || dead.Contains(p.Id) || announced != null && !announced.Contains(p.Id) || !area.Contains(p.X, p.Y, p.Z)) continue;
-                    here.Add(p.Id);
-                    if (area.Inside.Add(p.Id)) Raise("area_entered", area, p.Id, p);
+                    if (!p.HasPosition || dead.Contains(p.Id) || announced != null && !announced.Contains(p.Id)) continue;
+                    if (area.Contains(p.X, p.Y, p.Z))
+                    {
+                        here.Add(p.Id);
+                        if (area.Inside.Add(p.Id)) Raise("area_entered", area, p.Id, p);
+                    }
+                    else if (!pack.Old && !area.New && !area.Inside.Contains(p.Id) && Passed(area, p.Id))
+                    {
+                        Raise("area_entered", area, p.Id, p);
+                        Raise("area_left", area, p.Id, p);
+                    }
                 }
+                area.New = false;
                 gone.Clear();
                 foreach (var id in area.Inside)
                     if (!here.Contains(id)) gone.Add(id);
@@ -205,6 +289,9 @@ namespace WobblyScript.Core
                     Raise("area_left", area, id, info);        // a player who left keeps what the handle last saw
                 }
             }
+            var before = last;
+            last = seen;
+            seen = before;
         }
 
         private void Raise(string name, AreaRef area, uint id, PlayerInfo? info) =>

@@ -670,7 +670,7 @@ end)
 
 A player came into one of your pack's areas.
 
-The host looks ten times a second. A player inside when the area is made counts on the first look, so areas made in `on_start` tell you who starts inside. A player is inside only with a body and not dead. A pack with too much waiting misses events, for example when many players enter many areas at once; `area:players()` is always right. It never comes before the player's `player_joined`.
+The host looks ten times a second. A player inside when the area is made counts on the first look, so areas made in `on_start` tell you who starts inside. A player is inside only with a body and not dead. A pack with too much waiting misses events, for example when many players enter many areas at once; `area:players()` is always right. It never comes before the player's `player_joined`. In a pack for 1.2, a player who crossed an area between two looks gets `area_entered` and then `area_left`, so during `area_entered` they may be out again already.
 
 #### Example
 

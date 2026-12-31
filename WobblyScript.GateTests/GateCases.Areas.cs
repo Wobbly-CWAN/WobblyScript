@@ -33,8 +33,148 @@ namespace WobblyScript.GateTests
             return (rig, pack, scope);
         }
 
+        // A player of a 1.2 pack (or an older one) who has been looked at once, beside an area at the middle of the map.
+        private sealed class Walk
+        {
+            private readonly Rig rig = new Rig();
+            private readonly PackRuntime pack;
+
+            public Walk(string area, string runtime = "1.2")
+            {
+                Ids(rig, 1);
+                At(0, -2.25f);
+                pack = rig.Start(Rig.Dir12("case", "", runtime: runtime));
+                rig.Idle();
+                Make(area);
+                Look();
+            }
+
+            public Walk() : this("box(position.new(0, 0, 0, 30), 10, 4, 1)") { }
+
+            public TestHost Host => rig.Host;
+            public AreaTable Areas => rig.S.Areas;
+
+            public void Make(string area)
+            {
+                var on = pack.Old ? "events.on('area_entered', function() log.info('ev in') end) events.on('area_left', function() log.info('ev out') end)"
+                    : "a.entered:connect(function() log.info('ev in') end) a.left:connect(function() log.info('ev out') end)";
+                Keep(rig, pack, "local a = areas." + area + " " + on);
+            }
+
+            public string Look() => Looks(rig, () => { });
+
+            /// <summary>Where the player is along the box's own depth, which the turn of 30 degrees takes to (0.5, 0.866).</summary>
+            public void At(float x, float z, float y = 2) =>
+                rig.Host.Place(0, x * 0.8660254f + z * 0.5f, y, -x * 0.5f + z * 0.8660254f);
+
+            public string To(float x, float z, float y = 2)
+            {
+                At(x, z, y);
+                return Look();
+            }
+        }
+
         private static void AreaCases(List<GateCase> list)
         {
+            const string through = "in,out";
+            string Steps(Walk p, params (float X, float Z, float Y)[] to) => string.Join("; ", to.Select(t => p.To(t.X, t.Z, t.Y)));
+
+            Add(list, "XP1", () =>
+            {
+                var p = new Walk();
+                Check.Equal(through, p.To(0, 2.25f), "through");
+                Check.Equal(through, p.To(0, -2.25f), "and back");
+                return "";
+            });
+
+            Add(list, "XP2", () =>
+            {
+                var p = new Walk();
+                Check.Equal("; ", Steps(p, (5.1f, -2.25f, 2), (5.1f, 2.25f, 2)), "past its end");
+                Check.Equal("; ", Steps(p, (0, 2.25f, 4.1f), (0, -2.25f, 4.1f)), "over it");
+                return "";
+            });
+
+            Add(list, "XP3", () =>
+            {
+                var flat = new Walk("circle(position.new(0, 0, 0), 0.5)");
+                Check.Equal(through, flat.To(0, 2.25f), "a circle without height");
+                Check.Equal("; ", Steps(flat, (0.6f, 2.25f, 2), (0.6f, -2.25f, 2)), "past it");
+                var tall = new Walk("circle(position.new(0, 0, 0), 0.5, {height = 4})");
+                Check.Equal(through, tall.To(0, 2.25f), "through");
+                Check.Equal("; ", Steps(tall, (0, 2.25f, 4.1f), (0, -2.25f, 4.1f)), "above its height");
+                Check.Equal("", tall.To(3, -2.25f), "aside");
+                Check.Equal(through, tall.To(-3, 2.25f, -1), "down through it");
+                return "";
+            });
+
+            Add(list, "XP4", () =>
+            {
+                var p = new Walk();
+                p.To(0, -7.55f);
+                Check.Equal("", p.To(0, 7.55f), "a step of 15.1 m");
+                Check.Equal(through, p.To(0, -7.4f), "one of 14.95 m");
+                return "";
+            });
+
+            Add(list, "XP5", () =>
+            {
+                var p = new Walk();
+                p.Host.BodyIds[0] = 1;
+                Check.Equal("", p.To(0, 2.25f), "a new body");
+                p.Host.States[(0, PlayerState.Seated)] = true;
+                Check.Equal("", p.To(0, -2.25f), "sat down");
+                Check.Equal(through, p.To(0, 2.25f), "both as before");
+                p.Host.BodyIdThrows = true;
+                Check.Equal("; ", Steps(p, (0, -2.25f, 2), (0, 2.25f, 2)), "no body to read");
+                Check.Equal(1, p.Host.LogCount("reading a player's body failed"), "warnings");
+                return "";
+            });
+
+            Add(list, "XP6", () =>
+            {
+                var p = new Walk();
+                p.Areas.Moved(0);
+                Check.Equal("", p.To(0, 2.25f), "moved");
+                Check.Equal(through, p.To(0, -2.25f), "the next step");
+                return "";
+            });
+
+            Add(list, "XP7", () =>
+            {
+                var p = new Walk("circle(position.new(50, 0, 50), 1)");
+                p.At(0, 2.25f);
+                p.Make("box(position.new(0, 0, 0, 30), 10, 4, 1)");
+                Check.Equal("", p.Look(), "made after they passed");
+                Check.Equal(through, p.To(0, -2.25f), "the next step");
+                return "";
+            });
+
+            Add(list, "XP8", () =>
+            {
+                var p = new Walk();
+                Check.Equal("in", p.To(0, 0), "ends inside");
+                Check.Equal("out", p.To(0, 2.25f), "the next one outside");
+                return "";
+            });
+
+            Add(list, "XP9", () =>
+            {
+                var p = new Walk("box(0, 0, 0, 10, 8, 1, {yaw = 30})", "1.1");
+                Check.Equal("; ", Steps(p, (0, 2.25f, 2), (0, -2.25f, 2)), "a 1.1 pack");
+                Check.Equal("in", p.To(0, 0), "it does listen");
+                return "";
+            });
+
+            Add(list, "XP10", () =>
+            {
+                var p = new Walk();
+                p.Host.States[(0, PlayerState.Dead)] = true;
+                Check.Equal("", p.Look(), "dead");
+                p.Host.States[(0, PlayerState.Dead)] = false;
+                Check.Equal("", p.To(0, 2.25f), "alive on the other side");
+                return "";
+            });
             Add(list, "AR1", () =>
             {
                 var (rig, pack, scope) = Map();

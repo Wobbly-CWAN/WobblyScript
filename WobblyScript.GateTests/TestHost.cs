@@ -615,10 +615,17 @@ namespace WobblyScript.GateTests
         /// <summary>A world without files, like an arcade mode.</summary>
         public bool NoFiles;
 
+        /// <summary>Changes a file the host makes, before it's first used.</summary>
+        public Action<TestFile> NewFile;
+
         public IWorldFile WorldFile(string name)
         {
             if (NoFiles) return null;
-            if (!Files.TryGetValue(name, out var file)) Files[name] = file = new TestFile();
+            if (!Files.TryGetValue(name, out var file))
+            {
+                Files[name] = file = new TestFile();
+                NewFile?.Invoke(file);
+            }
             return file;
         }
 
@@ -645,7 +652,8 @@ namespace WobblyScript.GateTests
             return true;
         }
 
-        public bool Flush() => CanSave;
+        public bool FlushFails;
+        public bool Flush() => CanSave && !FlushFails;
 
         /// <summary>The world is loaded again: the text is what was taken over, and the last load's trouble is gone.</summary>
         public void Reopen()

@@ -90,6 +90,7 @@ namespace WobblyScript.GateTests
             Examples(list);
             Saved12(list);
             Storage12(list);
+            Data12(list);
             LaunchPacks(list);
             return list;
         }

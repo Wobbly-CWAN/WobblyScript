@@ -36,7 +36,7 @@ namespace WobblyScript.Core
     {
         public static readonly PositionDescriptor Instance = new PositionDescriptor();
 
-        private static readonly string[] Names = { "distance_to", "facing", "offset", "x", "y", "yaw", "z" };
+        internal static readonly string[] Names = { "distance_to", "facing", "offset", "x", "y", "yaw", "z" };
 
         public string Name => "position";
         public Type Type => typeof(PositionRef);

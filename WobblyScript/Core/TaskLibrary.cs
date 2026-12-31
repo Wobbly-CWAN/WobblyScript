@@ -43,7 +43,7 @@ namespace WobblyScript.Core
     {
         public static readonly TaskDescriptor Instance = new TaskDescriptor();
 
-        private static readonly string[] Names = { "cancel" };
+        internal static readonly string[] Names = { "cancel" };
 
         public string Name => "task";
         public Type Type => typeof(TaskRef);

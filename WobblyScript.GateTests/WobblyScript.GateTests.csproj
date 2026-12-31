@@ -31,6 +31,7 @@
     <EmbeddedResource Include="baseline/spawnables.tsv" LogicalName="baseline/spawnables.tsv" />
     <EmbeddedResource Include="baseline/script-calls.md" LogicalName="baseline/script-calls.md" />
     <EmbeddedResource Include="baseline/lua-names.txt" LogicalName="baseline/lua-names.txt" />
+    <EmbeddedResource Include="baseline/names-1.2.txt" LogicalName="baseline/names-1.2.txt" />
     <EmbeddedResource Include="fixtures/calls/*.md;fixtures/calls/expect.tsv" LogicalName="fixtures/calls/%(Filename)%(Extension)" />
     <EmbeddedResource Include="fixtures/calls/v2/*" LogicalName="fixtures/calls/v2/%(Filename)%(Extension)" />
     <!-- The website's own fixtures, byte for byte, with its SHA-256 list. -->

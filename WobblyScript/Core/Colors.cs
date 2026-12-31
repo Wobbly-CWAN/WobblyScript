@@ -29,7 +29,7 @@ namespace WobblyScript.Core
     {
         public static readonly ColorDescriptor Instance = new ColorDescriptor();
 
-        private static readonly string[] Names = { "b", "g", "r" };
+        internal static readonly string[] Names = { "b", "g", "r" };
 
         public string Name => "color";
         public Type Type => typeof(ColorRef);

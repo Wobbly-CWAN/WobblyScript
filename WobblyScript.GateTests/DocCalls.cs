@@ -1,3 +1,4 @@
+using MoonSharp.Interpreter;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -199,7 +200,71 @@ namespace WobblyScript.GateTests
                 return verdict.Report + " against " + lines[0];
             });
 
+            Add(list, "NM1", () =>
+            {
+                var named = NameList().Select(n => n.Name).ToList();
+                var found = ApiNames();
+                var absent = found.Except(named).ToList();
+                var extra = named.Except(found).ToList();
+                Check.That(absent.Count == 0 && extra.Count == 0,
+                    "not in names-1.2.txt: " + string.Join(", ", absent) + "; not in a 1.2 pack: " + string.Join(", ", extra));
+                return found.Count + " names";
+            });
+
+            Add(list, "NM2", () =>
+            {
+                var cases = new HashSet<string>(All().Select(c => c.Name), StringComparer.Ordinal);
+                var wrong = NameList().Where(n => !cases.Contains(n.Case)).Select(n => n.Name + ": " + n.Case).ToList();
+                Check.That(wrong.Count == 0, "no such case: " + string.Join(", ", wrong));
+                return "each name has a case";
+            });
+
             Add(list, "FMT1", Format);
+        }
+
+        // "<kind> <name>" and the case that covers it.
+        private static IEnumerable<(string Name, string Case)> NameList() =>
+            Embedded("baseline/names-1.2.txt").Replace("\r", "").Split('\n').Where(l => l.Length > 0 && l[0] != '#')
+                .Select(l => (l.Substring(0, l.LastIndexOf(' ')), l.Substring(l.LastIndexOf(' ') + 1)));
+
+        // What a running 1.2 pack can name, as "<kind> <name>". The old names that are still there have their row in OldNames.
+        private static List<string> ApiNames()
+        {
+            var rig = new Rig();
+            rig.Approved.Add("case/world.spawn");
+            var pack = rig.Load12("case", "", SpawnGrant.Replace("grants", "permissions"));
+            var builtins = LuaNames();
+            var oldLibraries = new[] { "addons", "events", "log", "notify", "timer" };
+            bool Old(string where, string name) => OldNames.Rows.Any(r => r.Where == where && r.Old == name && r.Kind == OldNames.Kind.Gone);
+            var found = new List<string>();
+            string KindOf(DynValue v) => v.UserData?.Object is EventRef ? "event" : v.Type == DataType.ClrFunction ? "method" : "fact";
+
+            foreach (var key in pack.Script.Globals.Keys.Select(k => k.String))
+            {
+                if (pack.Script.Globals.Get(key).UserData?.Object is LibraryRef library)
+                {
+                    if (oldLibraries.Contains(key)) continue;
+                    found.Add("library " + key);
+                    found.AddRange(library.Functions.Keys.Where(f => !Old(key, f)).Select(f => "call " + key + "." + f));
+                    found.AddRange(library.Facts.Keys.Select(f => (KindOf(library.Facts[f]()) == "event" ? "event " : "fact ") + key + "." + f));
+                }
+                else if (!builtins.Contains(key) && !Old("", key)) found.Add("global " + key);
+            }
+
+            void Members(string type, string value, string[] names)
+            {
+                foreach (var name in names)
+                    found.Add(KindOf(rig.Eval(pack, "return (" + value + ")." + name)) + " " + type + "." + name);
+            }
+            Members("player", "players.all()[1]", PlayerDescriptor.Names);
+            Members("area", "areas.circle(position.new(0, 0, 0), 5)", AreaDescriptor.Names);
+            Members("object", "world.spawn('flag', position.new(0, 0, 0))", ObjectDescriptor.Names);
+            Members("position", "position.new(1, 2, 3)", PositionDescriptor.Names);
+            Members("color", "color.red", ColorDescriptor.Names);
+            Members("task", "task.delay(1, function() end)", TaskDescriptor.Names);
+            Members("event", "players.joined", EventDescriptor.Names);
+            Members("connection", "players.joined:connect(function() end)", ConnectionDescriptor.Names);
+            return found;
         }
 
         private static string Builtins()

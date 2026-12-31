@@ -13,7 +13,7 @@ namespace WobblyScript.Core
     {
         public static readonly AreaDescriptor Instance = new AreaDescriptor();
 
-        private static readonly string[] Names = { "contains", "entered", "is_valid", "left", "players", "remove" };
+        internal static readonly string[] Names = { "contains", "entered", "is_valid", "left", "players", "remove" };
 
         public string Name => "area";
         public Type Type => typeof(AreaRef);

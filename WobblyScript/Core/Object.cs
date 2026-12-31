@@ -13,7 +13,7 @@ namespace WobblyScript.Core
     {
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
 
-        private static readonly string[] Names =
+        internal static readonly string[] Names =
             { "anchor", "distance_to", "gone", "is_valid", "is_vehicle", "kind", "position", "release", "remove", "teleport" };
 
         public string Name => "object";

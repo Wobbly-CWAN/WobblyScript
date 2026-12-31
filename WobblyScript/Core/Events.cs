@@ -132,7 +132,7 @@ namespace WobblyScript.Core
     {
         public static readonly EventDescriptor Instance = new EventDescriptor();
 
-        private static readonly string[] Names = { "connect", "once" };
+        internal static readonly string[] Names = { "connect", "once" };
 
         public string Name => "event";
         public Type Type => typeof(EventRef);
@@ -250,7 +250,7 @@ namespace WobblyScript.Core
     {
         public static readonly ConnectionDescriptor Instance = new ConnectionDescriptor();
 
-        private static readonly string[] Names = { "disconnect" };
+        internal static readonly string[] Names = { "disconnect" };
 
         public string Name => "connection";
         public Type Type => typeof(ConnectionRef);

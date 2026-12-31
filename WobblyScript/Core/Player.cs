@@ -13,7 +13,7 @@ namespace WobblyScript.Core
     {
         public static readonly PlayerDescriptor Instance = new PlayerDescriptor();
 
-        private static readonly string[] Names =
+        internal static readonly string[] Names =
         {
             "banner", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
             "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "respawn", "respawned", "seated", "shake",

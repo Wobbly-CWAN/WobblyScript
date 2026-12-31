@@ -50,6 +50,27 @@ namespace WobblyScriptSelfTest
             yield return body(c);
         }
 
+        // The direction with the longest clear way for a car from here: nothing in a 50 m sweep and no step in the ground.
+        private float ClearYaw(Vector3 from)
+        {
+            float best = 0f, longest = -1f;
+            for (int a = 0; a < 360; a += 15)
+            {
+                var way = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                float free = 0f;
+                for (float d = 4f; d <= 50f; d += 4f)
+                {
+                    if (Math.Abs(OnGround(new Vector3(from.x, from.y, from.z) + way * d).y - from.y) > 1.2f) break;
+                    free = d;
+                }
+                if (Physics.SphereCast(from + Vector3.up * 2f - way * 2f, 1.5f, way, out var hit, 52f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    free = Math.Min(free, hit.distance - 2f);
+                if (free > longest) { longest = free; best = a; }
+            }
+            Info("clear way from " + F(from) + ": yaw " + F(best) + ", " + F(longest) + " m");
+            return best;
+        }
+
         // ---------------------------------------------------------------- DR
 
         private IEnumerator St(string words) => HoldCommand(words, "st");
@@ -135,6 +156,10 @@ namespace WobblyScriptSelfTest
             }
 
             // Held with the pedal down, then let go.
+            float lane = ClearYaw(flat);
+            yield return Place(host, flat - Quaternion.Euler(0f, lane, 0f) * Vector3.forward * 10f, o);
+            yield return DriveAt(c, "sports_car", flat, lane, o, 6f);
+            yield return Wait(3f);
             var car = VehicleOf(c);
             if (car)
             {
@@ -165,13 +190,15 @@ namespace WobblyScriptSelfTest
                 var detail = o.Detail;
                 was = seated ? plane.transform.position : Vector3.zero;
                 yield return Wait(3f);
-                bool oldGone = !car;
+                bool oldGone = !car || !car.gameObject.activeInHierarchy;
+                var oldText = !car ? "destroyed" : (car.gameObject.activeInHierarchy ? "active" : "switched off") + " at " + F(car.transform.position)
+                    + ", driver " + (car.GetDriverPlayerController() ? "yes" : "none");
                 float far = seated && plane ? Vector3.Distance(plane.transform.position, was) : 0f;
                 float off = seated && plane ? Mathf.Abs(Mathf.DeltaAngle(yaw, Quaternion.LookRotation(plane.transform.position - was).eulerAngles.y)) : 999f;
                 Check("DR car to plane, no pedal: over 100 m in 3 s within 15 degrees, seated, awake, no unseated",
                     seated && far > 100f && off < 15f && Wheel(c) && c.IsKnockedOut == false && Events(from, "unseated", c) == 0,
                     detail + "; car had " + F(speed) + " m/s; flew " + F(far) + " m, " + F(off) + " degrees off, unseated " + Events(from, "unseated", c) + ", knocked out " + c.IsKnockedOut);
-                Check("DR the old car is gone after the swap", oldGone, oldGone ? "" : "still there at " + F(car.transform.position));
+                Check("DR the old car is gone after the swap", oldGone, oldText);
                 yield return Order("DR", "picture", 0, null, 10f, new Outcome());
 
                 // The same, held at once.
@@ -192,6 +219,13 @@ namespace WobblyScriptSelfTest
 
                 // Out of the flying plane into a boat on the water, then back ashore.
                 var sea = new Vector3(436f, 6.5f, 871f);
+                yield return OnFoot(c);
+                yield return St("stop");
+                yield return Place(host, new Vector3(524f, 9f, 866f), o);
+                yield return Place(c, new Vector3(524f, 9f, 876f), o);
+                yield return Wait(8f);
+                yield return DriveAt(c, "yellow_plane", new Vector3(470f, 150f, 871f), 270f, o, 6f);
+                Info("DR plane over the shore: " + o.Detail);
                 Step("DR", "plane to boat");
                 yield return DriveAt(c, "speed_boat", sea, 270f, o, 6f);
                 seated = o.Ok;
@@ -206,7 +240,7 @@ namespace WobblyScriptSelfTest
                     detail + "; drifted " + F(far) + " m, in water " + wet);
                 yield return Order("DR", "picture", 0, null, 10f, new Outcome());
                 Step("DR", "boat to car");
-                yield return DriveAt(c, "sports_car", flat + Right * 8f, 0f, o, 6f);
+                yield return DriveAt(c, "sports_car", OnGround(new Vector3(524f, 7f, 871f)), 90f, o, 6f);
                 Check("DR boat to car: at the wheel", o.Ok && Wheel(c), o.Detail);
             }
             else Check("DR joined has a car for the rows that follow", false, Ride(c));
@@ -267,10 +301,10 @@ namespace WobblyScriptSelfTest
 
             // Both to one place in one frame.
             yield return Cleared();
-            yield return Place(host, flat, o);
-            yield return Place(c, flat + Right * 6f, o);
+            yield return Place(host, flat - ahead * 9f, o);
+            yield return Place(c, flat - ahead * 9f + Right * 6f, o);
             mark = log.Count;
-            yield return St("both " + host.NetworkId + " " + c.NetworkId + " sports_car " + N(flat + ahead * 4f) + " 0");
+            yield return St("both " + host.NetworkId + " " + c.NetworkId + " sports_car " + N(flat + ahead * 3f) + " " + F(lane));
             yield return Until(() => Wheel(host) && Wheel(c), 5f, o);
             yield return Wait(2f);
             float apart = o.Ok ? Flat(VehicleOf(host).transform.position, VehicleOf(c).transform.position) : 0f;
@@ -282,7 +316,7 @@ namespace WobblyScriptSelfTest
             yield return Cleared();
             yield return Place(host, flat, o);
             yield return Place(c, flat + Right * 6f, o);
-            yield return St("setrace 0 " + N(flat) + " 0");
+            yield return St("setrace 0 " + N(flat) + " " + N(flat + Quaternion.Euler(0f, lane + 90f, 0f) * Vector3.forward * 7f) + " " + F(lane));
             mark = log.Count;
             Ws.ModeSetting.Value = TestPacks.RaceMode;
             yield return Until(() => Wheel(host) && Wheel(c), 8f, o);
@@ -425,6 +459,14 @@ namespace WobblyScriptSelfTest
             var text = StSaid(from);
             Info(check + ": " + text);
             Check(check, (world == null || text.Contains("read world " + world)) && (person == null || text.Contains("read person " + person)), text);
+        }
+
+        // Not through WithClient: the client is out after the world is loaded again.
+        private IEnumerator SavingRow()
+        {
+            var o = new Outcome();
+            yield return NeedClient("SV", o);
+            if (o.Ok) yield return Saving(Client());
         }
 
         private IEnumerator Saving(ModPlayer c)

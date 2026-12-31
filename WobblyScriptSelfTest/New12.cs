@@ -20,7 +20,7 @@ namespace WobblyScriptSelfTest
             rows.Add(new JoinedRow { Id = "NT", Name = "NT a short Tag round", Body = () => WithClient("NT", NewTag, 240f), Limit = first + 440f });
             rows.Add(new JoinedRow { Id = "DR", Name = "DR vehicles", Body = () => WithClient("DR", Drives, 600f), Limit = first + 900f });
             rows.Add(new JoinedRow { Id = "CA", Name = "CA camera", Body = () => WithClient("CA", CameraRows, 240f), Limit = first + 440f });
-            rows.Add(new JoinedRow { Id = "SV", Name = "SV saving", Body = () => WithClient("SV", Saving, 400f), Limit = first + 600f });
+            rows.Add(new JoinedRow { Id = "SV", Name = "SV saving", Body = SavingRow, Limit = first + 600f });
             rows.Add(new JoinedRow { Id = "NM", Name = "NM the menu during a mode", Body = NewMenu, Limit = 400f });
         }
 

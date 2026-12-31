@@ -66,12 +66,18 @@ namespace WobblyScript
         internal DynValue Method(CallCtx c, ThingMember member, object item, HandleValue thing)
         {
             var call = new ScriptCall(this, c, member.Name, Values.Arguments(c), c.Name, thing, member.Owner as PartDef);
-            return Finish(call, c, () => member.Run(item, call));
+            return Finish(call, c, member.Needs, () => member.Run(item, call));
         }
 
         // What a module's function and a method share: run the mod's code, then give the script what it came to.
-        private DynValue Finish(ScriptCall call, CallCtx c, Action run)
+        private DynValue Finish(ScriptCall call, CallCtx c, string needs, Action run)
         {
+            var refusal = needs == null ? null : CorePermissions.Check(c.Pack, needs, c.Name);
+            if (refusal != null)
+            {
+                c.Pack.Refused(c.Name + ":", refusal, CoreApi.Where(c));
+                return DynValue.NewTuple(DynValue.False, DynValue.NewString(refusal));
+            }
             Exception foreign = null;
             // So that Gone of its thing can reach it.
             bool method = call.Thing != null && scheduler != null;

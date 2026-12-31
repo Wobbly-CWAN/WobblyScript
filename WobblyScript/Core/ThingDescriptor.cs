@@ -183,6 +183,8 @@ namespace WobblyScript.Core
                 pack.Charge();
                 return;
             }
+            var refusal = member.Needs == null ? null : CorePermissions.Check(pack, member.Needs, name);
+            if (refusal != null) throw new ScriptRuntimeException(name + ": " + refusal);
             var v = Values.Arguments(new CallCtx
             {
                 Pack = pack, Def = module.Def, Scope = scope, Name = name, Args = new CallbackArguments(new[] { value }, false),

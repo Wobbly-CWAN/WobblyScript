@@ -122,7 +122,9 @@ namespace WobblyScript
                 Complain("function " + Name + "." + name, "no function was given");
                 return;
             }
-            def.Functions[name] = new ModuleFn(c => Invoke(c, name, run));
+            ModuleFn fn = null;
+            fn = new ModuleFn(c => Invoke(c, name, fn.Needs, run));
+            def.Functions[name] = fn;
         }
 
         /// <summary>
@@ -218,11 +220,11 @@ namespace WobblyScript
         }
 
         // Runs inside CoreApi.Boundary, which times it and keeps the module's own exceptions from the script.
-        private MoonSharp.Interpreter.DynValue Invoke(CallCtx c, string fn, Action<ScriptCall> run)
+        private MoonSharp.Interpreter.DynValue Invoke(CallCtx c, string fn, string needs, Action<ScriptCall> run)
         {
             if (c.Args.IsMethodCall) throw new MoonSharp.Interpreter.ScriptRuntimeException(c.Name + ": call it with '.', not ':'");
             var call = new ScriptCall(this, c, fn, Values.Arguments(c));
-            return Finish(call, c, () => run(call));
+            return Finish(call, c, needs, () => run(call));
         }
 
         internal bool OnMainThread()

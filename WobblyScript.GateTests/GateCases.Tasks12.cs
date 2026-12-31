@@ -79,7 +79,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/players.control");
                 var dir = Rig.Dir12("case",
                     "util = require('shared/util') " +
-                    "commands.register{ name = 'go', who = 'host', run = function() task.wait(0.1) log.info('in command') end } " +
+                    "commands.register{ id = 'go', who = 'host', run = function() task.wait(0.1) log.info('in command') end } " +
                     "modes.register{ id = 'm', on_start = function() task.wait(0.1) log.info('in on_start') end } " +
                     "task.wait(0.1) log.info('in main')", Asks("players.control"));
                 dir.Memory["shared/util.lua"] = System.Text.Encoding.UTF8.GetBytes(
@@ -351,7 +351,7 @@ namespace WobblyScript.GateTests
 
                 rig.Host.AddPlayer(2, "Bob", false);
                 Keep(rig, a, "woke = 0");
-                var d = rig.Load12("d", "commands.register{ name = 'many', who = 'everyone', run = function() " +
+                var d = rig.Load12("d", "commands.register{ id = 'many', who = 'everyone', run = function() " +
                     "for i = 1, 130 do task.spawn(function() task.wait(8) end) end end }");
                 Cmd(rig, 2, "many", true);
                 rig.Run(10);
@@ -401,7 +401,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Approved.Add("case/players.control");
                 rig.Host.AddPlayer(2, "Bob", false);
-                var pack = rig.Load12("case", "commands.register{ name = 'go', who = 'everyone', run = function(p) task.wait(1) " +
+                var pack = rig.Load12("case", "commands.register{ id = 'go', who = 'everyone', run = function(p) task.wait(1) " +
                     "local ok, why = p:teleport(position.new(1, 2, 3)) log.info('tp', ok, why, p.position) end }", Asks("players.control"));
                 Cmd(rig, 2, "go", true);
                 Check.Equal(1, Sleepers(pack), "asleep; " + rig.LastErrors());

@@ -137,9 +137,9 @@ namespace WobblyScript.GateTests
             // The joined players' share is full of one player's coroutines: another one isn't shut out for it.
             Add(list, "XS-share", () =>
             {
-                var (rig, pack) = Commands12("kept = {} commands.register{ name = 'go', who = 'everyone', run = function() " +
+                var (rig, pack) = Commands12("kept = {} commands.register{ id = 'go', who = 'everyone', run = function() " +
                     "kept[#kept + 1] = coroutine.create(function() end) end } " +
-                    "commands.register{ name = 'bad', who = 'everyone', run = function() while true do end end }", 2, 3);
+                    "commands.register{ id = 'bad', who = 'everyone', run = function() while true do end end }", 2, 3);
                 for (int i = 0; i < 32; i++)
                 {
                     Cmd(rig, 2, "go", true);

@@ -24,6 +24,7 @@ namespace WobblyScript
             uint? player = call.Player?.NetworkId;
             bool isHost = !remote && call.Player != null && call.Player.CanChangeHostRules;
             var answer = plugin.Scheduler.Commands.Run(call.Words, player, remote, isHost, out bool error);
+            if (!error && player.HasValue) plugin.Host.Asked(player.Value, call);
             foreach (var line in answer.Split('\n'))
                 if (error) call.Error(line);
                 else call.Reply(line);

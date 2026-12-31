@@ -13,9 +13,12 @@ namespace WobblyScript.Core
         /// <summary>A player's name as a script reads it, without what a banner would draw as markup.</summary>
         public static string CleanName(string name)
         {
-            var plain = NotInNames.Replace(name ?? "", "").Trim();
+            var plain = Clean(name ?? "");
             return plain.Length == 0 ? "Player" : plain;
         }
+
+        /// <summary>Without what <see cref="CleanName"/> drops.</summary>
+        public static string Clean(string text) => NotInNames.Replace(text, "").Trim();
 
         /// <summary>The noun with "a" or "an" before it.</summary>
         public static string A(string noun) => (noun.Length > 0 && "aeiou".IndexOf(noun[0]) >= 0 ? "an " : "a ") + noun;
@@ -136,6 +139,7 @@ namespace WobblyScript.Core
         public const int MaxModes = 16;
         public const int MaxCommands = 32;
         public const int MaxHelpChars = 200;
+        public const int AnswerChars = 200;
         /// <summary>What one <c>cmd</c> may pass to a command, after its name.</summary>
         public const int MaxCommandWords = 16;
         public const int MaxWordChars = 200;

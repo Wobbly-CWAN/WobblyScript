@@ -61,7 +61,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/world.spawn");
                 var pack = Started12(rig, "case",
                     "world.spawn('flag', position.new(0, 0, 0)) local area = areas.circle(position.new(0, 0, 0), 5) " +
-                    "commands.register{ name = 'go', who = 'host', run = function() end } " +
+                    "commands.register{ id = 'go', who = 'host', run = function() end } " +
                     "log.info('made', area.is_valid) error('bad')", Asks("world.spawn"));
                 Says(rig, "[case] made true");
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
@@ -76,7 +76,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Started12(rig, "case",
-                    "commands.register{ name = 'go', who = 'host', run = function() log.info('command ran') end } " +
+                    "commands.register{ id = 'go', who = 'host', run = function() log.info('command ran') end } " +
                     "task.every(1, function() ticks = (ticks or 0) + 1 end) task.wait(0.5) log.info('after') error('late')");
                 Running(rig, pack);
                 Play(rig, 3);
@@ -111,7 +111,7 @@ namespace WobblyScript.GateTests
                 var pack = Started12(rig, "case",
                     "local function mode(id) modes.register{ id = id, on_start = function() end } end " +
                     "task.spawn(function() mode('spawned') end) " +
-                    "task.delay(0.1, function() commands.register{ name = 'timed', run = function() end } end) " +
+                    "task.delay(0.1, function() commands.register{ id = 'timed', run = function() end } end) " +
                     "task.wait(0.5) mode('waited')");
                 Play(rig, 1);
                 Running(rig, pack);
@@ -126,7 +126,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Started12(rig, "case",
-                    "commands.register{ name = 'go', mode = 'nope', run = function() end } task.wait(0.1) log.info('went on')");
+                    "commands.register{ id = 'go', mode = 'nope', run = function() end } task.wait(0.1) log.info('went on')");
                 Play(rig, 1);
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                 Check.Equal("failed to load: command go: no mode nope", pack.Info.Reason, "reason");

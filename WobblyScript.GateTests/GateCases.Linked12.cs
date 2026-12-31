@@ -486,7 +486,7 @@ namespace WobblyScript.GateTests
                     return false;
                 };
                 m.Rig.Host.AddPlayer(2, "Bob", false);
-                Started12(m.Rig, "things", "commands.register{ name = 'go', who = 'everyone', run = function() " +
+                Started12(m.Rig, "things", "commands.register{ id = 'go', who = 'everyone', run = function() " +
                     "use('test.links').get('b').button:press() end }", UsesLinks);
                 Check.Equal("sent to things", Cmd(m.Rig, 2, "go", true), "cmd");
                 m.Rig.Host.RemovePlayer(2);
@@ -520,7 +520,7 @@ namespace WobblyScript.GateTests
                     var rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false);
                     rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
-                    var pack = rig.Start(Rig.Dir12("case", Recurse + "commands.register{ name = 'x', who = 'everyone', run = function() " +
+                    var pack = rig.Start(Rig.Dir12("case", Recurse + "commands.register{ " + (runtime == "1.2" ? "id" : "name") + " = 'x', who = 'everyone', run = function() " +
                         body + " end }", Uses(("t.slow", 1)), runtime));
                     Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                     rig.Idle();

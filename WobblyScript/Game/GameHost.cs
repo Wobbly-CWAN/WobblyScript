@@ -208,6 +208,18 @@ namespace WobblyScript
 
         public IHostScope BeginScope(string name) => new HostScope(ModScope.Begin(plugin, "pack " + name));
 
+        // The console call of each player's last cmd: the command answers after it has run.
+        private readonly Dictionary<uint, ConsoleCall> asked = new Dictionary<uint, ConsoleCall>();
+
+        public void Asked(uint player, ConsoleCall call) => asked[player] = call;
+
+        public void Answer(uint player, string text, bool error)
+        {
+            if (!asked.TryGetValue(player, out var call)) return;
+            if (error) call.Error(text);
+            else call.Reply(text);
+        }
+
         public void ModeChanged(string key)
         {
             if (plugin.World.CanEdit && plugin.ModeSetting.Value != key) plugin.SetModeSetting(key);

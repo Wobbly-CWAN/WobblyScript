@@ -85,6 +85,8 @@ namespace WobblyScript.GateTests
 
         public void Feed(string text) => Feeds.Add(text);
         public void ModeChanged(string key) => ModeKeys.Add(key);
+        public readonly List<string> Answers = new List<string>();
+        public void Answer(uint player, string text, bool error) => Answers.Add(player + (error ? " error: " : ": ") + text);
 
         /// <summary>What State answers, by id and state; nil when unset.</summary>
         public readonly Dictionary<(uint, PlayerState), bool?> States = new Dictionary<(uint, PlayerState), bool?>();

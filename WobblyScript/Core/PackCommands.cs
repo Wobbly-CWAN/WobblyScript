@@ -32,8 +32,11 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             if (pack.Phase != Phase.Loading) throw CoreApi.Late(c);
             var t = c.ArgTable(0);
-            var name = Text(c, t, "name", null);
-            if (!NameRule.IsMatch(name)) throw new ScriptRuntimeException(c.Name + ": name '" + name + "' must match [a-z0-9][a-z0-9_-]{0,31}");
+            if (!pack.Old && !t.Get("name").IsNil()) throw new ScriptRuntimeException("name is called id since 1.2");
+            var key = pack.Old ? "name" : "id";
+            var name = Text(c, t, key, null);
+            if (!NameRule.IsMatch(name))
+                throw new ScriptRuntimeException(c.Name + ": " + key + " '" + name + "' must match [a-z0-9][a-z0-9_-]{0,31}");
             var help = Texts.Cut(Text(c, t, "help", ""), Limits.MaxHelpChars).Replace('\r', ' ').Replace('\n', ' ');
             var who = Text(c, t, "who", "host");
             if (who != "host" && who != "everyone") throw new ScriptRuntimeException(c.Name + ": who must be \"host\" or \"everyone\"");
@@ -102,10 +105,29 @@ namespace WobblyScript.Core
             {
                 Pack = pack, Scope = scope, Fn = command.Fn, IsCommand = true, What = "command " + command.Name, Actor = player,
                 RemoteFrom = remote ? player : (uint?)null, FromRemote = remote, About = player,
+                Done = pack.Old ? (Action<DynValue>)null : result => Answer(player, remote, result),
                 Args = new[] { pack.Handles.Get(player, info), DynValue.NewTable(args) },
             });
             error = false;
             return "sent to " + pack.Info.Id;
+        }
+
+        private const string NoAnswer = "a command answers with text, a number or false and a reason";
+
+        // 1.2: what run returned goes to whoever typed the command.
+        private void Answer(uint player, bool remote, DynValue result)
+        {
+            var values = result.Type == DataType.Tuple ? result.Tuple : new[] { result };
+            var first = values.Length > 0 ? values[0].ToScalar() : DynValue.Nil;
+            if (first.IsNil() || first.Type == DataType.Boolean && first.Boolean) return;
+            bool refused = first.Type == DataType.Boolean;
+            var said = !refused ? first : values.Length > 1 ? values[1].ToScalar() : DynValue.Nil;
+            bool answers = said.Type == DataType.String || said.Type == DataType.Number;
+            var text = answers ? said.CastToString() : NoAnswer;
+            // A joined player's screen gets no tags or control characters from a script.
+            if (remote) text = Texts.Clean(text);
+            if (scheduler.Host.PlayerById(player) != null)
+                scheduler.Host.Answer(player, Texts.Cut(text, Limits.AnswerChars), refused || !answers);
         }
 
         // The active mode's scope, when it is the one the command names.

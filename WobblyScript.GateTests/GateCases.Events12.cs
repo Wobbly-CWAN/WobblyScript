@@ -195,8 +195,8 @@ namespace WobblyScript.GateTests
                 var rig = With(3);
                 var pack = rig.Load12("case", "players.died:connect(function(p) " +
                     "if p.name == 'P3' then good = (good or 0) + 1 else bad = (bad or 0) + 1 error('x') end end) " +
-                    "commands.register{ name = 'bad', who = 'everyone', run = function() error('y') end } " +
-                    "commands.register{ name = 'greedy', who = 'everyone', run = function() " +
+                    "commands.register{ id = 'bad', who = 'everyone', run = function() error('y') end } " +
+                    "commands.register{ id = 'greedy', who = 'everyone', run = function() " +
                     "local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end end }");
                 uint number = 2;
                 for (int round = 0; round < 10; round++, number = number == 2 ? 4 : number + 1)
@@ -248,7 +248,7 @@ namespace WobblyScript.GateTests
                     bool other = name == "another pack";
                     const string listens = "use('t.ev').hit:connect(function() n = (n or 0) + 1 error('x') end) ";
                     var pack = rig.Load12("case", raises + (other ? "" : listens) + extra +
-                        "commands.register{ name = 'go', who = 'everyone', run = function() " + run + " end }", Uses(("t.ev", 1)));
+                        "commands.register{ id = 'go', who = 'everyone', run = function() " + run + " end }", Uses(("t.ev", 1)));
                     var hears = other ? rig.Load12("b", listens, Uses(("t.ev", 1))) : pack;
                     for (int i = 0; i < 7; i++)
                     {
@@ -343,7 +343,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("case", "local function f() task.wait(60) end p = players.find('2') a = " + Near + " " +
                     "for _, e in ipairs{'joined', 'left', 'died', 'respawned', 'seated', 'unseated'} do players[e]:connect(f) end " +
                     "p.died:connect(f) a.entered:connect(f) a.left:connect(f) use('t.cb').pair:connect(f) " +
-                    "commands.register{ name = 'go', who = 'everyone', run = function() " +
+                    "commands.register{ id = 'go', who = 'everyone', run = function() " +
                     "p:teleport(position.new(1, 2, 3), { done = f }) players.find('1'):respawn({ done = f }) " +
                     "world.spawn('flag', position.new(0, 0, 0), { done = f }) use('t.cb').later(f) end }",
                     Uses(("t.cb", 1)) + ", \"grants\": [\"world.spawn\", \"players.control\"]");

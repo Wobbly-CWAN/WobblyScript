@@ -610,8 +610,8 @@ namespace WobblyScript.GateTests
                 w.Button.Method("by", (b, call) => w.Thing.Raise(item, "button.pressed", ScriptValue.PlayerWithId(2)));
                 var pack = rig.Load12("things", "lib = use('test.things') a = lib.get('a') " +
                     "a.button.pressed:connect(function() task.wait(60) end) " +
-                    "commands.register{ name = 'press', who = 'everyone', run = function() a.button:press() end } " +
-                    "commands.register{ name = 'by', who = 'everyone', run = function() a.button:by() end }", UsesThings);
+                    "commands.register{ id = 'press', who = 'everyone', run = function() a.button:press() end } " +
+                    "commands.register{ id = 'by', who = 'everyone', run = function() a.button:by() end }", UsesThings);
                 var seen = new HashSet<WorkItem>();
                 string New() => string.Join(" ", pack.Scopes.SelectMany(s => s.Sleepers).Where(s => seen.Add(s)).OrderBy(s => s.SleepSeq)
                     .Select(s => s.About.HasValue ? s.About.Value.ToString() : "nobody"));

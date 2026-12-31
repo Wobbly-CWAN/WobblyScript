@@ -226,7 +226,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = With(2);
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Start(Rig.Dir12("case", "commands.register{ name = 'rm', who = 'everyone', run = function() first:remove() end } " +
+                var pack = rig.Start(Rig.Dir12("case", "commands.register{ id = 'rm', who = 'everyone', run = function() first:remove() end } " +
                     "task.delay(1, function() second:remove() end)", SpawnGrant));
                 rig.Idle();
                 Keep(rig, pack, "first = world.spawn('flag', position.new(0, 0, 0)) second = world.spawn('flag', position.new(1, 0, 0)) " +

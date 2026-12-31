@@ -135,6 +135,9 @@ namespace WobblyScript.Core
         IHostScope BeginScope(string name);
         /// <summary>The active mode after a switch or a fault; "none" for none.</summary>
         void ModeChanged(string key);
+
+        /// <summary>What a pack's command answered, for the player who typed it; <c>error</c> for a refusal.</summary>
+        void Answer(uint player, string text, bool error);
     }
 
     internal interface IHostScope

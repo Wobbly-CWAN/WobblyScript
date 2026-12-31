@@ -104,8 +104,8 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false);
-                    var pack = rig.Load12("case", Recurse + "commands.register{ name = 'deep', who = 'everyone', run = function() " + code + " end } " +
-                        "commands.register{ name = 'fine', who = 'everyone', run = function() log.info('fine') end }");
+                    var pack = rig.Load12("case", Recurse + "commands.register{ id = 'deep', who = 'everyone', run = function() " + code + " end } " +
+                        "commands.register{ id = 'fine', who = 'everyone', run = function() log.info('fine') end }");
                     for (int i = 0; i < 3; i++)
                     {
                         Check.That(Cmd(rig, 2, "deep", true).StartsWith("sent"), name + ": not sent");

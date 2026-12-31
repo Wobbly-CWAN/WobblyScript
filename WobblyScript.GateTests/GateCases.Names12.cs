@@ -349,7 +349,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "MS2", () =>
             {
-                const string end = "commands.register{ name = 'end', run = function() modes.stop('cmd') end } ";
+                const string end = "commands.register{ id = 'end', run = function() modes.stop('cmd') end } ";
                 foreach (var (onStart, feed) in new[]
                 {
                     ("modes.stop('early') print('went on')", "Hill ended: early"),
@@ -417,6 +417,60 @@ namespace WobblyScript.GateTests
                 Check.Equal(1, rig.Host.LogCount("[case] stopped"), "on_stop");
                 Check.Equal("Hill ended: a", string.Join("|", rig.Host.Feeds), "one end");
                 Check.Equal("case:race", rig.S.ActiveMode?.Key, "the host's pick");
+                return "";
+            });
+
+            Add(list, "CA1", () =>
+            {
+                var rig = With(2);
+                var pack = rig.Load12("case", "commands.register{ id = 'a', who = 'everyone', run = function(p, words) " +
+                    "local answers = { text = { 'hi' }, number = { 2.5 }, no = { false, 'not now' }, yes = { true }, nothing = {}, " +
+                    "none = { nil, 'x' }, table = { {} }, fn = { print }, userdata = { p }, bare = { false }, " +
+                    "tags = { '<b>x\\n' }, long = { string.rep('y', 300) } } return table.unpack(answers[words[1]]) end }");
+                const string no = "error: a command answers with text, a number or false and a reason";
+                foreach (var (word, remote, wanted) in new[]
+                {
+                    ("text", false, "1: hi"), ("number", false, "1: 2.5"), ("no", false, "1 error: not now"), ("yes", false, ""),
+                    ("nothing", false, ""), ("none", false, ""), ("table", false, "1 " + no), ("fn", false, "1 " + no),
+                    ("userdata", false, "1 " + no), ("bare", false, "1 " + no), ("tags", false, "1: <b>x\n"), ("tags", true, "2: bx"),
+                    ("long", false, "1: " + Texts.Cut(new string('y', 300), 200)),
+                })
+                {
+                    rig.Host.Answers.Clear();
+                    Check.Equal("sent to case", Cmd(rig, remote ? 2u : 1u, "a " + word, remote, !remote), word);
+                    Check.Equal(wanted, string.Join("|", rig.Host.Answers), word + " " + rig.LastErrors());
+                }
+                var other = new Rig();
+                other.Start(Rig.Dir12("case", "commands.register{ name = 'a', run = function() end }"));
+                other.Idle();
+                Check.That(other.Last.Reason != null && other.Last.Reason.EndsWith("name is called id since 1.2"), other.Last.Reason);
+                return "";
+            });
+
+            Add(list, "CA2", () =>
+            {
+                var rig = With(2);
+                var pack = rig.Load12("case", "commands.register{ id = 'slow', who = 'everyone', " +
+                    "run = function() task.wait(1) return 'done' end }");
+                Cmd(rig, 1, "slow", isHost: true);
+                Check.Equal(0, rig.Host.Answers.Count, "before the wait is over");
+                Play(rig, 2);
+                Check.Equal("1: done", string.Join("|", rig.Host.Answers), "after it");
+                rig.Host.Answers.Clear();
+                Cmd(rig, 2, "slow", remote: true);
+                rig.Host.RemovePlayer(2);
+                Play(rig, 2);
+                Check.Equal(0, rig.Host.Answers.Count, "they left");
+                return "";
+            });
+
+            Add(list, "CA3", () =>
+            {
+                var rig = With(1);
+                rig.Load12("case", "commands.register{ id = 'bad', run = function() error('boom') end }");
+                Check.Equal("sent to case", Cmd(rig, 1, "bad", isHost: true), "answer");
+                Check.Equal(0, rig.Host.Answers.Count, "no answer of its own");
+                rig.Expect("boom");
                 return "";
             });
         }

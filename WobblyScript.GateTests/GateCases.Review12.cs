@@ -145,7 +145,7 @@ namespace WobblyScript.GateTests
                     rig.Approved.Add("case/players.control");
                     rig.Host.AddPlayer(2, "Bob", false);
                     rig.Host.TeleportsNow = true;
-                    var pack = Started12(rig, "case", "commands.register{ name = 'go', who = 'everyone', run = function() " + code + " end }",
+                    var pack = Started12(rig, "case", "commands.register{ id = 'go', who = 'everyone', run = function() " + code + " end }",
                         Asks("players.control"));
                     Check.Equal("sent to case", Cmd(rig, 2, "go", true), name);
                     Play(rig, 0.5);
@@ -159,7 +159,7 @@ namespace WobblyScript.GateTests
                 // A timer that hasn't fired says whose it is, too.
                 var last = new Rig();
                 last.Host.AddPlayer(2, "Bob", false);
-                var made = Started12(last, "case", "commands.register{ name = 'go', who = 'everyone', run = function() task.delay(60, " + waits + ") end }");
+                var made = Started12(last, "case", "commands.register{ id = 'go', who = 'everyone', run = function() task.delay(60, " + waits + ") end }");
                 Cmd(last, 2, "go", true);
                 Check.That(made.Scopes.SelectMany(s => s.Timers.Values).Single().FromRemote, "the timer");
                 return "";
@@ -206,7 +206,7 @@ namespace WobblyScript.GateTests
                 rig.Expect("task.wait: 64 functions of all scripts are waiting already");
                 var other = new Rig(options: new Options { Stacks = new CoStacks("m_ValueStack") });
                 other.Host.AddPlayer(2, "Bob", false);
-                var pack = Started12(other, "case", "commands.register{ name = 'go', who = 'everyone', run = function() " +
+                var pack = Started12(other, "case", "commands.register{ id = 'go', who = 'everyone', run = function() " +
                     "for i = 1, 9 do task.spawn(function() task.wait(100) end) end end }");
                 Cmd(other, 2, "go", true);
                 Play(other, 0.5);
@@ -221,7 +221,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Host.AddPlayer(2, "Bob", false);
-                var pack = Started12(rig, "case", "commands.register{ name = 'gen', who = 'everyone', run = function() " + body + " end }");
+                var pack = Started12(rig, "case", "commands.register{ id = 'gen', who = 'everyone', run = function() " + body + " end }");
                 for (int i = 0; i < 100; i++) Cmd(rig, 2, "gen", true);
                 return (rig, pack);
             }

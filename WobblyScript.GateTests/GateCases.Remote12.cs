@@ -7,7 +7,7 @@ namespace WobblyScript.GateTests
     // Joined players' commands that wait, in a pack of 1.2.
     internal static partial class GateCases
     {
-        private const string SlowCommand = "commands.register{ name = 'slow', who = 'everyone', run = function() task.wait(30) log.info('slow done') end } ";
+        private const string SlowCommand = "commands.register{ id = 'slow', who = 'everyone', run = function() task.wait(30) log.info('slow done') end } ";
 
         private static (Rig, PackRuntime) Commands12(string main, params uint[] players)
         {
@@ -34,11 +34,11 @@ namespace WobblyScript.GateTests
             Add(list, "RE2", () =>
             {
                 var players = Enumerable.Range(100, 40).Select(i => (uint)i).ToArray();
-                var (rig, pack) = Commands12("commands.register{ name = 'many', who = 'everyone', run = function() " +
+                var (rig, pack) = Commands12("commands.register{ id = 'many', who = 'everyone', run = function() " +
                     "turn = (turn or 0) + 1 local function f() task.wait(60) end " +
                     "for i = 1, 10 do local k = turn % 3 " +
                     "if k == 0 then task.spawn(f) elseif k == 1 then task.delay(0, f) else task.every(0.1, f) end end end } " +
-                    "commands.register{ name = 'fine', who = 'everyone', run = function() log.info('fine') end }", players);
+                    "commands.register{ id = 'fine', who = 'everyone', run = function() log.info('fine') end }", players);
                 foreach (var id in players) Check.Equal("sent to case", Cmd(rig, id, "many", true), "player " + id);
                 Play(rig, 1);
                 Check.Equal(128, pack.PausedRemote, "of joined players; " + rig.LastErrors());
@@ -77,8 +77,8 @@ namespace WobblyScript.GateTests
 
             Add(list, "RE5", () =>
             {
-                var (rig, pack) = Commands12("commands.register{ name = 'bad', who = 'everyone', run = function() task.wait(0.1) error('x') end } " +
-                    "commands.register{ name = 'spin', who = 'everyone', run = function() task.wait(0.1) while true do end end }", 2, 3);
+                var (rig, pack) = Commands12("commands.register{ id = 'bad', who = 'everyone', run = function() task.wait(0.1) error('x') end } " +
+                    "commands.register{ id = 'spin', who = 'everyone', run = function() task.wait(0.1) while true do end end }", 2, 3);
                 for (int i = 0; i < 3; i++)
                 {
                     Check.Equal("sent to case", Cmd(rig, 2, "bad", true), "bad " + i);

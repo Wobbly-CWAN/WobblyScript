@@ -29,6 +29,7 @@ With the 1.0.0 code:
 New in 1.1.0, run before the release:
 
 - **Steam, one PC:** all 209 kinds spawned; moving, fixing, loosening and removing spawned things; areas; the new events; respawn and camera shake; hour of day, new days and weather.
+- **Steam, one PC, the 1.0.0 checks:** hosting with split-screen players, the pack menus and rounds of Tag passed again.
 - **Steam, a joined PC without our mods:** spawned things appeared, moved and went away, both for a player already there and for one who joined later. Fixed props stood in the right place. The player's clock and weather followed the host's. A round area noticed them coming and going, the death, respawn and seat events fired for them, and `player:respawn` and `player:shake` worked on them. Tag was played with them again.
 - **Vote Kick, with a joined PC without our mods:** they saw the banners, and their thumbs up and thumbs down were counted. A test program played the emote; nobody has tried it with the emote wheel by hand.
 - **PC Game Pass, one PC:** spawning, moving and removing things, hour of day and weather, and a hosted game with Vote Kick in the list. Areas, respawn, camera shake, the new events and an actual vote haven't run there.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using WobblyScript.Core;
 using WobblyScript.GateTests;
 
@@ -50,13 +51,19 @@ namespace WobblyScript.Testing
         /// <summary>What the host's feed got.</summary>
         public IReadOnlyList<string> Feed => host.Feeds;
 
-        /// <summary>Starts a pack whose main.lua is <paramref name="lua"/>, with every module so far and its permission.</summary>
+        /// <summary>
+        /// Starts a pack whose main.lua is <paramref name="lua"/>, with every module so far and its permission, and with a mode
+        /// for each <c>modes.register{ id = "..."</c> in it.
+        /// </summary>
         public void Start(string pack, string lua)
         {
             var made = modules.Where(m => m.Registered).Select(m => m.Def).ToList();
+            var modes = Regex.Matches(lua, "modes\\.register\\s*\\{\\s*id\\s*=\\s*[\"']([a-z0-9_.-]+)[\"']").Cast<Match>()
+                .Select(m => m.Groups[1].Value).Distinct();
             var manifest = "{ \"id\": \"" + pack + "\", \"name\": \"" + pack + "\", \"version\": \"1.0.0\", \"wobblyscript\": \"1.2\", \"uses\": { " +
-                string.Join(", ", made.Select(d => "\"" + d.Name + "\": " + d.Major)) + " }, \"grants\": [" +
-                string.Join(", ", made.Where(d => d.Grant != null).Select(d => "\"" + d.Grant + "\"").Distinct()) + "] }";
+                string.Join(", ", made.Select(d => "\"" + d.Name + "\": " + d.Major)) + " }, \"permissions\": [" +
+                string.Join(", ", made.Where(d => d.Grant != null).Select(d => "\"" + d.Grant + "\"").Distinct()) + "], \"modes\": [" +
+                string.Join(", ", modes.Select(m => "{ \"id\": \"" + m + "\", \"name\": \"" + m + "\" }")) + "] }";
             var dir = new PackDir
             {
                 Id = pack, Folder = pack, Where = "bench/" + pack,

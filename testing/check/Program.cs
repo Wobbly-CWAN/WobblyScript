@@ -76,7 +76,7 @@ internal static class Program
         Declare(bench.Module("mymap.things", grant: "mymap.things"));
         const string open = "gate = use('mymap.things').find('Main gate') gate.door.is_open = true ";
         bench.Start("a", open);
-        bench.Start("b", open + "modes.register{ id = 'm', name = 'M', on_start = function() gate.door.is_open = true end }");
+        bench.Start("b", open + "modes.register{ id = 'm', on_start = function() gate.door.is_open = true end }");
         bench.Mode("b:m");
         Equal("true", bench.Run("a", "return gate.door.is_open"), "held open");
         ByHand(false);

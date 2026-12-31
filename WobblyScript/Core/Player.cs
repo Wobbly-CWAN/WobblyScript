@@ -15,7 +15,7 @@ namespace WobblyScript.Core
 
         internal static readonly string[] Names =
         {
-            "banner", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
+            "banner", "body_position", "died", "distance_to", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host", "is_in_water",
             "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "respawn", "respawned", "seated", "shake",
             "show_outfit", "teleport", "tint", "unseated",
         };
@@ -46,6 +46,11 @@ namespace WobblyScript.Core
                 case "position":
                     var at = Places.Feet(p.Pack, p.Id);
                     return at.HasValue ? PositionRef.Make(p.Pack, at.Value, "player") : DynValue.Nil;
+                case "body_position":
+                    var seen = Read(p);
+                    if (!seen.HasValue || !seen.Value.HasPosition) return DynValue.Nil;
+                    var body = seen.Value;
+                    return PositionRef.Make(p.Pack, new ScriptPosition(body.X, body.Y, body.Z), PositionRef.Body, false);
                 case "banner": return Method(p, "player.banner", "player:banner(text)", 2, (to, c) => CoreApi.Send(c, to.Id, 0));
                 case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, NewArguments.Teleport);
                 case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, NewArguments.FreeSpots);

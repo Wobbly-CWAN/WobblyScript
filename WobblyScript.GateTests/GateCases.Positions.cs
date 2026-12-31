@@ -273,7 +273,7 @@ namespace WobblyScript.GateTests
                 const string read = "return at.x .. ' ' .. at.y .. ' ' .. at.z .. ' ' .. at.yaw";
                 Says(rig, pack, "local at = position.new(1, 2, 3, 90):offset(1, 10, 100) " + read, "2 12 103 90", "offset");
                 Says(rig, pack, "local at = position.new(1, 2, 3, 90):facing(180) " + read, "1 2 3 180", "facing");
-                Says(rig, pack, "local at = position.new(1, 2, 3) " + read, "1 2 3 0", "no yaw");
+                Says(rig, pack, "local at = position.new(1, 2, 3) return tostring(at.yaw)", "nil", "no yaw");
                 Refuses(rig, pack, "local _ = position.new(1, nil, 3)", "bad argument #2 to 'position.new' (number expected, got nil)");
                 Refuses(rig, pack, "local _ = position.new(1, 2, 3, 'n')", "bad argument #4 to 'position.new' (number expected, got string)");
                 return "";
@@ -285,8 +285,8 @@ namespace WobblyScript.GateTests
                 rig.Host.FreeSpots.Add(new Vec3 { X = 1.5f, Y = 2, Z = 3 });
                 rig.Host.FreeSpots.Add(new Vec3 { X = 4, Y = 5, Z = 6 });
                 Says(rig, pack, "local s = p:free_spots(2) assert(p:teleport(s[1])) " +
-                    "return #s .. ' ' .. tostring(s[2]) .. ' ' .. s[2].yaw", "2 (4.0, 5.0, 6.0) 0", "spots");
-                Check.Equal(((uint)1, 1.5f, 2f, 3f, (float?)0f), rig.Host.Teleports.Single(), "teleport");
+                    "return #s .. ' ' .. tostring(s[2]) .. ' ' .. tostring(s[2].yaw)", "2 (4.0, 5.0, 6.0) nil", "spots");
+                Check.Equal(((uint)1, 1.5f, 2f, 3f, (float?)null), rig.Host.Teleports.Single(), "teleport");
                 return "";
             });
 

@@ -13,7 +13,7 @@ namespace WobblyScript.Core
         public static DynValue Spawn(CallCtx c)
         {
             var id = c.ArgString(0);
-            bool placed = Places.Read(c, 1, out var at, out var refusal);
+            bool placed = Places.Read(c, 1, out var spot, out var refusal);
             bool anchored = false;
             DynValue done = null;
             if (!c.Args[2].IsNil())
@@ -32,19 +32,20 @@ namespace WobblyScript.Core
                 }
             c.NoMore(3, true);
             if (!placed) return None(refusal);
-            return c.Pack.Scheduler.Objects.Spawn(c, id, at, anchored, done);
+            return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, done);
         }
 
         public static DynValue Move(ObjectTable objects, ObjectRef o, CallCtx c)
         {
-            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            bool placed = Places.Read(c, 0, out var spot, out var refusal);
             c.NoMore(1, true);
-            return placed ? objects.Move(o, c, at, at.Yaw) : No(refusal);
+            return placed ? objects.Move(o, c, spot.At, spot.Yaw) : No(refusal);
         }
 
         public static DynValue Circle(CallCtx c)
         {
-            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            bool placed = Places.Read(c, 0, out var spot, out var refusal);
+            var at = spot.At;
             double radius = c.ArgNumber(1);
             double? height = null;
             if (!c.Args[2].IsNil())
@@ -65,7 +66,8 @@ namespace WobblyScript.Core
 
         public static DynValue Box(CallCtx c)
         {
-            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            bool placed = Places.Read(c, 0, out var spot, out var refusal);
+            var at = spot.At;
             double width = c.ArgNumber(1), height = c.ArgNumber(2), depth = c.ArgNumber(3);
             c.NoMore(4, true);
             Size(c, "width", width, Limits.MaxAreaSize);
@@ -78,7 +80,7 @@ namespace WobblyScript.Core
 
         public static DynValue Teleport(PlayerRef p, CallCtx c)
         {
-            bool placed = Places.Read(c, 0, out var at, out var refusal);
+            bool placed = Places.Read(c, 0, out var spot, out var refusal);
             DynValue done = null;
             if (!c.Args[1].IsNil())
                 foreach (var pair in c.ArgTable(1).Pairs)
@@ -89,13 +91,13 @@ namespace WobblyScript.Core
                 }
             c.NoMore(2, true);
             if (!placed) return No(refusal);
-            return PlayerActions.TeleportTo(p, c, at, (float)at.Yaw, done);
+            return PlayerActions.TeleportTo(p, c, spot.At, spot.Yaw, done);
         }
 
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.
         public static DynValue Respawn(PlayerRef p, CallCtx c)
         {
-            ScriptPosition? at = null;
+            Spot? spot = null;
             string refusal = null;
             int options = 1;
             if (c.Args[0].Type == DataType.Table)
@@ -104,7 +106,7 @@ namespace WobblyScript.Core
                     throw new ScriptRuntimeException("bad argument #2 to '" + c.Name + "' (nothing goes after the options)");
                 options = 0;
             }
-            else if (!c.Args[0].IsNil() && Places.Read(c, 0, out var read, out refusal)) at = read;
+            else if (!c.Args[0].IsNil() && Places.Read(c, 0, out var read, out refusal)) spot = read;
             DynValue done = null;
             if (!c.Args[options].IsNil())
             {
@@ -123,7 +125,7 @@ namespace WobblyScript.Core
             }
             c.NoMore(options + 1, true);
             if (refusal != null) return No(refusal);
-            return PlayerActions.RespawnAt(p, c, at, at.HasValue ? (float)at.Value.Yaw : (float?)null, done);
+            return PlayerActions.RespawnAt(p, c, spot?.At, spot?.Yaw, done);
         }
 
         public static DynValue FreeSpots(PlayerRef p, CallCtx c)
@@ -131,7 +133,7 @@ namespace WobblyScript.Core
             var spots = PlayerActions.Spots(p, c, out var refusal);
             if (spots == null) return None(refusal);
             var list = new Table(c.Exec.GetScript());
-            foreach (var spot in spots) list.Append(PositionRef.Make(c.Pack, new ScriptPosition(spot.X, spot.Y, spot.Z)));
+            foreach (var spot in spots) list.Append(PositionRef.Make(c.Pack, new ScriptPosition(spot.X, spot.Y, spot.Z), faces: false));
             return DynValue.NewTable(list);
         }
 

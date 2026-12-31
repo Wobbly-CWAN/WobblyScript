@@ -75,6 +75,7 @@ fact player.is_valid PL4
 event player.left JO9
 fact player.name PN1
 fact player.position PO1
+fact player.body_position BP1
 method player.respawn PO4
 event player.respawned EV4
 event player.seated EV1

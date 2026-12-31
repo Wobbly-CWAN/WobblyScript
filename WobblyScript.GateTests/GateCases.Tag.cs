@@ -631,7 +631,7 @@ namespace WobblyScript.GateTests
                 g.Until(out_ + 9);
                 Check.Equal(moves + 1, g.Host.Teleports.Count, "not sent back");
                 Check.Equal(runner, g.Host.Teleports.Last().Id, "who");
-                Check.Equal((float?)90f, g.Host.Teleports.Last().Yaw, "they keep looking the way they were");
+                Check.Equal((float?)null, g.Host.Teleports.Last().Yaw, "they keep looking the way they were");
 
                 // three times; the answer doesn't matter
                 g.Until(out_ + 40);

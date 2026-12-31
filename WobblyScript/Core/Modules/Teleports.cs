@@ -19,7 +19,7 @@ namespace WobblyScript.Core
                 throw new ScriptRuntimeException(c.Name + ": who is a list of players, like {player}");
             c.NoMore(2);
 
-            var spots = new List<ScriptPosition?>();
+            var spots = new List<Spot?>();
             for (int i = 1, n = places.Table.Length; i <= n; i++)
                 spots.Add(Places.Spot(c, places.Table.Get(i), "places: item " + i.ToString(CultureInfo.InvariantCulture)));
             if (spots.Count == 0) throw new ScriptRuntimeException(c.Name + ": places is an empty list");
@@ -29,7 +29,7 @@ namespace WobblyScript.Core
             if (!host.IsAuthority) return No(Reasons.NotHost);
             players.RemoveAll(p => host.PlayerById(p.Id) == null);
             if (players.Count == 0) return DynValue.True;
-            var found = spots.Where(s => s.HasValue && s.Value.InRange).Select(s => s.Value).ToList();
+            var found = spots.Where(s => s.HasValue && s.Value.At.InRange).Select(s => s.Value).ToList();
             if (found.Count == 0)
             {
                 var none = spots.Any(s => !s.HasValue) ? Reasons.NoPosition : Reasons.OutOfRange;
@@ -41,7 +41,7 @@ namespace WobblyScript.Core
             string why = null;
             for (int i = 0; i < players.Count; i++)
             {
-                var refused = PlayerActions.Move(players[i], c, targets[i], (float)targets[i].Yaw, null);
+                var refused = PlayerActions.Move(players[i], c, targets[i].At, targets[i].Yaw, null);
                 why = why ?? refused;
             }
             return why == null ? DynValue.True : No(why);
@@ -66,18 +66,18 @@ namespace WobblyScript.Core
         }
 
         // The places in turn. From the second round on, a free spot beside the place, facing the same way.
-        private static ScriptPosition[] Targets(CallCtx c, List<ScriptPosition> places, int count)
+        private static Spot[] Targets(CallCtx c, List<Spot> places, int count)
         {
-            var targets = new ScriptPosition[count];
+            var targets = new Spot[count];
             for (int i = 0; i < count; i++) targets[i] = places[i % places.Count];
             for (int k = 0; k < places.Count; k++)
             {
                 // The players after the first round who go to place k.
                 int first = places.Count + k;
                 if (first >= count) break;
-                var beside = Beside(c, places[k], (count - first - 1) / places.Count + 1);
+                var beside = Beside(c, places[k].At, (count - first - 1) / places.Count + 1);
                 for (int i = first, s = 0; i < count && s < beside.Count; i += places.Count, s++)
-                    targets[i] = new ScriptPosition(beside[s].X, beside[s].Y, beside[s].Z, places[k].Yaw);
+                    targets[i] = new Spot(new ScriptPosition(beside[s].X, beside[s].Y, beside[s].Z, places[k].At.Yaw), places[k].Faces);
             }
             return targets;
         }

@@ -3,6 +3,21 @@ using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
+    /// <summary>Where a player or thing is moved to; without a direction, whoever is moved keeps theirs.</summary>
+    internal readonly struct Spot
+    {
+        public readonly ScriptPosition At;
+        public readonly bool Faces;
+
+        public Spot(ScriptPosition at, bool faces = true)
+        {
+            At = at;
+            Faces = faces;
+        }
+
+        public float? Yaw => Faces ? (float)At.Yaw : (float?)null;
+    }
+
     /// <summary>Where players stand, and the readers for a position or a place that a call of 1.2 takes.</summary>
     internal static class Places
     {
@@ -10,10 +25,10 @@ namespace WobblyScript.Core
         /// The position in argument <paramref name="i"/>. False with why not for nil, which is also logged once per line, and
         /// for one out of range; anything else that isn't a position is a script error.
         /// </summary>
-        public static bool Read(CallCtx c, int i, out ScriptPosition at, out string refusal)
+        public static bool Read(CallCtx c, int i, out Spot spot, out string refusal)
         {
             var v = c.Args[i];
-            at = default;
+            spot = default;
             refusal = null;
             if (v.IsNil())
             {
@@ -24,8 +39,8 @@ namespace WobblyScript.Core
             var what = v.UserData?.Object;
             if (what is PositionRef position)
             {
-                at = position.At;
-                if (at.InRange) return true;
+                spot = new Spot(position.At, position.Faces);
+                if (position.At.InRange) return true;
                 refusal = "position out of range";
                 return false;
             }
@@ -39,23 +54,25 @@ namespace WobblyScript.Core
         /// Where a position or a thing is now; null for a thing without a place. Anything else is a script error, which names
         /// the call and <paramref name="where"/> in its arguments.
         /// </summary>
-        public static ScriptPosition? Spot(CallCtx c, DynValue v, string where)
+        public static Spot? Spot(CallCtx c, DynValue v, string where)
         {
             string wanted;
             switch (v.UserData?.Object)
             {
-                case PositionRef position: return position.At;
-                case ObjectRef thing: return thing.Pack.Scheduler.Objects.Place(thing);
+                case PositionRef position: return new Spot(position.At, position.Faces);
+                case ObjectRef thing: return Facing(thing.Pack.Scheduler.Objects.Place(thing));
                 case HandleRef handle:
                     var kind = handle.Value.Kind;
                     if (!kind.HasPosition) throw new ScriptRuntimeException("a " + kind.Name + " has no position");
-                    return new ThingAccess(handle).Where();
+                    return Facing(new ThingAccess(handle).Where());
                 case PlayerRef _: wanted = "a position, not a player: use player.position"; break;
                 case PartRef _: wanted = "use .thing"; break;
                 default: wanted = "a position or a thing, got " + ColorDescriptor.What(v); break;
             }
             throw new ScriptRuntimeException(c.Name + ": " + where + ": " + wanted);
         }
+
+        private static Spot? Facing(ScriptPosition? at) => at.HasValue ? new Spot(at.Value) : (Spot?)null;
 
         /// <summary>A player's feet and the way they face; null without a body, or when the game can't be read.</summary>
         public static ScriptPosition? Feet(PackRuntime pack, uint id)

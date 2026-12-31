@@ -160,15 +160,13 @@ end
 local function move(S, P, now, tries)
   tries = tries or 1
   P.again_at = nil
-  local at = P.at
-  if not at then return end        -- no body to move
+  if not P.at then return end      -- no body to move
   local function busy()
     if tries >= MOVE_TRIES then return end
     P.again_at, P.again_tries = time.now() + MOVE_AGAIN, tries + 1
     S.again = true
   end
-  -- A free spot's yaw is 0: facing() leaves them looking where they were.
-  local ok, why = P.h:teleport(spot_for(S, P, now):facing(at.yaw), { done = function(_, _, reason)
+  local ok, why = P.h:teleport(spot_for(S, P, now), { done = function(_, _, reason)
     if reason == BUSY then busy() end
   end })
   if why == BUSY then busy() end
@@ -200,7 +198,7 @@ local function look(S, now, every_dead)
   for i = 1, #order do
     local P = order[i]
     local h = P.h
-    local at = h.position
+    local at = h.body_position
     P.at = at
     P.valid = at ~= nil or h.is_valid
     -- No position may be a death that isn't noted yet, or a new body that isn't there yet.
@@ -359,8 +357,7 @@ local function begin_round(S)
         local id = P.id
         pending[id] = true
         asked = true
-        local spot = spots[i]:facing(P.at.yaw)
-        if not P.h:teleport(spot, { done = function() pending[id] = nil end }) then pending[id] = nil end
+        if not P.h:teleport(spots[i], { done = function() pending[id] = nil end }) then pending[id] = nil end
       end
     elseif not S.warned then
       S.warned = true

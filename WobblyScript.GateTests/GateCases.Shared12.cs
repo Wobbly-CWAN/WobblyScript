@@ -449,10 +449,10 @@ namespace WobblyScript.GateTests
                 var spot = "{position.new(1, 0, 0), position.new(2, 0, 0)}";
                 Keep(rig, pack, "all = players.all()");
                 Returns(rig, pack, "players.teleport(" + spot + ", {all[3], all[2], all[3]})", "true");
-                Check.Equal("3:1,0,0,0 2:2,0,0,0", Moved(rig), "those two, once");
+                Check.Equal("3:1,0,0, 2:2,0,0,", Moved(rig), "those two, once");
                 rig.Host.RemovePlayer(3);
                 Returns(rig, pack, "players.teleport(" + spot + ", {all[3], all[1]})", "true");
-                Check.Equal("1:1,0,0,0", Moved(rig), "the one who left is skipped");
+                Check.Equal("1:1,0,0,", Moved(rig), "the one who left is skipped");
                 Returns(rig, pack, "players.teleport(" + spot + ", {all[3]})", "true");
                 Returns(rig, pack, "players.teleport(" + spot + ", {})", "true");
                 Check.Equal("", Moved(rig), "nobody");
@@ -474,7 +474,7 @@ namespace WobblyScript.GateTests
                     "o = world.spawn('flag', position.new(6, 0, 0))");
                 away.Alive = false;
                 Returns(rig, pack, "players.teleport({a, b, o, position.new(7, 0, 0)})", "true");
-                Check.Equal("1:5,2,3,90 2:6,0,0,0 3:7,0,0,0", Moved(rig), "a thing, an object and a position");
+                Check.Equal("1:5,2,3,90 2:6,0,0,0 3:7,0,0,", Moved(rig), "a thing, an object and a position");
                 Returns(rig, pack, "players.teleport({b})", "false no position");
                 Returns(rig, pack, "players.teleport({position.new(1e9, 0, 0)})", "false position out of range");
                 Returns(rig, pack, "players.teleport({position.new(1e9, 0, 0), b})", "false no position");
@@ -516,7 +516,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, pack, "players.all()[1]:teleport(position.new(0, 0, 0))");
                 rig.Host.Teleports.Clear();
                 Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "false still busy, try again in a moment");
-                Check.Equal("2:1,0,0,0 3:1,0,0,0", Moved(rig), "the others are moved");
+                Check.Equal("2:1,0,0, 3:1,0,0,", Moved(rig), "the others are moved");
                 return "";
             });
 
@@ -535,7 +535,7 @@ namespace WobblyScript.GateTests
                 rig.Host.SpotsThrow = true;
                 Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "true");
                 Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "true");
-                Check.Equal("1:1,0,0,0 2:1,0,0,0 3:1,0,0,0 1:1,0,0,0 2:1,0,0,0 3:1,0,0,0", Moved(rig), "the place itself");
+                Check.Equal("1:1,0,0, 2:1,0,0, 3:1,0,0, 1:1,0,0, 2:1,0,0, 3:1,0,0,", Moved(rig), "the place itself");
                 Check.Equal(1, rig.Host.LogCount("players.teleport failed"), "log lines");
                 rig.Host.IsAuthority = false;
                 Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "false not the host");

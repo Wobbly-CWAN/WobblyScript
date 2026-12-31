@@ -220,16 +220,6 @@ namespace WobblyScript.GateTests
         public static string AddOn(string code, string id = "case") =>
             "addons.register{ id = \"" + id + "\", start = function()\n" + code + "\nend }\n";
 
-        /// <summary>A fresh pack whose add-on runs the code; the runtime stays for inspection.</summary>
-        public PackRuntime Case(string code)
-        {
-            var pack = Start(Dir("case", AddOn(code)));
-            Check.That(pack != null, "didn't start: " + Last.Reason);
-            Idle();
-            Check.That(!Busy, "still busy after 200 frames");
-            return pack;
-        }
-
         /// <summary>Runs code as a new add-on work item of a loaded pack; returns its result, or null when it failed.</summary>
         public DynValue Eval(PackRuntime pack, string code)
         {

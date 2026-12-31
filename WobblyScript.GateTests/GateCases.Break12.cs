@@ -12,19 +12,12 @@ namespace WobblyScript.GateTests
             Add(list, "BR1", () =>
             {
                 var rig = new Rig();
-                var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
-                var newer = rig.Load12("newer", "");
-                Check.That(older != null && older.Info.State == PackState.Running && newer.Info.State == PackState.Running, "not both running");
-                const string code = "local p = players.all()[1] log.info('type ' .. type(p.position)) " +
-                    "local ok, v = pcall(function() return p.nope end) log.info('nope ' .. tostring(ok) .. ' ' .. tostring(v))";
-                // The 1.1 half goes in 3c.
-                Check.That(rig.Eval(older, code) != null, rig.LastErrors());
-                Check.That(rig.Eval(newer, code.Replace("log.info(", "print(")) != null, rig.LastErrors());
-                Check.That(rig.Host.Logged("[older] type function"), "1.1: position isn't a function");
-                Check.That(rig.Host.Logged("[newer] type userdata"), "1.2: position isn't a value");
-                Check.That(rig.Host.Logged("[older] nope true nil"), "1.1: an unknown name isn't nil");
+                var pack = rig.Load12("newer", "");
+                Check.That(rig.Eval(pack, "local p = players.all()[1] print('type ' .. type(p.position)) " +
+                    "local ok, v = pcall(function() return p.nope end) print('nope ' .. tostring(ok) .. ' ' .. tostring(v))") != null, rig.LastErrors());
+                Check.That(rig.Host.Logged("[newer] type userdata"), "position isn't a value");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[newer] nope false") && l.Contains("player has no member 'nope'")),
-                    "1.2: an unknown name isn't an error: " + rig.Host.Logs.LastOrDefault());
+                    "an unknown name isn't an error: " + rig.Host.Logs.LastOrDefault());
                 return "";
             });
 

@@ -61,7 +61,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 Ids(rig, 2);
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 var scope = Open(pack, "a");
                 In(rig, pack, scope, "z = players.find('0') q = players.find('1')");
                 var fields = new[] { ("is_dead", PlayerState.Dead), ("is_knocked_out", PlayerState.KnockedOut),
@@ -236,20 +236,20 @@ namespace WobblyScript.GateTests
                 Ids(rig, 3);
                 rig.Host.NewBody(0);
                 rig.Host.NewBody(1);
-                var pack = rig.Load("case", "modes.register{ id='m', on_start=function() players.find('0'):tint(0, 1, 0) end }");
+                var pack = rig.Load12("case", "modes.register{ id='m', on_start=function() players.find('0'):tint(color.rgb(0, 1, 0)) end }");
                 var a = Open(pack, "a");
                 In(rig, pack, a, "z = players.find('0') q = players.find('1') r = players.find('2')");
 
                 // newest scope wins, the older one comes back, then the default
                 Says(rig, pack, "z:tint(nil)", "true");
                 Check.Equal(0, rig.Host.Paints.Count, "painted for nothing");
-                In(rig, pack, a, "log.info('red', z:tint(1, 0, 0))");
+                In(rig, pack, a, "print('red', z:tint(color.rgb(1, 0, 0)))");
                 Logged(rig, "red true");
                 Check.Equal("1,0,0", Last(rig, 0), "red, at once");
                 Check.Equal(1, rig.Host.Paints.Count, "one send");
                 var b = Open(pack, "b");
                 rig.Run(20);
-                In(rig, pack, b, "z:tint(0, 1, 0)");
+                In(rig, pack, b, "z:tint(color.rgb(0, 1, 0))");
                 Check.Equal("0,1,0", Last(rig, 0), "green over red");
                 rig.Run(20);
                 pack.EndScope(b, "test", false);
@@ -260,31 +260,39 @@ namespace WobblyScript.GateTests
 
                 a = Open(pack, "a");
                 b = Open(pack, "b");
-                In(rig, pack, a, "z:tint(1, 0, 0)");
+                In(rig, pack, a, "z:tint(color.rgb(1, 0, 0))");
                 rig.Run(20);
-                In(rig, pack, b, "z:tint(0, 1, 0)");
+                In(rig, pack, b, "z:tint(color.rgb(0, 1, 0))");
                 rig.Run(20);
-                In(rig, pack, a, "z:tint(0, 0, 1)");
+                In(rig, pack, a, "z:tint(color.rgb(0, 0, 1))");
                 Check.Equal("0,0,1", Last(rig, 0), "asking again is the newest");
                 rig.Run(20);
                 In(rig, pack, a, "z:tint(nil)");
                 Check.Equal("0,1,0", Last(rig, 0), "nil gives the older colour back");
                 rig.Run(20);
-                In(rig, pack, b, "z.tint(nil)");
+                In(rig, pack, b, "z:tint(nil)");
                 Check.Equal("1,1,1 smooth", Last(rig, 0), "nil gives the default back");
                 rig.Run(20);
 
-                // values are clamped, NaN is an error
-                In(rig, pack, a, "z:tint(2, -1, 0.5)");
+                // Goes in 3c: an old pack's numbers are clamped (1.2's color.rgb refuses them, asserted below).
+                var clamp = rig.Load("clamp", "");
+                var cs = Open(clamp, "a");
+                In(rig, clamp, cs, "w = players.find('0') w:tint(2, -1, 0.5)");
                 Check.Equal("1,0,0.5", Last(rig, 0), "clamped");
                 rig.Run(20);
-                In(rig, pack, a, "z:tint(math.huge, -math.huge, 1)");
+                In(rig, clamp, cs, "w:tint(math.huge, -math.huge, 1)");
                 Check.Equal("1,0,1", Last(rig, 0), "infinity clamped");
-                Errors(rig, pack, "z:tint(0/0, 0, 0)", "not a number");
-                Errors(rig, pack, "z:tint(1, 0, 0/0)", "not a number");
-                Errors(rig, pack, "z:tint(1, 0)", "number expected");
-                Errors(rig, pack, "z:tint(nil, 1, 0)", "number expected");
-                Errors(rig, pack, "z:tint(nil, nil, 0)", "number expected");
+                rig.Run(20);
+                clamp.EndScope(cs, "test", false);
+                rig.Run(20);
+                In(rig, pack, a, "z:tint(color.rgb(1, 0, 1))");
+                Check.Equal("1,0,1", Last(rig, 0), "1.2 again");
+                Errors(rig, pack, "color.rgb(2, 0, 0)", "color.rgb takes 0 to 1, got 2");
+                Errors(rig, pack, "z:tint(color.rgb(0/0, 0, 0))", "color.rgb takes 0 to 1");
+                Errors(rig, pack, "z:tint(color.rgb(1, 0, 0/0))", "color.rgb takes 0 to 1");
+                Errors(rig, pack, "z:tint(color.rgb(1, 0))", "number expected");
+                Errors(rig, pack, "z:tint(nil, 1, 0)", "player.tint takes 1 argument, got 3");
+                Errors(rig, pack, "z:tint(nil, nil, 0)", "player.tint takes 1 argument, got 3");
 
                 // a new body and the game's own colour are painted over
                 rig.Run(20);
@@ -309,7 +317,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(sent + 3, rig.Host.Paints.Count, "a new body in the same colour");
 
                 // no body yet: kept, and painted when it comes
-                In(rig, pack, a, "log.info('nobody', r:tint(0, 1, 1))");
+                In(rig, pack, a, "print('nobody', r:tint(color.rgb(0, 1, 1)))");
                 Logged(rig, "nobody true");
                 rig.Run(40);
                 Check.Equal("none", Last(rig, 2), "painted without a body");
@@ -321,26 +329,26 @@ namespace WobblyScript.GateTests
                 rig.Run(20);
                 sent = rig.Host.Paints.Count;
                 double from = rig.Host.Time;
-                In(rig, pack, a, "n = 0 spin = timer.every(0, function() for i = 1, 2 do n = n + 1 if n <= 100 then " +
-                    "q:tint(n / 100, 0, 0) end end end)");
+                In(rig, pack, a, "n = 0 spin = task.every(0, function() for i = 1, 2 do n = n + 1 if n <= 100 then " +
+                    "q:tint(color.rgb(n / 100, 0, 0)) end end end)");
                 rig.Run(63);
-                In(rig, pack, a, "timer.cancel(spin) log.info('changes', n >= 100)");
+                In(rig, pack, a, "spin:cancel() print('changes', n >= 100)");
                 Logged(rig, "changes true");
                 rig.Run(40);
                 Check.That(rig.Host.Paints.Skip(sent).Count(p => p.At - from <= 1.0) <= 5, "too many: " + (rig.Host.Paints.Count - sent));
                 Check.Equal("1,0,0", Last(rig, 1), "the latest colour");
                 sent = rig.Host.Paints.Count;
-                In(rig, pack, a, "for i = 1, 50 do q:tint(0, 1, 0) q:tint(nil) end");
+                In(rig, pack, a, "for i = 1, 50 do q:tint(color.rgb(0, 1, 0)) q:tint(nil) end");
                 Check.Equal(sent + 1, rig.Host.Paints.Count, "nil and back in one frame");
                 rig.Run(20);
                 Check.Equal("1,1,1 smooth", Last(rig, 1), "ends on nil");
                 // the gap holds right after the default went too
                 rig.Run(20);
-                In(rig, pack, a, "q:tint(0, 1, 0)");
+                In(rig, pack, a, "q:tint(color.rgb(0, 1, 0))");
                 rig.Run(20);
                 In(rig, pack, a, "q:tint(nil)");
                 Check.Equal("1,1,1 smooth", Last(rig, 1), "the default, at once");
-                In(rig, pack, a, "q:tint(0, 1, 0)");
+                In(rig, pack, a, "q:tint(color.rgb(0, 1, 0))");
                 Check.Equal("1,1,1 smooth", Last(rig, 1), "sent right after the default");
                 rig.Run(20);
                 Check.Equal("0,1,0", Last(rig, 1), "and then");
@@ -349,14 +357,14 @@ namespace WobblyScript.GateTests
 
                 // a deferred default still goes when the scope ends first
                 rig.Run(20);
-                In(rig, pack, a, "q:tint(0, 1, 0) q:tint(nil)");
+                In(rig, pack, a, "q:tint(color.rgb(0, 1, 0)) q:tint(nil)");
                 Check.Equal("0,1,0", Last(rig, 1), "the default waits for the gap");
                 pack.EndScope(a, "test", false);
                 Check.Equal("1,1,1 smooth", Last(rig, 1), "left coloured");
 
                 // one undo per scope, however often
                 a = Open(pack, "a");
-                In(rig, pack, a, "for i = 1, 1000 do z:tint(1, 0, 0) q:tint(0, 0, 1) end");
+                In(rig, pack, a, "for i = 1, 1000 do z:tint(color.rgb(1, 0, 0)) q:tint(color.rgb(0, 0, 1)) end");
                 Check.Equal(1, a.Ends.Count, "undo actions");
                 rig.Run(20);
 
@@ -365,14 +373,14 @@ namespace WobblyScript.GateTests
                 Rgb Now(uint id) => rig.Host.Bodies[id].Now;
                 rig.Run(20);
                 rig.Host.SetBodyFails = 1;
-                In(rig, pack, h, "log.info('half', q:tint(1, 1, 0))");
-                Logged(rig, "half false unavailable");
+                In(rig, pack, h, "print('half', q:tint(color.rgb(1, 1, 0)))");
+                Logged(rig, "half false not available right now");
                 Check.Equal("1,1,0", Colour(Now(1)), "the fake's half paint");
                 rig.Run(20);
                 Check.Equal("0,0,1", Colour(Now(1)), "the older colour after a failed one");
                 pack.EndScope(a, "test", false);
                 rig.Run(20);
-                In(rig, pack, h, "z:tint(1, 0, 0) q:tint(1, 0, 0)");
+                In(rig, pack, h, "z:tint(color.rgb(1, 0, 0)) q:tint(color.rgb(1, 0, 0))");
                 rig.Run(20);
                 rig.Host.SetBodyFails = 4;
                 rig.Host.Bodies[1] = new BodyColour { BodyId = 900, Now = Now(1), Default = new Rgb(1, 1, 1) };
@@ -380,7 +388,7 @@ namespace WobblyScript.GateTests
                 rig.Run(80);
                 Check.Equal("1,1,1 1,1,1", Colour(Now(0)) + " " + Colour(Now(1)), "left coloured after a failed undo");
                 h = Open(pack, "half2");
-                In(rig, pack, h, "q:tint(1, 0, 0)");
+                In(rig, pack, h, "q:tint(color.rgb(1, 0, 0))");
                 rig.Run(20);
                 rig.Host.NewBody(1);
                 rig.Host.SetBodyFails = Limits.TintTries - 1;       // a success in between starts the count again
@@ -393,7 +401,7 @@ namespace WobblyScript.GateTests
                 rig.Host.SetBodyFails = 0;
                 rig.Host.NewBody(1);
                 a = Open(pack, "a");
-                In(rig, pack, a, "z:tint(1, 0, 0) q:tint(0, 0, 1)");
+                In(rig, pack, a, "z:tint(color.rgb(1, 0, 0)) q:tint(color.rgb(0, 0, 1))");
                 rig.Run(20);
 
                 // a mode switch
@@ -408,7 +416,7 @@ namespace WobblyScript.GateTests
                 rig.Run(20);
                 sent = rig.Host.Paints.Count;
                 rig.Host.IsAuthority = false;
-                Says(rig, pack, "z:tint(0, 0, 0)", "false not the host");
+                Says(rig, pack, "z:tint(color.rgb(0, 0, 0))", "false not the host");
                 rig.Host.NewBody(0);
                 rig.Run(70);
                 pack.EndScope(a, "test", false);
@@ -419,37 +427,37 @@ namespace WobblyScript.GateTests
                 // an ended scope, and a player who left
                 var ended = Open(pack, "ended");
                 ended.Ended = true;
-                In(rig, pack, ended, "log.info('after', z:tint(1, 0, 0))");
-                Logged(rig, "after false stopped");
+                In(rig, pack, ended, "print('after', z:tint(color.rgb(1, 0, 0)))");
+                Logged(rig, "after false the mode or script has ended");
                 Check.Equal(sent, rig.Host.Paints.Count, "painted from an ended scope");
                 a = Open(pack, "a");
-                In(rig, pack, a, "r:tint(1, 0, 0)");
+                In(rig, pack, a, "r:tint(color.rgb(1, 0, 0))");
                 rig.Run(40);
                 rig.Host.RemovePlayer(2);
                 rig.Run(40);
                 sent = rig.Host.Paints.Count;
-                Says(rig, pack, "r:tint(1, 1, 0)", "false player left");
+                Says(rig, pack, "r:tint(color.rgb(1, 1, 0))", "false player left");
                 pack.EndScope(a, "test", false);
                 Check.Equal(sent, rig.Host.Paints.Count, "painted a player who left");
 
                 // the pack faults
                 a = Open(pack, "a");
-                In(rig, pack, a, "z:tint(1, 0, 0)");
+                In(rig, pack, a, "z:tint(color.rgb(1, 0, 0))");
                 Check.Equal("1,0,0", Last(rig, 0), "before the fault");
                 pack.Fault("test");
                 Check.Equal("1,1,1 smooth", Last(rig, 0), "not undone at a fault");
 
                 // the game can't: said so, logged once; and everything goes back when the world ends
-                var other = rig.Load("other", "");
+                var other = rig.Load12("other", "");
                 var o = Open(other, "o");
                 In(rig, other, o, "z = players.find('0')");
                 rig.Run(20);
                 rig.Host.BodyThrows = true;
-                Says(rig, other, "z:tint(1, 0, 0)", "false unavailable");
-                Says(rig, other, "z:tint(1, 0, 0)", "false unavailable");
+                Says(rig, other, "z:tint(color.rgb(1, 0, 0))", "false not available right now");
+                Says(rig, other, "z:tint(color.rgb(1, 0, 0))", "false not available right now");
                 Check.Equal(1, rig.Host.LogCount("colouring a player failed"), "log lines");
                 rig.Host.BodyThrows = false;
-                In(rig, other, o, "z:tint(0, 1, 0)");
+                In(rig, other, o, "z:tint(color.rgb(0, 1, 0))");
                 rig.S.StopAll("world unloading", true);
                 Check.Equal("1,1,1 smooth", Last(rig, 0), "not undone when the world ends");
                 return rig.Host.Paints.Count + " sends";
@@ -464,7 +472,7 @@ namespace WobblyScript.GateTests
                 rig.Host.NewBody(1);
                 rig.Host.Dress(0);
                 rig.Host.Dress(1);
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 var a = Open(pack, "a");
                 var b = Open(pack, "b");
                 In(rig, pack, a, "z = players.find('0') q = players.find('1') r = players.find('2')");
@@ -472,16 +480,16 @@ namespace WobblyScript.GateTests
                 int Off(uint id) => rig.Host.TakeOffs.Count(t => t.Id == id);
                 int Back(uint id) => rig.Host.GiveBacks.Count(t => t.Id == id);
 
-                In(rig, pack, a, "log.info('free', z:outfit(true))");
+                In(rig, pack, a, "print('free', z:show_outfit())");
                 Logged(rig, "free true");
                 Check.Equal("0 0", rig.Host.TakeOffs.Count + " " + rig.Host.GiveBacks.Count, "a host call without a hold");
 
                 int ends = a.Ends.Count;
-                In(rig, pack, a, "log.info('off', z:outfit(false))");
+                In(rig, pack, a, "print('off', z:hide_outfit())");
                 Logged(rig, "off true");
                 Check.That(!Of(0).Worn, "still dressed");
                 Check.Equal(1, Off(0), "one take-off, at once");
-                In(rig, pack, a, "for i = 1, 1000 do z:outfit(false) end");
+                In(rig, pack, a, "for i = 1, 1000 do z:hide_outfit() end");
                 Check.Equal(1, Off(0), "asked 1,000 times");
                 Check.Equal(ends + 1, a.Ends.Count, "undo actions");
 
@@ -519,9 +527,9 @@ namespace WobblyScript.GateTests
                 Check.That(!Of(0).Worn, "kept on after landing");
 
                 // two scopes
-                In(rig, pack, b, "z:outfit(false)");
+                In(rig, pack, b, "z:hide_outfit()");
                 Wait(1.1);
-                In(rig, pack, a, "z:outfit(true)");
+                In(rig, pack, a, "z:show_outfit()");
                 Wait(1.1);
                 Check.That(!Of(0).Worn && Back(0) == 0, "given back while held: " + Back(0));
                 pack.EndScope(b, "test", false);
@@ -531,14 +539,14 @@ namespace WobblyScript.GateTests
                 // never undressed: nothing to give back
                 Of(1).Worn = false;
                 Wait(1.1);
-                In(rig, pack, a, "q:outfit(false)");
+                In(rig, pack, a, "q:hide_outfit()");
                 Wait(1.1);
-                In(rig, pack, a, "q:outfit(true)");
+                In(rig, pack, a, "q:show_outfit()");
                 Wait(1.1);
                 Check.Equal(0, Back(1), "gave back what was never taken");
 
                 // the scope ends
-                In(rig, pack, a, "z:outfit(false)");
+                In(rig, pack, a, "z:hide_outfit()");
                 Check.That(!Of(0).Worn, "not held again");
                 pack.EndScope(a, "test", false);
                 Check.That(Of(0).Worn && Back(0) == 2, "not given back in the call that ended the scope: " + Back(0));
@@ -546,7 +554,7 @@ namespace WobblyScript.GateTests
                 // no body yet
                 a = Open(pack, "a");
                 Wait(1.1);
-                In(rig, pack, a, "log.info('nobody', r:outfit(false))");
+                In(rig, pack, a, "print('nobody', r:hide_outfit())");
                 Logged(rig, "nobody true");
                 Wait(1.1);
                 Check.Equal(0, Off(2), "sent without a body");
@@ -563,7 +571,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(calls, rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count, "host calls for who left");
                 rig.Host.AddPlayer(2, "P2", false, primary: true);
                 a = Open(pack, "a");
-                In(rig, pack, a, "r = players.find('2') log.info('again', r:outfit(false))");
+                In(rig, pack, a, "r = players.find('2') print('again', r:hide_outfit())");
                 Logged(rig, "again true");
 
                 // a take-off that fails half-way is undone
@@ -574,22 +582,22 @@ namespace WobblyScript.GateTests
                 Wait(1.1);
                 rig.Host.TakeOffFails = 1;
                 int backs = Back(1);
-                In(rig, pack, a, "log.info('half', q:outfit(false))");
-                Logged(rig, "half false unavailable");
+                In(rig, pack, a, "print('half', q:hide_outfit())");
+                Logged(rig, "half false not available right now");
                 Check.That(!Of(1).Worn, "the fake's half take-off");
                 Wait(3);
                 Check.That(Of(1).Worn && Back(1) == backs + 1, "left bare after a failed take-off");
 
                 // the game can't: said so, logged once
-                var other = rig.Load("other", "");
+                var other = rig.Load12("other", "");
                 var o = Open(other, "o");
                 In(rig, other, o, "z = players.find('0')");
                 Wait(1.1);
                 int logged = rig.Host.LogCount("taking off or giving back an outfit failed");
                 int gave = rig.Host.GiveBacks.Count;
                 rig.Host.OutfitThrows = true;
-                Says(rig, other, "z:outfit(false)", "false unavailable");
-                Says(rig, other, "z:outfit(false)", "false unavailable");
+                Says(rig, other, "z:hide_outfit()", "false not available right now");
+                Says(rig, other, "z:hide_outfit()", "false not available right now");
                 Wait(3);
                 Check.That(rig.Host.LogCount("taking off or giving back an outfit failed") <= logged + 1, "log lines");
                 Check.That(rig.Host.Logged("taking off or giving back an outfit failed"), "not logged");
@@ -600,27 +608,21 @@ namespace WobblyScript.GateTests
                 // not the host, an ended scope, a player who left
                 calls = rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count;
                 rig.Host.IsAuthority = false;
-                Says(rig, pack, "z:outfit(false)", "false not the host");
+                Says(rig, pack, "z:hide_outfit()", "false not the host");
                 rig.Host.IsAuthority = true;
                 var ended = Open(pack, "ended");
                 ended.Ended = true;
-                In(rig, pack, ended, "log.info('after', z:outfit(false))");
-                Logged(rig, "after false stopped");
+                In(rig, pack, ended, "print('after', z:hide_outfit())");
+                Logged(rig, "after false the mode or script has ended");
                 rig.Host.RemovePlayer(2);
-                Says(rig, pack, "r:outfit(false)", "false player left");
+                Says(rig, pack, "r:hide_outfit()", "false player left");
                 Check.Equal(calls, rig.Host.TakeOffs.Count + rig.Host.GiveBacks.Count, "host calls after a refusal");
 
-                Errors(rig, pack, "z:outfit()", "boolean expected");
-                Errors(rig, pack, "z:outfit(1)", "boolean expected");
-                Errors(rig, pack, "z:outfit('no')", "boolean expected");
-                Errors(rig, pack, "z:outfit(nil)", "boolean expected");
+                Errors(rig, pack, "z:hide_outfit(true)", "takes no arguments");
+                Errors(rig, pack, "z:show_outfit(1)", "takes no arguments");
 
-                // without the colon, as z.tint(nil) in TA3
-                Wait(1.1);
-                Of(0).Worn = true;
-                was = Off(0);
-                In(rig, pack, a, "z.outfit(false)");
-                Check.That(!Of(0).Worn && Off(0) == was + 1, "a call without the colon");
+                // without the colon
+                Errors(rig, pack, "z.hide_outfit()", "call it with ':' like player:hide_outfit()");
                 return rig.Host.TakeOffs.Count + " take-offs, " + rig.Host.GiveBacks.Count + " give-backs";
             });
 
@@ -628,21 +630,21 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 Ids(rig, 2);
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 var a = Open(pack, "a");
                 var b = Open(pack, "b");
-                In(rig, pack, a, "q = players.find('1') function say(t, k, to) local ok, why = notify.banner(to, t, k and { replace = k }) " +
+                In(rig, pack, a, "q = players.find('1') function say(t, k, to) local o = k and { replace = k } local ok, why if to then ok, why = to:banner(t, o) else ok, why = players.banner(t, o) end " +
                     "assert(ok, why) end");
                 In(rig, pack, a, "say('first') say('Ann is it', 'it') say('Bob is it', 'it') say('Ann is it', 'it') say('clock', 'clock')");
                 Check.Equal(2, a.QueuedBanners, "one per key");
-                In(rig, pack, b, "say = function(t, k) assert(notify.banner(nil, t, { replace = k })) end say('Cy is it', 'it')");
+                In(rig, pack, b, "say = function(t, k) assert(players.banner(t, { replace = k })) end say('Cy is it', 'it')");
                 Check.Equal(1, a.QueuedBanners, "the replaced one left its scope");
                 Check.Equal(1, b.QueuedBanners, "and counts for the new one");
                 Check.Equal(a.QueuedBanners, rig.S.Banners.Count(a), "count a");
                 Check.Equal(b.QueuedBanners, rig.S.Banners.Count(b), "count b");
                 pack.EndScope(b, "test", false);
                 Check.Equal(1, a.QueuedBanners, "a's clock stays");
-                In(rig, pack, a, "function say(t, k, to) local ok, why = notify.banner(to, t, k and { replace = k }) assert(ok, why) end " +
+                In(rig, pack, a, "function say(t, k, to) local o = k and { replace = k } local ok, why if to then ok, why = to:banner(t, o) else ok, why = players.banner(t, o) end assert(ok, why) end " +
                     "say('Dee is it', 'it') say('Ann is it', 'it')");
                 rig.Run(600);
                 Check.Equal("first,clock,Ann is it", string.Join(",", rig.Host.Banners.Select(x => x.Text)), "sent");
@@ -652,35 +654,42 @@ namespace WobblyScript.GateTests
                 rig.Host.Banners.Clear();
                 In(rig, pack, a, "say('same', 'k')");
                 rig.Run(260);
-                Says(rig, pack, "notify.banner(nil, 'same')", "false duplicate");
-                Says(rig, pack, "notify.banner(nil, 'same', { replace = 'k' })", "true");
+                Says(rig, pack, "players.banner('same')", "false that banner was just shown");
+                Says(rig, pack, "players.banner('same', { replace = 'k' })", "true");
                 Check.Equal(2, rig.Host.Banners.Count, "both sent");
 
                 // per target, and per pack; a full queue still takes a replacement
                 rig.Run(600);
                 rig.Host.Banners.Clear();
-                var other = rig.Load("other", "");
+                var other = rig.Load12("other", "");
                 var o = Open(other, "o");
                 In(rig, pack, a, "say('now') say('all', 'k') say('mine', 'k', q) say('mine2', 'k', q)");
-                In(rig, other, o, "assert(notify.banner(nil, 'theirs', { replace = 'k' }))");
+                In(rig, other, o, "assert(players.banner('theirs', { replace = 'k' }))");
                 In(rig, pack, a, "say('x1')");
-                Says(rig, pack, "notify.banner(nil, 'x2')", "false queue full");
-                Says(rig, pack, "notify.banner(nil, 'x2', { replace = 'new' })", "false queue full");
                 In(rig, pack, a, "say('all2', 'k')");
                 rig.Run(1200);
                 Check.Equal("now,all2,theirs,x1", string.Join(",", rig.Host.Banners.Where(x => x.Target == null).Select(x => x.Text)), "everyone");
                 Check.Equal("mine,mine2", string.Join(",", rig.Host.Banners.Where(x => x.Target == 1u).Select(x => x.Text)), "player 1");
 
+                // Goes in 3c: an old pack is told when the queue is full (1.2 drops its own oldest instead).
+                rig.Run(600);
+                var old = rig.Load("old", "");
+                In(rig, old, Open(old, "a"), "notify.banner(nil, 'o1') notify.banner(nil, 'o2', { replace = 'k' }) notify.banner(nil, 'o3') notify.banner(nil, 'o4')");
+                Says(rig, old, "notify.banner(nil, 'o5')", "false queue full");
+                Says(rig, old, "notify.banner(nil, 'o5', { replace = 'new' })", "false queue full");
+                Says(rig, old, "notify.banner(nil, 'o6', { replace = 'k' })", "true");
+                rig.Run(1200);
+
                 // the options
-                Errors(rig, pack, "notify.banner(nil, 't', 'it')", "table expected");
-                Errors(rig, pack, "notify.banner(nil, 't', { })", "replace must be a string");
-                Errors(rig, pack, "notify.banner(nil, 't', { replace = 1 })", "replace must be a string");
-                Errors(rig, pack, "notify.banner(nil, 't', { replace = '' })", "replace must be a string");
-                Errors(rig, pack, "notify.banner(nil, 't', { replace = string.rep('k', 33) })", "replace must be a string");
-                Errors(rig, pack, "notify.banner(nil, 't', { replace = 'k', also = 1 })", "unknown option also");
-                Errors(rig, pack, "notify.banner(nil, 't', { 'k' })", "unknown option");
-                Says(rig, pack, "notify.banner(nil, 'long key', { replace = string.rep('k', 32) })", "true");
-                Says(rig, pack, "notify.banner(q, 'nil options', nil)", "true");
+                Errors(rig, pack, "players.banner('t', 'it')", "table expected");
+                Errors(rig, pack, "players.banner('t', { })", "replace must be a string");
+                Errors(rig, pack, "players.banner('t', { replace = 1 })", "replace must be a string");
+                Errors(rig, pack, "players.banner('t', { replace = '' })", "replace must be a string");
+                Errors(rig, pack, "players.banner('t', { replace = string.rep('k', 33) })", "replace must be a string");
+                Errors(rig, pack, "players.banner('t', { replace = 'k', also = 1 })", "unknown option also");
+                Errors(rig, pack, "players.banner('t', { 'k' })", "unknown option");
+                Says(rig, pack, "players.banner('long key', { replace = string.rep('k', 32) })", "true");
+                Says(rig, pack, "q:banner('nil options', nil)", "true");
                 return "";
             });
 
@@ -689,7 +698,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 2);
                 for (int i = 0; i < 3; i++) rig.Host.FreeSpots.Add(new Vec3 { X = i + 1, Y = 2.5f, Z = -i });
-                var pack = rig.Load("case", "");
+                var pack = rig.Load12("case", "");
                 var a = Open(pack, "a");
                 In(rig, pack, a, "z = players.find('0') q = players.find('1') " +
                     "function spots(p, n) local l, why = p:free_spots(n) if not l then return 'nil ' .. why end local t = {} " +
@@ -709,7 +718,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "spots(q, 16)", "nil too soon");
 
                 // another pack has its own second
-                var other = rig.Load("other", "");
+                var other = rig.Load12("other", "");
                 Says(rig, other, "#players.find('0'):free_spots(1)", "1");
 
                 // refusals look for nothing and don't use the second up
@@ -736,7 +745,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "spots(z, 1)", "0 ");
                 rig.Run(70);
                 rig.Host.SpotsThrow = true;
-                Says(rig, pack, "spots(z, 1)", "nil unavailable");
+                Says(rig, pack, "spots(z, 1)", "nil not available right now");
                 Says(rig, pack, "spots(z, 1)", "nil too soon");
                 return "";
             });
@@ -750,19 +759,21 @@ namespace WobblyScript.GateTests
                 {
                     rig = new Rig();
                     rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
-                    return rig.Load("case", main);
+                    return rig.Load12("case", main);
                 }
                 string Work(int calls) => "for i = 1, " + calls + " do math.abs(i) end ";
-                string Mode(int calls) => "modes.register{ id = 'm', name = 'M', on_start = function() " + Work(calls) + "log.info('mode on') end }";
+                string Mode(int calls) => "modes.register{ id = 'm', on_start = function() " + Work(calls) + "print('mode on') end }";
                 bool Aborted() => rig.Host.Logged("aborted: deadline");
 
-                Ticking(Work(12) + "log.info('loaded')");
+                Ticking(Work(12) + "print('loaded')");
                 Check.That(rig.Host.Logged("loaded") && !Aborted(), "a slow main chunk: " + rig.LastErrors());
                 var pack = Ticking(Work(40));
                 Check.That(Aborted() && !pack.Live, "a main chunk without an end");
-                Ticking(Rig.AddOn(Work(5)));
+                // Goes in 3c: add-ons are old packs only.
+                PackRuntime Old(string main) { Ticking(""); rig = new Rig(); rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs; return rig.Load("case", main); }
+                Old(Rig.AddOn(Work(5)));
                 Check.That(!Aborted(), "an add-on's start gets 100 ms: " + rig.LastErrors());
-                Ticking(Rig.AddOn(Work(12)));
+                Old(Rig.AddOn(Work(12)));
                 Check.That(Aborted(), "an add-on's start gets no more than 100 ms");
 
                 Ticking(Mode(12));
@@ -781,13 +792,14 @@ namespace WobblyScript.GateTests
                     Ids(rig, 3);
                     rig.Host.TeleportsNow = true;
                     rig.Host.SlowMs = 110;
-                    rig.Load("case", Rig.AddOn("local a, b = players.find('0'), players.find('1') " + code + " math.abs(1) log.info('through')"));
+                    rig.Load12("case", "task.delay(0, function() local a, b = players.find('0'), players.find('1') " + code + " math.abs(1) print('through') end)");
+                    rig.Run(5);
                     Check.Equal(passes, rig.Host.Logged("through"), what + ": " + rig.LastErrors());
                     Check.Equal(!passes, Aborted(), what + ", aborted");
                 }
-                Slow("a:teleport(1, 2, 3)", true, "one slow teleport");
+                Slow("a:teleport(position.new(1, 2, 3))", true, "one slow teleport");
                 Slow("a:free_spots(4)", true, "one slow free_spots");
-                Slow("a:teleport(1, 2, 3) b:teleport(1, 2, 3)", false, "two slow teleports");
+                Slow("a:teleport(position.new(1, 2, 3)) b:teleport(position.new(1, 2, 3))", false, "two slow teleports");
                 return "250 ms to start, 100 ms otherwise, the longest game call left out";
             });
 
@@ -798,8 +810,8 @@ namespace WobblyScript.GateTests
                 // uses up the call's 100 ms: cut after 3,341 instructions, between a stall's lowest and highest count.
                 // Heavy: every look at the clock takes 5 microseconds and every instruction looks, so the loop is cut after
                 // 20,000 instructions.
-                const string Light = "log.info('cut') local k = 0 for i = 1, 300 do k = k + i end a:teleport(1, 2, 3) b:teleport(1, 2, 3)";
-                const string Heavy = "log.info('cut') local n = 0 for i = 1, 40000 do n = n + i end";
+                const string Light = "print('cut') local k = 0 for i = 1, 300 do k = k + i end a:teleport(position.new(1, 2, 3)) b:teleport(position.new(1, 2, 3))";
+                const string Heavy = "print('cut') local n = 0 for i = 1, 40000 do n = n + i end";
                 Rig rig = null;
                 // Host time is separate, so the minute is counted in frames.
                 PackRuntime Timers(string bodies, bool slowClock = true)
@@ -809,9 +821,9 @@ namespace WobblyScript.GateTests
                     rig.Host.TeleportsNow = true;
                     rig.Host.SlowMs = 110;
                     if (slowClock) rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs / 200;
-                    return rig.Start(Rig.Dir("case", Rig.AddOn("local a, b = players.find('0'), players.find('1') " + bodies)));
+                    return rig.Start(Rig.Dir12("case", "local a, b = players.find('0'), players.find('1') " + bodies));
                 }
-                string Every(string body) => "timer.every(0, function() " + body + " end) ";
+                string Every(string body) => "task.every(0, function() " + body + " end) ";
                 int CutOffs() => rig.Host.LogCount("[case] cut");
                 void UntilCutOffs(int n)
                 {
@@ -850,7 +862,7 @@ namespace WobblyScript.GateTests
 
                 // the window
                 pack = Timers("local n = 0 " + Every("if n >= 9 then return end n = n + 1 " + Light)
-                    + "local m = 0 timer.every(70, function() if m >= 1 then return end m = 1 n = 0 end)");
+                    + "local m = 0 task.every(70, function() if m >= 1 then return end m = 1 n = 0 end)");
                 UntilCutOffs(9);
                 for (double end = rig.Host.Time + 75; rig.Host.Time < end;) rig.Frame();
                 for (int i = 0; i < 2000 && CutOffs() < 18; i++) rig.Frame();
@@ -870,9 +882,9 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 Ids(rig, 3);
-                string main = "commands.register{ name='work', who='everyone', run=function(p) for i = 1, 200000 do end log.info('worked', p.name) end }";
-                var pack = rig.Load("case", main);
-                rig.Load("other", main);
+                string main = "commands.register{ id='work', who='everyone', run=function(p) for i = 1, 200000 do end print('worked', p.name) end }";
+                var pack = rig.Load12("case", main);
+                rig.Load12("other", main);
                 string Ask(uint who, string name, bool remote)
                 {
                     var answer = rig.S.Commands.Run(new[] { name }, who, remote, !remote, out bool error);
@@ -900,11 +912,11 @@ namespace WobblyScript.GateTests
             Add(list, "TB3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load("case", "");
-                In(rig, pack, Open(pack, "a"), "assert(notify.banner(players.find('1'), 'hi'))");
+                var pack = rig.Load12("case", "");
+                In(rig, pack, Open(pack, "a"), "assert(players.find('1'):banner('hi'))");
                 rig.S.UnloadAll("reload");
-                pack = rig.Load("case", "");
-                Says(rig, pack, "notify.banner(players.find('1'), 'hi')", "true");
+                pack = rig.Load12("case", "");
+                Says(rig, pack, "players.find('1'):banner('hi')", "true");
                 Check.Equal(2, rig.Host.Banners.Count, "a target was remembered");
                 return "";
             });
@@ -990,7 +1002,7 @@ namespace WobblyScript.GateTests
                 }
 
                 var rig = new Rig();
-                Check.That(rig.Start(Rig.Dir("bad", "", ", \"settings\": {}")) == null && rig.Last.Reason == "settings must be a list",
+                Check.That(rig.Start(Rig.Dir12("bad", "", ", \"settings\": {}")) == null && rig.Last.Reason == "settings must be a list",
                     "the pack isn't refused: " + rig.Last.Reason);
 
                 const string declared = ", \"settings\": [" +
@@ -999,7 +1011,7 @@ namespace WobblyScript.GateTests
                     "{ \"id\": \"quiet\", \"name\": \"Quiet\", \"type\": \"toggle\", \"default\": false }," +
                     "{ \"id\": \"area\", \"name\": \"Area\", \"type\": \"choice\", \"values\": [\"off\",\"small\"], \"default\": \"small\" }]";
                 const string all = "settings.get('minutes'), type(settings.get('gather')), tostring(settings.get('gather')), tostring(settings.get('quiet')), settings.get('area')";
-                var pack = rig.Load("case", "log.info('loaded', " + all + ")", declared);
+                var pack = rig.Load12("case", "print('loaded', " + all + ")", declared);
                 Check.That(rig.Host.Logged("loaded 3 boolean true false small"), "defaults while loading: " + rig.LastErrors());
 
                 string Line(string expected)
@@ -1024,7 +1036,7 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "settings.get('nope')", "the manifest has no setting 'nope'");
                 Errors(rig, pack, "settings.get('Minutes')", "the manifest has no setting 'Minutes'");
                 Errors(rig, pack, "settings.get()", "string expected");
-                Errors(rig, rig.Load("plain", ""), "settings.get('minutes')", "the manifest has no setting 'minutes'");
+                Errors(rig, rig.Load12("plain", ""), "settings.get('minutes')", "the manifest has no setting 'minutes'");
 
                 // what the host window and the world page show
                 var minutes = pack.Info.Manifest.Settings[0];

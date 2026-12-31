@@ -20,6 +20,7 @@ namespace WobblyScript.Core
             { "world.kinds", new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1) },
             { "players.teleport", new ModuleFn(Teleports.Run, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
+            { "players.status", new ModuleFn(StatusToAll, max: 2) },
             { "modes.stop", new ModuleFn(ModeStop, max: 1) },
         };
 
@@ -408,6 +409,38 @@ namespace WobblyScript.Core
             if (c.Args[0].UserData?.Object is PlayerRef)
                 throw new ScriptRuntimeException(c.Name + "(text) is for everyone, use player:banner(text) for one");
             return Send(c, null, 0);
+        }
+
+        private static DynValue StatusToAll(CallCtx c)
+        {
+            if (c.Args[0].UserData?.Object is PlayerRef)
+                throw new ScriptRuntimeException(c.Name + "(text) is for everyone, use player:status(text) for one");
+            c.NoMore(1);
+            return Status(c, null);
+        }
+
+        // Banners get the text with its colour tags, the toolkit's line draws none: the limit counts what is read.
+        internal static DynValue Status(CallCtx c, uint? target)
+        {
+            string text = null;
+            if (!c.Args[0].IsNil())
+            {
+                text = c.ArgString(0).Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+                var plain = Texts.PlainText(text);
+                if (string.IsNullOrWhiteSpace(plain))
+                    throw new ScriptRuntimeException(c.Name + ": the text is empty; " +
+                        (target.HasValue ? "player:status(nil)" : "players.status(nil)") + " takes the line away");
+                if (plain.Length > Limits.BannerChars)
+                    throw new ScriptRuntimeException(c.Name + ": " + plain.Length.ToString("N0", CultureInfo.InvariantCulture) +
+                        " characters, at most " + Limits.BannerChars + ". Shorten it");
+                int bytes = Encoding.UTF8.GetByteCount(text);
+                if (bytes > Limits.BannerBytes)
+                    throw new ScriptRuntimeException(c.Name + ": the text is too long to send: " +
+                        bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
+                        Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
+            }
+            var why = c.Pack.Scheduler.Statuses.Set(c.Scope, target, text);
+            return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         }
 
         /// <summary>The text and then the options, from argument <paramref name="first"/> on.</summary>

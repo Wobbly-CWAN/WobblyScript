@@ -23,7 +23,11 @@ namespace WobblyScript.Core
         /// <summary>The noun with "a" or "an" before it.</summary>
         public static string A(string noun) => (noun.Length > 0 && "aeiou".IndexOf(noun[0]) >= 0 ? "an " : "a ") + noun;
 
-        private static readonly Regex ColorTag = new Regex("\\G(?:<color=[^<>]{1,16}>|</color>)");
+        private const string Tag = "(?:<color=[^<>]{1,16}>|</color>)";
+        private static readonly Regex ColorTag = new Regex("\\G" + Tag);
+        private static readonly Regex ColorTags = new Regex(Tag);
+
+        public static string PlainText(string s) => ColorTags.Replace(s, "");
 
         /// <summary>
         /// <see cref="Cut"/> for text with colour tags: the tags don't count, none is split, and one left open by the cut
@@ -228,6 +232,10 @@ namespace WobblyScript.Core
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;
         public const int MaxReplaceKey = 32;
+        public const double StatusGapSeconds = 0.5, StatusRetrySeconds = 1;
+        public const int StatusTries = 5;
+        /// <summary>A player's first status banner waits this long, so that it doesn't fall into their loading picture.</summary>
+        public const int StatusFirstBannerSeconds = 5;
         /// <summary>Moves of one pack that wait or are under way.</summary>
         public const int MaxPendingMoves = 64;
         /// <summary>The wire clamps positions at 2000 on each axis.</summary>

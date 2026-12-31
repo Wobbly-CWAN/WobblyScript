@@ -8,6 +8,7 @@ library players BA1
 call players.all PL1
 call players.find PN2
 call players.banner BA1
+call players.status SL1
 event players.joined JO1
 event players.left JO5
 event players.died PL1-count
@@ -60,6 +61,7 @@ fact color.black CO1
 global print PT1
 global warn PT3
 method player.banner BA2
+method player.status SL2
 event player.died PL1-count
 method player.distance_to PO8
 method player.drive DR1

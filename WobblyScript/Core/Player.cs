@@ -17,7 +17,7 @@ namespace WobblyScript.Core
         {
             "anchor", "banner", "body_position", "data", "died", "distance_to", "drive", "free_spots", "give_money", "has_permission", "hide_outfit", "id", "is_dead", "is_host",
             "is_in_water", "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "release", "respawn", "respawned", "seated",
-            "set_camera", "shake", "show_outfit", "take_money", "teleport", "tint", "unseated",
+            "set_camera", "shake", "show_outfit", "status", "take_money", "teleport", "tint", "unseated",
         };
 
         public string Name => "player";
@@ -52,6 +52,7 @@ namespace WobblyScript.Core
                     var body = seen.Value;
                     return PositionRef.Make(p.Pack, new ScriptPosition(body.X, body.Y, body.Z), PositionRef.Body, false);
                 case "banner": return Method(p, "player.banner", "player:banner(text)", 2, (to, c) => CoreApi.Send(c, to.Id, 0));
+                case "status": return Method(p, "player.status", "player:status(text)", 1, (to, c) => CoreApi.Status(c, to.Id));
                 case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, NewArguments.Teleport);
                 case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, NewArguments.FreeSpots);
                 case "tint": return Method(p, "player.tint", "player:tint(color)", ModuleFn.ByReader, NewArguments.Tint);

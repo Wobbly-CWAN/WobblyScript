@@ -60,6 +60,12 @@ namespace WobblyScript.Core
             return null;
         }
 
+        /// <summary>Whether a banner to this player would go out at once: none waits for them or for everyone.</summary>
+        public bool IsFree(uint id) => IsFreeTarget(id) && IsFreeTarget(-1L);
+
+        private bool IsFreeTarget(long key) =>
+            !targets.TryGetValue(key, out var t) || t.Queue.Count == 0 && host.RealTime >= t.NextAllowed;
+
         // Takes out the pack's own oldest waiting banner, else the oldest of a pack that has more than one waiting: nobody
         // loses their only one to another pack.
         private static bool MakeRoom(Target t, PackRuntime pack)

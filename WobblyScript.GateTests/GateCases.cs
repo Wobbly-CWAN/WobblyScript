@@ -80,6 +80,7 @@ namespace WobblyScript.GateTests
             Review12c(list);
             Shared12(list);
             Names12(list);
+            Status(list);
             Linked12(list);
             ModCases12(list);
             ThingSampleCases(list);

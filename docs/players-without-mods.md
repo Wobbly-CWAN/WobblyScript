@@ -61,6 +61,7 @@ What a player without mods notices of each call. Calls that aren't listed only d
 | `world.set_hour`, `world.set_weather` | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | two-PC test. A new day with a joined player was not tested |
 | `player:tint` | they see every coloured body | two-PC test, pictures from the joined PC |
 | `player:outfit` | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
+| `players.status`, `player:status` | the game's banner each time the text changes; nothing stays on their screen | read from code, not tested in the game yet |
 | `notify.banner` | the game's banner | two-PC tests, to everyone (picture from the joined PC) and to one joined player |
 | `commands.register` | **modkit-only:** they have no console, so they can't type commands | a joined player with ModdingToolkit typed commands in a two-PC test |
 

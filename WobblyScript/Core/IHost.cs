@@ -103,6 +103,9 @@ namespace WobblyScript.Core
         /// <summary>A banner to one player, or to everyone when the target is null.</summary>
         /// <returns>The ModSendResult name.</returns>
         string Banner(uint? target, string text);
+        /// <summary>The toolkit's line under the top edge of a player's screen; null takes it away.</summary>
+        /// <returns>The ModSendResult name.</returns>
+        string Status(uint id, string text);
         void Feed(string text);
         /// <returns>null when the game can't say or the player left.</returns>
         bool? State(uint id, PlayerState what);

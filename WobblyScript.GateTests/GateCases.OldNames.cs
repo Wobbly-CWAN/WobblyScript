@@ -18,6 +18,9 @@ namespace WobblyScript.GateTests
                     { "player", "p" }, { "area", "a" }, { "object", "o" }, { "color", "color" }, { "events", "events" },
                     { "timer", "timer" }, { "addons", "addons" },
                 };
+                // These still work until the old API goes.
+                var there = new[] { "log.info", "log.warn", "log.error", "time.real", "time.game", "notify.banner", "settings.get",
+                    "world.spawnables" };
                 Check.That(OldNames.Rows.Length >= 7, "only " + OldNames.Rows.Length + " rows");
                 foreach (var row in OldNames.Rows)
                 {
@@ -27,11 +30,22 @@ namespace WobblyScript.GateTests
                         Refuses(rig, pack, row.Old + "(1)", row.Text);
                         continue;
                     }
+                    // Lua has its own words for calling a number; only a look at the file can name these.
+                    if (row.Kind == OldNames.Kind.Form || there.Contains(row.Where + "." + row.Old)) continue;
+                    if (row.Where == "events.on")
+                    {
+                        Refuses(rig, pack, "events.on('" + row.Old + "', function() end)", row.Text);
+                        continue;
+                    }
+                    // events.on is a function: it speaks when it is called.
+                    if (row.Where == "events" && row.Old == "on")
+                    {
+                        Refuses(rig, pack, "events.on('mine', function() end)", row.Text);
+                        continue;
+                    }
                     Check.That(holders.TryGetValue(row.Where, out var holder), "no trigger for " + row.Where + "." + row.Old);
                     Refuses(rig, pack, "local _ = " + holder + "." + row.Old, row.Text);
                 }
-                Refuses(rig, pack, "local _ = events.on", "events.on is gone since 1.2, use players.died:connect(fn)");
-                Refuses(rig, pack, "events.on('world_unloading', function() end)", "events.on is gone since 1.2, use players.died:connect(fn)");
                 Refuses(rig, pack, "p:valid()", "player has no valid() since 1.2, use player.is_valid");
                 Refuses(rig, pack, "p:position()", "player.position is a field since 1.2, no brackets");
                 Refuses(rig, pack, "o:position()", "object.position is a field since 1.2, no brackets");

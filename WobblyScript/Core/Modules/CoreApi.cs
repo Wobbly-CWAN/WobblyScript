@@ -31,6 +31,7 @@ namespace WobblyScript.Core
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
             { "modes.register", new ModuleFn(ModeDeclared, true, 1) },
             { "modes.stop", new ModuleFn(ModeStop, max: 1) },
+            { "events.on", new ModuleFn(EventsOnGone, max: ModuleFn.Any) },
             { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
 
@@ -366,6 +367,10 @@ namespace WobblyScript.Core
             var text = "[" + c.Pack.Info.Id + "] " + c.Name + ": " + reason + Where(c);
             c.Pack.Scheduler.Once.Log(LogLevel.Warning, "refused " + c.Name, text, text);
         }
+
+        // Gone in 1.2, and still a function: only a call says which event the script wants.
+        private static DynValue EventsOnGone(CallCtx c) => throw new ScriptRuntimeException(
+            (c.Args[0].Type == DataType.String ? OldNames.Text("events.on", c.Args[0].String) : null) ?? OldNames.Text("events", "on"));
 
         private static DynValue EventOn(CallCtx c)
         {

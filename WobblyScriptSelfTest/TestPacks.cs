@@ -711,7 +711,7 @@ end }
   end)
 end }
 
-local ring, things = nil, {}
+local ring, things, boxes = nil, {}, {}
 
 commands.register{ id = ""nw"", who = ""everyone"", run = function(player, args)
   local what = args[1]
@@ -734,6 +734,15 @@ commands.register{ id = ""nw"", who = ""everyone"", run = function(player, args)
   elseif what == ""clear"" then
     for _, o in ipairs(things) do log.info(""removed"", o:remove()) end
     things = {}
+  elseif what == ""box"" then
+    local b = areas.box(n(2), n(3), n(4), n(5), n(6), n(7))
+    b.object_entered:connect(function(o, by) log.info(""box in "" .. o.id .. "" "" .. tostring(by and by.id)) end)
+    b.object_left:connect(function(o) log.info(""box out "" .. o.id) end)
+    boxes[#boxes + 1] = b
+  elseif what == ""unbox"" then
+    for _, b in ipairs(boxes) do b:remove() end
+    boxes = {}
+  elseif what == ""move"" then log.info(""moved"", things[#things]:move(n(2), n(3), n(4)))
   elseif what == ""sky"" then log.info(""set"", world.set_hour(n(2)), world.set_weather(world.weathers()[1]))
   end
 end }

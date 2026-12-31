@@ -108,7 +108,7 @@ namespace WobblyScriptSelfTest
             if (checkWindow) yield return W1Window();
             Ws.Draft.Load(string.Join(",", HostedIds), "none");
             var hosted = new Outcome();
-            yield return HostFromWindow("W", SaveSlot.Value, 2, hosted);
+            yield return HostFromWindow("W", SaveSlot.Value, 2 + rehosts, hosted);
             if (!hosted.Ok) yield break;
             var o = new Outcome();
             yield return Until(() => HostedIds.All(id => Pack(id)?.Info.State == PackState.Running), 30f, o);

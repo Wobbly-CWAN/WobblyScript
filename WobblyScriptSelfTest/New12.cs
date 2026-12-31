@@ -18,11 +18,17 @@ namespace WobblyScriptSelfTest
             rows.Add(new JoinedRow { Id = "NA", Name = "NA list, crossings, sight", Body = () => WithClient("NA", NewAreas, 300f), Limit = first + 500f });
             rows.Add(new JoinedRow { Id = "NS", Name = "NS hour and weather changed often", Body = () => WithClient("NS", NewSky, 90f), Limit = first + 300f });
             rows.Add(new JoinedRow { Id = "NT", Name = "NT a short Tag round", Body = () => WithClient("NT", NewTag, 240f), Limit = first + 440f });
+            rows.Add(new JoinedRow { Id = "FA", Name = "FA vehicles far and many", Body = () => WithClient("FA", FarRows, 420f), Limit = first + 700f });
+            rows.Add(new JoinedRow { Id = "J9", Name = "J9 objects in areas", Body = () => OnFlatRow("J9", J9), Limit = first + 400f });
+            rows.Add(new JoinedRow { Id = "TR", Name = "TR Space and back", Body = () => WithClient("TR", c => Travel(), 500f), Limit = first + 700f });
+            rows.Add(new JoinedRow { Id = "CC", Name = "CC watching a car", Body = () => WithClient("CC", CarCamera, 120f), Limit = first + 340f });
             rows.Add(new JoinedRow { Id = "DR", Name = "DR vehicles", Body = () => WithClient("DR", Drives, 600f), Limit = first + 900f });
             rows.Add(new JoinedRow { Id = "CA", Name = "CA camera", Body = () => WithClient("CA", CameraRows, 240f), Limit = first + 440f });
             rows.Add(new JoinedRow { Id = "SV", Name = "SV saving", Body = SavingRow, Limit = first + 600f });
             rows.Add(new JoinedRow { Id = "NM", Name = "NM the menu during a mode", Body = NewMenu, Limit = 400f });
         }
+
+        private IEnumerator OnFlatRow(string id, Func<ModPlayer, IEnumerator> body) => WithClient(id, c => OnFlat(id, c, body), 200f);
 
         private IEnumerator Nw(string words) => HoldCommand(words, "nw");
 

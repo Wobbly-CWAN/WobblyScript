@@ -28,6 +28,8 @@ namespace WobblyScriptSelfTest
     [BepInDependency("cwan.wobblyscript")]
     public partial class SelfTest : SelfTestPlugin
     {
+        private int rehosts = 0;
+
         public const string Guid = "cwan.wobblyscript.selftest";
 
         private const string RoundKey = TestPacks.Modes + ":round";

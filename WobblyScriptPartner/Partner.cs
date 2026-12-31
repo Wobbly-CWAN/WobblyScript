@@ -404,6 +404,10 @@ namespace WobblyScriptPartner
                 if (due || changed) Say($"WORLD hour={(double.IsNaN(hour) ? "?" : hour.ToString("F2", Inv))} weather={weather}");
                 if (!due) return;
                 _nextSample = Now + 1f;
+                var follows = _first ? _first.GetPlayerTransform() : null;
+                var seat = follows ? follows.GetComponentInParent<ActionEnterExitInteract>() : null;
+                var ride = seat ? seat.GetComponentInParent<PlayerVehicle>() : null;
+                if (ride) Say($"RIDE {ride.name.Replace("(Clone)", "")} pos={At(ride.transform.position)}");
                 if (cam)
                 {
                     Say($"CAM pos={At(cam.transform.position)} fwd={cam.transform.forward.x.ToString("F3", Inv)},{cam.transform.forward.y.ToString("F3", Inv)},{cam.transform.forward.z.ToString("F3", Inv)} exact={cam.transform.position.x.ToString("F3", Inv)},{cam.transform.position.y.ToString("F3", Inv)},{cam.transform.position.z.ToString("F3", Inv)} noise={(_angles > 0 ? _lastAngleSum / _angles : 0f).ToString("F3", Inv)}");

@@ -8,6 +8,7 @@ namespace WobblyScriptSelfTest
         public const string ViewMode = Steps + ":view";
 
         private const string StepsMain = @"local eyes = {}
+log.info(""steps loaded "" .. world.map)
 local function pos(a, i) return position.new(tonumber(a[i]), tonumber(a[i + 1]), tonumber(a[i + 2])) end
 
 players.seated:connect(function(p) log.info(""seated "" .. p.id) end)

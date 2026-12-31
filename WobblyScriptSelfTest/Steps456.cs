@@ -490,15 +490,26 @@ namespace WobblyScriptSelfTest
             int saves = 0;
             Action saved = () => saves++;
             SaveGameManager.onPreSave += saved;
-            yield return ReloadWorld(o);
+            yield return SendOut("SV", o);
+            LeaveToMainMenu();
+            yield return Until(() => OnMainMenu, 120f, o);
+            yield return Wait(3f);
             SaveGameManager.onPreSave -= saved;
-            Check("SV the world is closed and loaded again", o.Ok && saves > 0, "loaded " + o.Ok + ", saves " + saves);
+            Check("SV the world is closed", o.Ok && saves > 0, "menu " + o.Ok + ", saves " + saves);
             if (!o.Ok) yield break;
+            hostedOk = false;
+            flat = default(Vector3);
+            rehosts++;
+            yield return HostGame(false);
+            Check("SV the same world is hosted again with the packs", hostedOk, "rehost");
+            if (!hostedOk) yield break;
             var ready = new Outcome();
             yield return Until(() => Pack(TestPacks.Steps)?.Info.State == WobblyScript.Core.PackState.Running && P(0) != null, 40f, ready);
             yield return Wait(8f);
             Info("SV after the load: pack " + State(TestPacks.Steps) + ", players " + Net.Players.Count);
             yield return ReadBoth("SV after closing and loading the world the host's values are the same", P(0), "20", "11");
+            yield return NeedClient("SV", o);
+            if (o.Ok) yield return ReadBoth("SV after the load the joined player (by IP: recorded)", Client(), "20", null);
         }
     }
 }

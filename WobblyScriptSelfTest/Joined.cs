@@ -70,7 +70,8 @@ namespace WobblyScriptSelfTest
             };
             MoreRows(rows);
             NewRows(rows, first);
-            return rows;
+            var order = new List<string> { "FA", "SV", "J9", "J1", "J2", "TR", "CC" };
+            return rows.OrderBy(r => order.IndexOf(r.Id)).ToList();
         }
 
         // ---------------------------------------------------------------- the run

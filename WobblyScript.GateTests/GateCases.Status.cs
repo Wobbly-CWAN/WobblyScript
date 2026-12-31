@@ -32,6 +32,11 @@ namespace WobblyScript.GateTests
                 In(rig, pack, s, "players.status('Score 1')");
                 Play(rig, 5);
                 Check.Equal("1:Score 1 / 2:Score 1", Drawn(rig) + " / " + Sent(rig), "the same text again");
+                In(rig, pack, s, "players.status('a')");
+                In(rig, pack, s, "players.status('b')");
+                In(rig, pack, s, "players.status('a')");
+                Play(rig, 5);
+                Check.Equal("1:Score 1 1:a / 2:Score 1 2:a", Drawn(rig) + " / " + Sent(rig), "back before the gap ended");
                 return "";
             });
 
@@ -219,13 +224,15 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack, s) = Status2();
                 rig.Host.NotReady.Add(2);
-                In(rig, pack, s, "players.find('2'):status('own')");
+                In(rig, pack, s, "players.status('all') players.find('2'):status('own')");
                 Play(rig, 2);
                 rig.Host.RemovePlayer(2);
                 Play(rig, 1);
                 rig.Host.NotReady.Remove(2);
+                In(rig, pack, s, "players.status('later')");
                 Play(rig, 10);
-                Check.Equal(" /  / 0", Drawn(rig) + " / " + Sent(rig) + " / " + rig.S.Statuses.Count, "nothing for them, nothing kept");
+                Check.Equal("1:all 1:later /  / 1", Drawn(rig) + " / " + Sent(rig) + " / " + rig.S.Statuses.Count,
+                    "nothing for them, their own text gone");
                 return "";
             });
         }

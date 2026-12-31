@@ -141,6 +141,7 @@ namespace WobblyScript
         public bool ObjectsAvailable => ModWorldObjects.Available;
         public long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done) =>
             Objects.Spawn(row, x, y, z, yaw, fixedInPlace, done);
+        public bool ShowNumber(long key, sbyte number) => Objects.ShowNumber(key, number);
         public Vec3? ObjectPosition(long key) => Objects.Position(key);
         public float? ObjectYaw(long key) => Objects.Yaw(key);
         public bool ObjectHeld(long key, out uint? by) => Objects.Held(key, out by);

@@ -314,5 +314,8 @@ namespace WobblyScript.Core
         public const double StoredWarnShare = 0.8;
         /// <summary>A pack's script waits this long for its saved data to load.</summary>
         public const double StorageReadySeconds = 5;
+
+        /// <summary>Between two numbers sent to one number board.</summary>
+        public const double BoardNumberSeconds = 0.2;
     }
 }

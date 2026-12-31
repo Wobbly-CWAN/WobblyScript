@@ -146,6 +146,10 @@ moon_rover	prop	tv studio	bd136593fb7b8a84aa763262ef3626c2	Moon Rover Prop
 motor_boat	vehicle	sea vehicles	9d3f45f1f8b9aec43a575d90f1eb7603	MotorBoat
 motor_chopper	vehicle	land vehicles	317cb4724d32f0640a0c95bbbaa759c3	MotorChopper
 muscle_car	vehicle	land vehicles	839ef1a56acd82e4f90dd744a484d5da	Muscle Car
+number_board_blue	board	number boards	849370c6112e3f74ea4abdbf0fc92c41	Number board blue
+number_board_green	board	number boards	9f9dd798dadfe4042a6ddf74a3612fb3	Number board green
+number_board_red	board	number boards	607113aeacdba7f41899470718bdb1b4	Number board red
+number_board_yellow	board	number boards	fc57b4136d6afdb479587ecb25c853ad	Number board yellow
 old_car	vehicle	land vehicles	4d7ec393f4f50364aa424536c758a8f9	Old Car
 pick_axe	prop	tools	8ad7950f6fc33e745a4b4078df15ed09	PickAxe
 pickup	vehicle	land vehicles	cc786c5dc515a1a4e84722ab89573617	Pickup

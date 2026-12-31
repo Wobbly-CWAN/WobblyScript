@@ -45,7 +45,7 @@ namespace WobblyScript.Core
     /// <summary>One thing a pack can spawn: our id, "prop" or "vehicle", the Sandbox group, the game's prefab and name.</summary>
     internal struct SpawnRow
     {
-        public const string PropKind = "prop", VehicleKind = "vehicle";
+        public const string PropKind = "prop", VehicleKind = "vehicle", BoardKind = "board";
 
         public string Id, Kind, Group, Label, Prefab;
     }
@@ -129,6 +129,8 @@ namespace WobblyScript.Core
         /// before this returns: null when it's put down (loose unless <paramref name="fixedInPlace"/>), else "blocked" or
         /// "failed", and then the object is already gone.</summary>
         long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done);
+        /// <summary>Puts a number on a board. False while it can't take one yet.</summary>
+        bool ShowNumber(long key, sbyte number);
         /// <returns>null when the object is gone.</returns>
         Vec3? ObjectPosition(long key);
         float? ObjectYaw(long key);

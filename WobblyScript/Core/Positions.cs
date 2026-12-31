@@ -36,12 +36,12 @@ namespace WobblyScript.Core
             UserData.Create(new PositionRef(pack, at, source, faces), PositionDescriptor.Instance);
     }
 
-    /// <summary><c>x y z yaw</c>, <c>:offset</c>, <c>:facing</c>, <c>:distance_to</c>, <c>==</c> by value; strict and read-only.</summary>
+    /// <summary><c>x y z yaw</c>, <c>:offset</c>, <c>:forward</c>, <c>:facing</c>, <c>:distance_to</c>, <c>==</c> by value; strict and read-only.</summary>
     internal sealed class PositionDescriptor : IUserDataDescriptor
     {
         public static readonly PositionDescriptor Instance = new PositionDescriptor();
 
-        internal static readonly string[] Names = { "distance_to", "facing", "offset", "x", "y", "yaw", "z" };
+        internal static readonly string[] Names = { "distance_to", "facing", "forward", "offset", "x", "y", "yaw", "z" };
 
         public string Name => "position";
         public Type Type => typeof(PositionRef);
@@ -77,6 +77,21 @@ namespace WobblyScript.Core
                         new CallCtx { Args = args, Name = "position.facing" }.NoMore(1);
                         return PositionRef.Make(p.Pack, new ScriptPosition(p.At.X, p.At.Y, p.At.Z, yaw));
                     }, "position.facing");
+                case "forward":
+                    return DynValue.NewCallback((c, a) =>
+                    {
+                        p.Pack.Charge();
+                        Members.Colon(a, p, "pos:forward(metres)");
+                        var args = new CallbackArguments(a.GetArray(1), false);
+                        if (!p.Faces)
+                            throw new ScriptRuntimeException("position:forward: this position has no direction; use :facing(degrees) first");
+                        if (args[0].Type != DataType.Number)
+                            throw new ScriptRuntimeException("position:forward: a number of metres, got " + args[0].Type.ToLuaTypeString());
+                        double metres = args[0].Number, turn = p.At.Yaw * Math.PI / 180;
+                        new CallCtx { Args = args, Name = "position.forward" }.NoMore(1);
+                        return PositionRef.Make(p.Pack, new ScriptPosition(
+                            p.At.X + metres * Math.Sin(turn), p.At.Y, p.At.Z + metres * Math.Cos(turn), p.At.Yaw));
+                    }, "position.forward");
                 case "distance_to":
                     return DynValue.NewCallback((c, a) =>
                     {

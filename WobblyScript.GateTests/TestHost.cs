@@ -430,6 +430,16 @@ namespace WobblyScript.GateTests
             return o.Key;
         }
 
+        /// <summary>The numbers put on boards, and whether a board can't take one yet.</summary>
+        public readonly List<(long Key, int Number)> Numbers = new List<(long, int)>();
+        public bool BoardsNotReady;
+        public bool ShowNumber(long key, sbyte number)
+        {
+            if (BoardsNotReady || Live(key) == null) return false;
+            Numbers.Add((key, number));
+            return true;
+        }
+
         public void AnswerSpawns()
         {
             var due = held.ToList();

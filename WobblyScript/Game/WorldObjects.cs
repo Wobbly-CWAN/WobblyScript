@@ -21,7 +21,7 @@ namespace WobblyScript
             public ModWorldObject Obj;
             public Vector3 Position;
             public Quaternion Rotation;
-            public bool Vehicle, WantFixed, Cancelled;
+            public bool Vehicle, Board, WantFixed, Cancelled;
             public Action<string> Done;
         }
 
@@ -53,7 +53,7 @@ namespace WobblyScript
             var entry = new Entry
             {
                 Position = new Vector3(x, y, z), Rotation = Quaternion.Euler(0f, yaw, 0f),
-                Vehicle = row.Kind == SpawnRow.VehicleKind, WantFixed = fixedInPlace, Done = done,
+                Vehicle = row.Kind == SpawnRow.VehicleKind, Board = row.Kind == SpawnRow.BoardKind, WantFixed = fixedInPlace, Done = done,
             };
             entries[key] = entry;
             try
@@ -62,6 +62,10 @@ namespace WobblyScript
                 if (entry.Vehicle)
                     ModWorldObjects.SpawnStanding(row.Prefab, entry.Position, entry.Rotation,
                         new ModStandingOptions { Works = true, Drives = true }, arrived);
+                // A board has no body to put down as a prop: it stands, as the game's own object.
+                else if (entry.Board)
+                    ModWorldObjects.SpawnStanding(row.Prefab, entry.Position, entry.Rotation,
+                        new ModStandingOptions { Works = true, Prepare = NumberBoards.PadsOff }, arrived);
                 else ModWorldObjects.Spawn(row.Prefab, entry.Position, entry.Rotation, arrived);
             }
             catch (Exception e)
@@ -113,7 +117,7 @@ namespace WobblyScript
                 return;
             }
             // A prop goes loose; a vehicle is let settle.
-            if (entry.Vehicle || !entry.WantFixed)
+            if (entry.Vehicle || !entry.WantFixed && !entry.Board)
             {
                 try { o.Loosen(); }
                 catch (Exception e) { Failed("spawn", e); }
@@ -230,7 +234,7 @@ namespace WobblyScript
                 var o = Valid(key);
                 if (o == null) return "gone";
                 bool vehicle = entries[key].Vehicle;
-                bool wasLoose = !vehicle && !o.IsFixed;
+                bool wasLoose = !vehicle && !entries[key].Board && !o.IsFixed;
                 if (!o.Hold()) return "busy";
                 var rotation = yaw.HasValue ? Quaternion.Euler(0f, yaw.Value, 0f) : o.GameObject.transform.rotation;
                 var result = ModRespawnResult.Failed;
@@ -249,6 +253,12 @@ namespace WobblyScript
                 Failed("move", e);
                 return "failed";
             }
+        }
+
+        public bool ShowNumber(long key, sbyte number)
+        {
+            var o = Valid(key);
+            return o != null && NumberBoards.Show(o.GameObject, number);
         }
 
         /// <returns>null, or "busy", "failed", "gone".</returns>

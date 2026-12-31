@@ -31,7 +31,13 @@ namespace WobblyScript.Core
         public uint? Holder;
         public double HeldAt = double.NegativeInfinity;
 
+        /// <summary>A number board's number as the script set it, whether it has yet to be shown, and when one last was.</summary>
+        public double Reading;
+        public bool Unshown;
+        public double ShownAt = double.NegativeInfinity;
+
         public bool Vehicle => Row.Kind == SpawnRow.VehicleKind;
+        public bool Board => Row.Kind == SpawnRow.BoardKind;
     }
 
     /// <summary>
@@ -279,7 +285,11 @@ namespace WobblyScript.Core
             return Ask(pack, c.Name, () =>
             {
                 var why = Host.MoveObject(o.Key, (float)at.X, (float)at.Y, (float)at.Z, (float?)yaw);
-                if (why == null) o.Now = null;      // no path from where it was
+                if (why == null)
+                {
+                    o.Now = null;               // no path from where it was
+                    o.Unshown = o.Board;        // a board is made anew there, without its number
+                }
                 return why;
             });
         }
@@ -291,8 +301,63 @@ namespace WobblyScript.Core
             if (denied != null) return No(denied);
             if (o.State == ObjectRef.Life.Gone) return No(Words.For(pack, Refusal.Gone));
             if (o.Vehicle) return No(Words.For(pack, Refusal.NotForVehicles));
+            if (o.Board) return DynValue.True;     // it always stands where it is
             if (o.State == ObjectRef.Life.Pending) return No(Words.For(pack, Refusal.Busy));
             return Ask(pack, c.Name, () => Host.FixObject(o.Key, fix));
+        }
+
+        // ---------------------------------------------------------------- number boards
+
+        private ObjectRef Numbered(ObjectRef o)
+        {
+            if (!o.Board)
+                throw new ScriptRuntimeException(o.Row.Id + " has no number. These have one: " +
+                    string.Join(", ", Rows.Where(r => r.Kind == SpawnRow.BoardKind).Select(r => r.Id).OrderBy(id => id, StringComparer.Ordinal)));
+            if (o.State == ObjectRef.Life.Gone) throw new ScriptRuntimeException(o.Row.Id + " is gone");
+            return o;
+        }
+
+        internal DynValue Number(ObjectRef o) => DynValue.NewNumber(Numbered(o).Reading);
+
+        internal void SetNumber(ObjectRef o, Script script, DynValue value)
+        {
+            Numbered(o);
+            double number = 0;
+            if (!value.IsNil())
+            {
+                const string wanted = "board.number: a whole number, got ";
+                if (value.Type == DataType.String) throw new ScriptRuntimeException(wanted + "\"" + Texts.Cut(value.String, Limits.TraceNameChars) + "\"");
+                if (value.Type != DataType.Number) throw new ScriptRuntimeException(wanted + value.Type.ToLuaTypeString());
+                number = value.Number;
+                var text = number.ToString(CultureInfo.InvariantCulture);
+                if (double.IsNaN(number) || double.IsInfinity(number)) throw new ScriptRuntimeException(wanted + text);
+                if (number != Math.Floor(number))
+                    throw new ScriptRuntimeException(wanted + text + "; math.floor(" + text + ") gives " +
+                        Math.Floor(number).ToString(CultureInfo.InvariantCulture));
+            }
+            o.Reading = number;
+            o.Unshown = true;
+            if (number >= sbyte.MinValue && number <= sbyte.MaxValue) return;
+            var told = "the board shows " + Shown(o) + (number > 0 ? ", the most it can" : ", the least it can") +
+                "; the script set " + number.ToString(CultureInfo.InvariantCulture);
+            var pack = o.Pack;
+            pack.Guard.AtLine(script, line => scheduler.Once.Log(LogLevel.Warning, "board number " + pack.Info.Id, line ?? "",
+                "[" + pack.Info.Id + "] " + line + ": " + told));
+        }
+
+        private static sbyte Shown(ObjectRef o) => (sbyte)Math.Max(sbyte.MinValue, Math.Min(sbyte.MaxValue, o.Reading));
+
+        // At most a few a second, the newest number; one the board can't take yet is tried again on the next look.
+        private void Show(ObjectRef o, double now)
+        {
+            if (!o.Unshown || now - o.ShownAt < Limits.BoardNumberSeconds) return;
+            try
+            {
+                if (!Host.ShowNumber(o.Key, Shown(o))) return;
+            }
+            catch (Exception e) { Failed(o.Pack, "board.number", e); }
+            o.Unshown = false;
+            o.ShownAt = now;
         }
 
         // A game call that answers null, or why not.
@@ -422,6 +487,7 @@ namespace WobblyScript.Core
                 {
                     o.Was = o.Now;
                     o.Now = at;
+                    Show(o, now);
                     continue;
                 }
                 o.State = ObjectRef.Life.Gone;

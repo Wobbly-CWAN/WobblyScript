@@ -14,7 +14,7 @@ namespace WobblyScript.Core
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
 
         internal static readonly string[] Names =
-            { "anchor", "distance_to", "gone", "id", "is_valid", "is_vehicle", "kind", "position", "release", "remove", "teleport" };
+            { "anchor", "distance_to", "gone", "id", "is_valid", "is_vehicle", "kind", "number", "position", "release", "remove", "teleport" };
 
         public string Name => "object";
         public Type Type => typeof(ObjectRef);
@@ -29,6 +29,7 @@ namespace WobblyScript.Core
                 case "kind": return DynValue.NewString(o.Row.Id);
                 case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
                 case "is_valid": return DynValue.NewBoolean(o.State == ObjectRef.Life.Live);
+                case "number": return o.Pack.Scheduler.Objects.Number(o);
                 case "gone": return EventDescriptor.Make(o.Pack, "object_gone", "object.gone", o);
                 case "position":
                     var at = o.Pack.Scheduler.Objects.Place(o);
@@ -64,8 +65,11 @@ namespace WobblyScript.Core
 
         public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)
         {
-            ((ObjectRef)obj).Pack.Charge();
-            throw Members.Set("object", index, Names);
+            var o = (ObjectRef)obj;
+            o.Pack.Charge();
+            if (index.Type != DataType.String || index.String != "number") throw Members.Set("object", index, Names);
+            o.Pack.Scheduler.Objects.SetNumber(o, script, value);
+            return true;
         }
 
         public string AsString(object obj) => "object#" + ((ObjectRef)obj).Number.ToString(CultureInfo.InvariantCulture);

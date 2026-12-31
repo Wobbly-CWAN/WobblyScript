@@ -243,7 +243,7 @@ end, on_stop = function() log.info('mode stopped') end }
                 Check.That(rig.Host.Logs.Any(l => l.Contains("first/twice") && l.Contains("second/twice")), "no log line");
 
                 // The manifest's version is a minimum: a pack written for 0.1 still loads in 1.1.
-                Check.Equal("1.1.0", Limits.RuntimeVersion.ToString(), "runtime version");
+                Check.Equal("1.1.1", Limits.RuntimeVersion.ToString(), "runtime version");
                 foreach (var min in new[] { "0.1", "0.3", "1.0", "1.0.0", "1.1" })
                 {
                     var dir = Rig.Dir("p", "", "");

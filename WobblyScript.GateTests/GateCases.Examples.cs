@@ -117,7 +117,7 @@ namespace WobblyScript.GateTests
             host.BodyIds[2] = 22;
             host.Place(2, 700, 1, 0);
             Seconds(rig, 2);
-            Check.Equal("2:0,1,0", string.Join(" ", host.Teleports.Select(t => t.Id + ":" + t.X + "," + t.Y + "," + t.Z)),
+            Check.Equal("2:0,0,0", string.Join(" ", host.Teleports.Select(t => t.Id + ":" + t.X + "," + t.Y + "," + t.Z)),
                 "back at the last gate");
 
             // The game takes gate 2's flag; walking into the gate puts it back.

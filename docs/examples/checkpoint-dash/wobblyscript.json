@@ -2,7 +2,7 @@
   "id": "checkpoint-dash",
   "name": "Checkpoint dash",
   "version": "1.0.0",
-  "wobblyscript": "1.1",
-  "grants": [ "spawn" ],
+  "wobblyscript": "1.2",
+  "permissions": [ "world.spawn" ],
   "modes": [ { "id": "dash", "name": "Checkpoint dash" } ]
 }

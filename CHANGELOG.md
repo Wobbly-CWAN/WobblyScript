@@ -5,6 +5,8 @@
 - Number boards: `world.spawn("number_board_blue", ...)`, also `_red`, `_green` and `_yellow`, and `board.number` shows a whole number on one. `position:forward(metres)` gives the place that far ahead. The new `podium` example shows both at the end of a game.
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.
 - `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
+- For mod authors: `LuaFunction` on a script module adds a function written in Lua. It runs inside the script that uses the module, with that script's permissions and limits.
+- Fixed: endless recursion at the top of a required file logged "require failed" instead of stopping the pack for a stack overflow.
 
 ## 1.1.1 (2026-12-31)
 

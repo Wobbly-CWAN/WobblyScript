@@ -443,6 +443,15 @@ public class MyPlugin : BaseUnityPlugin
 }
 ```
 
+A module can also offer functions written in Lua. `source` is a file that returns the function:
+
+```csharp
+var tools = ScriptModules.Register(this, "mymod.tools", 1);
+tools.LuaFunction("countdown", "return function(seconds) for i = seconds, 1, -1 do notify.all(tostring(i)) task.wait(1) end end");
+```
+
+It runs inside the script that uses the module, with that script's permissions, limits, settings and storage, and it can use `task.wait`. The files have globals of their own. An error in one starts with the script's line: `server/main.lua:12: in mymod.tools.countdown: mymod.tools/countdown.lua:1: ...`. One difference: `s:upper()` and other method calls on strings go through the script's own `string` table, so write `string.upper(s)` where that matters. A module with a `grant` can't have Lua functions, and a module has at most 16.
+
 `Register` never throws; check `Registered` and `Problem`. A function's arguments and results are copies, and it runs on the game's main thread: a call over 50 ms is reported, and ten in a minute fault the pack. `call.Require(capability)` is false, and the script gets "not allowed", when it acts for a player who doesn't have the capability: return then. Never offer file, network or process access, reflection, running code or granting permissions. The XML docs cover handles (`ScriptHandles.Kind`), script functions, undo (`OnEnd`, `Quota`) and per-pack state.
 
 ### Limits and faults

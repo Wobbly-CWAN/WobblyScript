@@ -279,7 +279,7 @@ namespace WobblyScript.Core
         public static readonly System.Version RuntimeVersion = new System.Version(1, 2, 0);
 
         /// <summary>Where the author of a pack from before 1.2 reads what changed.</summary>
-        public const string ChangesUrl = "https://wobbly-cwan.github.io/reference/wobblyscript/lua/from-1.1.html";
+        public const string ChangesUrl = "https://wobbly-cwan.github.io/mod-development/reference/wobblyscript/lua/from-1.1.html";
 
         /// <summary>Moves of one player that wait or are under way, over all packs.</summary>
         public const int MaxMovesPerPlayer = 8;

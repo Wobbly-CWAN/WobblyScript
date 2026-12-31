@@ -15,11 +15,10 @@ namespace WobblyScript.Core
         public long Ms;
     }
 
-    /// <summary>Compiles a pack's files on a thread with a large stack, after the nesting pre-scan.</summary>
+    /// <summary>Compiles a pack's files, or a module's, on a thread with a large stack, after the nesting pre-scan.</summary>
     internal static class Compiler
     {
-        /// <param name="prefix">What the files' paths stand under in errors: the pack's id, or a module's name.</param>
-        /// <param name="globals">The files' globals; the pack's when null.</param>
+        // prefix: what the paths stand under in errors, the pack's id or a module's name. globals: the pack's when null.
         public static CompileResult CompileAll(Script s, string prefix, IReadOnlyList<PackFile> files,
             int timeoutMs = Limits.CompileTimeoutMs, Table globals = null)
         {

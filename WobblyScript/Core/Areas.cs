@@ -256,7 +256,7 @@ namespace WobblyScript.Core
 
         private static bool Counts(ObjectRef o) => o.State == ObjectRef.Life.Live && !o.Vehicle && o.Now.HasValue;
 
-        private static bool Gone(ObjectRef o) => o.State == ObjectRef.Life.Gone;
+        private static bool NotThere(ObjectRef o) => o.State != ObjectRef.Life.Live;
 
         private static bool ListensForObjects(AreaRef a) =>
             a.Pack.Listeners.Any(new EventKey(ObjectEntered, a)) || a.Pack.Listeners.Any(new EventKey(ObjectLeft, a));
@@ -278,7 +278,7 @@ namespace WobblyScript.Core
                 if (!Runs(a.Pack) || !ListensForObjects(a)) continue;
                 bool first = a.Things == null;
                 if (first) a.Things = new HashSet<ObjectRef>();
-                else a.Things.RemoveWhere(Gone);        // no event: object.gone tells
+                else a.Things.RemoveWhere(NotThere);    // no event: object.gone tells; one that comes back enters again
                 foreach (var o in things)
                 {
                     if (o.Pack != a.Pack || !Counts(o)) continue;

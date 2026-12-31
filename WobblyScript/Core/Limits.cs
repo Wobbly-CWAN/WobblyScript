@@ -262,6 +262,11 @@ namespace WobblyScript.Core
         /// <summary>How long after letting go a player still counts as who brought a thing.</summary>
         public const double HeldSeconds = 10;
         public const double LeavingRetrySeconds = 1;
+        /// <summary>A thing that comes back: between a refusal and the next try, how many tries start per look over all
+        /// packs, and how long it is away before the host is told.</summary>
+        public const double RespawnRetrySeconds = 1;
+        public const int RespawnsPerLook = 4;
+        public const double RespawnTellSeconds = 10;
         public const double RespawnGapSeconds = 1;
         public const float MinShakeSeconds = 0.1f, MaxShakeSeconds = 5f, MaxShakeStrength = 0.5f;
         /// <summary>How often the clock and the weather that a mode changed are looked at.</summary>

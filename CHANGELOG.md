@@ -3,6 +3,9 @@
 ## 1.2.0 (unreleased)
 
 - Number boards: `world.spawn("number_board_blue", ...)`, also `_red`, `_green` and `_yellow`, and `board.number` shows a whole number on one. `position:forward(metres)` gives the place that far ahead. The new `podium` example shows both at the end of a game.
+- `world.spawn` takes `respawn = true`: the thing comes back when the game takes it away, and waits for its place while somebody stands there or that part of the map isn't loaded.
+- `position:right(metres)` gives the place that far to the right.
+- `player:drive` takes `done`, which says whether they got to the wheel.
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.
 - `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
 

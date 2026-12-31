@@ -120,13 +120,12 @@ namespace WobblyScript.GateTests
             Check.Equal("2:0,0,0", string.Join(" ", host.Teleports.Select(t => t.Id + ":" + t.X + "," + t.Y + "," + t.Z)),
                 "back at the last gate");
 
-            // The game takes gate 2's flag; walking into the gate puts it back.
+            // The game takes gate 2's flag, and it comes back with nobody there.
             host.Lose(host.Objects.Values.First(o => o.Alive && o.X == 103).Key);
-            Seconds(rig, 1);
-            Check.Equal(1, Alive(rig, "flag").Count, "flags after one was lost");
+            Seconds(rig, 2);
+            Check.Equal("3 103", string.Join(" ", Alive(rig, "flag").Select(o => o.X).OrderBy(x => x)), "flags after one was lost");
             host.Place(2, 100, 1, 0);
             Seconds(rig, 5);
-            Check.Equal(2, Alive(rig, "flag").Count, "flags after someone walked in");
             Check.Equal(1, Said("size=90x finished!"), "the finish banner");
             Clean(rig, pack);
         }

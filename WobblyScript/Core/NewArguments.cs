@@ -13,17 +13,14 @@ namespace WobblyScript.Core
         {
             var id = c.ArgString(0);
             bool placed = Places.Read(c, 1, out var spot, out var refusal);
-            bool anchored = false;
+            bool anchored = false, respawns = false;
             DynValue done = null;
             if (!c.Args[2].IsNil())
                 foreach (var pair in c.ArgTable(2).Pairs)
                 {
                     var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                    if (key == "anchored")
-                    {
-                        if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": anchored must be true or false");
-                        anchored = pair.Value.Boolean;
-                    }
+                    if (key == "anchored") anchored = Flag(c, key, pair.Value);
+                    else if (key == "respawn") respawns = Flag(c, key, pair.Value);
                     else if (key == "done") done = Done(c, pair.Value);
                     else if (key == "yaw") throw Yaw(c);
                     else if (key == "fixed") throw new ScriptRuntimeException("world.spawn: fixed is called anchored since 1.2");
@@ -35,8 +32,11 @@ namespace WobblyScript.Core
                 c.Pack.Scheduler.Objects.Kind(c, id, out _);      // throws for a kind nobody has: the typo comes first
                 return None(refusal);
             }
-            return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, done);
+            return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, respawns, done);
         }
+
+        private static bool Flag(CallCtx c, string key, DynValue value) =>
+            value.Type == DataType.Boolean ? value.Boolean : throw new ScriptRuntimeException(c.Name + ": " + key + " must be true or false");
 
         public static DynValue Move(ObjectTable objects, ObjectRef o, CallCtx c)
         {

@@ -195,20 +195,25 @@ namespace WobblyScript.GateTests
                 var rig = With(3);
                 var pack = rig.Load12("case", "players.died:connect(function(p) " +
                     "if p.name == 'P3' then good = (good or 0) + 1 else bad = (bad or 0) + 1 error('x') end end) " +
-                    "commands.register{ name = 'bad', who = 'everyone', run = function() error('y') end }");
+                    "commands.register{ name = 'bad', who = 'everyone', run = function() error('y') end } " +
+                    "commands.register{ name = 'greedy', who = 'everyone', run = function() " +
+                    "local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end end }");
                 uint number = 2;
                 for (int round = 0; round < 10; round++, number = number == 2 ? 4 : number + 1)
                 {
                     rig.Host.AddPlayer(number, "Bob", false);
                     rig.Run(1);
-                    Cmd(rig, number, "bad", true);
+                    Check.Equal("sent to case", Cmd(rig, number, "bad", true), "bad " + round);
+                    Check.Equal(0, pack.RemoteEntries, "kept after an ordinary error");
+                    Play(rig, 1);
+                    Check.Equal("sent to case", Cmd(rig, number, "greedy", true), "greedy " + round);
                     for (int i = 0; i < 7; i++)
                     {
                         Happens(rig, "player_died", number);
                         Happens(rig, "player_died", 3);
                         rig.Idle();
                     }
-                    Check.Equal(1, pack.RemoteEntries, "what is kept about them");
+                    Check.Equal(1, pack.RemoteEntries, "kept after running out of memory; " + rig.LastErrors());
                     rig.Host.RemovePlayer(number);
                     rig.Run(1);
                 }

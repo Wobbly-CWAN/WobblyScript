@@ -95,28 +95,29 @@ namespace WobblyScript.GateTests
                 rig.Module("t.act").Function("check", c => asked.Add(c.Require("t.act.go")));
                 rig.Host.Permissions.Add("1 t.act.go");
                 string main =
-                    "commands.register{ name='tp', who='everyone', run=function(p) p:teleport(1, 2, 3, { done=function() " +
-                    "use('t.act', 1).check() error('x') end }) end }\n" +
-                    "modes.register{ id='m', on_start=function() players.find('0'):teleport(1, 2, 3, { done=function() log.info('mode done') end }) end }";
-                var pack = rig.Load("case", main, Uses(("t.act", 1)));
+                    "commands.register{ id='tp', who='everyone', run=function(p) p:teleport(position.new(1, 2, 3), { done=function() " +
+                    "use('t.act').check() error('x') end }) end }\n" +
+                    "modes.register{ id='m', on_start=function() players.find('0'):teleport(position.new(1, 2, 3), { done=function() log.info('mode done') end }) end }";
+                var pack = rig.Load12("case", main, Uses(("t.act", 1)) + Permits("players.control"));
                 var scope = Open(pack, "a");
                 In(rig, pack, scope, "z = players.find('0') function told(q, ok, why) log.info('done', q.name, q == z, ok, why) " +
-                    "timer.after(60, function() end) end");
+                    "task.delay(60, function() end) end");
 
                 // what is refused, and nothing is asked of the game
                 foreach (var bad in new[] { "0/0, 0, 0", "0, 0/0, 0", "0, 0, 0/0", "math.huge, 0, 0", "0, -math.huge, 0",
-                    "1990.5, 0, 0", "0, -1991, 0", "0, 0, 1991", "0, 0, 0, { yaw = 0/0 }", "0, 0, 0, { yaw = math.huge }" })
-                    Says(rig, pack, "z:teleport(" + bad + ")", "false bad position");
-                Errors(rig, pack, "z:teleport(1, 2, 3, { speed = 1 })", "unknown option speed");
-                Errors(rig, pack, "z:teleport(1, 2, 3, { 5 })", "unknown option");
-                Errors(rig, pack, "z:teleport(1, 2, 3, { done = 1 })", "done must be a function");
-                Errors(rig, pack, "z:teleport(1, 2, 3, { yaw = '1' })", "yaw must be a number");
-                Errors(rig, pack, "z:teleport(1, 2, 3, 4)", "table expected");
-                Errors(rig, pack, "z:teleport(1, 2)", "number expected");
+                    "1990.5, 0, 0", "0, -1991, 0", "0, 0, 1991", "0, 0, 0, 0/0", "0, 0, 0, math.huge" })
+                    Says(rig, pack, "z:teleport(position.new(" + bad + "))", "false position out of range");
+                const string there = "z:teleport(position.new(1, 2, 3), ";
+                Errors(rig, pack, there + "{ speed = 1 })", "unknown option speed");
+                Errors(rig, pack, there + "{ 5 })", "unknown option");
+                Errors(rig, pack, there + "{ done = 1 })", "done must be a function");
+                Errors(rig, pack, there + "{ yaw = 1 })", "yaw is part of the position");
+                Errors(rig, pack, there + "4)", "table expected");
+                Errors(rig, pack, "z:teleport(1, 2)", "a position like");
                 Check.Equal(0, rig.Host.Teleports.Count, "asked for a refused one");
 
                 // once, later, in the caller's scope; id 0; the answer after the call returned
-                In(rig, pack, scope, "log.info('asked', z:teleport(1990, -1990, 3.5, { yaw = 90, done = told }))");
+                In(rig, pack, scope, "log.info('asked', z:teleport(position.new(1990, -1990, 3.5, 90), { done = told }))");
                 Logged(rig, "asked true");
                 var move = rig.Host.Teleports[0];
                 Check.Equal("0 1990 -1990 3.5 90", move.Id + " " + move.X + " " + move.Y + " " + move.Z + " " + move.Yaw, "what was asked");
@@ -132,88 +133,55 @@ namespace WobblyScript.GateTests
 
                 // an answer before Teleport returns is queued too
                 rig.Host.TeleportsNow = true;
-                In(rig, pack, scope, "z.teleport(1, 2, 3, { done = function(q, ok) log.info('sync', ok) end }) log.info('returned')");
+                In(rig, pack, scope, "z:teleport(position.new(1, 2, 3), { done = function(q, ok) log.info('sync', ok) end }) log.info('returned')");
                 var logs = rig.Host.Logs;
                 Check.That(logs.FindIndex(l => l.EndsWith("returned")) < logs.FindIndex(l => l.EndsWith("sync true")),
                     "called directly: " + Lines(rig));
                 Check.That(rig.Host.Teleports.Last().Yaw == null, "a yaw from nowhere");
 
-                // every status has Lua's words
+                // every status has Lua's words ("Busy" is tried again: MQ cases)
                 foreach (var (status, why) in new[] { ("NotAuthority", "not the host"), ("NoCharacter", "no character"), ("Dead", "dead"),
-                    ("InCutscene", "in a cutscene"), ("StillSeated", "still seated"), ("Busy", "busy"), ("TargetLeft", "player left"),
-                    ("NotInWorld", "not in a world"), ("NotArrived", "not arrived"), ("Unavailable", "unavailable"), ("Failed", "failed"),
-                    ("RespawnNotAllowed", "failed"), ("SomethingNew", "failed") })
+                    ("InCutscene", "in a cutscene"), ("StillSeated", "still seated"), ("TargetLeft", "player left"),
+                    ("NotInWorld", "not in a world"), ("NotArrived", "not arrived"), ("Unavailable", "not available right now"), ("Failed", "the game didn't do it"),
+                    ("RespawnNotAllowed", "the game didn't do it"), ("SomethingNew", "the game didn't do it") })
                 {
                     rig.Host.TeleportStatus = status;
-                    In(rig, pack, scope, "z:teleport(1, 2, 3, { done = function(q, ok, why) log.info('" + status + "', ok, why) end })");
+                    In(rig, pack, scope, "z:teleport(position.new(1, 2, 3), { done = function(q, ok, why) log.info('" + status + "', ok, why) end })");
                     Logged(rig, status + " false " + why);
                 }
                 rig.Host.TeleportStatus = null;
                 rig.Host.TeleportsNow = false;
                 rig.Host.Moves.Clear();
 
-                // one per player, 64 per pack, with or without done
-                In(rig, pack, scope, "all = players.all() n = 0 for i = 1, 64 do if all[i]:teleport(1, 2, 3) then n = n + 1 end end " +
-                    "log.info('moved', n)");
-                Logged(rig, "moved 64");
-                Says(rig, pack, "all[65]:teleport(1, 2, 3)", "false busy");
-                Says(rig, pack, "all[1]:teleport(1, 2, 3)", "false busy");
-                rig.Host.Moves[0](null);
-                Says(rig, pack, "all[65]:teleport(1, 2, 3)", "true");
-                Says(rig, pack, "all[2]:teleport(1, 2, 3)", "false busy");
-                rig.Host.Moves[1]("Dead");
-                Says(rig, pack, "all[2]:teleport(1, 2, 3)", "true");
-                foreach (var m in rig.Host.Moves.ToList()) m(null);
-                rig.Host.Moves.Clear();
-
-                // not after a mode switch, and the slot is free once the answer came
+                // not told after a mode switch
                 rig.S.RequestMode("case:m");
                 rig.Run(3);
-                Says(rig, pack, "z:teleport(1, 2, 3)", "false busy");
                 rig.S.RequestMode("none");
                 rig.Run(3);
-                Says(rig, pack, "z:teleport(1, 2, 3)", "false busy");
-                rig.Host.Moves[0](null);
+                foreach (var m in rig.Host.Moves.ToList()) m(null);
+                rig.Host.Moves.Clear();
                 rig.Idle();
                 Check.That(!rig.Host.Logged("mode done"), "called after its scope ended");
-                Says(rig, pack, "z:teleport(1, 2, 3)", "true");
 
                 // what is known at once is the answer, and done isn't called; a player who leaves on the way
-                In(rig, pack, scope, "gone = players.find('17') away = players.find('16')");
+                In(rig, pack, scope, "all = players.all() gone = players.find('17') away = players.find('16')");
                 rig.Host.RemovePlayer(17);
                 int before = rig.Host.Teleports.Count, told = rig.Host.LogCount("] done ");
-                Says(rig, pack, "gone:teleport(1, 2, 3, { done = told })", "false player left");
+                Says(rig, pack, "gone:teleport(position.new(1, 2, 3), { done = told })", "false player left");
                 rig.Host.IsAuthority = false;
-                Says(rig, pack, "all[4]:teleport(1, 2, 3, { done = told })", "false not the host");
+                Says(rig, pack, "all[4]:teleport(position.new(1, 2, 3), { done = told })", "false not the host");
                 rig.Host.IsAuthority = true;
                 Check.Equal(before + " " + told, rig.Host.Teleports.Count + " " + rig.Host.LogCount("] done "), "asked, or told twice");
-                In(rig, pack, scope, "log.info('leaving', away:teleport(1, 2, 3, { done = told }))");
+                In(rig, pack, scope, "log.info('leaving', away:teleport(position.new(1, 2, 3), { done = told }))");
                 Logged(rig, "leaving true");
                 rig.Host.RemovePlayer(16);
                 rig.Host.Moves.Last()("TargetLeft");
                 rig.Idle();
                 Logged(rig, "done P16 false false player left");
                 rig.Host.TeleportThrows = true;
-                Says(rig, pack, "all[3]:teleport(1, 2, 3)", "false unavailable");
+                Says(rig, pack, "all[3]:teleport(position.new(1, 2, 3))", "false not available right now");
                 rig.Host.TeleportThrows = false;
-                Says(rig, pack, "all[3]:teleport(1, 2, 3)", "true");
-
-                // refused at once over and over: the queue has a limit, whatever done asks for
-                foreach (var m in rig.Host.Moves.ToList()) m(null);
-                rig.Host.Moves.Clear();
-                rig.Idle();
-                rig.Host.TeleportsNow = true;
-                rig.Host.TeleportStatus = "Dead";
-                rig.S.Enqueue(new WorkItem { Pack = pack, Scope = scope, What = "eval", Fn = pack.Script.LoadString("local n, no = 0 " +
-                    "for i = 1, 1000 do local ok, why = z:teleport(1, 2, 3, { done = function() end }) if ok then n = n + 1 else no = why end end " +
-                    "log.info('flood', n < 300, no, z:teleport(1, 2, 3))", null, "eval") });
-                int most = 0;
-                for (int i = 0; i < 200 && !rig.Host.Logged("] flood "); i++) { rig.Frame(); most = Math.Max(most, pack.Queue.Count); }
-                Logged(rig, "flood true busy true");
-                Check.That(most <= Limits.MaxQueue, "queued: " + most);
-                rig.Idle();
-                rig.Host.TeleportStatus = null;
-                rig.Host.TeleportsNow = false;
+                Says(rig, pack, "all[3]:teleport(position.new(1, 2, 3))", "true");
 
                 // done keeps who it acts for, and a joined player's command: its errors don't count against the pack
                 foreach (var m in rig.Host.Moves.ToList()) m(null);
@@ -227,7 +195,61 @@ namespace WobblyScript.GateTests
                     }
                 Check.Equal(PackState.Running, pack.Info.State, "a joined player's done counted: " + rig.LastErrors());
                 Check.Equal("True True True False False False", string.Join(" ", asked), "it acts for who typed the command");
-                return rig.Host.Teleports.Count + " moves";
+                int moves = rig.Host.Teleports.Count;
+
+                // Goes in 3c: an old pack's one move per player, 64 per pack, and a flood of refused ones (1.2 queues: MQ1 to MQ14).
+                {
+                    rig = new Rig();
+                    Ids(rig, 66);
+                    var older = rig.Load("case", "modes.register{ id='m', on_start=function() players.find('0'):teleport(1, 2, 3, " +
+                        "{ done=function() log.info('mode done') end }) end }");
+                    var oldScope = Open(older, "a");
+                    In(rig, older, oldScope, "z = players.find('0')");
+                // one per player, 64 per pack, with or without done
+                In(rig, older, oldScope, "all = players.all() n = 0 for i = 1, 64 do if all[i]:teleport(1, 2, 3) then n = n + 1 end end " +
+                    "log.info('moved', n)");
+                Logged(rig, "moved 64");
+                Says(rig, older, "all[65]:teleport(1, 2, 3)", "false busy");
+                Says(rig, older, "all[1]:teleport(1, 2, 3)", "false busy");
+                rig.Host.Moves[0](null);
+                Says(rig, older, "all[65]:teleport(1, 2, 3)", "true");
+                Says(rig, older, "all[2]:teleport(1, 2, 3)", "false busy");
+                rig.Host.Moves[1]("Dead");
+                Says(rig, older, "all[2]:teleport(1, 2, 3)", "true");
+                foreach (var m in rig.Host.Moves.ToList()) m(null);
+                rig.Host.Moves.Clear();
+
+                // not after a mode switch, and the slot is free once the answer came
+                rig.S.RequestMode("case:m");
+                rig.Run(3);
+                Says(rig, older, "z:teleport(1, 2, 3)", "false busy");
+                rig.S.RequestMode("none");
+                rig.Run(3);
+                Says(rig, older, "z:teleport(1, 2, 3)", "false busy");
+                rig.Host.Moves[0](null);
+                rig.Idle();
+                Check.That(!rig.Host.Logged("mode done"), "called after its scope ended");
+                Says(rig, older, "z:teleport(1, 2, 3)", "true");
+
+                // refused at once over and over: the queue has a limit, whatever done asks for
+                foreach (var m in rig.Host.Moves.ToList()) m(null);
+                rig.Host.Moves.Clear();
+                rig.Idle();
+                rig.Host.TeleportsNow = true;
+                rig.Host.TeleportStatus = "Dead";
+                rig.S.Enqueue(new WorkItem { Pack = older, Scope = oldScope, What = "eval", Fn = older.Script.LoadString("local n, no = 0 " +
+                    "for i = 1, 1000 do local ok, why = z:teleport(1, 2, 3, { done = function() end }) if ok then n = n + 1 else no = why end end " +
+                    "log.info('flood', n < 300, no, z:teleport(1, 2, 3))", null, "eval") });
+                int most = 0;
+                for (int i = 0; i < 200 && !rig.Host.Logged("] flood "); i++) { rig.Frame(); most = Math.Max(most, older.Queue.Count); }
+                Logged(rig, "flood true busy true");
+                Check.That(most <= Limits.MaxQueue, "queued: " + most);
+                rig.Idle();
+                rig.Host.TeleportStatus = null;
+                rig.Host.TeleportsNow = false;
+
+                }
+                return moves + " moves";
             });
 
             Add(list, "TA3", () =>

@@ -10,12 +10,12 @@ namespace WobblyScript.GateTests
     internal static partial class GateCases
     {
         private const string PlayerHandlers =
-            "events.on('player_joined', function(p) log.info('ev joined ' .. p.id) end)\n" +
-            "events.on('player_left', function(p) log.info('ev left ' .. p.id) end)\n" +
-            "events.on('player_died', function(p) log.info('ev died ' .. p.id) end)\n" +
-            "events.on('player_respawned', function(p) log.info('ev respawned ' .. p.id) end)\n" +
-            "events.on('player_seated', function(p) log.info('ev seated ' .. p.id) end)\n" +
-            "events.on('player_unseated', function(p) log.info('ev unseated ' .. p.id) end)\n";
+            "players.joined:connect(function(p) print('ev joined ' .. p.id) end)\n" +
+            "players.left:connect(function(p) print('ev left ' .. p.id) end)\n" +
+            "players.died:connect(function(p) print('ev died ' .. p.id) end)\n" +
+            "players.respawned:connect(function(p) print('ev respawned ' .. p.id) end)\n" +
+            "players.seated:connect(function(p) print('ev seated ' .. p.id) end)\n" +
+            "players.unseated:connect(function(p) print('ev unseated ' .. p.id) end)\n";
 
         // The events raised by the frames that follow, as "died 1,seated 1".
         private static string Events(Rig rig, Action change)
@@ -31,7 +31,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             Ids(rig, players);
-            var pack = rig.Load("case", "");
+            var pack = rig.Load12("case", "");
             In(rig, pack, Open(pack, "listens"), PlayerHandlers);
             return (rig, pack);
         }
@@ -141,7 +141,8 @@ namespace WobblyScript.GateTests
                 states[(1, PlayerState.Seated)] = false;
                 rig.Host.BodyIds[1] = 1;
                 Events(rig, () => { });
-                Check.Equal("", Events(rig, () =>
+                // 1.2 runs joined again for those already there (M4, EV cases); nothing else.
+                Check.Equal("joined 0,joined 1,joined 7", Events(rig, () =>
                 {
                     rig.Diff.Reset();
                     states[(1, PlayerState.Dead)] = true;
@@ -159,8 +160,8 @@ namespace WobblyScript.GateTests
                 states[(1, PlayerState.Dead)] = true;
                 rig.Host.RemovePlayer(7);
                 rig.Diff.Poll(rig.S, rig.Host);
-                Check.Equal(1, pack.Queue.Count(w => w.What.StartsWith("events.player_left", StringComparison.Ordinal)), "player_left is kept");
-                Check.Equal(0, pack.Queue.Count(w => w.What.StartsWith("events.player_died", StringComparison.Ordinal)), "player_died is dropped");
+                Check.Equal(1, pack.Queue.Count(w => w.What.StartsWith("players.left", StringComparison.Ordinal)), "player_left is kept");
+                Check.Equal(0, pack.Queue.Count(w => w.What.StartsWith("players.died", StringComparison.Ordinal)), "player_died is dropped");
                 Check.Equal(1, rig.Host.LogCount("too much waiting: event player_died dropped"), "one warning");
                 return "";
             });
@@ -170,10 +171,10 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 3);
                 rig.Approved.Add("case/players.control");
-                var pack = rig.Load("case", "", ", \"grants\": [\"players.control\"]");
+                var pack = rig.Load12("case", "", Permits("players.control"));
                 var scope = Open(pack, "a");
                 In(rig, pack, scope, "p = players.find('1') q = players.find('2')\n" +
-                    "function said(who, ok, why) log.info('done', who.id, ok, why) end");
+                    "function said(who, ok, why) print('done', who.id, ok, why) end");
                 void Next() => rig.Host.Time += 1.01;
                 void Answer(string status)
                 {
@@ -186,35 +187,30 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "p:respawn()", "true");
                 var first = rig.Host.Respawns[0];
                 Check.That(first.Id == 1 && first.At == null && first.Yaw == null, "the game's own spot");
-                Says(rig, pack, "p:respawn()", "false busy");
-                Says(rig, pack, "p:teleport(1, 2, 3)", "false busy");
                 Says(rig, pack, "q:respawn()", "true");
                 Answer(null);
                 Answer(null);
                 Says(rig, pack, "p:respawn()", "false too soon");
                 Next();
-                Says(rig, pack, "p.respawn({x = 1, y = 2, z = 3, yaw = 90})", "true");
+                Says(rig, pack, "p:respawn(position.new(1, 2, 3, 90))", "true");
                 var placed = rig.Host.Respawns[rig.Host.Respawns.Count - 1];
                 Check.That(placed.At.HasValue && placed.At.Value.X == 1 && placed.At.Value.Y == 2 && placed.At.Value.Z == 3 && placed.Yaw == 90,
                     "the place");
                 Answer(null);
                 Next();
                 int called = rig.Host.Respawns.Count;
-                foreach (var bad in new[] { "{x = 1}", "{x = 1, y = 2}", "{y = 2, z = 3}", "{x = 3000, y = 2, z = 3}",
-                        "{x = 0/0, y = 2, z = 3}", "{yaw = 0/0}" })
-                    Says(rig, pack, "p:respawn(" + bad + ")", "false bad position");
+                foreach (var bad in new[] { "position.new(3000, 2, 3)", "position.new(0/0, 2, 3)", "position.new(1, 2, 3, 0/0)" })
+                    Says(rig, pack, "p:respawn(" + bad + ")", "false position out of range");
+                foreach (var old in new[] { "{x = 1}", "{x = 1, y = 2}", "{y = 2, z = 3}" })
+                    Errors(rig, pack, "p:respawn(" + old + ")", "use player:respawn(position.new(");
+                Errors(rig, pack, "p:respawn({yaw = 0/0})", "yaw is part of the position");
                 Check.Equal(called, rig.Host.Respawns.Count, "game calls for bad places");
                 Errors(rig, pack, "p:respawn({height = 1})", "unknown option");
                 Errors(rig, pack, "p:respawn({done = 1})", "done must be a function");
-                Errors(rig, pack, "p:respawn({x = 'a'})", "x must be a number");
-
-                // A teleport under way holds the player for respawn too.
-                Says(rig, pack, "p:teleport(1, 2, 3)", "true");
-                Says(rig, pack, "p:respawn()", "false busy");
-                Answer(null);
+                Errors(rig, pack, "p:respawn(position.new('a', 2, 3))", "number expected");
 
                 foreach (var (status, said) in new[] { ((string)null, "true nil"), ("RespawnNotAllowed", "false respawn not allowed"),
-                        ("Dead", "false dead"), ("Something", "false failed") })
+                        ("Dead", "false dead"), ("Something", "false the game didn't do it") })
                 {
                     Next();
                     int at = rig.Host.Logs.Count;
@@ -225,14 +221,14 @@ namespace WobblyScript.GateTests
 
                 Next();
                 var ending = Open(pack, "ending");
-                In(rig, pack, ending, "players.find('1'):respawn({done = function() log.info('late done') end})");
+                In(rig, pack, ending, "players.find('1'):respawn({done = function() print('late done') end})");
                 pack.EndScope(ending, "gone", false);
                 Answer(null);
                 Check.That(!rig.Host.Logged("late done"), "done after the scope ended");
 
                 Next();
                 rig.Host.RespawnThrows = true;
-                Says(rig, pack, "p:respawn()", "false unavailable");
+                Says(rig, pack, "p:respawn()", "false not available right now");
                 rig.Host.RespawnThrows = false;
                 Next();
                 Says(rig, pack, "p:respawn()", "true");
@@ -241,6 +237,16 @@ namespace WobblyScript.GateTests
                 rig.Host.IsAuthority = true;
                 rig.Host.RemovePlayer(2);
                 Says(rig, pack, "q:respawn()", "false player left");
+
+                // Goes in 3c: before 1.2 a player has one move at a time (1.2 queues them, the MQ cases).
+                var older = new Rig();
+                Ids(older, 3);
+                older.Approved.Add("case/players.control");
+                var before = older.Load("case", "", ", \"grants\": [\"players.control\"]");
+                In(older, before, Open(before, "a"), "p = players.find('1')");
+                Says(older, before, "p:respawn()", "true");
+                Says(older, before, "p:respawn()", "false busy");
+                Says(older, before, "p:teleport(1, 2, 3)", "false busy");
                 return "";
             });
 
@@ -249,7 +255,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 3);
                 rig.Approved.Add("case/players.control");
-                var pack = rig.Load("case", "", ", \"grants\": [\"players.control\"]");
+                var pack = rig.Load12("case", "", Permits("players.control"));
                 In(rig, pack, Open(pack, "a"), "p = players.find('1') q = players.find('2')");
                 foreach (var (call, seconds, strength) in new[] { ("0.05, 2", 0.1f, 0.5f), ("9, -1", 5f, 0f), ("1.5, 0.25", 1.5f, 0.25f) })
                 {
@@ -258,12 +264,13 @@ namespace WobblyScript.GateTests
                     Check.That(last.Id == 1 && last.Seconds == seconds && last.Strength == strength, "clamps " + call);
                 }
                 Says(rig, pack, "p:shake(1, 0.1)", "true");     // one player again at once
-                Says(rig, pack, "q.shake(1, 0.1)", "true");
+                Says(rig, pack, "q:shake(1, 0.1)", "true");
+                Errors(rig, pack, "q.shake(1, 0.1)", "call it with ':'");
                 Errors(rig, pack, "p:shake(0/0, 0.1)", "bad argument #1");
                 Errors(rig, pack, "p:shake(1, 0/0)", "bad argument #2");
                 Errors(rig, pack, "p:shake(1)", "bad argument #2");
                 rig.Host.ShakeOk = false;
-                Says(rig, pack, "p:shake(1, 0.1)", "false unavailable");
+                Says(rig, pack, "p:shake(1, 0.1)", "false not available right now");
                 rig.Host.ShakeOk = true;
                 Says(rig, pack, "p:shake(1, 0.1)", "true");
                 rig.Host.IsAuthority = false;

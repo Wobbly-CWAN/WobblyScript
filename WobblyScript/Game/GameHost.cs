@@ -20,6 +20,7 @@ namespace WobblyScript
             this.plugin = plugin;
             mover = new OwnMover(plugin, Log);
             holding = new Holding(this);
+            Cameras = new CameraSigns(this);
             Objects = new WorldObjects(Log);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
         }
@@ -131,6 +132,10 @@ namespace WobblyScript
         public string Stand(uint id, float? yaw) => holding.Stand(id, yaw);
         public void LetGo(uint id) => holding.LetGo(id);
         public HoldLook? Look(uint id) => holding.Look(id);
+
+        internal CameraSigns Cameras { get; }
+        public void SetView(uint id, View? view, Action<string> done) => Cameras.SetView(id, view, done);
+        public bool HasView(uint id) => Cameras.HasView(id);
 
         /// <summary>With the plugin.</summary>
         public void Destroy() => holding.Destroy();

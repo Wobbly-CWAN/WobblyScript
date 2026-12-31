@@ -21,7 +21,7 @@
   <ItemGroup>
     <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="true" />
     <InternalsVisibleTo Include="WobblyScriptSelfTest" />
-    <GameReference Include="Game;HawkNetworking;Utils" />
+    <GameReference Include="Game;HawkNetworking;Utils;Unity.Addressables;Unity.ResourceManager" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,18 @@
+<Project>
+  <!-- For the test project of a mod with script calls: compiles WobblyScript's engine-free core and ScriptBench into it, so
+       that Lua runs against your module without the game. Import it from a checkout of the release you build against, and
+       don't reference WobblyScript.dll in the same project. -->
+  <PropertyGroup>
+    <WobblyScriptRepo>$(MSBuildThisFileDirectory)../</WobblyScriptRepo>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <!-- The game parts that fill these fields are not compiled here. -->
+    <NoWarn>$(NoWarn);CS0649;SYSLIB0050</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(WobblyScriptRepo)WobblyScript/Core/**/*.cs" LinkBase="WobblyScript" />
+    <Compile Include="$(WobblyScriptRepo)WobblyScript.GateTests/TestHost.cs" LinkBase="WobblyScript" />
+    <Compile Include="$(WobblyScriptRepo)testing/ScriptBench.cs" LinkBase="WobblyScript" />
+    <Reference Include="MoonSharp.Interpreter" HintPath="$(WobblyScriptRepo)lib/MoonSharp.Interpreter.dll" Private="true" />
+  </ItemGroup>
+</Project>

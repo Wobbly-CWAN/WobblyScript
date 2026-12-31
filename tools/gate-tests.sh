@@ -55,6 +55,17 @@ run_suite() {   # name, command...
 
 run_suite net6.0 dotnet "$bin/net6.0/WobblyScript.GateTests.dll"
 run_suite net48 mono "$bin/net48/WobblyScript.GateTests.exe"
+# A mod's test project built from testing/ alone: it proves the props file is all that's needed.
+dotnet build testing/check -c Release -m:2 || exit 2
+check=testing/check/bin/Release
+dotnet "$check/net6.0/WobblyScript.TestingCheck.dll" | tee "$out/testing-net6.0.txt"
+[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+mono "$check/net472/WobblyScript.TestingCheck.exe" | tee "$out/testing-net472.txt"
+[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+if dotnet --list-runtimes | grep -q '^Microsoft\.NETCore\.App 10\.'; then
+    dotnet "$check/net10.0/WobblyScript.TestingCheck.dll" | tee "$out/testing-net10.0.txt"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+fi
 # The checks on the built DLL itself (WobblyScript.ApiCheck): it takes both editions, which this script doesn't build.
 api=WobblyScript.ApiCheck/bin/Release
 if [ -f WobblyScript/bin/Release/net472/WobblyScript.dll ] && [ -f WobblyScript/bin/Release/net6.0/WobblyScript.dll ]; then

@@ -30,7 +30,7 @@ namespace WobblyScriptPartner
         private const string P = "[selftest] ";
         private const string OrderStart = "WS2 ";
         private const int MostJoins = 8, MostPictures = 2000, MostNear = 30;
-        private const float HostGoneSeconds = 120f, NearMetres = 40f, CountMetres = 80f;
+        private const float HostGoneSeconds = 120f, NearMetres = 40f, CountMetres = 80f, OriginMetres = 5f;
 
         private ConfigEntry<bool> _auto, _quit;
         private ConfigEntry<int> _slot, _port, _idle;
@@ -106,6 +106,7 @@ namespace WobblyScriptPartner
             StartCoroutine(WatchBanners());
             StartCoroutine(WatchFrames());
             StartCoroutine(Pictures());
+            Camera.onPreRender += Turned;
             Say("ORDERS ready");
 
             int joins = 0, tries = 0;
@@ -347,12 +348,6 @@ namespace WobblyScriptPartner
                 if (Now - _pictureAt < 1f) _leftOut++;
                 else _frames.Add(Time.unscaledDeltaTime * 1000f);
                 var cam = GameCamera();
-                if (cam)
-                {
-                    var r = cam.transform.rotation;
-                    if (_lastRotation.HasValue) { _lastAngleSum += Quaternion.Angle(_lastRotation.Value, r); _angles++; }
-                    _lastRotation = r;
-                }
                 double hour = Hour();
                 string weather = Weather();
                 bool jumped = !double.IsNaN(_lastHour) && !double.IsNaN(hour) && Math.Abs((hour - _lastHour + 36) % 24 - 12) > 0.25;
@@ -376,12 +371,26 @@ namespace WobblyScriptPartner
             }
         }
 
+        // The game adds a camera shake in OnPreCull and takes it off again after the picture: the turn is read in between.
+        private void Turned(Camera drawing)
+        {
+            if (!_up || !_camera || drawing != _camera) return;
+            var r = drawing.transform.rotation;
+            if (_lastRotation.HasValue) { _lastAngleSum += Quaternion.Angle(_lastRotation.Value, r); _angles++; }
+            _lastRotation = r;
+        }
+
         private void Things(Vector3 from)
         {
             var vehicles = FindObjectsOfType<PlayerVehicle>().Where(v => v).Select(v => v.transform).ToList();
             var props = FindObjectsOfType<WorldDynamicObject>().Where(w => w && !w.GetComponentInParent<PlayerVehicle>())
                 .Select(w => w.transform).ToList();
             Say($"COUNT props={props.Count(t => (t.position - from).magnitude <= CountMetres)} vehicles={vehicles.Count(t => (t.position - from).magnitude <= CountMetres)}");
+            // A thing whose position was never sent is made at (0, 0, 0): there must be none. The count says that this was
+            // looked at.
+            var origin = props.Where(t => t.position.magnitude <= OriginMetres).ToList();
+            Say($"ORIGIN n={origin.Count}");
+            foreach (var t in origin.Take(MostNear)) Say($"ORIGIN {t.name}@{At(t.position)}");
             var near = vehicles.Concat(props).Select(t => (t, d: (t.position - from).magnitude)).Where(x => x.d <= NearMetres)
                 .OrderBy(x => x.d).ToList();
             foreach (var x in near.Take(MostNear)) Say($"NEAR {x.t.name}@{At(x.t.position)}");

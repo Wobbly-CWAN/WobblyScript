@@ -6,7 +6,7 @@ The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp)
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.1.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.1.0.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.1.1.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.1.1.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 
@@ -34,7 +34,7 @@ New in 1.1.0, run before the release:
 - **Vote Kick, with a joined PC without our mods:** they saw the banners, and their thumbs up and thumbs down were counted. A test program played the emote; nobody has tried it with the emote wheel by hand.
 - **PC Game Pass, one PC:** spawning, moving and removing things, hour of day and weather, and a hosted game with Vote Kick in the list. Areas, respawn, camera shake, the new events and an actual vote haven't run there.
 
-**A known problem:** on one Windows PC with the Steam version, loading a pack took about 2.4 seconds now and then instead of a few milliseconds, and the game waits while packs load. Earlier versions load packs the same way, so it isn't new in 1.1.0. The cause is being looked into.
+If a pack takes more than 10 seconds to load, which no pack is known to do, it is refused, and the game can freeze once more right after: up to about 12 seconds in our tests.
 
 No test has covered these yet:
 

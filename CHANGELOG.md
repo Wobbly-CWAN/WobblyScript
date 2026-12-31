@@ -5,6 +5,10 @@
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.
 - `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
 
+## 1.1.1 (2026-12-31)
+
+Fixed: in the Steam version on Windows, the game could freeze for two to three seconds while script packs were loading.
+
 ## 1.1.0 (2026-12-31)
 
 Needs BepInEx and ModdingToolkit 0.7.2 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.

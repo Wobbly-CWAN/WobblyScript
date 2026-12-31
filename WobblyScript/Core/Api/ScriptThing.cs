@@ -109,10 +109,10 @@ namespace WobblyScript
         // The property scripts can set; else null, with the mod told why in the name of the call.
         private ThingMember Settable(string property, string call)
         {
-            var what = module.Name + "." + def.Name + " " + call;
+            string What() => module.Name + "." + def.Name + " " + call;      // only made when something is wrong
             var member = Find(property);
-            if (member == null) module.Complain(what, def.Name + " has no property '" + property + "'");
-            else if (!member.CanSet) module.Complain(what, property + " can't be set by scripts");
+            if (member == null) module.Complain(What(), def.Name + " has no property '" + property + "'");
+            else if (!member.CanSet) module.Complain(What(), property + " can't be set by scripts");
             else return member;
             return null;
         }

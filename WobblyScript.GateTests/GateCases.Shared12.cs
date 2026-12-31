@@ -41,7 +41,7 @@ namespace WobblyScript.GateTests
                 Rig.Approved.Add(id + "/world.spawn");
                 return Second(W, id, "lib = use('test.things') bell = lib.get('a') " +
                     "function say(...) local t = {} for i = 1, select('#', ...) do t[i] = tostring((select(i, ...))) end " +
-                    "log.info('say', table.concat(t, ' ')) end", UsesThings + SpawnGrant);
+                    "log.info('say', table.concat(t, ' ')) end", UsesThings + Permits("world.spawn"));
             }
 
             /// <returns>The host's key of what the pack now has as <paramref name="name"/>.</returns>
@@ -320,11 +320,11 @@ namespace WobblyScript.GateTests
                 var door = rig.Module("test.other");
                 door.Function("thing", c => c.Return(ScriptValue.Of(w.Thing, item)));
                 rig.Approved.Add("none/test.things");
-                var none = Second(w, "none", "", ", \"uses\": { \"test.other\": 1 }" + Asks("test.things"));
+                var none = Second(w, "none", "", ", \"uses\": { \"test.other\": 1 }" + Permits("test.things"));
                 Keep(rig, none, "use('test.other').thing().button.pressed:connect(function() end)");
                 Check.That(!Listens(w, item), "without the module in uses");
                 rig.Approved.Add("things/test.things");
-                var pack = Second(w, "things", "a = use('test.things').get('a')", UsesThings + Asks("test.things"));
+                var pack = Second(w, "things", "a = use('test.things').get('a')", UsesThings + Permits("test.things"));
                 Keep(rig, pack, "a.button.pressed:connect(function() end)");
                 Check.That(Listens(w, item), "connected; " + rig.LastErrors());
                 rig.Approved.Remove("things/test.things");
@@ -374,7 +374,7 @@ namespace WobblyScript.GateTests
                 var item = w.Put("a", "A");
                 var other = w.Put("b", "B");
                 rig.Approved.Add("a/test.things");
-                var a = Second(w, "a", "lib = use('test.things') a = lib.get('a') b = lib.get('b')", UsesThings + Asks("test.things"));
+                var a = Second(w, "a", "lib = use('test.things') a = lib.get('a') b = lib.get('b')", UsesThings + Permits("test.things"));
                 var scope = Open(a, "one");
                 // Listens has to say what a raise without objects does.
                 void Same(bool wanted, string what)
@@ -400,7 +400,7 @@ namespace WobblyScript.GateTests
                 Same(false, "the mode ended");
 
                 rig.Approved.Add("b/test.things");
-                var second = Second(w, "b", "a = use('test.things').get('a')", UsesThings + Asks("test.things"));
+                var second = Second(w, "b", "a = use('test.things').get('a')", UsesThings + Permits("test.things"));
                 Keep(rig, second, "a.button.pressed:connect(function() log.info('say ran') end)");
                 int before = rig.Host.Logs.Count;
                 w.Thing.Raise(item, "button.pressed", ScriptValue.OfObject(1));
@@ -469,7 +469,7 @@ namespace WobblyScript.GateTests
                 rig.Host.TeleportsNow = true;
                 for (uint id = 2; id <= 3; id++) rig.Host.AddPlayer(id, "P" + id, false);
                 rig.Approved.Add("things/world.spawn");
-                var pack = Second(w, "things", "", UsesThings + SpawnGrant);
+                var pack = Second(w, "things", "", UsesThings + Permits("world.spawn"));
                 Keep(rig, pack, "lib = use('test.things') a = lib.get('a') b = lib.get('b') " +
                     "o = world.spawn('flag', position.new(6, 0, 0))");
                 away.Alive = false;

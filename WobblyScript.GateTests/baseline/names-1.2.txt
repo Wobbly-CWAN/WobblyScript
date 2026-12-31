@@ -14,6 +14,7 @@ event players.died PL1-count
 event players.respawned EV4
 event players.seated EV1
 event players.unseated EV1
+call players.teleport PP1
 library areas VA4
 call areas.circle VA4
 call areas.box PO7
@@ -93,6 +94,7 @@ method object.distance_to PO8
 event object.gone US1
 fact object.is_valid PL4
 fact object.is_vehicle OB1
+fact object.id OI1
 fact object.kind OB1
 fact object.position PO1
 method object.release OA1

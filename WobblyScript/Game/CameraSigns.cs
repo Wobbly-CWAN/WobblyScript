@@ -83,7 +83,7 @@ namespace WobblyScript
                 var controller = Controller(id);
                 if (controller == null) return true;
                 var focus = Focus(controller, p);
-                return focus && Current(controller) == focus;
+                return Shows(controller, focus);
             }, true);
         }
 
@@ -138,8 +138,8 @@ namespace WobblyScript
                 if (p.Wanted != null && (p.Wanted.Thing.Failed || host.RealTime >= p.Deadline)) p.Done(Reasons.NotNow);
                 return;
             }
-            if (Current(controller) != focus) Show(controller, focus);
-            p.Set = focus;
+            if (!Shows(controller, focus)) Show(controller, focus);
+            p.Set = Current(controller);
             p.Pending = false;
             var old = p.Shown;
             p.Shown = p.Wanted != null ? signs.Take(p.View.Value, v => new Sign { View = v }) : null;
@@ -253,6 +253,13 @@ namespace WobblyScript
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static CameraFocus Current(object controller) => ((PlayerController)controller).GetCurrentCameraFocus();
+
+        /// <summary>The game gives a second player on this PC a copy of the point, on the same object.</summary>
+        private static bool Shows(object controller, CameraFocus focus)
+        {
+            var now = Current(controller);
+            return now && focus && (now == focus || now.gameObject == focus.gameObject);
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void Show(object controller, CameraFocus focus) => ((PlayerController)controller).SetOwnerCameraFocus(focus);

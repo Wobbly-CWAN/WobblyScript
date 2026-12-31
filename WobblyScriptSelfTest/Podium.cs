@@ -87,6 +87,14 @@ namespace WobblyScriptSelfTest
                 " " + BoardText(t.GameObject))));
             Info(id + " scene: " + PodiumFacts(all));
             yield return Shot(id.ToLowerInvariant() + "-scene");
+            if (parked && cart != null && cart.IsValid)
+            {
+                // The joined PC's own list (NEAR lines) and a picture, at the same moment as the host's.
+                Step(id, "cart at " + Point(cart.GameObject.transform.position));
+                yield return Order(id, "picture", 0, null, 10f, new Outcome());
+                yield return Shot(id.ToLowerInvariant() + "-cart");
+                Step(id, "cart at " + Point(cart.GameObject.transform.position) + " after the pictures");
+            }
 
             // Who has which place shows in the height; with the cart the middle player, place 2, stays on the ground.
             var heights = all.Select(p => FeetOnHost(p).y - ground.y).ToArray();

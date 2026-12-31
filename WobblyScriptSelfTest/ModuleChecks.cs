@@ -80,6 +80,7 @@ namespace WobblyScriptSelfTest
 
         private void NoteApproval()
         {
+            if (grantNoted) return;     // the player's own answer is the first one
             notedGrant = Approved().Value;
             grantNoted = true;
         }

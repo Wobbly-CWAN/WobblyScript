@@ -6,7 +6,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    /// <summary>The host's <c>ws data</c> (DC).</summary>
+    /// <summary>The host's <c>ws data</c> (DA; DC1 to DC8 in the plan)</summary>
     internal static partial class GateCases
     {
         private const string Header = "wobblyscript storage 1\npack town\nsalt " + Salt + "\n";
@@ -55,7 +55,7 @@ namespace WobblyScript.GateTests
 
         private static void Data12(List<GateCase> list)
         {
-            Add(list, "DC1", () =>
+            Add(list, "DA1", () =>
             {
                 var rig = Town(out var pack);
                 Join(rig, 3, Signed(EpicA, 3, kind: "epic"));
@@ -94,7 +94,7 @@ namespace WobblyScript.GateTests
                 return "the world's keys; a line per person with code, size, day, name and host";
             });
 
-            Add(list, "DC2", () =>
+            Add(list, "DA2", () =>
             {
                 var rig = Town(out var pack);
                 var file = FileOf(rig);
@@ -175,10 +175,22 @@ namespace WobblyScript.GateTests
                 Pass(twice, 1.2);
                 town = Again(twice);
                 Check.Equal("3", Ask(twice, town, Alice + ":get('coins')"), "found again");
+                // An unreadable block with this PC's mark, above the one the mark is now on: it doesn't come back empty.
+                var marked = Hosted(Unknown(local: true));
+                var two = Given(marked, "town", Header + "end 0\n");
+                town = marked.Load12("town", "");
+                Do(marked, town, Alice + ":set('coins', 1) return 1");
+                Pass(marked, 1.2);
+                var mark = "\"" + Stored(marked).People[0].Ids.Single() + "\"";
+                two.Text = two.Text.Replace("person ", PersonBlock(mark + ",\"steam:123456\"", 5, "junk\n") + "person ")
+                    .Replace("end 1", "end 2");
+                town = Again(marked);
+                Data(marked, "town reset 123456 confirm");
+                Check.Equal("1", Ask(marked, town, Alice + ":get('coins')"), "the marked block");
                 return "only what was named is removed, only with confirm, with a copy first";
             });
 
-            Add(list, "DC3", () =>
+            Add(list, "DA3", () =>
             {
                 foreach (var what in new[] { "not taken", "not on disk", "one of this second" })
                 {
@@ -238,7 +250,7 @@ namespace WobblyScript.GateTests
                 return "no copy or no readable file: nothing changes";
             });
 
-            Add(list, "DC4", () =>
+            Add(list, "DA4", () =>
             {
                 var rig = Hosted();
                 var file = Given(rig, "town", Header + "world\n\"a\"\t1\n" +
@@ -283,7 +295,7 @@ namespace WobblyScript.GateTests
                 return "30 days and more go; the host, who is here and what can't be read stay";
             });
 
-            Add(list, "DC5", () =>
+            Add(list, "DA5", () =>
             {
                 var rig = Town(out var pack);
                 rig.S.UnloadAll("world unloading");
@@ -308,7 +320,7 @@ namespace WobblyScript.GateTests
                 return "the new id gets values and people, the old file stays";
             });
 
-            Add(list, "DC6", () =>
+            Add(list, "DA6", () =>
             {
                 var rig = Hosted();
                 var from = Given(rig, "town", Header + "world\n\"a\"\t1\nend 1\n");
@@ -332,7 +344,7 @@ namespace WobblyScript.GateTests
                 return "refused over data, a file that can't be written, and a running pack";
             });
 
-            Add(list, "DC7", () =>
+            Add(list, "DA7", () =>
             {
                 var rig = Town(out var pack);
                 var said = new List<string> { Data(rig, "town"), Data(rig, "town reset all"), Data(rig, "town prune 1") };
@@ -345,7 +357,7 @@ namespace WobblyScript.GateTests
                 return "no account id in an answer, a log or the feed";
             });
 
-            Add(list, "DC8", () =>
+            Add(list, "DA8", () =>
             {
                 var rig = Hosted();
                 var file = Given(rig, "town", Header + "world\n\"b\"\t1\n\"a\\n\"\t2\nend 1\n");

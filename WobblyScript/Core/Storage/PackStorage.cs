@@ -248,7 +248,6 @@ namespace WobblyScript.Core
                 block.Values.Clear();
                 block.Chars = 0;
                 block.Unreadable = false;
-                block.Text = null;
             }
             dirty = true;
             dirtySince = Host.RealTime;

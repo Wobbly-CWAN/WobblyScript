@@ -183,11 +183,12 @@ commands.register{ id = ""t1"", who = ""everyone"", help = ""The self-test's spa
   elseif what == ""move"" then say(""move"", name, made[name]:teleport(position.new(n(3), n(4), n(5))))
   elseif what == ""fix"" then say(""fix"", name, made[name]:anchor())
   elseif what == ""loosen"" then say(""loosen"", name, made[name]:release())
-  elseif what == ""remove"" then say(""remove"", name, made[name]:remove())
+  elseif what == ""remove"" then local o = made[name] o:remove() say(""remove"", name, not o.is_valid)
   elseif what == ""count"" then say(""count"", #world.objects(), #world.kinds())
   elseif what == ""at_once"" then
     local o = spawn(name, args[3], n(4), n(5), n(6))
-    say(""at_once"", name, o and o:remove())
+    if o then o:remove() end
+    say(""at_once"", name, o and not o.is_valid)
   elseif what == ""hour"" then say(""hour"", world.hour)
   elseif what == ""set_hour"" then say(""set_hour"", world.set_hour(n(2)))
   elseif what == ""weathers"" then say(""weathers"", table.concat(world.weathers(), "" ""))

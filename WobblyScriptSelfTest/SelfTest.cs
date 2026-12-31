@@ -61,7 +61,7 @@ namespace WobblyScriptSelfTest
             if (Hosts && !IsNetClient && Edition.HostsOn(GameInfo.Flavour)) InstallSafeHost();
             if (Ws == null) return;
             RegisterGrantModule();
-            if (Full) RegisterAdminModules();
+            if (Full || stage == 15) RegisterAdminModules();
             var def = new ModuleDef { Name = "test.cs", Major = 1, Owner = "wobblyscript-selftest", Needs = SessionNeeds.CustomServers };
             var refused = Ws.Scheduler.Modules.Register(def);
             if (refused != null) Check("test.cs registers", false, refused);
@@ -286,11 +286,29 @@ namespace WobblyScriptSelfTest
         {
             log = new LogCapture(true);
             if (Tier1) { yield return Tier1Checks(); AskedRan(); yield break; }
+            yield return StageZeroRows();
+        }
+
+        private IEnumerator StageZeroRows()
+        {
+            var extra = stage == 15 ? new[] { TestPacks.AdminOne, TestPacks.AdminTwo } : new string[0];
+            foreach (var id in extra) Ws.PackSettings[id].Value = true;
             var loaded = new Outcome();
             yield return Guard("W0 switch on", SwitchOn(loaded));
             if (!loaded.Ok) yield break;
             yield return Guard("W1 load, add-ons at mode none", LoadChecks());
             yield return Guard("W1b another mod's module", ModuleChecks());
+            if (extra.Length > 0)
+            {
+                const string one = "[" + TestPacks.AdminOne + "] ", two = "[" + TestPacks.AdminTwo + "] ";
+                var said = new Outcome();
+                yield return Until(() => Logged(one + "task woke") && Logged(one + "ping v1") && Logged(two + "ping v2"), 10f, said);
+                Check("W1c version 1 of the module, and require of a shared file", Logged(one + "module v1, shared ran"), State(TestPacks.AdminOne));
+                Check("W1c version 2 beside it", Logged(two + "module v2"), State(TestPacks.AdminTwo));
+                Check("W1c the task woke after its second", Logged(one + "task woke, a second on: true"));
+                Check("W1c each pack hears its own version's event", Logged(one + "ping v1") && Logged(two + "ping v2"));
+                foreach (var id in extra) Ws.PackSettings[id].Value = false;
+            }
             yield return Guard("W2 add-on timer", TimerChecks());
             yield return Guard("W3 split-screen", SplitScreenChecks());
             yield return Guard("W4 spin", SpinChecks());

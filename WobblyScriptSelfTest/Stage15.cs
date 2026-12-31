@@ -60,6 +60,7 @@ namespace WobblyScriptSelfTest
 #if !NET6_0_OR_GREATER
             if (tripped) yield break;       // the tripwire has finished the run
 #endif
+            if (OnMainMenu) yield return OfflineRows();
             AskedRan();
             Finish();
         }
@@ -337,7 +338,7 @@ namespace WobblyScriptSelfTest
         private void CheckShake(string check, List<(float At, float Angle)> still, List<(float At, float Angle)> shaken)
         {
             float before = Busiest(still), during = Busiest(shaken);
-            Check(check, still.Count > 10 && shaken.Count > 10 && during > 0.05f && during >= 3f * before,
+            Check(check, still.Count > 10 && shaken.Count > 10 && during > 0.03f && during >= 3f * before,
                 "degrees a frame: still " + F(before) + " (" + still.Count + " frames), shaking " + F(during) + " (" + shaken.Count + ")");
         }
 

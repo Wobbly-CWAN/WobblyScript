@@ -127,28 +127,29 @@ namespace WobblyScriptSelfTest
                 if (tripped) yield break;
                 AskedRan();
             }
-            if (stage == 8) yield return OfflineRows();
             Finish();
         }
 
-        // Stage 0's world rows (W0 to W8) after the hosted ones, so that one launch runs both. A reload in developer mode
-        // first: the crash pack's fault from the hosted rows lasts for the session.
+        // Stage 0's world rows (W0 to W8) at the end of stage 15, so that one launch runs both, with stage 8's module and
+        // dev packs loaded beside them. A reload in developer mode first: faults from earlier rows last for the session.
         private IEnumerator OfflineRows()
         {
             var world = new Outcome();
             yield return EnterWorld(SaveSlot.Value, world);
             Check("W offline world for the stage 0 rows", world.Ok);
             if (!world.Ok) yield break;
-            bool dev = DevEntry().Value;
+            NoteDev();
+            TestPacks.WriteStage8(ScriptsRoot);
             DevEntry().Value = true;
             yield return Frames(3);
             yield return Typed("ws reload", new List<string>());
             yield return Wait(2f);
-            DevEntry().Value = dev;
+            DevEntry().Value = false;
             yield return Frames(3);
             unloaded = false;
             log?.Dispose();
-            yield return WorldChecks();
+            log = new LogCapture(true);
+            yield return StageZeroRows();
         }
 
         // Nothing to do after a section that ended as it should. Starting a game while one is still up is what makes the game

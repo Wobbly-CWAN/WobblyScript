@@ -152,8 +152,8 @@ namespace WobblyScriptSelfTest
         {
             var rows = SpawnTable.All;
             Check("T1-1 world objects are available", Ws.Host.ObjectsAvailable);
-            Check("T1-1 209 rows: 128 props and 81 vehicles",
-                rows.Count == 209 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 128 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 81,
+            Check("T1-1 213 rows: 128 props and 85 vehicles",
+                rows.Count == 213 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 128 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 85,
                 rows.Count + " rows, " + rows.Count(r => r.Kind == SpawnRow.PropKind) + " props");
             // Only listed here: T1-2 judges them.
             var unknown = rows.GroupBy(r => r.Id).Where(g => !g.Any(r => Ws.Host.PrefabKnown(r.Prefab))).Select(g => g.Key).ToList();
@@ -223,7 +223,7 @@ namespace WobblyScriptSelfTest
             if (Edition.MayLack)
                 Check("T1-2 props and vehicles did spawn", new[] { SpawnRow.PropKind, SpawnRow.VehicleKind }.All(t => every.Any(k => k.Why == "ok" && k.Row.Kind == t)),
                     every.Count(k => k.Why == "ok") + " ok");
-            Check("T1-2 every kind is ok", every.Count == 209 && known.Count == 0,
+            Check("T1-2 every kind is ok", every.Count == 213 && known.Count == 0,
                 (every.Count - bad.Count) + " of " + every.Count + " ok; " + string.Join(", ", known.Select(k => k.Row.Id + " (" + k.Why + ")")));
             Check("T1-2 nothing is left to delete", Ws.Host.Objects.DoomedCount == 0 && Ws.Host.Objects.Count == 0,
                 Ws.Host.Objects.DoomedCount + " doomed, " + Ws.Host.Objects.Count + " entries");

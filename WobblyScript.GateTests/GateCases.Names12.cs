@@ -332,7 +332,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "MS1", () =>
+            Add(list, "MSP1", () =>
             {
                 var (rig, pack) = Hill(Makes + "task.wait(0.5) players.joined:connect(function(p) p:tint(color.red) " +
                     "print(modes.stop('Red wins')) print('went on') end)");
@@ -347,7 +347,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "MS2", () =>
+            Add(list, "MSP2", () =>
             {
                 const string end = "commands.register{ id = 'end', run = function() modes.stop('cmd') end } ";
                 foreach (var (onStart, feed) in new[]
@@ -372,7 +372,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "MS3", () =>
+            Add(list, "MSP3", () =>
             {
                 const string stop = "local ok, why = modes.stop() return tostring(ok) .. ' ' .. tostring(why)";
                 const string refused = "false no game mode of this pack is running";
@@ -391,7 +391,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "MS4", () =>
+            Add(list, "MSP4", () =>
             {
                 foreach (var then in new[] { "error('boom')", "while true do end" })
                 {
@@ -404,7 +404,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "MS5", () =>
+            Add(list, "MSP5", () =>
             {
                 var rig = new Rig();
                 rig.Module("test.host").Function("pick", c => rig.S.RequestMode("case:race"));

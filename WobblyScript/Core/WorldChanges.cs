@@ -1,30 +1,75 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using MoonSharp.Interpreter;
 
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// The hour of day and the weather. Both are the game's own, so the game saves them in the world's slot itself. Nothing is
-    /// put back when a scope ends unless its pack asked with <c>restore = true</c>.
+    /// The hour of day and the weather. Both are the game's own, so the game saves them in the world's slot itself. What a
+    /// mode of 1.2 changes goes back when the mode ends, if nobody changed it since, and a save during the mode gets the
+    /// value from before. A pack before 1.2 gets a value put back only where it asked with <c>restore = true</c>.
     /// </summary>
     internal sealed class WorldChanges
     {
-        /// <summary>What a scope puts back when it ends: the values from just before its first change that asked for it.</summary>
+        /// <summary>What a scope of a pack before 1.2 puts back when it ends: the values from just before its first change that
+        /// asked for it.</summary>
         private sealed class Saved
         {
             public double? Hour;
             public int? Weather;
         }
 
+        /// <summary>The hour or the weather as a mode of 1.2 holds it; the weather as its place in the game's list.</summary>
+        private sealed class Hold
+        {
+            public Scope Holder;
+            /// <summary>What goes back.</summary>
+            public double Before;
+            /// <summary>What the mode set; for the clock, which runs on, what the last look found.</summary>
+            public double Seen;
+        }
+
         private readonly Scheduler scheduler;
+        /// <summary>One entry per scope that has something to do when it ends.</summary>
         private readonly Dictionary<Scope, Saved> saved = new Dictionary<Scope, Saved>();
+        private Hold heldHour, heldWeather;     // null: nothing goes back
+        private double nextLook;
         public WorldChanges(Scheduler scheduler) { this.scheduler = scheduler; }
 
         private IHost Host => scheduler.Host;
 
-        public void Clear() => saved.Clear();
+        public void Clear()
+        {
+            saved.Clear();
+            heldHour = heldWeather = null;
+        }
+
+        public void Tick()
+        {
+            if (Host.RealTime < nextLook) return;
+            nextLook = Host.RealTime + Limits.WorldLookSeconds;
+            Look();
+        }
+
+        /// <summary>The game is about to save: what a mode holds is saved as it was before the mode.</summary>
+        public void Saving()
+        {
+            Look();
+            if (heldHour != null || heldWeather != null) Host.SetSaved(heldHour?.Before, (int?)heldWeather?.Before);
+        }
+
+        // A mode loses what somebody else changed: the clock by a jump (a stopped one is none), the weather by any other one.
+        private void Look()
+        {
+            if (heldHour != null && Host.Hour() is double hour)
+            {
+                if (Apart(hour, heldHour.Seen) > Limits.HourTolerance) heldHour = null;
+                else heldHour.Seen = hour;
+            }
+            if (heldWeather != null && Host.Weather() != heldWeather.Seen) heldWeather = null;
+        }
 
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 
@@ -50,26 +95,30 @@ namespace WobblyScript.Core
 
         public DynValue SetHour(CallCtx c)
         {
-            double hour = c.ArgNumber(0);
-            bool restore = Restore(c, 1);
             var pack = c.Pack;
-            var denied = CorePermissions.Check(pack, CorePermissions.WorldWeather, c.Name);
-            if (denied != null) return No(denied);
-            if (!Host.IsAuthority) return No(Reasons.NotHost);
-            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
-            if (!(hour >= 0 && hour < 24)) return No("bad hour");
+            double? hour = !pack.Old && c.Args[0].IsNil() ? (double?)null : c.ArgNumber(0);
+            bool option = Option(c);
+            bool inDay = hour >= 0 && hour < 24;
+            if (!pack.Old && hour.HasValue && !inDay)
+                throw new ScriptRuntimeException(c.Name + ": 0 to 24, 24 not included, got " + hour.Value.ToString(CultureInfo.InvariantCulture));
+            var refused = Refused(c);
+            if (refused != null) return No(refused);
+            if (!hour.HasValue) return PutBackNow(c, ref heldHour, Host.SetHour);
+            if (!inDay) return No("bad hour");
+            Look();
             var before = Host.Hour();
             if (!before.HasValue || !Host.Day().HasValue) return No(Words.For(pack, Refusal.Unavailable));
             double now = Host.RealTime;
-            if (now - pack.HourAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
+            if (pack.Old && now - pack.HourAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
             long began = pack.Clock.Ticks();
             try
             {
-                if (!Host.SetHour(hour)) return No(Words.For(pack, Refusal.Unavailable));
+                if (!Host.SetHour(hour.Value)) return No(Words.For(pack, Refusal.Unavailable));
                 pack.HourAt = now;
                 var after = Host.Hour();
-                if (!after.HasValue || Apart(after.Value, hour) > Limits.HourTolerance) return No(Words.For(pack, Refusal.Refused));
-                if (restore)
+                if (!after.HasValue || Apart(after.Value, hour.Value) > Limits.HourTolerance) return No(Words.For(pack, Refusal.Refused));
+                Wrote(c, ref heldHour, option, before, after.Value);
+                if (pack.Old && option)
                 {
                     var kept = For(c.Scope);
                     if (!kept.Hour.HasValue) kept.Hour = before;
@@ -81,21 +130,25 @@ namespace WobblyScript.Core
 
         public DynValue SetWeather(CallCtx c)
         {
-            var id = c.ArgString(0);
-            bool restore = Restore(c, 1);
             var pack = c.Pack;
-            var denied = CorePermissions.Check(pack, CorePermissions.WorldWeather, c.Name);
-            if (denied != null) return No(denied);
-            if (!Host.IsAuthority) return No(Reasons.NotHost);
-            if (c.Scope.Ended) return No(Words.For(pack, Refusal.Stopped));
+            var id = !pack.Old && c.Args[0].IsNil() ? null : c.ArgString(0);
+            bool option = Option(c);
+            var refused = Refused(c);
+            if (refused != null) return No(refused);
+            if (id == null) return PutBackNow(c, ref heldWeather, index => Host.SetWeather((int)index));
             var all = Host.Weathers();
             if (all.Count == 0) return No(Words.For(pack, Refusal.Unavailable));
             int index = -1;
             for (int i = 0; i < all.Count && index < 0; i++)
                 if (all[i] == id) index = i;
-            if (index < 0) return No("unknown weather");
+            if (index < 0)
+            {
+                if (pack.Old) return No("unknown weather");
+                throw new ScriptRuntimeException("no weather '" + Texts.Cut(id, Limits.TraceNameChars) + "'" + Members.DidYouMean(id, all));
+            }
             double now = Host.RealTime;
-            if (now - pack.WeatherAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
+            if (pack.Old && now - pack.WeatherAt < Limits.WorldGapSeconds) return No(Reasons.TooSoon);
+            Look();
             int current = Host.Weather();
             long began = pack.Clock.Ticks();
             try
@@ -103,7 +156,8 @@ namespace WobblyScript.Core
                 if (!Host.SetWeather(index)) return No(Words.For(pack, Refusal.Unavailable));
                 pack.WeatherAt = now;
                 if (Host.Weather() != index) return No(Words.For(pack, Refusal.Refused));
-                if (restore)
+                Wrote(c, ref heldWeather, option, current >= 0 ? current : (double?)null, index);
+                if (pack.Old && option)
                 {
                     var kept = For(c.Scope);
                     if (!kept.Weather.HasValue && current >= 0) kept.Weather = current;
@@ -113,19 +167,67 @@ namespace WobblyScript.Core
             finally { PlayerActions.Excuse(pack, began); }
         }
 
-        private static bool Restore(CallCtx c, int at)
+        private string Refused(CallCtx c)
         {
-            bool restore = false;
-            if (c.Args[at].IsNil()) return false;
-            foreach (var pair in c.ArgTable(at).Pairs)
+            var denied = CorePermissions.Check(c.Pack, CorePermissions.WorldWeather, c.Name);
+            if (denied != null) return denied;
+            if (!Host.IsAuthority) return Reasons.NotHost;
+            return c.Scope.Ended ? Words.For(c.Pack, Refusal.Stopped) : null;
+        }
+
+        // The one option: restore before 1.2, keep from 1.2 on.
+        private static bool Option(CallCtx c)
+        {
+            var name = c.Pack.Old ? "restore" : "keep";
+            bool value = false;
+            if (c.Args[1].IsNil()) return false;
+            foreach (var pair in c.ArgTable(1).Pairs)
             {
                 var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                if (key != "restore")
-                    throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
-                if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": restore must be true or false");
-                restore = pair.Value.Boolean;
+                if (key != name)
+                    throw new ScriptRuntimeException(c.Name + (!c.Pack.Old && key == "restore"
+                        ? ": a mode puts it back by itself; {keep = true} leaves it"
+                        : ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars)));
+                if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": " + name + " must be true or false");
+                value = pair.Value.Boolean;
             }
-            return restore;
+            return value;
+        }
+
+        // A change that held. Whoever made it is the last writer: only a mode of 1.2 that didn't say keep puts it back.
+        private void Wrote(CallCtx c, ref Hold held, bool option, double? before, double set)
+        {
+            if (c.Pack.Old || option || c.Scope.Mode == null || !before.HasValue)
+            {
+                held = null;
+                return;
+            }
+            if (held?.Holder != c.Scope)
+            {
+                held = new Hold { Holder = c.Scope, Before = before.Value };
+                For(c.Scope);
+            }
+            held.Seen = set;
+        }
+
+        // set_hour(nil) and set_weather(nil).
+        private DynValue PutBackNow(CallCtx c, ref Hold held, Func<double, bool> set)
+        {
+            Look();
+            var before = Release(ref held, c.Scope);
+            if (!before.HasValue) return DynValue.True;
+            long began = c.Pack.Clock.Ticks();
+            try { return set(before.Value) ? DynValue.True : No(Reasons.NotNow); }
+            finally { PlayerActions.Excuse(c.Pack, began); }
+        }
+
+        // What the scope still holds, which it then doesn't.
+        private static double? Release(ref Hold held, Scope scope)
+        {
+            if (held?.Holder != scope) return null;
+            var before = held.Before;
+            held = null;
+            return before;
         }
 
         private Saved For(Scope scope)
@@ -142,8 +244,11 @@ namespace WobblyScript.Core
             if (!saved.TryGetValue(scope, out var kept)) return;
             saved.Remove(scope);
             if (!Host.IsAuthority) return;          // the clock and the weather are the host's to change
-            if (kept.Hour.HasValue) Host.SetHour(kept.Hour.Value);
-            if (kept.Weather.HasValue) Host.SetWeather(kept.Weather.Value);
+            Look();
+            var hour = kept.Hour ?? Release(ref heldHour, scope);
+            var weather = kept.Weather ?? (int?)Release(ref heldWeather, scope);
+            if (hour.HasValue) Host.SetHour(hour.Value);
+            if (weather.HasValue) Host.SetWeather(weather.Value);
         }
 
         // Between two hours, round the clock: 23.9 and 0.1 are 0.2 apart.

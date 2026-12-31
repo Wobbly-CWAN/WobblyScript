@@ -16,6 +16,7 @@ namespace WobblyScript
         {
             this.plugin = plugin;
             Objects = new WorldObjects(Log);
+            World("hooking the game's save", () => WorldClock.OnSave(Saving), false);
         }
 
         /// <summary>The spawned things.</summary>
@@ -141,6 +142,16 @@ namespace WobblyScript
         public IReadOnlyList<string> Weathers() => World("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
         public int Weather() => World("reading the weather", WorldClock.Weather, -1);
         public bool SetWeather(int index) => World("setting the weather", () => WorldClock.SetWeather(index), false);
+        public event Action BeforeSave;
+        public void SetSaved(double? hour, int? weather) =>
+            World("saving the hour and weather", () => WorldClock.SetSaved(hour, weather), false);
+
+        // Inside the game's SaveAll: nothing may be thrown into it.
+        private void Saving() => World("before the game's save", () =>
+        {
+            BeforeSave?.Invoke();
+            return true;
+        }, false);
 
         public void Respawn(uint id, Vec3? at, float? yaw, Action<string> done)
         {

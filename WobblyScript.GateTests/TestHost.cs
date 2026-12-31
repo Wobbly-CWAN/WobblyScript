@@ -174,6 +174,15 @@ namespace WobblyScript.GateTests
             if (!Late(HourNow.Value) && hour >= 24) DayNow++;
             HourNow = hour % 24;
         }
+        // A save of the game: what it got instead of the current values.
+        public event Action BeforeSave;
+        public (double? Hour, int? Weather) Saved;
+        public void SetSaved(double? hour, int? weather) => Saved = (hour, weather);
+        public void Save()
+        {
+            Saved = default;
+            BeforeSave?.Invoke();
+        }
         public IReadOnlyList<string> Weathers() => WeatherList;
         public int Weather() => WeatherNow;
         public bool SetWeather(int index)

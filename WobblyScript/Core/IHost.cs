@@ -130,6 +130,10 @@ namespace WobblyScript.Core
         int Weather();
         /// <returns>False when the game couldn't set it.</returns>
         bool SetWeather(int index);
+        /// <summary>The game is about to save the world: the time for <see cref="SetSaved"/>.</summary>
+        event Action BeforeSave;
+        /// <summary>The hour and the weather that the save gets instead of the current ones; null leaves one.</summary>
+        void SetSaved(double? hour, int? weather);
         /// <returns>What this PC has stored for a pack's setting, unchecked; null when nothing.</returns>
         string Setting(string pack, string id);
         IHostScope BeginScope(string name);

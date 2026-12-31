@@ -26,12 +26,14 @@ namespace WobblyScript
         internal static double? Hour() =>
             DayNightCycle.InstanceExists ? (DayNightCycle.Instance.GetTimeOfDay() / 15.0 + 6) % 24 : (double?)null;
 
+        private static float Degrees(double hour) => (float)(((hour - 6) % 24 + 24) % 24 * 15);
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool SetHour(double hour)
         {
             if (!DayNightCycle.InstanceExists) return false;
             var d = DayNightCycle.Instance;
-            float degrees = (float)(((hour - 6) % 24 + 24) % 24 * 15);
+            float degrees = Degrees(hour);
             // SetTimeOfDay starts a new day when the new time is behind the clock or past midnight. Shown the new time first, it
             // finds neither, so the only new day left is the game's own when the clock is past midnight (its Update).
             d.UpdateTimeOfDay(degrees, true);
@@ -69,6 +71,26 @@ namespace WobblyScript
         {
             if (SetWeatherMethod == null || !UnitySingleton<WeatherSystem>.InstanceExists) return false;
             ModInterop.Call(SetWeatherMethod, UnitySingleton<WeatherSystem>.Instance, index, true);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool OnSave(Action handler)
+        {
+            SaveGameManager.onPreSave += handler;
+            return true;
+        }
+
+        /// <summary>Writes into the loaded scene's part of the slot, which the game writes to disk right after onPreSave.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool SetSaved(double? hour, int? weather)
+        {
+            if (!SaveGameManager.InstanceExists || !UnitySingleton<GameInstance>.InstanceExists) return false;
+            var scene = SaveGameManager.Instance.GetActiveSlotData()?.worldData?
+                .GetWorldData(UnitySingleton<GameInstance>.Instance.GetActiveLoadScene());
+            if (scene == null) return false;
+            if (hour.HasValue) scene.timeOfDay = Degrees(hour.Value);
+            if (weather.HasValue) scene.weatherIndex = weather.Value;
             return true;
         }
     }

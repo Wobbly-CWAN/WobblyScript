@@ -248,8 +248,10 @@ namespace WobblyScript.Core
         public const double LeavingRetrySeconds = 1;
         public const double RespawnGapSeconds = 1;
         public const float MinShakeSeconds = 0.1f, MaxShakeSeconds = 5f, MaxShakeStrength = 0.5f;
-        /// <summary>One change of the hour, and one of the weather, per pack: only against a script stuck in a loop.</summary>
+        /// <summary>A pack before 1.2 gets one change of the hour, and one of the weather, in this time.</summary>
         public const double WorldGapSeconds = 1;
+        /// <summary>How often the clock and the weather that a mode changed are looked at.</summary>
+        public const double WorldLookSeconds = 0.5;
         /// <summary>How far, in hours, the clock may be from the hour asked for before the change counts as refused.</summary>
         public const double HourTolerance = 0.25;
         public const double MinAreaSize = 0.5, MaxAreaRadius = 2000, MaxAreaSize = 4000, DefaultAreaHeight = 4;

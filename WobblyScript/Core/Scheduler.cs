@@ -273,6 +273,7 @@ namespace WobblyScript.Core
             Areas = new AreaTable(this);
             Objects = new ObjectTable(this);
             World = new WorldChanges(this);
+            host.BeforeSave += World.Saving;
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
         }
@@ -438,6 +439,7 @@ namespace WobblyScript.Core
             Outfits.Tick();
             Objects.Tick();
             Areas.Tick();
+            World.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();
         }

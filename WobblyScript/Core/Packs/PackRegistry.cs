@@ -35,6 +35,17 @@ namespace WobblyScript.Core
         /// <summary>The copy of a pack that counts.</summary>
         public PackInfo Get(string id) => packs.FirstOrDefault(p => p.Id == id && p.State != PackState.Duplicate);
 
+        private PackInfo Skip(PackDir skipped, PackDir kept, string reason)
+        {
+            if (duplicatesLogged.Add(skipped.Id + "|" + skipped.Where))
+                host.Log(LogLevel.Warning, "pack '" + skipped.Id + "' is in " + kept.Where + " and in " + skipped.Where + "; the second copy is skipped");
+            return new PackInfo
+            {
+                Id = skipped.Id, Dir = skipped, Manifest = PackSource.ReadManifest(skipped, out _), State = PackState.Duplicate,
+                Reason = reason,
+            };
+        }
+
         /// <summary>
         /// Looks at the sources again, in order; an id seen before is a Duplicate. What a pack did this world (loading,
         /// running, faulted, not loaded) is kept, unless this is a new world.
@@ -56,13 +67,18 @@ namespace WobblyScript.Core
                 {
                     if (found.TryGetValue(dir.Id, out var first))
                     {
-                        if (duplicatesLogged.Add(dir.Id + "|" + dir.Where))
-                            host.Log(LogLevel.Warning, "pack '" + dir.Id + "' is in " + first.Dir.Where + " and in " + dir.Where + "; the second copy is skipped");
-                        duplicates.Add(new PackInfo
+                        // A player's old copy mustn't hide the one that ships with WobblyScript.
+                        if (dir.Bundled && first.State == PackState.Refused && first.Reason.StartsWith(PackManifest.TooOld, StringComparison.Ordinal))
                         {
-                            Id = dir.Id, Dir = dir, Manifest = PackSource.ReadManifest(dir, out _), State = PackState.Duplicate,
-                            Reason = "Also installed at " + first.Dir.Where + "; this copy is skipped",
-                        });
+                            var bundled = PackSource.ReadManifest(dir, out var problem);
+                            if (problem == null)
+                            {
+                                found[dir.Id] = new PackInfo { Id = dir.Id, Dir = dir, Manifest = bundled, State = PackState.Off };
+                                duplicates.Add(Skip(first.Dir, dir, first.Reason + "; the copy that comes with WobblyScript is used instead"));
+                                continue;
+                            }
+                        }
+                        duplicates.Add(Skip(dir, first.Dir, "Also installed at " + first.Dir.Where + "; this copy is skipped"));
                         continue;
                     }
                     var info = new PackInfo { Id = dir.Id, Dir = dir, State = PackState.Off };

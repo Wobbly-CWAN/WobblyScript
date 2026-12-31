@@ -90,6 +90,39 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Logged("updated runs") && updated.State == PackState.Running, updated.Reason + " " + rig.LastErrors());
                 return "";
             });
+
+            Add(list, "OP6", () =>
+            {
+                PackDir Bundled(string runtime)
+                {
+                    var dir = Rig.Dir("tag", "print('bundled runs')", runtime: runtime);
+                    dir.Bundled = true;
+                    return dir;
+                }
+                PackRegistry Scan(Rig rig, string users, PackDir bundled)
+                {
+                    var registry = new PackRegistry(rig.Host, new MemorySource("scripts", Rig.Dir("tag", "print('user runs')", runtime: users)),
+                        new MemorySource("bundled", bundled));
+                    registry.Scan();
+                    return registry;
+                }
+
+                var old = new Rig();
+                var packs = Scan(old, "1.1", Bundled("1.2"));
+                var counted = packs.Get("tag");
+                Check.That(counted.Dir.Bundled, "the old copy counts");
+                old.S.StartPack(counted, Side.Server, SessionKind.Offline);
+                old.Idle();
+                Check.That(old.Host.Logged("bundled runs") && !old.Host.Logged("user runs"), old.LastErrors());
+                var skipped = packs.Packs.Single(p => p.State == PackState.Duplicate);
+                Check.Equal(TooOld("1.1") + "; the copy that comes with WobblyScript is used instead", skipped.Reason, "old copy's reason");
+                Check.Equal(1, old.Host.LogCount("pack 'tag' is in bundled/tag and in scripts/tag; the second copy is skipped"), "warning; " + string.Join("\n", old.Host.Logs));
+
+                var both = Scan(new Rig(), "1.1", Bundled("1.1")).Get("tag");
+                Check.That(!both.Dir.Bundled && both.State == PackState.Refused, "a refused bundled copy took over");
+                Check.That(!Scan(new Rig(), "1.2", Bundled("1.2")).Get("tag").Dir.Bundled, "a 1.2 copy of the player's lost");
+                return "";
+            });
         }
     }
 }

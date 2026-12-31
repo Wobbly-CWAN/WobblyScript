@@ -161,7 +161,11 @@ namespace WobblyScript.GateTests
             return StandAnswer;
         }
 
-        public void LetGo(uint id) => HoldCalls.Add("let go " + id);
+        public void LetGo(uint id)
+        {
+            HoldCalls.Add("let go " + id);
+            VehiclesHeld.Remove(id);
+        }
         public HoldLook? Look(uint id) => Looks.TryGetValue(id, out var look) ? look : (HoldLook?)null;
 
         /// <summary>"view 2 1 2 3 > 4 5 6", "view 2 watches 3", "view 2 own", in the order of the calls.</summary>
@@ -221,6 +225,44 @@ namespace WobblyScript.GateTests
         {
             foreach (var id in looking.Keys.Where(id => PlayerById(id) == null).ToList()) Unlook(id);
             SignList.Pump(RealTime);
+        }
+
+        // Vehicles. "prepare 3", "seat 2 3", "seat 2 1>3", "free 3 fly", "hold vehicle 2", in the order of the calls.
+        public readonly List<string> VehicleCalls = new List<string>();
+        /// <summary>The key each player drives, by id.</summary>
+        public readonly Dictionary<uint, long> Driving = new Dictionary<uint, long>();
+        /// <summary>One answer per seat; with none left the answer is null.</summary>
+        public readonly Queue<string> SeatAnswers = new Queue<string>();
+        public readonly HashSet<long> Airborne = new HashSet<long>();
+        public readonly HashSet<uint> VehiclesHeld = new HashSet<uint>();
+        public string PrepareAnswer = null, HoldVehicleAnswer = null;
+        public bool Ahead = true;
+
+        public long? Drives(uint id) => Driving.TryGetValue(id, out var key) ? key : (long?)null;
+        public bool InTheAir(long key) => Airborne.Contains(key);
+        public bool LooksAhead(long key) => Ahead;
+        public void Free(long key, bool fly) => VehicleCalls.Add("free " + key + (fly ? " fly" : ""));
+        public bool VehicleHeld(uint id) => VehiclesHeld.Contains(id);
+
+        public string Prepare(long key)
+        {
+            VehicleCalls.Add("prepare " + key);
+            return PrepareAnswer;
+        }
+
+        public void Seat(uint id, long? from, long key, Action<string> done)
+        {
+            VehicleCalls.Add("seat " + id + " " + (from.HasValue ? from + ">" : "") + key);
+            var why = SeatAnswers.Count > 0 ? SeatAnswers.Dequeue() : null;
+            if (why == null) Driving[id] = key;
+            done(why);
+        }
+
+        public string HoldVehicle(uint id)
+        {
+            VehicleCalls.Add("hold vehicle " + id);
+            if (HoldVehicleAnswer == null) VehiclesHeld.Add(id);
+            return HoldVehicleAnswer;
         }
 
         // The clock and the weather. A lock is another mod's: the call goes through and the value stays.

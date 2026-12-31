@@ -176,7 +176,7 @@ namespace WobblyScript.Core
         /// <summary>On their feet, locked against falling over, facing this way (null: as they are).</summary>
         /// <returns>null, or a word as <see cref="KeysOff"/>'s; "unavailable" also when they stand but can't be locked.</returns>
         string Stand(uint id, float? yaw);
-        /// <summary>Gives back keys and lock. Nothing when we hold nothing; safe while they're seated or gone.</summary>
+        /// <summary>Gives back keys, lock and a held vehicle. Nothing when we hold nothing; safe while they're seated or gone.</summary>
         void LetGo(uint id);
         /// <returns>null without a body.</returns>
         HoldLook? Look(uint id);
@@ -186,6 +186,27 @@ namespace WobblyScript.Core
         void SetView(uint id, View? view, Action<string> done);
         /// <returns>False when the game no longer shows what <see cref="SetView"/> set.</returns>
         bool HasView(uint id);
+        // Vehicles.
+        /// <summary>The key of the spawned vehicle this player drives; null when they drive none of ours.</summary>
+        long? Drives(uint id);
+        /// <summary>A vehicle that has just arrived: held still by us and made indestructible.</summary>
+        /// <returns>null, "gone", or "not a vehicle".</returns>
+        string Prepare(long key);
+        /// <summary>A plane more than 10 m over the ground.</summary>
+        bool InTheAir(long key);
+        /// <summary>Puts them at the wheel. With <paramref name="from"/>, everybody in it changes over in this frame.</summary>
+        /// <remarks>done once: null when the host sees them drive, else "seat taken", "gone", "dead", "no character",
+        /// "player left", "failed".</remarks>
+        void Seat(uint id, long? from, long key, Action<string> done);
+        /// <summary>Whether the pilot's camera looks where the plane points; true for anything that isn't a plane.</summary>
+        bool LooksAhead(long key);
+        /// <summary>Ends our hold from Prepare; <paramref name="fly"/>: off at 50 m/s.</summary>
+        void Free(long key, bool fly);
+        /// <summary>Holds the vehicle they sit in, for this player. LetGo ends it.</summary>
+        /// <returns>null, "not seated", "not a vehicle", "unavailable".</returns>
+        string HoldVehicle(uint id);
+        /// <summary>Whether the vehicle they sit in is held for them.</summary>
+        bool VehicleHeld(uint id);
     }
 
     internal interface IHostScope

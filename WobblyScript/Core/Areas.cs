@@ -25,6 +25,8 @@ namespace WobblyScript.Core
         public bool New = true;
         public readonly HashSet<uint> Inside = new HashSet<uint>();
         public DynValue Handle;
+        /// <summary>The spawned things that were inside at the last look; null while nobody listens for them.</summary>
+        public HashSet<ObjectRef> Things;
 
         public bool Contains(double x, double y, double z)
         {
@@ -75,6 +77,7 @@ namespace WobblyScript.Core
     /// <summary>
     /// The areas of every pack, looked at <see cref="Limits.LookSeconds"/> apart on the host: <c>area_entered</c> and
     /// <c>area_left</c> go to the pack that made the area. A player is inside with a position and not dead.
+    /// <c>area_object_entered</c> and <c>area_object_left</c> are for the props that pack spawned.
     /// </summary>
     internal sealed class AreaTable
     {
@@ -86,6 +89,8 @@ namespace WobblyScript.Core
         // Each look's working lists, kept so that looking allocates nothing per area.
         private readonly HashSet<uint> dead = new HashSet<uint>(), here = new HashSet<uint>();
         private readonly List<uint> gone = new List<uint>();
+        private readonly HashSet<PackRuntime> listening = new HashSet<PackRuntime>();
+        private const string ObjectEntered = "area_object_entered", ObjectLeft = "area_object_left";
         // Where everyone alive with a position was at the last look and at this one, for the path between the two.
         private Dictionary<uint, Last> last = new Dictionary<uint, Last>(), seen = new Dictionary<uint, Last>();
 
@@ -241,9 +246,101 @@ namespace WobblyScript.Core
         private bool Passed(AreaRef area, uint id)
         {
             if (!last.TryGetValue(id, out var a) || !seen.TryGetValue(id, out var b) || a.Body != b.Body || a.Seated != b.Seated) return false;
-            double x = b.X - a.X, y = b.Y - a.Y, z = b.Z - a.Z;
-            return x * x + y * y + z * z <= Limits.MaxPathMeters * Limits.MaxPathMeters && area.Crosses(a.X, a.Y, a.Z, b.X, b.Y, b.Z);
+            return Step(b.X - a.X, b.Y - a.Y, b.Z - a.Z) && area.Crosses(a.X, a.Y, a.Z, b.X, b.Y, b.Z);
         }
+
+        // Short enough to have been made on its own way.
+        private static bool Step(double x, double y, double z) => x * x + y * y + z * z <= Limits.MaxPathMeters * Limits.MaxPathMeters;
+
+        private static bool Passed(AreaRef area, ObjectRef o)
+        {
+            if (!o.Was.HasValue) return false;
+            Vec3 a = o.Was.Value, b = o.Now.Value;
+            return Step(b.X - a.X, b.Y - a.Y, b.Z - a.Z) && area.Crosses(a.X, a.Y, a.Z, b.X, b.Y, b.Z);
+        }
+
+        private static bool Runs(PackRuntime pack) => pack.Live && pack.Info.State == PackState.Running;
+
+        private static bool Counts(ObjectRef o) => o.State == ObjectRef.Life.Live && !o.Vehicle && o.Now.HasValue;
+
+        private static bool Gone(ObjectRef o) => o.State == ObjectRef.Life.Gone;
+
+        private static bool ListensForObjects(AreaRef a) =>
+            a.Pack.Listeners.Any(new EventKey(ObjectEntered, a)) || a.Pack.Listeners.Any(new EventKey(ObjectLeft, a));
+
+        /// <summary>ObjectTable's look, right after it read where everything is.</summary>
+        internal void LookAtObjects(List<ObjectRef> things, double now)
+        {
+            if (areas.Count == 0 || !Host.IsAuthority) return;
+            listening.Clear();
+            foreach (var a in areas)
+                if (!Runs(a.Pack)) continue;
+                else if (ListensForObjects(a)) listening.Add(a.Pack);
+                else a.Things = null;
+            if (listening.Count == 0) return;
+            foreach (var o in things)
+                if (Counts(o) && listening.Contains(o.Pack)) ReadHolder(o, now);
+            foreach (var a in areas)
+            {
+                if (!Runs(a.Pack) || !ListensForObjects(a)) continue;
+                bool first = a.Things == null;
+                if (first) a.Things = new HashSet<ObjectRef>();
+                else a.Things.RemoveWhere(Gone);        // no event: object.gone tells
+                foreach (var o in things)
+                {
+                    if (o.Pack != a.Pack || !Counts(o)) continue;
+                    var p = o.Now.Value;
+                    bool inside = a.Contains(p.X, p.Y, p.Z);
+                    if (a.Things.Contains(o))
+                    {
+                        if (inside) continue;
+                        a.Things.Remove(o);
+                        RaiseLeft(a, o);
+                    }
+                    else if (o.Held) continue;
+                    else if (inside)
+                    {
+                        a.Things.Add(o);
+                        if (!first || !o.Was.HasValue) RaiseEntered(a, o, now);
+                    }
+                    else if (!first && Passed(a, o))
+                    {
+                        RaiseEntered(a, o, now);
+                        RaiseLeft(a, o);
+                    }
+                }
+            }
+        }
+
+        private void ReadHolder(ObjectRef o, double now)
+        {
+            try
+            {
+                o.Held = Host.ObjectHeld(o.Key, out var by);
+                if (!o.Held) return;
+                o.Holder = by;
+                o.HeldAt = now;
+            }
+            catch (Exception e)
+            {
+                o.Held = false;
+                Failed("who holds a thing", e);
+            }
+        }
+
+        // The player who brought it, or nil.
+        private DynValue By(PackRuntime pack, ObjectRef o, double now)
+        {
+            if (!o.Holder.HasValue || now - o.HeldAt > Limits.HeldSeconds) return DynValue.Nil;
+            var info = Host.PlayerById(o.Holder.Value);
+            return info.HasValue ? pack.Handles.Get(o.Holder.Value, info) : DynValue.Nil;
+        }
+
+        private void RaiseEntered(AreaRef area, ObjectRef o, double now) =>
+            scheduler.RaiseCore(ObjectEntered, area, null, area.Pack, pack => new[] { o.Handle, By(pack, o, now) }, null, true);
+
+        private void RaiseLeft(AreaRef area, ObjectRef o) =>
+            scheduler.RaiseCore(ObjectLeft, area, null, area.Pack, pack => new[] { o.Handle }, null, true);
 
         public void Tick()
         {

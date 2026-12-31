@@ -90,6 +90,8 @@ method area.contains AR3
 event area.entered AP1
 fact area.is_valid PL4
 event area.left JO5
+event area.object_entered OE1
+event area.object_left OE1
 method area.players AR3
 method area.remove OA1
 method object.anchor OA1

@@ -24,6 +24,12 @@ namespace WobblyScript.Core
         /// <summary>The joined player whose cmd spawned it, or null.</summary>
         public uint? RemoteFrom;
         public DynValue Handle;
+        /// <summary>Where it was at the look before last and at the last one; no <see cref="Was"/>, no path between them.</summary>
+        public Vec3? Was, Now;
+        /// <summary>Somebody holds it; and the player who last did, with when.</summary>
+        public bool Held;
+        public uint? Holder;
+        public double HeldAt = double.NegativeInfinity;
 
         public bool Vehicle => Row.Kind == SpawnRow.VehicleKind;
     }
@@ -272,7 +278,12 @@ namespace WobblyScript.Core
                 return No(Words.For(pack, Refusal.BadPosition));
             // A vehicle is made anew at the new place, so moving one counts as a spawn.
             if (!(o.Vehicle ? pack.SpawnBucket : pack.MoveBucket).Take(Host.RealTime)) return No(Words.For(pack, Refusal.TooFast));
-            return Ask(pack, c.Name, () => Host.MoveObject(o.Key, (float)at.X, (float)at.Y, (float)at.Z, (float?)yaw));
+            return Ask(pack, c.Name, () =>
+            {
+                var why = Host.MoveObject(o.Key, (float)at.X, (float)at.Y, (float)at.Z, (float?)yaw);
+                if (why == null) o.Now = null;      // no path from where it was
+                return why;
+            });
         }
 
         public DynValue Fix(ObjectRef o, CallCtx c, bool fix)
@@ -401,18 +412,25 @@ namespace WobblyScript.Core
                 if (o.State == ObjectRef.Life.Live) looked.Add(o);
             foreach (var o in looked)
             {
-                bool lost;
-                try { lost = Host.ObjectPosition(o.Key) == null; }
+                Vec3? at;
+                try { at = Host.ObjectPosition(o.Key); }
                 catch (Exception e)
                 {
+                    o.Was = o.Now = null;
                     Failed(o.Pack, "object", e);
                     continue;
                 }
-                if (!lost) continue;
+                if (at.HasValue)
+                {
+                    o.Was = o.Now;
+                    o.Now = at;
+                    continue;
+                }
                 o.State = ObjectRef.Life.Gone;
                 live.Remove(o);
                 Raise(o, "lost");
             }
+            scheduler.Areas.LookAtObjects(looked, now);
             due.Clear();
             foreach (var l in leaving)
                 if (now >= l.NextTry) due.Add(l);

@@ -359,6 +359,9 @@ namespace WobblyScript.GateTests
             public SpawnRow Row;
             public float X, Y, Z, Yaw;
             public bool Fixed, Alive = true, InUse;
+            /// <summary>The player holding it; <see cref="HeldOther"/> for a hold that isn't a player's hands.</summary>
+            public uint? HeldBy;
+            public bool HeldOther;
             /// <summary>The spawn's answer is still held.</summary>
             public bool Pending;
         }
@@ -424,6 +427,15 @@ namespace WobblyScript.GateTests
         }
 
         public float? ObjectYaw(long key) => Live(key)?.Yaw;
+
+        public int HeldReads;
+        public bool ObjectHeld(long key, out uint? by)
+        {
+            HeldReads++;
+            var o = Live(key);
+            by = o?.HeldBy;
+            return o != null && (o.HeldBy.HasValue || o.HeldOther);
+        }
 
         public string MoveObject(long key, float x, float y, float z, float? yaw)
         {

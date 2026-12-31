@@ -132,6 +132,8 @@ namespace WobblyScript.Core
         /// <returns>null when the object is gone.</returns>
         Vec3? ObjectPosition(long key);
         float? ObjectYaw(long key);
+        /// <summary>Whether somebody holds it, and the first of them; null for a hold that isn't a player's hands.</summary>
+        bool ObjectHeld(long key, out uint? by);
         /// <returns>null, or "busy", "blocked", "failed", "gone".</returns>
         string MoveObject(long key, float x, float y, float z, float? yaw);
         /// <summary>Fixes a prop in place or lets it loose.</summary>

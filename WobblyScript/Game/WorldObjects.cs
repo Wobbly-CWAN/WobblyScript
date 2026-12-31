@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
 using WobblyScript.Core;
@@ -159,6 +160,33 @@ namespace WobblyScript
                 Failed("yaw", e);
                 return null;
             }
+        }
+
+        public bool Held(long key, out uint? by)
+        {
+            by = null;
+            try
+            {
+                var o = Valid(key);
+                if (o == null) return false;
+                // Not IsHeld alone: that one is for another mod moving it, not for hands.
+                return Grabbed(o.GameObject, out by) || o.IsHeld;
+            }
+            catch (Exception e)
+            {
+                Failed("held", e);
+                return false;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Grabbed(GameObject g, out uint? by)
+        {
+            by = null;
+            var d = g.GetComponent<DynamicObject>();
+            if (!d || !d.HasGrabbers()) return false;
+            by = Net.PlayerFor(d.GetFirstGrabber())?.NetworkId;
+            return true;
         }
 
         // Null before it arrived and once it's gone. A gone one stays gone, so its entry goes too.

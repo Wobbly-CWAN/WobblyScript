@@ -6,14 +6,14 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// What a pack of 1.2 sees of an area: <c>is_valid</c>, <c>:contains(position, player, object or thing)</c>, <c>:players()</c> and
+    /// What a pack of 1.2 sees of an area: <c>is_valid</c>, its four events, <c>:contains(position, player, object or thing)</c>, <c>:players()</c> and
     /// <c>:remove()</c>. Strict and read-only. The calls it shares with <see cref="OldAreaDescriptor"/> are here too.
     /// </summary>
     internal sealed class AreaDescriptor : IUserDataDescriptor
     {
         public static readonly AreaDescriptor Instance = new AreaDescriptor();
 
-        internal static readonly string[] Names = { "contains", "entered", "is_valid", "left", "players", "remove" };
+        internal static readonly string[] Names = { "contains", "entered", "is_valid", "left", "object_entered", "object_left", "players", "remove" };
 
         public string Name => "area";
         public Type Type => typeof(AreaRef);
@@ -27,6 +27,8 @@ namespace WobblyScript.Core
                 case "is_valid": return DynValue.NewBoolean(!area.Removed);
                 case "entered": return EventDescriptor.Make(area.Pack, "area_entered", "area.entered", area);
                 case "left": return EventDescriptor.Make(area.Pack, "area_left", "area.left", area);
+                case "object_entered": return EventDescriptor.Make(area.Pack, "area_object_entered", "area.object_entered", area);
+                case "object_left": return EventDescriptor.Make(area.Pack, "area_object_left", "area.object_left", area);
                 case "contains": return Method(area, "area.contains", "area:contains(p)", 1, ContainsPlace);
                 case "players": return Method(area, "area.players", "area:players()", 0, Players);
                 case "remove": return Method(area, "area.remove", "area:remove()", 0, Remove);

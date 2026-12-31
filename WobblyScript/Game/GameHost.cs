@@ -141,6 +141,7 @@ namespace WobblyScript
             Objects.Spawn(row, x, y, z, yaw, fixedInPlace, done);
         public Vec3? ObjectPosition(long key) => Objects.Position(key);
         public float? ObjectYaw(long key) => Objects.Yaw(key);
+        public bool ObjectHeld(long key, out uint? by) => Objects.Held(key, out by);
         public string MoveObject(long key, float x, float y, float z, float? yaw) => Objects.Move(key, x, y, z, yaw);
         public string FixObject(long key, bool fix) => Objects.Fix(key, fix);
         public bool RemoveObject(long key) => Objects.Remove(key);

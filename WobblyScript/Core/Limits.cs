@@ -262,6 +262,8 @@ namespace WobblyScript.Core
         public const double LookSeconds = 0.1;
         /// <summary>1.2: a longer step between two looks is a jump, and no area on the way counts as crossed.</summary>
         public const double MaxPathMeters = 15;
+        /// <summary>How long after letting go a player still counts as who brought a thing.</summary>
+        public const double HeldSeconds = 10;
         public const double LeavingRetrySeconds = 1;
         public const double RespawnGapSeconds = 1;
         public const float MinShakeSeconds = 0.1f, MaxShakeSeconds = 5f, MaxShakeStrength = 0.5f;

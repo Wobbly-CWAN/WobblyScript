@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -8,6 +10,26 @@ namespace WobblyScript.GateTests
     // What the review of the mods' events and linked changes found (review-120-events-names.md).
     internal static partial class GateCases
     {
+        // Lever "v" moves door "d"; its setter leaves the door alone when it is there already.
+        private static (Links, PackRuntime, Scope, Node, Node) Levered()
+        {
+            var m = new Links { OnlyChanges = true };
+            var door = m.Add("d", "door");
+            var lever = m.Add("v", "switch", door);
+            var pack = m.Pack("a", "v", "d");
+            return (m, pack, Open(pack, "go"), lever, door);
+        }
+
+        // The linked changes noted on all held values together. Nothing outside PropertyHolds sees them.
+        private static int Linked(Rig rig)
+        {
+            object Get(object of, string name) => of?.GetType()
+                .GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).GetValue(of);
+            return ((IDictionary)Get(rig.S.Holds, "holds")).Values.Cast<object>()
+                .SelectMany(hold => ((IEnumerable)Get(hold, "Entries")).Cast<object>())
+                .Sum(entry => ((ICollection)Get(Get(entry, "From"), "Linked"))?.Count ?? 0);
+        }
+
         private static void Review12c(List<GateCase> list)
         {
             // A lever the script lets go with nil takes the door along that its setter had moved.
@@ -32,6 +54,91 @@ namespace WobblyScript.GateTests
                 b.EndScope(two, "end", false);
                 a.EndScope(one, "end", false);
                 Check.Equal("False False False 0", Now() + " " + m.Saved, "after both; " + m.Rig.LastErrors());
+                return "";
+            });
+
+            // A lever whose setter only writes what changes: nil still takes the door along.
+            Add(list, "HL1", () =>
+            {
+                var (m, pack, scope, lever, door) = Levered();
+                In(m.Rig, pack, scope, "v.switch.is_on = true v.switch.is_on = true v.switch.is_on = nil");
+                Check.Equal("False False 1", lever.On + " " + door.On + " " + door.Resets, m.Rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "HL2", () =>
+            {
+                var (m, pack, scope, lever, door) = Levered();
+                In(m.Rig, pack, scope, "for i = 1, 200 do v.switch.is_on = true end");
+                Check.Equal(1, Linked(m.Rig), "linked");
+                In(m.Rig, pack, scope, "v.switch.is_on = nil");
+                Check.Equal("False False", lever.On + " " + door.On, m.Rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "HL3", () =>
+            {
+                var (m, pack, scope, lever, door) = Levered();
+                In(m.Rig, pack, scope, "v.switch.is_on = true v.switch.is_on = true d.door.is_open = true v.switch.is_on = nil");
+                Check.Equal("False True", lever.On + " " + door.On, m.Rig.LastErrors());
+                pack.EndScope(scope, "end", false);
+                Check.That(!door.On, "after the end");
+                return "";
+            });
+
+            Add(list, "HL4", () =>
+            {
+                var (m, pack, scope, lever, door) = Levered();
+                In(m.Rig, pack, scope, "v.switch.is_on = true v.switch.is_on = true");
+                pack.EndScope(scope, "end", false);
+                Check.Equal("False False 3 1 0", lever.On + " " + door.On + " " + lever.Sets + " " + door.Resets + " " + m.Saved,
+                    m.Rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "HL5", () =>
+            {
+                var (m, pack, scope, lever, door) = Levered();
+                var other = m.Pack("b", "d");
+                var theirs = Open(other, "go");
+                In(m.Rig, other, theirs, "d.door.is_open = true");
+                In(m.Rig, pack, scope, "v.switch.is_on = true v.switch.is_on = true v.switch.is_on = nil");
+                Check.Equal("False True", lever.On + " " + door.On, "theirs stays; " + m.Rig.LastErrors());
+                other.EndScope(theirs, "end", false);
+                Check.That(!door.On, "after theirs");
+                return "";
+            });
+
+            // The second write only changes one of the two doors.
+            Add(list, "HL6", () =>
+            {
+                var m = new Links { OnlyChanges = true };
+                var one = m.Add("d", "door");
+                var two = m.Add("e", "door");
+                m.Add("v", "switch", one, two);
+                var pack = m.Pack("a", "v");
+                var scope = Open(pack, "go");
+                In(m.Rig, pack, scope, "v.switch.is_on = true");
+                one.On = false;
+                In(m.Rig, pack, scope, "v.switch.is_on = true");
+                Check.Equal("True True 2 1", one.On + " " + two.On + " " + one.Sets + " " + two.Sets, "written; " + m.Rig.LastErrors());
+                In(m.Rig, pack, scope, "v.switch.is_on = nil");
+                Check.Equal("False False", one.On + " " + two.On, m.Rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "HL7", () =>
+            {
+                var m = new Links { OnlyChanges = true };
+                var one = m.Add("v", "switch");
+                var two = m.Add("w", "switch", one);
+                one.Targets.Add(two);
+                var pack = m.Pack("a", "v");
+                var scope = Open(pack, "go");
+                In(m.Rig, pack, scope, "v.switch.is_on = true v.switch.is_on = true");
+                Check.Equal("True True", one.On + " " + two.On, "on");
+                In(m.Rig, pack, scope, "v.switch.is_on = nil");
+                Check.Equal("False False", one.On + " " + two.On, m.Rig.LastErrors());
                 return "";
             });
 

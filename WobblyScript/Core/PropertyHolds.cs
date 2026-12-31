@@ -161,16 +161,35 @@ namespace WobblyScript.Core
             {
                 var moved = hold.Entries[i];
                 hold.Entries.RemoveAt(i);
+                var old = moved.From;
                 moved.Value = value;
                 moved.By = by;
                 moved.From = from;
                 hold.Entries.Add(moved);
+                Carry(scope, old, from);
                 return;
             }
             var entry = new Entry { Scope = scope, Value = value, By = by, From = from, Hook = () => TakeBack(scope, item, member) };
             hold.Entries.Add(entry);
             counts[scope.Pack] = Count(scope.Pack) + 1;
             scope.OnEnd(entry.Hook);        // on an ended scope it takes the value back at once
+        }
+
+        // The newer write takes over what the older one had changed along with it: a setter needn't write an unchanged thing
+        // again for it to go back with this one. What the newer write changed itself, or somebody set since, has another By.
+        private void Carry(Scope scope, Write old, Write from)
+        {
+            if (old.Linked == null) return;
+            var carried = new List<(HandleValue Item, ThingMember Member)>();
+            foreach (var linked in old.Linked)
+            {
+                var entry = EntryOf(scope, linked.Item, linked.Member);
+                if (entry?.By != old) continue;
+                entry.By = from;
+                carried.Add(linked);
+            }
+            if (from.Linked == null) from.Linked = carried;
+            else from.Linked.InsertRange(0, carried);
         }
 
         /// <summary>A script gave nil: its value goes, and with it what the setter had changed along with it.</summary>

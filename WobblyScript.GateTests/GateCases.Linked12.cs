@@ -32,6 +32,8 @@ namespace WobblyScript.GateTests
             public int Saved;
             /// <summary>What <c>SetByScript</c> answered, in order.</summary>
             public readonly List<bool> Answers = new List<bool>();
+            /// <summary>A setter leaves out a target that already has the value.</summary>
+            public bool OnlyChanges;
             /// <summary>Runs once, in a press, after the first target.</summary>
             public Action Between;
             /// <summary>Runs in a setter before it takes the value; true: that is all it does.</summary>
@@ -103,7 +105,8 @@ namespace WobblyScript.GateTests
                 node.Sets++;
                 if (OnSet != null && OnSet(node, set) || !set.Flag(out var on)) return;
                 node.On = on;
-                foreach (var target in node.Targets) Move(target, on);
+                foreach (var target in node.Targets)
+                    if (!OnlyChanges || target.On != on) Move(target, on);
             }
 
             /// <summary>A 1.2 pack with a global for each name.</summary>

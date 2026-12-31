@@ -111,7 +111,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack) = Code12("task.spawn(function() xpcall(function() error('x') end, function(e) " + nothing +
                     "task.wait(0.1) print('in h') return 'h' end) end)", 1);
                 rig.Expect("aborted: stack");
-                Check.That(!rig.Host.Logged("[case] in h") && !rig.Host.Logged("raw exception"), rig.LastErrors());
+                Check.That(!rig.Host.Logged("[case] in h") && !rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), rig.LastErrors());
                 Running(rig, pack);
                 return "";
             });

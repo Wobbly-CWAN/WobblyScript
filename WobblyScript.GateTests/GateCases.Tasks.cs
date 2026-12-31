@@ -249,7 +249,7 @@ namespace WobblyScript.GateTests
                 Keep(rig, older, "task.spawn(function() table.sort({2,1}, function() wait(1) end) end)");
                 rig.Run(3);
                 rig.Expect("yield");
-                Check.That(Sleepers(older) == 0 && !rig.Host.Logged("raw exception"), "wait in a comparator: " + Lines(rig));
+                Check.That(Sleepers(older) == 0 && !rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), "wait in a comparator: " + Lines(rig));
                 rig.Host.Time += 61;
                 Keep(rig, older, "task.spawn(function() coroutine.yield() end)");
                 rig.Run(3);

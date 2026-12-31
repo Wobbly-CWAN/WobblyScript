@@ -36,7 +36,7 @@ namespace WobblyScript.GateTests
                     Keep(rig, other, "task.spawn(function() task.wait(3) print('neighbour') end)");
                     var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() task.wait(1) " + code + " print('no') end)");
                     rig.Run((int)(4 / Rig.FrameSeconds));
-                    Check.That(!rig.Host.Logged("raw exception"), name + ": " + rig.LastErrors());
+                    Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), name + ": " + rig.LastErrors());
                     // A pcall around the resume of a script's own coroutine catches the error and goes on; the pack is dropped all the same.
                     if (!name.StartsWith("coroutine.")) Check.That(!rig.Host.Logged("[case] no"), name + ": it went on");
                     if (name == "__index")
@@ -112,7 +112,7 @@ namespace WobblyScript.GateTests
                         Check.Equal(PackState.Running, pack.Info.State, name + ": " + pack.Info.Reason);
                     }
                     Check.That(rig.Host.Logged("stack overflow (a function that keeps calling itself?)"), name + ": " + rig.LastErrors());
-                    Check.That(!rig.Host.Logged("raw exception"), name + ": " + rig.LastErrors());
+                    Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), name + ": " + rig.LastErrors());
                     var answer = Cmd(rig, 2, "fine", true);
                     Check.That(answer.Contains("refuses your commands"), name + ": not shut out: " + answer);
                     for (int i = 0; i < 20; i++) Keep(rig, pack, OneTask);

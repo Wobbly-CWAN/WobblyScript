@@ -15,6 +15,8 @@ namespace WobblyScript.Core
         /// <summary>The host's name for it; 0 until the host answered the spawn call.</summary>
         public long Key;
         public long Number;
+        /// <summary>What a script reads as <c>id</c>: never used twice, over packs and reloads too.</summary>
+        public string Id;
         public PackRuntime Pack;
         public Scope Scope;
         public SpawnRow Row;
@@ -42,6 +44,7 @@ namespace WobblyScript.Core
         private readonly List<ObjectRef> live = new List<ObjectRef>();
         private readonly List<Leaving> leaving = new List<Leaving>();
         private double next;
+        private long ids;
         // Each look's working lists, kept so that looking allocates nothing while nothing changes.
         private readonly List<ObjectRef> looked = new List<ObjectRef>();
         private readonly List<Leaving> due = new List<Leaving>();
@@ -154,7 +157,7 @@ namespace WobblyScript.Core
 
             var o = new ObjectRef
             {
-                Number = ++pack.ObjectNumber, Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
+                Number = ++pack.ObjectNumber, Id = (++ids).ToString(CultureInfo.InvariantCulture), Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
             };
             IUserDataDescriptor descriptor = ObjectDescriptor.Instance;
             if (pack.Old) descriptor = OldObjectDescriptor.Instance;

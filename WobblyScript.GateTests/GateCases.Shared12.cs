@@ -408,6 +408,22 @@ namespace WobblyScript.GateTests
                 Check.That(Listens(w, item) && Said(rig, before, "b") == "", "an object nobody has: " + Said(rig, before, "b"));
                 return "";
             });
+
+            Add(list, "OI1", () =>
+            {
+                var s = new Shared();
+                var rig = s.Rig;
+                Keep(rig, s.A, "o = world.spawn('flag', position.new(0, 0, 0))");
+                Keep(rig, s.B, "o = world.spawn('flag', position.new(0, 0, 0))");
+                s.Says(s.A, "say(o.id, type(o.id))", "1 string");
+                s.Says(s.B, "say(o.id)", "2");
+                rig.S.Objects.Clear();
+                Keep(rig, s.A, "p = world.spawn('flag', position.new(0, 0, 0))");
+                s.Says(s.A, "say(o.is_valid, o.id, p.id)", "false 1 3");
+                s.Says(s.A, "local ok, why = pcall(function() o.id = 1 end) say(ok, why:find(\"object.id can't be set\", 1, true) ~= nil)",
+                    "false true");
+                return "";
+            });
         }
 
         private static bool Listens(ThingWorld w, Item item) => w.Thing.Listens(item, "button.pressed");

@@ -6,7 +6,7 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// What a pack of 1.2 sees of a spawned thing: <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
+    /// What a pack of 1.2 sees of a spawned thing: <c>id</c>, <c>kind</c>, <c>is_vehicle</c>, <c>is_valid</c>, <c>position</c>,
     /// <c>:teleport</c>, <c>:distance_to</c>, <c>:remove()</c>, <c>:anchor()</c> and <c>:release()</c>. Strict and read-only.
     /// </summary>
     internal sealed class ObjectDescriptor : IUserDataDescriptor
@@ -14,7 +14,7 @@ namespace WobblyScript.Core
         public static readonly ObjectDescriptor Instance = new ObjectDescriptor();
 
         internal static readonly string[] Names =
-            { "anchor", "distance_to", "gone", "is_valid", "is_vehicle", "kind", "position", "release", "remove", "teleport" };
+            { "anchor", "distance_to", "gone", "id", "is_valid", "is_vehicle", "kind", "position", "release", "remove", "teleport" };
 
         public string Name => "object";
         public Type Type => typeof(ObjectRef);
@@ -25,6 +25,7 @@ namespace WobblyScript.Core
             o.Pack.Charge();
             switch (index.Type == DataType.String ? index.String : null)
             {
+                case "id": return DynValue.NewString(o.Id);
                 case "kind": return DynValue.NewString(o.Row.Id);
                 case "is_vehicle": return DynValue.NewBoolean(o.Vehicle);
                 case "is_valid": return DynValue.NewBoolean(o.State == ObjectRef.Life.Live);

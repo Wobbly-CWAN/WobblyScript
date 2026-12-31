@@ -59,6 +59,8 @@ namespace WobblyScript.Core
             new Row("object", "loosen", "object:loosen is object:release() since 1.2"),
             new Row("object", "move", "object has no move() since 1.2, use object:teleport(position)"),
             new Row("object", "yaw", "object has no yaw() since 1.2, use object.position.yaw"),
+            new Row("world.set_hour", "restore", "a mode puts it back by itself; {keep = true} leaves it", Kind.Form),
+            new Row("world.set_weather", "restore", "a mode puts it back by itself; {keep = true} leaves it", Kind.Form),
             new Row("color", "grey", "color has no member 'grey', use color.gray"),
             new Row("color", "rgba", "color.rgba isn't there yet, use color.rgb(r, g, b)"),
         };

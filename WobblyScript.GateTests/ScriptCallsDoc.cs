@@ -483,18 +483,6 @@ namespace ScriptCalls
             return verdict;
         }
 
-        /// <summary>The same rules for plain names, as Lua's own.</summary>
-        public static CallsVerdict JudgeNames(Version old, Version now, IEnumerable<string> oldNames, IEnumerable<string> newNames,
-            int freezeMajor, string changelog)
-        {
-            var was = new HashSet<string>(oldNames, StringComparer.Ordinal);
-            var current = new HashSet<string>(newNames, StringComparer.Ordinal);
-            var diffs = was.Where(n => !current.Contains(n)).Select(n => new CallsDiff { Kind = DiffKind.Removed, Key = n, What = "the name" })
-                .Concat(current.Where(n => !was.Contains(n)).Select(n => new CallsDiff { Kind = DiffKind.Added, Key = n, What = "a new name" }))
-                .ToList();
-            return Judge(old, now, diffs, freezeMajor, changelog);
-        }
-
         private static CallsVerdict Judge(Version old, Version now, List<CallsDiff> diffs, int freezeMajor, string changelog)
         {
             var verdict = new CallsVerdict();

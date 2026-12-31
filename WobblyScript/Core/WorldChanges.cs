@@ -156,9 +156,8 @@ namespace WobblyScript.Core
             {
                 var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
                 if (key != "keep")
-                    throw new ScriptRuntimeException(c.Name + (key == "restore"
-                        ? ": a mode puts it back by itself; {keep = true} leaves it"
-                        : ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars)));
+                    throw new ScriptRuntimeException(c.Name + ": " + (OldNames.Text(c.Name, key)
+                        ?? "unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars)));
                 if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": keep must be true or false");
                 value = pair.Value.Boolean;
             }

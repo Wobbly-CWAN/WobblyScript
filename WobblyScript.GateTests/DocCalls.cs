@@ -144,14 +144,6 @@ namespace WobblyScript.GateTests
                 return doc.Sections.Sum(s => s.Entries.Count) + " entries parsed";
             });
 
-            Add(list, "CALLS3", () =>
-            {
-                var baseline = Calls("baseline/script-calls.md");
-                var verdict = CallsCompare.Judge(baseline, Calls("docs/script-calls.md"), FreezeMajor, Embedded("CHANGELOG.md"));
-                Check.That(verdict.Failures.Count == 0, string.Join(" | ", verdict.Failures));
-                return verdict.Report + " against " + baseline.Version;
-            });
-
             Add(list, "CALLS4", () =>
             {
                 var entries = Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
@@ -185,13 +177,37 @@ namespace WobblyScript.GateTests
 
             Add(list, "LUA1", Builtins);
 
-            Add(list, "LUA2", () =>
+            // Nothing of 1.1.0 goes without a word about it: every name of its page is still there, or OldNames has it.
+            Add(list, "OLD1", () =>
             {
-                var lines = Embedded("baseline/lua-names.txt").Replace("\r", "").Split('\n').Where(l => l.Length > 0).ToList();
-                var verdict = CallsCompare.JudgeNames(Version.Parse(lines[0]), ProductVersion(), lines.Skip(1), LuaNames(),
-                    FreezeMajor, Embedded("CHANGELOG.md"));
-                Check.That(verdict.Failures.Count == 0, string.Join(" | ", verdict.Failures));
-                return verdict.Report + " against " + lines[0];
+                var named = new HashSet<string>(NameList().Select(n => n.Name.Substring(n.Name.IndexOf(' ') + 1)), StringComparer.Ordinal);
+                var entries = Calls("baseline/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
+                var wrong = new List<string>();
+                foreach (var entry in entries)
+                {
+                    bool isEvent = entry.Kind == CallKind.Event;
+                    var name = isEvent ? entry.Key.Substring("event ".Length) : entry.Key.Replace(':', '.');
+                    int dot = name.IndexOf('.');
+                    var (where, old) = isEvent ? ("events.on", name) : (name.Substring(0, Math.Max(0, dot)), name.Substring(dot + 1));
+                    var rows = OldNames.Rows.Where(r => r.Where == where && r.Old == old).ToList();
+                    bool there = !isEvent && named.Contains(name);
+                    if (!there && rows.Count == 0) wrong.Add(entry.Key + ": gone, and no row");
+                    else if (there && rows.Any(r => r.Kind != OldNames.Kind.Form)) wrong.Add(entry.Key + ": still there, and its row says gone");
+                }
+                Check.That(wrong.Count == 0, string.Join(" | ", wrong));
+                return entries.Count + " entries of 1.1.0";
+            });
+
+            Add(list, "OLD2", () =>
+            {
+                // The two that are still there only to say what took their place.
+                var stubs = new[] { "wait", "events.on" };
+                var there = Allowlist.Names.Concat(NameList().Select(n => n.Name.Substring(n.Name.IndexOf(' ') + 1))).ToList();
+                var back = OldNames.Rows.Where(r => r.Kind == OldNames.Kind.Gone)
+                    .Select(r => r.Where.Length == 0 ? r.Old : r.Where + "." + r.Old)
+                    .Where(n => !stubs.Contains(n) && there.Contains(n)).ToList();
+                Check.That(back.Count == 0, "gone, and still a name: " + string.Join(", ", back));
+                return OldNames.Rows.Length + " rows";
             });
 
             Add(list, "NM1", () =>

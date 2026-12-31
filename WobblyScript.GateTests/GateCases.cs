@@ -108,7 +108,7 @@ namespace WobblyScript.GateTests
         internal static readonly (string Name, string Reason)[] Parked =
             Enumerable.Range(1, 16).Select(i => ("VK" + i, HostTools))
                 .Concat(new[] { ("LT1", HostTools), ("LT2H", HostTools) })
-                .Concat(new[] { "CALLS1", "CALLS2", "CALLS3", "LUA2", "DOC2", "DOC3", "LT2E" }.Select(n => (n, Manual)))
+                .Concat(new[] { "CALLS1", "CALLS2", "DOC2", "DOC3", "LT2E" }.Select(n => (n, Manual)))
                 .ToArray();
 
         // In DocExamples.cs, which only the offline suite compiles.

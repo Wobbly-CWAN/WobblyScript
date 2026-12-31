@@ -235,6 +235,7 @@ namespace WobblyScript.GateTests
         private static List<string> ApiNames()
         {
             var rig = new Rig();
+            BoardThings(rig);
             rig.Approved.Add("case/world.spawn");
             var pack = rig.Load12("case", "", SpawnGrant.Replace("grants", "permissions"));
             var builtins = LuaNames();
@@ -263,7 +264,7 @@ namespace WobblyScript.GateTests
             Members("player", "players.all()[1]", PlayerDescriptor.Names);
             Members("player.data", "players.all()[1].data", DataDescriptor.Names);
             Members("area", "areas.circle(position.new(0, 0, 0), 5)", AreaDescriptor.Names);
-            Members("object", "world.spawn('flag', position.new(0, 0, 0))", ObjectDescriptor.Names);
+            Members("object", "world.spawn('number_board_red', position.new(0, 0, 0))", ObjectDescriptor.Names);     // the one kind with all of them
             Members("position", "position.new(1, 2, 3)", PositionDescriptor.Names);
             Members("color", "color.red", ColorDescriptor.Names);
             Members("task", "task.delay(1, function() end)", TaskDescriptor.Names);

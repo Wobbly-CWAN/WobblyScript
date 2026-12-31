@@ -104,7 +104,7 @@ namespace WobblyScript.GateTests
                 m.Host.TeleportStatus = "Busy";
                 m.Run("a", "go(1)");
                 var times = new List<double> { m.Host.Time };
-                while (m.Host.Teleports.Count < 3) times.AddRange(m.Asks(Rig.FrameSeconds));
+                for (int i = 0; i < 100 && m.Host.Teleports.Count < 3; i++) times.AddRange(m.Asks(Rig.FrameSeconds));
                 m.Host.TeleportStatus = null;
                 times.AddRange(m.Asks(2));
                 Check.Equal(4, m.Host.Teleports.Count, "asks");
@@ -193,6 +193,9 @@ namespace WobblyScript.GateTests
                 m.Rig.Run(20);
                 m.Run("a", "p = players.all()[2] go(3)");
                 m.Run("b", "p = players.all()[2] go(4)");
+                late("TargetLeft");
+                m.Rig.Idle();
+                Check.Equal("1 false player left; 2 false player left", m.Done, "an old answer ended a new move");
                 late = m.Host.Moves.Last();
                 m.Rig.S.StopAll("world unloading", false);
                 Check.That(!m.Rig.S.Moves.Busy(2), "kept after the world");

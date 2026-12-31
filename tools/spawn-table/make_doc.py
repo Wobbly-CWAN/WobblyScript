@@ -9,12 +9,13 @@ out = ['# Kinds you can spawn', '',
        '## Good to know', '',
        '- The five potions (`potion_speed` and the rest) and the two wands (`blue_wand`, `green_wand`) act on players.',
        "- `taxi` lets its driver start the game's taxi job from the seat.",
+       '- The `number_board_...` kinds show a number: set `board.number` to a whole number.',
        '- `garbage_truck` may be picked up by a running garbage job.',
        '- `ice_cream_truck` sells ice creams: a player who buys one pays for it.',
        '- `rocket_bike` is missing from the older game version 0.9.6.5, where `world.spawn` answers `not in this game version`.',
        '- What a spawned thing makes by itself isn\'t your pack\'s: spells from `spell_book` and ice creams from `ice_cream_truck` aren\'t counted and aren\'t removed with it.',
        '- Money, things that unlock something or write to a player\'s save, and things a mission or a job asks for are left out.']
 for group in sorted({r[2] for r in rows}):
-    out += ['', '## ' + group.capitalize(), '', '| Kind | Prop or vehicle | Group | Label |', '|---|---|---|---|']
+    out += ['', '## ' + group.capitalize(), '', '| Kind | Prop, vehicle or board | Group | Label |', '|---|---|---|---|']
     out += ['| `%s` | %s | %s | %s |' % (r[0], r[1], r[2], r[4]) for r in sorted(rows) if r[2] == group]
 open(sys.argv[2], 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')

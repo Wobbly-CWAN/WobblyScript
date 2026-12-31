@@ -7,6 +7,7 @@ the game's own asset names, the same in every language.
 
 - The five potions (`potion_speed` and the rest) and the two wands (`blue_wand`, `green_wand`) act on players.
 - `taxi` lets its driver start the game's taxi job from the seat.
+- The `number_board_...` kinds show a number: set `board.number` to a whole number.
 - `garbage_truck` may be picked up by a running garbage job.
 - `ice_cream_truck` sells ice creams: a player who buys one pays for it.
 - `rocket_bike` is missing from the older game version 0.9.6.5, where `world.spawn` answers `not in this game version`.
@@ -15,7 +16,7 @@ the game's own asset names, the same in every language.
 
 ## Air vehicles
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `fighter_jet` | vehicle | air vehicles | Fighter jet |
 | `fighter_plane` | vehicle | air vehicles | Fighter Plane |
@@ -35,7 +36,7 @@ the game's own asset names, the same in every language.
 
 ## Board games
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `blue_piece` | prop | board games | Blue Piece |
 | `checker_red` | prop | board games | Checker Red |
@@ -59,7 +60,7 @@ the game's own asset names, the same in every language.
 
 ## Building blocks
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `foam_block_bridge` | prop | building blocks | Foam Block Bridge |
 | `foam_cube` | prop | building blocks | Foam Cube |
@@ -73,7 +74,7 @@ the game's own asset names, the same in every language.
 
 ## Construction
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `brick_stack` | prop | construction | Brick Stack |
 | `claw_hammer` | prop | construction | Claw Hammer |
@@ -82,7 +83,7 @@ the game's own asset names, the same in every language.
 
 ## Food
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `apple` | prop | food | Apple |
 | `baguette` | prop | food | Baguette |
@@ -123,7 +124,7 @@ the game's own asset names, the same in every language.
 
 ## Jungle
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `banana_to_peel` | prop | jungle | Banana To Peel |
 | `breakable_crate` | prop | jungle | Breakable crate |
@@ -132,7 +133,7 @@ the game's own asset names, the same in every language.
 
 ## Land vehicles
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `ambulance` | vehicle | land vehicles | Ambulance |
 | `bus` | vehicle | land vehicles | Bus |
@@ -192,9 +193,18 @@ the game's own asset names, the same in every language.
 | `water_tank` | vehicle | land vehicles | Water Tank |
 | `wrecking_ball` | vehicle | land vehicles | Wrecking Ball |
 
+## Number boards
+
+| Kind | Prop, vehicle or board | Group | Label |
+|---|---|---|---|
+| `number_board_blue` | board | number boards | Number board blue |
+| `number_board_green` | board | number boards | Number board green |
+| `number_board_red` | board | number boards | Number board red |
+| `number_board_yellow` | board | number boards | Number board yellow |
+
 ## Sea vehicles
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `bumper_boat_1` | vehicle | sea vehicles | BumberBoat1 |
 | `bumper_boat_2` | vehicle | sea vehicles | BumberBoat2 |
@@ -208,7 +218,7 @@ the game's own asset names, the same in every language.
 
 ## Sports
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `beach_ball` | prop | sports | BeachBall |
 | `beach_ball_large` | prop | sports | BeachBall Large |
@@ -228,7 +238,7 @@ the game's own asset names, the same in every language.
 
 ## Tools
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `gong_hammer` | prop | tools | Gong Hammer |
 | `ice_chisel` | prop | tools | IceChisel |
@@ -238,7 +248,7 @@ the game's own asset names, the same in every language.
 
 ## Toys
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `balloon_dog` | prop | toys | Baloon Dog |
 | `balloon_giraffe` | prop | toys | Baloon Giraffe |
@@ -251,7 +261,7 @@ the game's own asset names, the same in every language.
 
 ## Tv studio
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `anchor` | prop | tv studio | Anchor |
 | `cactus` | prop | tv studio | Cactus |
@@ -276,7 +286,7 @@ the game's own asset names, the same in every language.
 
 ## Wizard
 
-| Kind | Prop or vehicle | Group | Label |
+| Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `blue_wand` | prop | wizard | Blue Wand |
 | `green_wand` | prop | wizard | Green Wand |

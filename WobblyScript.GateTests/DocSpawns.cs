@@ -36,9 +36,10 @@ namespace WobblyScript.GateTests
             Add(list, "ST1", () =>
             {
                 var (rows, left) = SpawnTsv("spawnables.tsv");
-                Check.Equal(209, rows.Count, "rows");
+                Check.Equal(213, rows.Count, "rows");
                 Check.Equal(128, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
                 Check.Equal(81, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
+                Check.Equal(4, rows.Count(r => r[1] == SpawnRow.BoardKind), "number boards");
                 Check.Equal(90, left.Count, "left out");
                 var bad = rows.Where(r => !Regex.IsMatch(r[0], "^[a-z][a-z0-9_]{0,39}$") || !Regex.IsMatch(r[3], "^[0-9a-f]{32}$")).ToList();
                 Check.That(bad.Count == 0, "a bad id or prefab: " + string.Join(", ", bad.Select(r => r[0])));
@@ -56,7 +57,8 @@ namespace WobblyScript.GateTests
                     .ToDictionary(r => (string)r["guid"] + " " + (string)r["asset"]);
                 var unread = new List<string>();
                 var rewards = new List<string>();
-                foreach (var row in rows)
+                // The number boards are no Sandbox things, so the catalog lacks them.
+                foreach (var row in rows.Where(r => r[1] != SpawnRow.BoardKind))
                 {
                     var found = catalog.Values.Where(r => (string)r["guid"] == row[3]).ToList();
                     Check.That(found.Count > 0, row[0] + " isn't in the catalog");

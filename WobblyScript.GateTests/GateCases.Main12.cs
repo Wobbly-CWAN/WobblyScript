@@ -35,7 +35,7 @@ namespace WobblyScript.GateTests
                     "local thing = world.spawn('flag', position.new(0, 0, 0)) " +
                     "local area = areas.circle(position.new(0, 0, 0), 5) " +
                     "task.every(1, function() ticks = (ticks or 0) + 1 end) " +
-                    "notify.banner(nil, 'hello') " +
+                    "players.banner('hello') " +
                     "m.spawn() " +
                     "players.find('2'):teleport(position.new(1, 2, 3)) " +
                     "print('made', thing.is_valid, area.is_valid)", Permits("world.spawn", "players.control"));

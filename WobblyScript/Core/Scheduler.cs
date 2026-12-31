@@ -935,7 +935,7 @@ namespace WobblyScript.Core
             return true;
         }
 
-        /// <summary>One armed resume outside the queue, with no pause: a mode's on_stop and world_unloading handlers.</summary>
+        /// <summary>One armed resume outside the queue, with no pause: a mode's on_stop.</summary>
         public void RunNow(PackRuntime pack, Scope scope, DynValue fn, DynValue[] args, string what, uint? actor)
         {
             var guard = pack.Guard;

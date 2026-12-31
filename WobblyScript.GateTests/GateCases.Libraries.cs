@@ -29,16 +29,13 @@ namespace WobblyScript.GateTests
         }
 
         private static List<ModuleDef> CoreLibraries(Rig rig) => rig.S.Modules.All
-            .Where(d => d.Owner == ModuleRegistry.CoreOwner && !d.Functions.ContainsKey(d.Name) && d.Fits(Side.Server, rig.Host.Session))
+            .Where(d => d.Owner == ModuleRegistry.CoreOwner && !d.Functions.ContainsKey(d.Name) && d.Name != "wait" && d.Fits(Side.Server, rig.Host.Session))
             .Concat(CoreApi.NewLibraries)
             .ToList();
 
-        // The functions a 1.2 pack has of a library: in core a value takes the place of the function of its name.
-        private static IEnumerable<KeyValuePair<string, ModuleFn>> In12(ModuleDef def) =>
-            def.Functions.Where(f => !CoreApi.NewFacts.ContainsKey(def.Name + "." + f.Key));
-
-        // Core's libraries that are still there for a 1.2 pack but have no functions any more.
-        private static bool GoneIn12(string library) => library == "events" || library == "timer" || library == "addons";
+        // Core's libraries whose names are gone: they are there to say what took their place.
+        private static bool Stub(string library) =>
+            library == "log" || library == "timer" || library == "events" || library == "notify" || library == "addons";
 
         private static void LibraryCases(List<GateCase> list)
         {
@@ -50,8 +47,8 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "local _ = world.spwan", "world has no member 'spwan', did you mean 'spawn'?");
                 foreach (var def in libraries.Where(d => d.Name != "settings"))     // its own words: SE1
                 {
-                    // A library that 1.2 emptied has nothing to suggest; ON1 has what its old names say.
-                    if (!GoneIn12(def.Name))
+                    // A stub has nothing to suggest; ON1 has what its old names say.
+                    if (!Stub(def.Name))
                     {
                         var first = def.Functions.Keys.OrderBy(n => n, StringComparer.Ordinal).First();
                         var near = first + first[first.Length - 1];
@@ -118,8 +115,8 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Libraries();
                 int functions = 0;
-                foreach (var def in CoreLibraries(rig).Where(d => !GoneIn12(d.Name)))
-                    foreach (var name in In12(def).Select(f => f.Key))
+                foreach (var def in CoreLibraries(rig).Where(d => !Stub(d.Name)))
+                    foreach (var name in def.Functions.Keys)
                     {
                         var f = rig.Eval(pack, "return " + def.Name + "." + name);
                         Check.That(f != null && pack.Charged.Contains(f.Callback), def.Name + "." + name + " isn't among the charged");

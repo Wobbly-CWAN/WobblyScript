@@ -7,7 +7,7 @@ using MoonSharp.Interpreter.Interop;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// A library as a pack of 1.2 sees it: core's or a mod's functions and facts. It is strict: a name it doesn't have is a
+    /// A library as a script sees it: core's or a mod's functions and facts. It is strict: a name it doesn't have is a
     /// script error, and nothing in it can be set.
     /// </summary>
     internal sealed class LibraryRef
@@ -30,10 +30,7 @@ namespace WobblyScript.Core
         public static DynValue Make(PackRuntime pack, ModuleDef def)
         {
             var lib = new LibraryRef(def.Name, pack);
-            // Core's "events", "timer" and "addons" are empty for 1.2: what is asked of them gets its row of OldNames.
-            bool gone = def.Owner == ModuleRegistry.CoreOwner && (def.Name == "events" || def.Name == "timer" || def.Name == "addons");
-            var functions = gone ? new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
-                : new Dictionary<string, ModuleFn>(def.Functions, StringComparer.Ordinal);
+            var functions = new Dictionary<string, ModuleFn>(def.Functions, StringComparer.Ordinal);
             if (def.Owner == ModuleRegistry.CoreOwner)
                 foreach (var pair in CoreApi.New.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
                     functions[pair.Key.Substring(def.Name.Length + 1)] = pair.Value;
@@ -72,8 +69,6 @@ namespace WobblyScript.Core
                         var one = setting;
                         lib.Facts.Add(one.Id, () => CoreApi.SettingValue(pack, one));
                     }
-                // In core a value takes the place of the function of its name.
-                foreach (var name in lib.Facts.Keys) lib.Functions.Remove(name);
             }
             // Another mod's events, for mod.event:connect(fn). A function or a fact of the name wins.
             if (def.Owner != ModuleRegistry.CoreOwner)

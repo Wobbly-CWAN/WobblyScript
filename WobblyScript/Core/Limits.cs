@@ -151,7 +151,7 @@ namespace WobblyScript.Core
         public const int RemoteFailures = 3;
         public const int RemoteShutOutSeconds = 60;
         /// <summary>What joined players' commands may have waiting per pack, together: the rest stays the pack's own.</summary>
-        public const int RemoteTasks = MaxCoroutines / 2, RemoteTimers = 128;
+        public const int RemoteTimers = 128;
         /// <summary>Files being required inside one another.</summary>
         public const int MaxRequireDepth = 8;
         public const int MaxModuleName = 64;

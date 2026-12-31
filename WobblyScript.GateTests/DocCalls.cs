@@ -221,7 +221,7 @@ namespace WobblyScript.GateTests
             Embedded("baseline/names-1.2.txt").Replace("\r", "").Split('\n').Where(l => l.Length > 0 && l[0] != '#')
                 .Select(l => (l.Substring(0, l.LastIndexOf(' ')), l.Substring(l.LastIndexOf(' ') + 1)));
 
-        // What a running 1.2 pack can name, as "<kind> <name>". The old names that are still there have their row in OldNames.
+        // What a running pack can name, as "<kind> <name>". The stubs of gone names are left out.
         private static List<string> ApiNames()
         {
             var rig = new Rig();
@@ -229,8 +229,6 @@ namespace WobblyScript.GateTests
             rig.Approved.Add("case/world.spawn");
             var pack = rig.Load12("case", "", SpawnGrant.Replace("grants", "permissions"));
             var builtins = LuaNames();
-            var oldLibraries = new[] { "addons", "events", "log", "notify", "timer" };
-            bool Old(string where, string name) => OldNames.Rows.Any(r => r.Where == where && r.Old == name && r.Kind == OldNames.Kind.Gone);
             var found = new List<string>();
             string KindOf(DynValue v) => v.UserData?.Object is EventRef ? "event" : v.Type == DataType.ClrFunction ? "method" : "fact";
 
@@ -238,12 +236,12 @@ namespace WobblyScript.GateTests
             {
                 if (pack.Script.Globals.Get(key).UserData?.Object is LibraryRef library)
                 {
-                    if (oldLibraries.Contains(key)) continue;
+                    if (Stub(key)) continue;
                     found.Add("library " + key);
-                    found.AddRange(library.Functions.Keys.Where(f => !Old(key, f)).Select(f => "call " + key + "." + f));
+                    found.AddRange(library.Functions.Keys.Select(f => "call " + key + "." + f));
                     found.AddRange(library.Facts.Keys.Select(f => (KindOf(library.Facts[f]()) == "event" ? "event " : "fact ") + key + "." + f));
                 }
-                else if (!builtins.Contains(key) && !Old("", key)) found.Add("global " + key);
+                else if (!builtins.Contains(key) && key != "wait") found.Add("global " + key);      // wait only says task.wait
             }
 
             void Members(string type, string value, string[] names)

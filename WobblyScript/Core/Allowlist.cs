@@ -27,12 +27,11 @@ namespace WobblyScript.Core
             "type", "unpack", "xpcall",
         };
 
-        /// <summary>What a 1.2 pack reaches of WobblyScript's, old members that only say what replaces them included.</summary>
+        /// <summary>What a pack reaches of WobblyScript's, the old names that only say what replaces them included.</summary>
         public static readonly string[] Core =
         {
-            "addons", "areas", "color", "commands", "events", "events.on", "log", "log.error", "log.info",
-            "log.warn", "modes", "notify", "notify.banner", "players", "position", "print", "require", "settings",
-            "storage", "task", "time", "timer", "use", "wait", "warn", "world",
+            "addons", "areas", "color", "commands", "events", "events.on", "log", "modes", "notify", "players",
+            "position", "print", "require", "settings", "storage", "task", "time", "timer", "use", "wait", "warn", "world",
         };
 
         public static readonly string[] Names = Lua.Concat(Core).ToArray();

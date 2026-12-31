@@ -64,7 +64,7 @@ namespace WobblyScript.Core
             MoveBucket = new Bucket(Limits.MovesPerSecond, Limits.MovesPerSecond);
         /// <summary>When the pack last looked for free spots.</summary>
         public readonly Bucket SpotsBucket = new Bucket(Limits.SpotsBurst, Limits.SpotsPerSecond);
-        /// <summary>The item being resumed; null in on_stop and world_unloading handlers, and between resumes.</summary>
+        /// <summary>The item being resumed; null in an on_stop, and between resumes.</summary>
         public WorkItem CurrentItem;
         /// <summary>The joined player whose cmd the running item comes from, or 0.</summary>
         public uint? CurrentRemote => CurrentItem?.RemoteFrom;
@@ -520,15 +520,6 @@ namespace WobblyScript.Core
             {
                 Scheduler.ActiveMode = null;
                 EndScope(active.Scope, why, runLua);
-            }
-            if (runLua && Info.State == PackState.Running)
-            {
-                var handlers = Listeners.For(new EventKey("world_unloading"));
-                foreach (var h in handlers)
-                {
-                    if (Info.State == PackState.Faulted || Script == null) break;
-                    Scheduler.RunNow(this, h.Scope, h.Fn, new DynValue[0], h.What, h.Actor);
-                }
             }
             foreach (var scope in Scopes.Where(s => s != LoadScope).ToList()) EndScope(scope, why, false);
             if (LoadScope != null) EndScope(LoadScope, why, false);

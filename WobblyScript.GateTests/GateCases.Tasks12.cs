@@ -174,10 +174,10 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     var pack = Loaded12(rig, "case");
-                    Keep(rig, pack, "starts, ends, running, most = {}, {}, 0, 0 local t0 = time.real() task.every(1, function() " +
-                        "starts[#starts + 1] = time.real() - t0 running = running + 1 most = math.max(most, running) " +
+                    Keep(rig, pack, "starts, ends, running, most = {}, {}, 0, 0 local t0 = time.now() task.every(1, function() " +
+                        "starts[#starts + 1] = time.now() - t0 running = running + 1 most = math.max(most, running) " +
                         "task.wait(" + takes.ToString(System.Globalization.CultureInfo.InvariantCulture) + ") " +
-                        "running = running - 1 ends[#ends + 1] = time.real() - t0 end)");
+                        "running = running - 1 ends[#ends + 1] = time.now() - t0 end)");
                     Play(rig, 9.5);
                     var starts = Numbers(pack, "starts");
                     var want = takes < 1 ? new double[] { 1, 2, 3 } : new double[] { 1, 3.5, 6, 8.5 };

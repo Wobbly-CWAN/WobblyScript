@@ -56,10 +56,10 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = rig.Load12("case", "", ", \"settings\": [{ \"id\": \"goals\", \"name\": \"Goals to win\", " +
                     "\"type\": \"number\", \"min\": 1, \"max\": 20, \"default\": 5 }]");
-                const string read = "return tostring(settings.goals + 1) .. ' ' .. type(settings.goals) .. ' ' .. settings.get('goals')";
-                Says(rig, pack, read, "6 number 5", "the default");
+                const string read = "return tostring(settings.goals + 1) .. ' ' .. type(settings.goals)";
+                Says(rig, pack, read, "6 number", "the default");
                 rig.Host.Settings["case/goals"] = "12";
-                Says(rig, pack, read, "13 number 12", "changed by the host while running");
+                Says(rig, pack, read, "13 number", "changed by the host while running");
                 return "";
             });
 

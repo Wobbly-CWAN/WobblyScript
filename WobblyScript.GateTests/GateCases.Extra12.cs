@@ -55,8 +55,8 @@ namespace WobblyScript.GateTests
 
                 // Every other function of core: one more than its Max.
                 int plain = 0;
-                foreach (var def in rig.S.Modules.All.Where(d => d.Owner == ModuleRegistry.CoreOwner && !GoneIn12(d.Name) && d.Name != "wait").Concat(CoreApi.NewLibraries))
-                    foreach (var pair in In12(def))
+                foreach (var def in rig.S.Modules.All.Where(d => d.Owner == ModuleRegistry.CoreOwner && !Stub(d.Name) && d.Name != "wait").Concat(CoreApi.NewLibraries))
+                    foreach (var pair in def.Functions)
                     {
                         var name = def.Name == pair.Key ? pair.Key : def.Name + "." + pair.Key;
                         int max = (CoreApi.New.TryGetValue(def.Name + "." + pair.Key, out var newer) ? newer : pair.Value).Max;
@@ -65,7 +65,7 @@ namespace WobblyScript.GateTests
                         Refuses(rig, pack, name + "(" + string.Join(", ", Enumerable.Repeat("1", max + 1)) + ")", ", got " + (max + 1));
                         plain++;
                     }
-                Check.That(plain >= 19, "only " + plain + " functions");
+                Check.That(plain >= 18, "only " + plain + " functions");
                 return calls.Length + " calls, " + plain + " functions";
             });
 
@@ -114,7 +114,7 @@ namespace WobblyScript.GateTests
                 {
                     rig.Host.Banners.Clear();
                     rig.Host.Time += 60;
-                    Says(rig, pack, "return tostring(notify.banner(nil, " + code + "))", "true", code);
+                    Says(rig, pack, "return tostring(players.banner(" + code + "))", "true", code);
                     rig.Idle();
                     return rig.Host.Banners.Single().Text;
                 }
@@ -129,7 +129,7 @@ namespace WobblyScript.GateTests
                 // To one player the tags stay whole too.
                 rig.Host.Banners.Clear();
                 rig.Host.Time += 60;
-                Says(rig, pack, "return tostring(notify.banner(players.all()[1], color.text(color.red, string.rep('a', 300))))", "true", "to one");
+                Says(rig, pack, "return tostring(players.all()[1]:banner(color.text(color.red, string.rep('a', 300))))", "true", "to one");
                 rig.Idle();
                 Check.That(rig.Host.Banners.Single().Text.EndsWith("a\u2026</color>", System.StringComparison.Ordinal), rig.Host.Banners[0].Text);
                 rig.Host.Banners.Clear();
@@ -142,7 +142,7 @@ namespace WobblyScript.GateTests
                     ("string.rep('<color=a>', 100000) .. 'x'", "900,001"),
                     ("string.rep('</color>', 126)", "1,008"),
                 })
-                    Refuses(rig, pack, "notify.banner(nil, " + code + ")", "notify.banner: that banner is too long to send: " + bytes +
+                    Refuses(rig, pack, "players.banner(" + code + ")", "players.banner: that banner is too long to send: " + bytes +
                         " bytes with its colour tags, at most 1,000. Shorten it or use fewer colours");
                 Check.Equal(0, rig.Host.Banners.Count, "banners");
                 return "";

@@ -16,11 +16,9 @@ namespace WobblyScript.GateTests
                 var holders = new Dictionary<string, string>
                 {
                     { "player", "p" }, { "area", "a" }, { "object", "o" }, { "color", "color" }, { "events", "events" },
-                    { "timer", "timer" }, { "addons", "addons" },
+                    { "timer", "timer" }, { "addons", "addons" }, { "log", "log" }, { "time", "time" }, { "notify", "notify" },
+                    { "settings", "settings" }, { "world", "world" },
                 };
-                // These still work until the old API goes.
-                var there = new[] { "log.info", "log.warn", "log.error", "time.real", "time.game", "notify.banner", "settings.get",
-                    "world.spawnables" };
                 Check.That(OldNames.Rows.Length >= 7, "only " + OldNames.Rows.Length + " rows");
                 foreach (var row in OldNames.Rows)
                 {
@@ -31,7 +29,7 @@ namespace WobblyScript.GateTests
                         continue;
                     }
                     // Lua has its own words for calling a number; only a look at the file can name these.
-                    if (row.Kind == OldNames.Kind.Form || there.Contains(row.Where + "." + row.Old)) continue;
+                    if (row.Kind == OldNames.Kind.Form) continue;
                     if (row.Where == "events.on")
                     {
                         Refuses(rig, pack, "events.on('" + row.Old + "', function() end)", row.Text);

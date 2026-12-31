@@ -14,23 +14,13 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class CoreApi
     {
-        private static readonly string[] EventNames =
-            { "world_unloading", "player_joined", "player_left", "player_died", "player_respawned", "player_seated", "player_unseated",
-              "area_entered", "area_left", "object_gone" };
-        private static readonly Regex Id = new Regex("^[a-z0-9][a-z0-9_.-]{0,63}\\z");
-
-        /// <summary>Core's functions that differ for a pack of 1.2 or that only it has, by "module.function".</summary>
+        /// <summary>More of core's functions, by "module.function".</summary>
         internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
         {
             { "world.kinds", new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1) },
-            { "players.find", new ModuleFn(PlayersNamed, max: 1) },
             { "players.teleport", new ModuleFn(Teleports.Run, max: ModuleFn.ByReader) },
-            { "use.use", new ModuleFn(UseNamed, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
-            { "modes.register", new ModuleFn(ModeDeclared, true, 1) },
             { "modes.stop", new ModuleFn(ModeStop, max: 1) },
-            { "events.on", new ModuleFn(EventsOnGone, max: ModuleFn.Any) },
-            { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
 
         private static string MapName(MapKind map)
@@ -70,33 +60,23 @@ namespace WobblyScript.Core
 
         public static void Register(ModuleRegistry reg)
         {
+            // Gone in 1.2: empty libraries, whose members OldNames speaks for. events.on is a function, to name the event.
             var log = Def("log");
-            log.Functions["info"] = new ModuleFn(c => Log(c, LogLevel.Info), true, ModuleFn.Any);
-            log.Functions["warn"] = new ModuleFn(c => Log(c, LogLevel.Warning), true, ModuleFn.Any);
-            log.Functions["error"] = new ModuleFn(c => Log(c, LogLevel.Error), true, ModuleFn.Any);
+            var timer = Def("timer");
+            var addons = Def("addons");
+            var notify = Def("notify");
+            var events = Def("events");
+            events.Functions["on"] = new ModuleFn(EventsOnGone, max: ModuleFn.Any);
 
             var time = Def("time");
-            time.Functions["real"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), true, 0);
-            time.Functions["game"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.GameTime), true, 0);
-
-            var addons = Def("addons");
+            time.Functions["now"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0);
 
             var modes = Def("modes");
-            modes.Functions["register"] = new ModuleFn(ModeRegister, true, 1);
-
-            var events = Def("events");
-            events.Events.AddRange(EventNames);
-            events.Functions["on"] = new ModuleFn(EventOn, max: 2);
-            events.Functions["off"] = new ModuleFn(EventOff, max: 1);
-
-            var timer = Def("timer");
-            timer.Functions["after"] = new ModuleFn(c => Timer(c, false), max: 2);
-            timer.Functions["every"] = new ModuleFn(c => Timer(c, true), max: 2);
-            timer.Functions["cancel"] = new ModuleFn(TimerCancel, max: 1);
+            modes.Functions["register"] = new ModuleFn(ModeDeclared, true, 1);
 
             var players = Def("players");
             players.Functions["all"] = new ModuleFn(PlayersAll, max: 0);
-            players.Functions["find"] = new ModuleFn(PlayersFind, max: 1);
+            players.Functions["find"] = new ModuleFn(PlayersNamed, max: 1);
 
             var areas = Def("areas");
             areas.Functions["circle"] = new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader);
@@ -104,35 +84,27 @@ namespace WobblyScript.Core
 
             var world = Def("world");
             world.Functions["spawn"] = new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader);
-            world.Functions["spawnables"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
-            world.Functions["hour"] = new ModuleFn(c => c.Pack.Scheduler.World.Hour(), max: 0);
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
-            world.Functions["weather"] = new ModuleFn(c => c.Pack.Scheduler.World.Weather(), max: 0);
             world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);
             world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c), max: 2);
 
             var settings = Def("settings");
-            settings.Functions["get"] = new ModuleFn(SettingGet, true, 1);
-
-            var notify = Def("notify");
-            notify.Functions["banner"] = new ModuleFn(Banner, max: 3);
 
             var use = Def("use");
-            use.Functions["use"] = new ModuleFn(Use, true, 2);
+            use.Functions["use"] = new ModuleFn(UseNamed, max: ModuleFn.ByReader);
 
             var require = Def("require");
             require.Functions["require"] = new ModuleFn(Require.Run, true, 1);
 
             var task = Def("task");
-            task.Functions["spawn"] = new ModuleFn(Tasks.Spawn, max: 1);
-            New["task.spawn"] = new ModuleFn(TaskLibrary.Spawn, max: 1);
+            task.Functions["spawn"] = new ModuleFn(TaskLibrary.Spawn, max: 1);
             New["task.delay"] = new ModuleFn(TaskLibrary.Delay, max: 2);
             New["task.every"] = new ModuleFn(TaskLibrary.Every, max: 2);
             New["task.wait"] = new ModuleFn(TaskLibrary.Wait, true, 1);
 
+            // Install puts the word about task.wait in its place.
             var wait = Def("wait");
-            wait.Functions["wait"] = new ModuleFn(Tasks.Wait, max: 1);
 
             var commands = Def("commands");
             commands.Functions["register"] = new ModuleFn(PackCommands.Register, true, 1);
@@ -150,10 +122,7 @@ namespace WobblyScript.Core
             {
                 if (def.Name == "wait") s.Globals.Set(def.Name, Removed(pack, def.Name));
                 else if (def.Functions.TryGetValue(def.Name, out var global))
-                {
-                    if (New.TryGetValue(def.Name + "." + def.Name, out var own)) global = own;
                     s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
-                }
                 else s.Globals.Set(def.Name, pack.ModuleTable(def));
             }
             foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(def));
@@ -285,29 +254,7 @@ namespace WobblyScript.Core
         internal static ScriptRuntimeException Late(CallCtx c) => new ScriptRuntimeException(c.Name +
             ": register modes and commands at the top of main.lua, before the first task.wait");
 
-        private static (string id, string name, Table t) Registration(CallCtx c)
-        {
-            if (c.Pack.Phase != Phase.Loading) throw Late(c);
-            var t = c.ArgTable(0);
-            var id = Field(c, t, "id", null);
-            if (!Id.IsMatch(id)) throw new ScriptRuntimeException(c.Name + ": id '" + id + "' must match [a-z0-9][a-z0-9_.-]{0,63}");
-            var name = Field(c, t, "name", id);
-            if (name.Length < 1 || name.Length > 64) throw new ScriptRuntimeException(c.Name + ": name must be 1 to 64 characters");
-            return (id, name, t);
-        }
-
-        private static DynValue ModeRegister(CallCtx c)
-        {
-            var (id, name, t) = Registration(c);
-            var start = Function(c, t, "on_start", true);
-            var stop = Function(c, t, "on_stop", false);
-            if (c.Pack.Modes.Any(m => m.Id == id)) throw new ScriptRuntimeException(c.Name + ": mode '" + id + "' is already registered");
-            if (c.Pack.Modes.Count >= Limits.MaxModes) throw new ScriptRuntimeException(c.Name + ": too many modes (max " + Limits.MaxModes + ")");
-            c.Pack.Modes.Add(new ModeDef { Id = id, Name = name, OnStart = start, OnStop = stop });
-            return DynValue.Nil;
-        }
-
-        // 1.2: the manifest has the mode and its name; the script gives it its functions.
+        // The manifest has the mode and its name; the script gives it its functions.
         private static DynValue ModeDeclared(CallCtx c)
         {
             if (c.Pack.Phase != Phase.Loading) throw Late(c);
@@ -366,19 +313,6 @@ namespace WobblyScript.Core
         private static DynValue EventsOnGone(CallCtx c) => throw new ScriptRuntimeException(
             (c.Args[0].Type == DataType.String ? OldNames.Text("events.on", c.Args[0].String) : null) ?? OldNames.Text("events", "on"));
 
-        private static DynValue EventOn(CallCtx c)
-        {
-            var name = c.ArgString(0);
-            var fn = c.ArgFunction(1);
-            int dot = name.LastIndexOf('.');
-            if (dot >= 0) ModuleEvent(c, name, name.Substring(0, dot), name.Substring(dot + 1));
-            else if (!EventNames.Contains(name))
-                throw new ScriptRuntimeException("unknown event '" + name + "' (known: " + string.Join(", ", EventNames) + ")");
-            var h = Connect(c, new EventKey(name), fn, "events." + name);
-            if (!c.Scope.Ended) c.Pack.Listeners.Add(h);
-            return DynValue.NewNumber(h.Token);
-        }
-
         /// <summary>A new connection, not yet in the table; refused when the pack has as many as it may.</summary>
         internal static ScriptHandler Connect(CallCtx c, EventKey key, DynValue fn, string what)
         {
@@ -404,33 +338,6 @@ namespace WobblyScript.Core
                 Token = pack.Scheduler.NextToken(), Scope = c.Scope, Key = key, Fn = fn, Actor = pack.CurrentActor,
                 FromRemote = pack.FromRemote, What = what + Where(c), Where = Where(c).TrimStart(),
             };
-        }
-
-        // "<module>.<event>": only of a module the pack lists, in the listed major.
-        private static void ModuleEvent(CallCtx c, string full, string module, string name)
-        {
-            var pack = c.Pack;
-            if (!pack.Info.Manifest.Uses.TryGetValue(module, out int major) && !pack.Info.Manifest.Optional.TryGetValue(module, out major))
-                throw new ScriptRuntimeException(c.Name + ": " + module + " isn't in this pack's uses");
-            var def = pack.Scheduler.Modules.Find(module, major, pack.Side, pack.Session);
-            if (def == null || def.Owner == ModuleRegistry.CoreOwner || !def.Events.Contains(name))
-                throw new ScriptRuntimeException("unknown event '" + full + "'");
-        }
-
-        private static DynValue EventOff(CallCtx c)
-        {
-            long token = (long)c.ArgNumber(0);
-            foreach (var h in c.Pack.Scopes.SelectMany(s => s.Handlers).Where(h => h.Token == token).ToList())
-                c.Pack.Listeners.Remove(h);
-            c.Pack.Queue.RemoveAll(w => w.Token == token && !w.Started);
-            return DynValue.Nil;
-        }
-
-        private static DynValue Timer(CallCtx c, bool repeat)
-        {
-            double seconds = c.ArgNumber(0);
-            var fn = c.ArgFunction(1);
-            return DynValue.NewNumber(AddTimer(c, seconds, fn, repeat).Token);
         }
 
         internal static ScriptTimer AddTimer(CallCtx c, double seconds, DynValue fn, bool repeat)
@@ -485,18 +392,7 @@ namespace WobblyScript.Core
             return DynValue.NewTable(list);
         }
 
-        private static DynValue PlayersFind(CallCtx c)
-        {
-            var key = c.ArgString(0);
-            var all = Sorted(c);
-            foreach (var p in all)
-                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, p);
-            foreach (var p in all)
-                if (string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) return c.Pack.Handles.Get(p.Id, p);
-            return DynValue.Nil;
-        }
-
-        // 1.2: an id, or a name, both as a script reads it and as it is.
+        // An id, or a name, both as a script reads it and as it is.
         private static DynValue PlayersNamed(CallCtx c)
         {
             var key = c.ArgString(0);
@@ -512,27 +408,12 @@ namespace WobblyScript.Core
         }
 
         // The host's value of one of the manifest's settings.
-        private static DynValue SettingGet(CallCtx c)
-        {
-            var pack = c.Pack;
-            var id = c.ArgString(0);
-            var setting = pack.Info.Manifest.Settings.Find(s => s.Id == id)
-                ?? throw new ScriptRuntimeException(c.Name + ": the manifest has no setting '" + Texts.Cut(id, Limits.TraceNameChars) + "'");
-            return SettingValue(pack, setting);
-        }
-
         internal static DynValue SettingValue(PackRuntime pack, SettingDecl setting)
         {
             var stored = pack.Host.Setting(pack.Info.Id, setting.Id);
             if (setting.Number) return DynValue.NewNumber(setting.NumberOf(stored));
             var value = setting.Effective(stored);
             return setting.Toggle ? DynValue.NewBoolean(value == "true") : DynValue.NewString(value);
-        }
-
-        private static DynValue Banner(CallCtx c)
-        {
-            uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
-            return Send(c, target, 1);
         }
 
         private static DynValue BannerToAll(CallCtx c)
@@ -542,7 +423,7 @@ namespace WobblyScript.Core
             return Send(c, null, 0);
         }
 
-        /// <summary>1.2: the text and then the options, from argument <paramref name="first"/> on.</summary>
+        /// <summary>The text and then the options, from argument <paramref name="first"/> on.</summary>
         internal static DynValue Send(CallCtx c, uint? target, int first)
         {
             var words = c.ArgString(first);
@@ -578,18 +459,7 @@ namespace WobblyScript.Core
             return key.String;
         }
 
-        private static DynValue Use(CallCtx c)
-        {
-            var name = c.ArgString(0);
-            double major = c.ArgNumber(1);
-            var asked = name + " " + major.ToString(CultureInfo.InvariantCulture);
-            // Another mod's module only with the name and major the manifest lists: UsesCheck and grants go by that list.
-            if (!IsCoreModule(c, name) && !(major == (int)major && c.Pack.Info.Manifest.Names(name, (int)major)))
-                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(asked + " isn't in this pack's uses"));
-            return Module(c, name, (int)major, asked, "grants");
-        }
-
-        // 1.2: the number is the manifest's.
+        // The number is the manifest's.
         private static DynValue UseNamed(CallCtx c)
         {
             var name = c.ArgString(0);
@@ -599,23 +469,23 @@ namespace WobblyScript.Core
             var manifest = c.Pack.Info.Manifest;
             if (!manifest.Uses.TryGetValue(name, out int major) && !manifest.Optional.TryGetValue(name, out major))
                 throw new ScriptRuntimeException(name + " isn't in this pack's \"uses\"");
-            return Module(c, name, major, name, "permissions");
+            return Module(c, name, major);
         }
 
         private static bool IsCoreModule(CallCtx c, string name) =>
             c.Pack.Scheduler.Modules.Named(name).Any(d => d.Owner == ModuleRegistry.CoreOwner);
 
-        // The module, or nil and why not. "asked" is how the reason names it, "list" the manifest's key for permissions.
-        private static DynValue Module(CallCtx c, string name, int major, string asked, string list)
+        // The module, or nil and why not.
+        private static DynValue Module(CallCtx c, string name, int major)
         {
             var def = c.Pack.Scheduler.Modules.Find(name, major, c.Pack.Side, c.Pack.Session);
             if (def == null)
-                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(asked + " isn't installed"));
+                return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " isn't installed"));
             // A required module's permission stopped the load already (Grants); an optional one answers here instead.
             if (def.Grant != null && c.Pack.Info.Manifest.Optional.ContainsKey(name))
             {
                 if (!c.Pack.Info.Manifest.Permissions.Contains(def.Grant))
-                    return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " needs the permission " + def.Grant + " in " + list));
+                    return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(name + " needs the permission " + def.Grant + " in permissions"));
                 if (!c.Pack.Allowed(def))
                     return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(def.Label + ": not allowed by the host"));
             }

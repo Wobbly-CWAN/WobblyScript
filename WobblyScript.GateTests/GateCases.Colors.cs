@@ -96,7 +96,7 @@ namespace WobblyScript.GateTests
                 {
                     rig.Host.Banners.Clear();
                     rig.Host.Time += 60;
-                    Says(rig, by, "return tostring(notify.banner(nil, " + code + "))", "true", code);
+                    Says(rig, by, "return tostring(players.banner(" + code + "))", "true", code);
                     rig.Idle();
                     return rig.Host.Banners.Single().Text;
                 }
@@ -160,8 +160,8 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = rig.Load12("paint", "");
-                Refuses(rig, pack, "notify.banner(nil, color.red)", null);
-                Refuses(rig, pack, "notify.banner(players.all()[1], color.red)", null);
+                Refuses(rig, pack, "players.banner(color.red)", null);
+                Refuses(rig, pack, "players.all()[1]:banner(color.red)", null);
                 Refuses(rig, pack, "local _ = players.find(color.red)", null);
                 Check.Equal(0, rig.Host.Banners.Count, "banners");
                 return "";

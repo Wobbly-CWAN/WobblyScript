@@ -94,7 +94,7 @@ namespace WobblyScript.Core
         public OutOfStack(string message) : base(message) { }
     }
 
-    /// <summary>The <c>task</c> library of a 1.2 pack; <see cref="Tasks"/> has the one of older packs.</summary>
+    /// <summary>The <c>task</c> library.</summary>
     internal static class TaskLibrary
     {
         private static DynValue Handle(PackRuntime pack, long token) =>

@@ -110,7 +110,7 @@ namespace WobblyScript.GateTests
                 m.Function("opt", c => c.Return(
                     ScriptValue.Of(c.Args.OptColor(0, new ScriptColor(9, 9, 9))),
                     ScriptValue.Of(c.Args.OptPosition(1, new ScriptPosition(9, 9, 9)))));
-                Pack = Rig.Load("case", Rig.AddOn("v = use('t.val', 1) log.info('loaded')"), Uses(("t.val", 1)));
+                Pack = Rig.Load12("case", "v = use('t.val') print('loaded')", Uses(("t.val", 1)));
                 Logged(Rig, "loaded");
             }
 
@@ -133,7 +133,7 @@ namespace WobblyScript.GateTests
 
             public DynValue Run(string code)
             {
-                var r = Rig.Eval(Pack, "local v = use('t.val', 1) " + code);
+                var r = Rig.Eval(Pack, "local v = use('t.val') " + code);
                 Check.That(r != null, code + ": " + Rig.LastErrors());
                 return r;
             }
@@ -143,7 +143,7 @@ namespace WobblyScript.GateTests
             {
                 // Caught in Lua: a pack with many uncaught errors is stopped.
                 Rig.Host.Logs.Clear();
-                var r = Run("log.info('here') local ok, e = pcall(function() " + code + " end) return ok, tostring(e)").Tuple;
+                var r = Run("print('here') local ok, e = pcall(function() " + code + " end) return ok, tostring(e)").Tuple;
                 Logged(Rig, "here");
                 Check.That(!r[0].Boolean, code + " didn't fail");
                 Check.That(r[1].String.EndsWith(text, StringComparison.Ordinal), code + ": wanted \"" + text + "\", got " + r[1].String);
@@ -235,7 +235,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(180d, r[3].Number, "facing sets yaw");
                     Check.Equal(1.5, r[4].Number, "the first position is as it was");
                     t.Rig.Host.Logs.Clear();
-                    t.Run("log.info(v.position())");
+                    t.Run("print(v.position())");
                     Logged(t.Rig, "(100.0, 20.0, -50.0)");
                     // The same text on Mono and .NET 6, and no "-0.0".
                     foreach (var (code, text) in new[]
@@ -268,7 +268,7 @@ namespace WobblyScript.GateTests
                     Check.Equal("#ff88001.5", r[7].String, "a number");
                     Check.That(r[8].Boolean, "another colour found the entry");
                     t.Fails("local x = v.color() .. {}", "can't join a color and a table");
-                    t.Fails("local x = v.color() .. areas.circle(0, 0, 5)", "can't join a color and an area");
+                    t.Fails("local x = v.color() .. areas.circle(position.new(0, 0, 0), 5)", "can't join a color and an area");
                     t.Fails("local x = nil .. v.color()", "can't join a color and nil");
                     return "==, '..' and one table key";
                 }

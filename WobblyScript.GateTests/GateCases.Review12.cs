@@ -10,22 +10,6 @@ namespace WobblyScript.GateTests
     {
         private const string Deep = "local function deep(n, f) if n == 0 then return f() end local r = deep(n - 1, f) return r end ";
 
-        // The script's own lines for a 1.1 pack and a 1.2 pack: the same, and these.
-        private static void AsOld(string code, params string[] lines)
-        {
-            foreach (var old in new[] { true, false })
-            {
-                var rig = new Rig();
-                var pack = old ? rig.Load("case", "") : rig.Load12("case", "");
-                Keep(rig, pack, old ? code.Replace("print(", "log.info(") : code);
-                Play(rig, 0.5);
-                string api = old ? "1.1" : "1.2";
-                Running(rig, pack);
-                var said = rig.Host.Logs.Where(l => l.StartsWith("Info [case] ") && !l.Contains("compiled")).Select(l => l.Substring(12)).ToList();
-                Check.Equal(string.Join("|", lines), string.Join("|", said), api + "; " + rig.LastErrors());
-            }
-        }
-
         private static (Rig, PackRuntime) Code12(string code, double seconds)
         {
             var rig = new Rig();
@@ -35,18 +19,27 @@ namespace WobblyScript.GateTests
             return (rig, pack);
         }
 
+        // What the script's own lines print.
+        private static void Prints(string code, params string[] lines)
+        {
+            var (rig, pack) = Code12(code, 0.5);
+            Running(rig, pack);
+            var said = rig.Host.Logs.Where(l => l.StartsWith("Info [case] ") && !l.Contains("compiled")).Select(l => l.Substring(12)).ToList();
+            Check.Equal(string.Join("|", lines), string.Join("|", said), rig.LastErrors());
+        }
+
         private static void Review12(List<GateCase> list)
         {
             Add(list, "XR1-700", () =>
             {
-                AsOld(Deep + "print(deep(700, function() local s = string.gsub('abc', '.', function(c) return string.upper(c) end) return s end))", "ABC");
-                AsOld(Deep + "print(deep(700, function() local t = {3,1,2} table.sort(t, function(a, b) return rawequal(a, 1) end) return #t end))", "3");
+                Prints(Deep + "print(deep(700, function() local s = string.gsub('abc', '.', function(c) return string.upper(c) end) return s end))", "ABC");
+                Prints(Deep + "print(deep(700, function() local t = {3,1,2} table.sort(t, function(a, b) return rawequal(a, 1) end) return #t end))", "3");
                 return "";
             });
 
             Add(list, "XR2-700", () =>
             {
-                AsOld(Deep + "local function less(a, b) error('bad', 0) end print(deep(700, function() local n = 0 " +
+                Prints(Deep + "local function less(a, b) error('bad', 0) end print(deep(700, function() local n = 0 " +
                     "local ok, e = pcall(function() table.sort({3,1,2}, function(a, b) return less(a, b) end) end) n = n + 1 print('after', n, ok) " +
                     "return 5 end)) print('end')", "after 1 false", "5", "end");
                 return "";
@@ -56,13 +49,13 @@ namespace WobblyScript.GateTests
 
             Add(list, "XR3", () =>
             {
-                AsOld(many + "print(coroutine.wrap(function(...) return select('#', ...) end)(table.unpack(t)))", "3000");
+                Prints(many + "print(coroutine.wrap(function(...) return select('#', ...) end)(table.unpack(t)))", "3000");
                 return "";
             });
 
             Add(list, "XR3c", () =>
             {
-                AsOld(many + "local function f(...) local a = {...} table.sort(a, function(x, y) return rawequal(x, 1) end) return #a end " +
+                Prints(many + "local function f(...) local a = {...} table.sort(a, function(x, y) return rawequal(x, 1) end) return #a end " +
                     "print(pcall(f, table.unpack(t)))", "true 3000");
                 return "";
             });

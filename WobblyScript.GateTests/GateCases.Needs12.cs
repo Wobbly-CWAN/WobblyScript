@@ -179,10 +179,6 @@ namespace WobblyScript.GateTests
                 Check.Equal(Text(rig, pack, wrong), refusedWrong, "'.' and ':'");
                 Check.That(refusedWrong.Contains("call it with '.' like t.gate.kick") && refusedWrong.Contains("call it with ':'")
                     && !refusedWrong.Contains("not allowed"), refusedWrong);
-                // A pack before 1.2 gets that error from the module's side of the call.
-                var old = rig.Load("old", "", Uses(("t.gate", 1)));
-                var dotted = Text(rig, old, "local ok, e = pcall(function() return use('t.gate', 1):kick() end) return tostring(e)");
-                Check.That(dotted.Contains("t.gate.kick: call it with '.', not ':'"), dotted);
 
                 mod.Gate.Gone = true;
                 var allowedGone = Text(rig, pack, gone);

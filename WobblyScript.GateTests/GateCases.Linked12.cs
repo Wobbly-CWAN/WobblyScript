@@ -500,22 +500,6 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "LK15", () =>
-            {
-                var m = new Links();
-                var door = m.Add("d", "door");
-                m.Add("b", "button", door);
-                var pack = m.Rig.Start(Rig.Dir12("things", "", UsesLinks, "1.1"));
-                Check.That(pack != null && pack.Old, "an old pack: " + m.Rig.Last.Reason);
-                m.Rig.Idle();
-                var scope = Open(pack, "go");
-                In(m.Rig, pack, scope, "use('test.links', 1).press('b')");
-                Check.Equal("True 0", door.On + " " + m.Saved, "held; " + m.Rig.LastErrors());
-                pack.EndScope(scope, "end", false);
-                Check.Equal("False 1", door.On + " " + door.Resets, "put back");
-                return "";
-            });
-
             Add(list, "LO1", () =>
             {
                 (Rig, PackRuntime) Commands(string runtime, string body)

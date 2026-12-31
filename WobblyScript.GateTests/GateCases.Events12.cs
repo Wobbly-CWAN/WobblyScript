@@ -147,21 +147,6 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "JO6", () =>
-            {
-                var rig = With(2);
-                rig.PollEvery = 1000;
-                rig.Diff.Reset();
-                var pack = rig.Start(Rig.Dir12("case", Rig.AddOn("events.on('player_joined', function(p) log.info('joined') end)"), runtime: "1.1"));
-                rig.Idle();
-                Check.Equal(1, pack.HandlerCount, "connected; " + rig.LastErrors());
-                rig.PollEvery = 1;
-                Play(rig, 1);
-                Check.That(rig.Diff.Known != null, "no look");
-                Check.Equal("", Marks(rig), "a 1.1 pack");
-                return "";
-            });
-
             Add(list, "JO7", () =>
             {
                 var rig = With(2, 3, 4, 5);

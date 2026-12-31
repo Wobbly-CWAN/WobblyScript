@@ -493,15 +493,6 @@ namespace WobblyScript.GateTests
                 return "tried again every 5 s";
             });
 
-            Add(list, "SD18", () =>
-            {
-                var rig = Hosted();
-                var pack = rig.Load("old", "storage = { n = 1 }");
-                Check.Equal("1 nil", Ask(rig, pack, "storage.n, players.all()[1].data"), "a 1.1 pack");
-                Check.Equal(0, rig.Host.Files.Count, "a file was opened");
-                return "packs from before 1.2 are as they were";
-            });
-
             Add(list, "SD19", () =>
             {
                 var rig = Hosted();

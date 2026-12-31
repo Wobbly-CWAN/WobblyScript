@@ -153,39 +153,6 @@ end, on_stop = function() print('mode stopped') end }
                 return "";
             });
 
-            Add(list, "E7", () =>
-            {
-                // Goes in 3c: an old pack's 5 errors and 3 aborts in 60 s (1.2: ER1 to ER8).
-                string errors = "timer.every(0, function() error('x') end)";
-                var rig = new Rig();
-                var pack = rig.Start(Rig.Dir("case", Rig.AddOn(errors)));
-                rig.Frame();
-                rig.Run(4);
-                Check.Equal(PackState.Running, pack.Info.State, "after 4 errors");
-                rig.Run(1);
-                Check.Equal(PackState.Faulted, pack.Info.State, "after 5 errors");
-                Check.That(pack.Info.Reason.StartsWith("5 errors in 60 s"), pack.Info.Reason);
-                Check.Equal(1, rig.Host.Feeds.Count, "feed lines");
-
-                var loops = new Rig();
-                var spin = loops.Start(Rig.Dir("case", Rig.AddOn("timer.every(0, function() while true do end end)")));
-                loops.Run(200);
-                Check.Equal(PackState.Faulted, spin.Info.State, "after 3 aborts");
-                Check.That(spin.Info.Reason.StartsWith("3 aborts in 60 s"), spin.Info.Reason);
-                Check.Equal(3, loops.Host.LogCount("aborted: budget") > 0 ? 3 : 0, "aborted");
-
-                var slow = new Rig();
-                var spread = slow.Start(Rig.Dir("case", Rig.AddOn("timer.every(0, function() error('x') end)")));
-                slow.Frame();
-                for (int i = 0; i < 4; i++)
-                {
-                    slow.Frame();
-                    if (i < 3) slow.Host.Time += 20.4;
-                }
-                Check.Equal(PackState.Running, spread.Info.State, "4 errors over 61 s");
-                return "";
-            });
-
             Add(list, "E8", () =>
             {
                 long heap = 100L << 20;
@@ -238,18 +205,12 @@ end, on_stop = function() print('mode stopped') end }
                 Check.That(registry.Get("twice").State == PackState.Off && registry.Packs[1].Reason.Contains("first/twice"), registry.Packs[1].Reason);
                 Check.That(rig.Host.Logs.Any(l => l.Contains("first/twice") && l.Contains("second/twice")), "no log line");
 
-                // Goes in 3c: what only an old manifest has, and the older versions loading (1.2 refuses them: OP1).
-                Refused(M(min: "0.1", extra: ",\"entry\":{\"server\":\"server/other.lua\"}"), "isn't one of the pack's server files");
-
                 // The manifest's version is a minimum.
                 Check.Equal("1.2.0", Limits.RuntimeVersion.ToString(), "runtime version");
-                foreach (var min in new[] { "0.1", "0.3", "1.0", "1.0.0", "1.1", "1.2" })
-                {
-                    var dir = Rig.Dir12("p", "");
-                    dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(M(min: min));
-                    var other = new Rig();
-                    Check.That(other.Start(dir) != null, "asks for " + min + ": " + other.Last.Reason);
-                }
+                var asks = Rig.Dir12("p", "");
+                asks.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(M());
+                var other = new Rig();
+                Check.That(other.Start(asks) != null, "asks for 1.2: " + other.Last.Reason);
                 Refused(M(min: "1.3"), "needs WobblyScript 1.3");
                 return "";
             });

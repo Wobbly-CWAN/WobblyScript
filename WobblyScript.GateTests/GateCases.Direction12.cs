@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
         {
             int at = rig.Host.Logs.Count;
             Keep(rig, pack, "local out = {} for _, t in ipairs{ " + texts + " } do local ok, why = " + send +
-                " out[#out + 1] = why or tostring(ok) end " + (pack.Old ? "log.info" : "print") + "('answers', table.concat(out, ', '))");
+                " out[#out + 1] = why or tostring(ok) end print('answers', table.concat(out, ', '))");
             var line = rig.Host.Logs.Skip(at).FirstOrDefault(l => l.Contains("] answers ")) ?? "";
             return line.Substring(line.IndexOf("] answers ", StringComparison.Ordinal) + 10);
         }
@@ -107,19 +107,6 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "YW7", () =>
-            {
-                var rig = With();
-                rig.Host.TeleportsNow = true;
-                rig.Host.FreeSpots.Add(new Vec3 { X = 4, Y = 5, Z = 6 });
-                var pack = rig.Load("case", "");
-                Keep(rig, pack, "local p = players.all()[1] p:teleport(1, 2, 3) local s = p:free_spots(1)[1] " +
-                    "log.info('spot', s.x, s.y, s.z, s.yaw)");
-                Check.Equal("1:1,2,3,", Moved(rig), "teleport");
-                Check.That(rig.Host.Logs.Contains("Info [case] spot 4 5 6 nil"), string.Join(" | ", rig.Host.Logs));
-                return "";
-            });
-
             Add(list, "BP1", () =>
             {
                 var (rig, pack) = Kept12();
@@ -208,13 +195,13 @@ namespace WobblyScript.GateTests
                 Play(rig, 16);
                 Check.Equal("a0|a3|b1|a4", Shots(rig), "shown");
 
-                // an old pack's can make room for one of 1.2
+                // its own goes, though another has two
                 rig = With(2);
-                var old = rig.Load("old", "");
+                var first = rig.Load12("a", "");
                 var newer = rig.Load12("b", "");
-                Keep(rig, old, "for i = 0, 3 do notify.banner(nil, 'o' .. i) end");
+                Banners(rig, first, "'o0', 'o1', 'o2', 'o3'");
                 Check.Equal("true", Banners(rig, newer, "'b1'"), "full");
-                Check.Equal("true", Banners(rig, newer, "'b2'"), "its own goes, though another has two");
+                Check.Equal("true", Banners(rig, newer, "'b2'"), "B's second");
                 Play(rig, 16);
                 Check.Equal("o0|o2|o3|b2", Shots(rig), "shown");
                 return "";
@@ -230,15 +217,6 @@ namespace WobblyScript.GateTests
                 Check.Equal("too many banners are waiting", Banners(rig, packs[3], "'d'"), "D's");
                 Play(rig, 16);
                 Check.Equal("shown|a|b|c", Shots(rig), "shown");
-                return "";
-            });
-
-            Add(list, "BQ6", () =>
-            {
-                var rig = With(2);
-                var pack = rig.Load("case", "");
-                Check.Equal("true, true, true, true, queue full",
-                    Banners(rig, pack, "'a', 'b', 'c', 'd', 'e'", "notify.banner(nil, t)"), "five at once");
                 return "";
             });
 

@@ -778,6 +778,49 @@ end }";
                 }
                 finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
             });
+
+            Add(list, "NW1", () =>
+            {
+                // The self-test's pack of sections NA, NS and NM, and the lines they type.
+                var root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ws-gate-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    TestPacks.WriteNew(root);
+                    var rig = new Rig();
+                    var host = rig.Host;
+                    host.AddPlayer(2, "Bob", false);
+                    host.TeleportsNow = host.TeleportsMove = true;
+                    foreach (var grant in new[] { "players.control", "world.spawn", "world.weather" }) rig.Approved.Add(TestPacks.New + "/" + grant);
+                    Check.That(rig.Start(new FolderSource(root).List().Single()) != null, "didn't start: " + rig.Last.Reason);
+                    rig.Run(3);
+                    void Type(string line)
+                    {
+                        var answer = rig.S.Commands.Run(line.Split(' '), 1, false, true, out bool error);
+                        Check.That(!error, line + ": " + answer);
+                        rig.Run(3);
+                        Check.Equal("", rig.LastErrors(), line);
+                    }
+                    var ids = host.PlayerList.Select(p => p.Id.ToString()).ToArray();
+                    Type("nw list 3 0 0 -3 0 0 " + ids[0] + " " + ids[1]);
+                    Said(rig, "list true");
+                    Check.Equal(2, host.Teleports.Count, "list");
+                    Type("nw go " + ids[1] + " 5 0 0");
+                    Type("nw area 0 0 2");
+                    Type("nw area 1 1 0.5");
+                    Type("nw unarea");
+                    foreach (var kind in new[] { "flag", "beach_ball", "golf_cart" }) Type("nw spawn " + kind + " 1 0 1");
+                    Type("nw clear");
+                    Type("nw sky 12");
+                    rig.S.RequestMode(TestPacks.SkyMode);
+                    rig.Run((int)(8 / Rig.FrameSeconds));
+                    Check.That(rig.S.ActiveMode != null, "the sky mode doesn't run");
+                    Check.Equal("", rig.LastErrors(), "sky mode");
+                    rig.S.RequestMode("none");
+                    rig.Run(3);
+                    return "every line runs";
+                }
+                finally { if (System.IO.Directory.Exists(root)) System.IO.Directory.Delete(root, true); }
+            });
         }
     }
 }

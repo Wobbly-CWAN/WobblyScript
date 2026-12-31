@@ -427,7 +427,11 @@ namespace WobblyScriptPartner
             Say($"COUNT props={props.Count(t => (t.position - from).magnitude <= CountMetres)} vehicles={vehicles.Count(t => (t.position - from).magnitude <= CountMetres)}");
             var near = vehicles.Concat(props).Select(t => (t, d: (t.position - from).magnitude)).Where(x => x.d <= NearMetres)
                 .OrderBy(x => x.d).ToList();
-            foreach (var x in near.Take(MostNear)) Say($"NEAR {x.t.name}@{At(x.t.position)}");
+            foreach (var x in near.Take(MostNear))
+            {
+                var all = x.t.GetComponentsInChildren<Renderer>(true);
+                Say($"NEAR {x.t.name}@{At(x.t.position)} drawn={all.Count(r => r.enabled && r.gameObject.activeInHierarchy)}/{all.Length} seen={all.Count(r => r.isVisible)}");
+            }
             if (near.Count > MostNear) Say($"NEAR stopped at {MostNear} of {near.Count}, the nearest listed");
         }
 

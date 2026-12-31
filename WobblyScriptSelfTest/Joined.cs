@@ -69,6 +69,7 @@ namespace WobblyScriptSelfTest
                 new JoinedRow { Id = "LH", Name = "LH land and hold", Body = () => WithClient("LH", LandAndHold, 420f), Limit = first + 640f },
             };
             MoreRows(rows);
+            NewRows(rows, first);
             return rows;
         }
 

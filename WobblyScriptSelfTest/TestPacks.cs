@@ -696,6 +696,53 @@ end }
             Pack(root, Hold, Manifest(Hold, "Hold", ", \"modes\": [{\"id\": \"m\", \"name\": \"M\"}], \"permissions\": [\"players.control\"]")
                 .Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.2\""), ("server/main.lua", HoldMain));
 
+        // ---- sections NA, NS, NT, NM: what a script does in the game
+
+        public const string New = "ws-test-new";
+        public const string SkyMode = New + ":sky";
+
+        private const string NewMain = @"modes.register{ id = ""sky"", on_start = function()
+  local ids, i = world.weathers(), 0
+  task.every(0.5, function()
+    i = i + 1
+    local h, hw = world.set_hour(i % 2 == 0 and 23 or 1)
+    local w, ww = world.set_weather(ids[math.floor(i / 3) % 2 == 0 and 2 or #ids])
+    if i % 4 == 1 then log.info(""sky "" .. i, h, hw, w, ww) end
+  end)
+end }
+
+local ring, things = nil, {}
+
+commands.register{ id = ""nw"", who = ""everyone"", run = function(player, args)
+  local what = args[1]
+  local function n(i) return tonumber(args[i]) end
+  local function at(i) return position.new(n(i), n(i + 1), n(i + 2)) end
+  if what == ""list"" then log.info(""list"", players.teleport({ at(2), at(5) }, { players.find(args[8]), players.find(args[9]) }))
+  elseif what == ""go"" then log.info(""go"", players.find(args[2]):teleport(at(3)))
+  elseif what == ""area"" then
+    if ring then ring:remove() end
+    ring = areas.circle(position.new(n(2), 0, n(3)), n(4))
+    ring.entered:connect(function(p) log.info(""entered "" .. p.id) end)
+    ring.left:connect(function(p) log.info(""left "" .. p.id) end)
+  elseif what == ""unarea"" then
+    if ring then ring:remove() end
+    ring = nil
+  elseif what == ""spawn"" then
+    local kind = args[2]
+    local o, why = world.spawn(kind, at(3), { done = function(_, ok, why) log.info(""spawned "" .. kind, ok, why) end })
+    if o then things[#things + 1] = o else log.info(""spawned "" .. kind, false, why) end
+  elseif what == ""clear"" then
+    for _, o in ipairs(things) do log.info(""removed"", o:remove()) end
+    things = {}
+  elseif what == ""sky"" then log.info(""set"", world.set_hour(n(2)), world.set_weather(world.weathers()[1]))
+  end
+end }
+";
+
+        public static void WriteNew(string root) =>
+            Pack(root, New, Manifest(New, "New", ", \"modes\": [{\"id\": \"sky\", \"name\": \"Sky\"}], \"permissions\": [\"players.control\", \"world.spawn\", \"world.weather\"]")
+                .Replace("\"wobblyscript\": \"0.1\"", "\"wobblyscript\": \"1.2\""), ("server/main.lua", NewMain));
+
         private static string Manifest(string id, string name, string extra = "") =>
             "{ \"id\": \"" + id + "\", \"name\": \"" + name + "\", \"version\": \"0.1.0\", \"wobblyscript\": \"0.1\"" + extra + " }\n";
 

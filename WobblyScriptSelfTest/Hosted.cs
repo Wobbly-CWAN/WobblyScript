@@ -53,12 +53,14 @@ namespace WobblyScriptSelfTest
             TestPacks.WriteHold(ScriptsRoot);
             var why = TestPacks.WriteVote(ScriptsRoot);
             Check("W the Vote Kick test copy is written", why == null, why ?? "");
+            TestPacks.WriteNew(ScriptsRoot);
+            TestPacks.WriteGrant(ScriptsRoot);
             LoadPackToo();
             Ws.Rescan();
         }
 
         private string[] HostedIds =>
-            new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict, TestPacks.Hold }
+            new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict, TestPacks.Hold, TestPacks.New, TestPacks.Grant }
                 .Concat(loadWritten ? new[] { TestPacks.LoadPack } : new string[0]).ToArray();
 
         private void Approve(string pack, params string[] grants)
@@ -85,6 +87,8 @@ namespace WobblyScriptSelfTest
             Approve(TestPacks.Tier1, TestPacks.Tier1Grants);
             Approve(TestPacks.Strict, "world.spawn");
             Approve(TestPacks.Hold, "players.control");
+            Approve(TestPacks.New, "players.control", "world.spawn", "world.weather");
+            Approve(TestPacks.Grant, GrantName);
             Approve("votekick", "hosttools.kick");
             Approve(TestPacks.Vote, "hosttools.kick");
             if (loadWritten) Approve(TestPacks.LoadPack, "world.spawn");

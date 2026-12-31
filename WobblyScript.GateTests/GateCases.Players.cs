@@ -248,16 +248,6 @@ namespace WobblyScript.GateTests
                 rig.Host.IsAuthority = true;
                 rig.Host.RemovePlayer(2);
                 Says(rig, pack, "q:respawn()", "false player left");
-
-                // Goes in 3c: before 1.2 a player has one move at a time (1.2 queues them, the MQ cases).
-                var older = new Rig();
-                Ids(older, 3);
-                older.Approved.Add("case/players.control");
-                var before = older.Load("case", "", ", \"grants\": [\"players.control\"]");
-                In(older, before, Open(before, "a"), "p = players.find('1')");
-                Says(older, before, "p:respawn()", "true");
-                Says(older, before, "p:respawn()", "false busy");
-                Says(older, before, "p:teleport(1, 2, 3)", "false busy");
                 return "";
             });
 

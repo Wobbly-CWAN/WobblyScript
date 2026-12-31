@@ -144,13 +144,6 @@ namespace WobblyScript.GateTests
                 Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), "raw: " + Lines(rig));
                 Check.Equal(PackState.Running, pack.Info.State, "state");
 
-                // load-safe itself, but the file's top level is still the pack loading
-                // Goes in 3c: old packs only (Main12).
-                rig = new Rig();
-                rig.Start(Rig.Dir("case", "require('shared/early')", "", Lua("shared/early", "timer.after(1, function() end)")));
-                rig.Idle();
-                Check.Equal(PackState.Faulted, rig.Last.State, "a call refused at load");
-                rig.Expect("can't be called while the pack loads");
                 return "";
             });
 

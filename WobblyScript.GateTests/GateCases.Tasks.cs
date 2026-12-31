@@ -236,42 +236,6 @@ namespace WobblyScript.GateTests
                 Check.That(ending.Ended, "the scope didn't end; " + rig.LastErrors());
                 Check.Equal(0, ending.Sleepers.Count, "kept after its scope ended");
 
-                // Goes in 3c: an old pack's wait is only for the task's own function, and its 16 coroutines.
-                rig = new Rig();
-                var older = rig.Case("");
-                rig.Eval(older, "local ok, e = pcall(wait, 1) log.info('item', ok, e)");
-                Keep(rig, older, "timer.after(0, function() local ok, e = pcall(wait, 1) log.info('timer', ok, e) end)");
-                Keep(rig, older, "task.spawn(function() local c = coroutine.create(function() wait(1) end) local ok, e = coroutine.resume(c) " +
-                    "log.info('made', ok, e) end)");
-                rig.Run(5);
-                foreach (var where in new[] { "item", "timer", "made" })
-                    Check.That(rig.Host.Logs.Any(l => l.Contains("[case] " + where + " false") && l.Contains("only works in a task")), where + ": " + Lines(rig));
-                Keep(rig, older, "task.spawn(function() table.sort({2,1}, function() wait(1) end) end)");
-                rig.Run(3);
-                rig.Expect("yield");
-                Check.That(Sleepers(older) == 0 && !rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), "wait in a comparator: " + Lines(rig));
-                rig.Host.Time += 61;
-                Keep(rig, older, "task.spawn(function() coroutine.yield() end)");
-                rig.Run(3);
-                rig.Expect("attempt to yield out of a handler");
-                Check.That(Sleepers(older) == 0, "a raw yield sleeps");
-                Check.Equal(PackState.Running, older.Info.State, "state");
-
-                // 16 with the coroutines, queued and sleeping alike
-                rig = new Rig();
-                older = rig.Case(
-                    "local n = 0 for i = 1, 20 do if pcall(task.spawn, function() wait(5) end) then n = n + 1 end end " +
-                    "log.info('queued', n, (pcall(coroutine.create, function() end)))");
-                Logged(rig, "queued 16 false");
-                Check.Equal(16, Sleepers(older), "asleep");
-                Check.Equal(16, older.LiveCoroutines(), "sleepers count");
-                var r = rig.Eval(older, "local ok, e = pcall(task.spawn, function() end) return tostring(e)");
-                Check.That(r != null && r.String.Contains("too many live coroutines"), "17th: " + Lines(rig));
-                rig.Run((int)(6 / Rig.FrameSeconds));
-                rig.Eval(older, "local n = 0 for i = 1, 6 do coroutine.create(function() end) end " +
-                    "for i = 1, 20 do if pcall(task.spawn, function() end) then n = n + 1 end end log.info('mixed', n)");
-                Logged(rig, "mixed 10");
-
                 // the scope's end takes its tasks, asleep or queued; 100 switches leave nothing
                 rig = new Rig();
                 pack = rig.Load12("case",
@@ -413,85 +377,6 @@ namespace WobblyScript.GateTests
                 Refused("commands.register{ id='x' }", "run must be a function");
                 Refused("commands.register{ id='x', run=function() end } commands.register{ id='x', run=function() end }", "already registered");
                 Refused("for i = 1, 33 do commands.register{ id='c' .. i, run=function() end } end", "too many commands");
-                // Goes in 3c: an old pack's plain errors shut a joined player out and drop the pack when the host makes them
-                // (1.2: they don't, RE5 and Errors12).
-                {
-                rig = new Rig();
-                rig.Host.AddPlayer(2, "Bob", false, primary: true);
-                rig.Host.AddPlayer(3, "Cat", false, primary: true);
-                rig.Host.Permissions.Add("2 t.act.go");
-                asked = new List<bool>();
-                m = rig.Module("t.act");
-                m.Function("check", c => asked.Add(c.Require("t.act.go")));
-                main =
-                    "commands.register{ name='hostonly', help='for the\\nhost', run=function(p, a) log.info('hostonly', p.name) end }\n" +
-                    "commands.register{ name='echo', who='everyone', run=function(p, a) log.info('echo', p.name, #a, table.concat(a, '|')) " +
-                    "pcall(use('t.act', 1).check) end }\n" +
-                    "commands.register{ name='boom', who='everyone', run=function() error('boom') end }\n" +
-                    "commands.register{ name='spin', who='everyone', run=function() while true do end end }\n" +
-                    "commands.register{ name='later', who='everyone', run=function() timer.every(0, function() error('later') end) end }\n" +
-                    "commands.register{ name='go', who='everyone', mode='m', run=function() log.info('go') timer.after(1, function() log.info('mode timer') end) end }\n" +
-                    "modes.register{ id='m', on_start=function() end }\n" +
-                    "addons.register{ id='a', start=function() local ok, e = pcall(commands.register, { name='x', run=function() end }) " +
-                    "log.info('late', ok, e) end }";
-                pack = rig.Load("case", main, Uses(("t.act", 1)));
-                // a joined player's errors and aborts don't count, and three shut that player out of this pack
-                for (int i = 0; i < 3; i++) Check.Equal("sent to case", Cmd(rig, 2, "boom", remote: true), "failure " + i);
-                double shut = rig.Host.Time;
-                Check.That(Cmd(rig, 2, "echo", remote: true).Contains("refuses your commands"), "4th");
-                foreach (var cmd in new[] { "boom", "boom", "spin" }) Check.Equal("sent to case", Cmd(rig, 3, cmd, remote: true), "another player: " + cmd);
-                Check.Equal(PackState.Running, pack.Info.State, "5 errors by joined players: " + rig.LastErrors());
-                Check.That(Cmd(rig, 3, "echo", remote: true).Contains("refuses your commands"), "errors and aborts add up");
-                rig.Host.AddPlayer(5, "Dan", false, primary: true);
-                for (int i = 0; i < 3; i++) Check.Equal("sent to case", Cmd(rig, 5, "spin", remote: true), "abort " + i);
-                Check.Equal(PackState.Running, pack.Info.State, "joined players can't fault it: " + rig.LastErrors());
-                Check.That(rig.Host.Logged("command spin aborted") && rig.Host.Logged("command boom: "), "not logged");
-                rig.Host.Time = shut + 59;
-                Check.That(Cmd(rig, 2, "echo", remote: true).Contains("refuses your commands"), "after 59 s");
-                rig.Host.Time = shut + 61;
-                Check.Equal("sent to case", Cmd(rig, 2, "echo", remote: true), "after 61 s");
-                // what a command left behind counts as usual
-                Check.Equal("sent to case", rig.S.Commands.Run(new[] { "later" }, 2, true, false, out _), "later");
-                rig.Run(10);
-                Check.Equal(PackState.Faulted, pack.Info.State, "its repeating timers count");
-
-                // nor do a joined player's slow module calls, an engine overflow, or the tasks and one-shot timers they start
-                PackRuntime OldRemote(string body, string addOn = "")
-                {
-                    rig = new Rig();
-                    rig.Host.AddPlayer(2, "Bob", false, primary: true);
-                    rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
-                    return rig.Load("case", "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end\n" +
-                        "commands.register{ name='x', who='everyone', run=function() " + body + " end }\n" +
-                        "commands.register{ name='ok', who='everyone', run=function() log.info('ok ran') end }\n" +
-                        "addons.register{ id='a', start=function() " + addOn + " end }", Uses(("t.slow", 1)));
-                }
-                var bodies = new[]
-                {
-                    ("use('t.slow', 1).go()", 10), ("f(200000)", 3), ("task.spawn(function() error('in a task') end)", 3),
-                    ("timer.after(0, function() error('in a timer') end)", 3), ("timer.after(0, function() f(200000) end)", 3),
-                };
-                foreach (var (body, limit) in bodies)
-                {
-                    pack = OldRemote(body);
-                    for (int i = 0; i < limit; i++)
-                    {
-                        Check.Equal("sent to case", Cmd(rig, 2, "x", remote: true), body + " " + i);
-                        rig.Run(20);      // an overflow takes several frames
-                    }
-                    Check.That(Cmd(rig, 2, "x", remote: true).Contains("refuses your commands"), body + ": not shut out");
-                    Check.Equal(PackState.Running, pack.Info.State, body + ": " + rig.LastErrors());
-                    Cmd(rig, 1, "ok", isHost: true);
-                    Logged(rig, "ok ran");
-                }
-
-                // the host's own errors do
-                rig = new Rig();
-                pack = rig.Load("case", "commands.register{ name='boom', run=function() error('boom') end }");
-                for (int i = 0; i < 5; i++) Cmd(rig, 1, "boom", isHost: true);
-                Check.Equal(PackState.Faulted, pack.Info.State, "host errors");
-
-                }
                 return "";
             });
         }

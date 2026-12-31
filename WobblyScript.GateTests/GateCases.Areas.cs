@@ -39,11 +39,11 @@ namespace WobblyScript.GateTests
             private readonly Rig rig = new Rig();
             private readonly PackRuntime pack;
 
-            public Walk(string area, string runtime = "1.2")
+            public Walk(string area)
             {
                 Ids(rig, 1);
                 At(0, -2.25f);
-                pack = rig.Start(Rig.Dir12("case", "", runtime: runtime));
+                pack = rig.Start(Rig.Dir12("case", ""));
                 rig.Idle();
                 Make(area);
                 Look();
@@ -158,14 +158,6 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "XP9", () =>
-            {
-                var p = new Walk("box(0, 0, 0, 10, 8, 1, {yaw = 30})", "1.1");
-                Check.Equal("; ", Steps(p, (0, 2.25f, 2), (0, -2.25f, 2)), "a 1.1 pack");
-                Check.Equal("in", p.To(0, 0), "it does listen");
-                return "";
-            });
-
             Add(list, "XP10", () =>
             {
                 var p = new Walk();
@@ -222,18 +214,6 @@ namespace WobblyScript.GateTests
                     Local(0, 0, sign * 0.95f, true, "z face");
                     Local(0, 0, sign * 1.05f, false, "past the z face");
                     Local(sign * 4.95f, 0, sign * 0.95f, true, "corner");
-                }
-
-                // Goes in 3c: before 1.2 a circle with y and no height takes the default height.
-                var older = new Rig();
-                Ids(older, 2);
-                var before = older.Load("case", "");
-                In(older, before, Open(before, "a"), "p = players.find('1') tall = areas.circle(0, 0, 5, {y = 10})");
-                Errors(older, before, "tall:contains()", "bad argument #1");
-                foreach (var (y, inside) in new[] { (9.9f, "false"), (10f, "true"), (14f, "true"), (14.1f, "false") })
-                {
-                    older.Host.Place(1, 0, y, 0);
-                    Says(older, before, "tall:contains(p)", inside);
                 }
                 return "";
             });
@@ -344,13 +324,6 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "select(2, areas.circle(" + O + ", 5))", "not the host");
                 Says(rig, pack, "select(2, areas.box(" + O + ", 1, 1, 1))", "not the host");
                 rig.Host.IsAuthority = true;
-
-                // Goes in 3c: before 1.2 a bad size is a refusal, and height needs y.
-                var older = new Rig();
-                var before = older.Load("case", "");
-                Says(older, before, "select(2, areas.circle(0, 0, 0.4))", "bad size");
-                Says(older, before, "select(2, areas.box(0, 0, 0, 1, 4001, 1))", "bad size");
-                Errors(older, before, "areas.circle(0, 0, 5, {height = 3})", "height needs y");
                 return "";
             });
 

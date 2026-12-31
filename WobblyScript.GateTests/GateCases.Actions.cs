@@ -214,59 +214,6 @@ namespace WobblyScript.GateTests
                 Check.Equal(PackState.Running, pack.Info.State, "a joined player's done counted: " + rig.LastErrors());
                 Check.Equal("True True True False False False", string.Join(" ", asked), "it acts for who typed the command");
                 int moves = rig.Host.Teleports.Count;
-
-                // Goes in 3c: an old pack's one move per player, 64 per pack, and a flood of refused ones (1.2 queues: MQ1 to MQ14).
-                {
-                    rig = new Rig();
-                    Ids(rig, 66);
-                    var older = rig.Load("case", "modes.register{ id='m', on_start=function() players.find('0'):teleport(1, 2, 3, " +
-                        "{ done=function() log.info('mode done') end }) end }");
-                    var oldScope = Open(older, "a");
-                    In(rig, older, oldScope, "z = players.find('0')");
-                // one per player, 64 per pack, with or without done
-                In(rig, older, oldScope, "all = players.all() n = 0 for i = 1, 64 do if all[i]:teleport(1, 2, 3) then n = n + 1 end end " +
-                    "log.info('moved', n)");
-                Logged(rig, "moved 64");
-                Says(rig, older, "all[65]:teleport(1, 2, 3)", "false busy");
-                Says(rig, older, "all[1]:teleport(1, 2, 3)", "false busy");
-                rig.Host.Moves[0](null);
-                Says(rig, older, "all[65]:teleport(1, 2, 3)", "true");
-                Says(rig, older, "all[2]:teleport(1, 2, 3)", "false busy");
-                rig.Host.Moves[1]("Dead");
-                Says(rig, older, "all[2]:teleport(1, 2, 3)", "true");
-                foreach (var m in rig.Host.Moves.ToList()) m(null);
-                rig.Host.Moves.Clear();
-
-                // not after a mode switch, and the slot is free once the answer came
-                rig.S.RequestMode("case:m");
-                rig.Run(3);
-                Says(rig, older, "z:teleport(1, 2, 3)", "false busy");
-                rig.S.RequestMode("none");
-                rig.Run(3);
-                Says(rig, older, "z:teleport(1, 2, 3)", "false busy");
-                rig.Host.Moves[0](null);
-                rig.Idle();
-                Check.That(!rig.Host.Logged("mode done"), "called after its scope ended");
-                Says(rig, older, "z:teleport(1, 2, 3)", "true");
-
-                // refused at once over and over: the queue has a limit, whatever done asks for
-                foreach (var m in rig.Host.Moves.ToList()) m(null);
-                rig.Host.Moves.Clear();
-                rig.Idle();
-                rig.Host.TeleportsNow = true;
-                rig.Host.TeleportStatus = "Dead";
-                rig.S.Enqueue(new WorkItem { Pack = older, Scope = oldScope, What = "eval", Fn = older.Script.LoadString("local n, no = 0 " +
-                    "for i = 1, 1000 do local ok, why = z:teleport(1, 2, 3, { done = function() end }) if ok then n = n + 1 else no = why end end " +
-                    "log.info('flood', n < 300, no, z:teleport(1, 2, 3))", null, "eval") });
-                int most = 0;
-                for (int i = 0; i < 200 && !rig.Host.Logged("] flood "); i++) { rig.Frame(); most = Math.Max(most, older.Queue.Count); }
-                Logged(rig, "flood true busy true");
-                Check.That(most <= Limits.MaxQueue, "queued: " + most);
-                rig.Idle();
-                rig.Host.TeleportStatus = null;
-                rig.Host.TeleportsNow = false;
-
-                }
                 return moves + " moves";
             });
 
@@ -314,17 +261,6 @@ namespace WobblyScript.GateTests
                 Check.Equal("1,1,1 smooth", Last(rig, 0), "nil gives the default back");
                 rig.Run(20);
 
-                // Goes in 3c: an old pack's numbers are clamped (1.2's color.rgb refuses them, asserted below).
-                var clamp = rig.Load("clamp", "");
-                var cs = Open(clamp, "a");
-                In(rig, clamp, cs, "w = players.find('0') w:tint(2, -1, 0.5)");
-                Check.Equal("1,0,0.5", Last(rig, 0), "clamped");
-                rig.Run(20);
-                In(rig, clamp, cs, "w:tint(math.huge, -math.huge, 1)");
-                Check.Equal("1,0,1", Last(rig, 0), "infinity clamped");
-                rig.Run(20);
-                clamp.EndScope(cs, "test", false);
-                rig.Run(20);
                 In(rig, pack, a, "z:tint(color.rgb(1, 0, 1))");
                 Check.Equal("1,0,1", Last(rig, 0), "1.2 again");
                 Errors(rig, pack, "color.rgb(2, 0, 0)", "color.rgb takes 0 to 1, got 2");
@@ -711,15 +647,6 @@ namespace WobblyScript.GateTests
                 Check.Equal("now,all2,theirs,x1", string.Join(",", rig.Host.Banners.Where(x => x.Target == null).Select(x => x.Text)), "everyone");
                 Check.Equal("mine,mine2", string.Join(",", rig.Host.Banners.Where(x => x.Target == 1u).Select(x => x.Text)), "player 1");
 
-                // Goes in 3c: an old pack is told when the queue is full (1.2 drops its own oldest instead).
-                rig.Run(600);
-                var old = rig.Load("old", "");
-                In(rig, old, Open(old, "a"), "notify.banner(nil, 'o1') notify.banner(nil, 'o2', { replace = 'k' }) notify.banner(nil, 'o3') notify.banner(nil, 'o4')");
-                Says(rig, old, "notify.banner(nil, 'o5')", "false queue full");
-                Says(rig, old, "notify.banner(nil, 'o5', { replace = 'new' })", "false queue full");
-                Says(rig, old, "notify.banner(nil, 'o6', { replace = 'k' })", "true");
-                rig.Run(1200);
-
                 // the options
                 Errors(rig, pack, "players.banner('t', 'it')", "table expected");
                 Errors(rig, pack, "players.banner('t', { })", "replace must be a string");
@@ -809,12 +736,6 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Host.Logged("loaded") && !Aborted(), "a slow main chunk: " + rig.LastErrors());
                 var pack = Ticking(Work(40));
                 Check.That(Aborted() && !pack.Live, "a main chunk without an end");
-                // Goes in 3c: add-ons are old packs only.
-                PackRuntime Old(string main) { Ticking(""); rig = new Rig(); rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs; return rig.Load("case", main); }
-                Old(Rig.AddOn(Work(5)));
-                Check.That(!Aborted(), "an add-on's start gets 100 ms: " + rig.LastErrors());
-                Old(Rig.AddOn(Work(12)));
-                Check.That(Aborted(), "an add-on's start gets no more than 100 ms");
 
                 Ticking(Mode(12));
                 rig.S.RequestMode("case:m");

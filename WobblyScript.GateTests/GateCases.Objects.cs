@@ -111,12 +111,6 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "world.spawn('beach_ball', 0, 0)", "a position like");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned by a refused call");
 
-                rig.Approved.Add("loads/world.spawn");
-                // Goes in 3c: only an old pack is refused while it loads (Main12 covers what 1.2 does).
-                var loads = rig.Start(Rig.Dir("loads", "world.spawn('beach_ball', 0, 0, 0)", ", \"grants\": [\"world.spawn\"]"));
-                rig.Idle();
-                Check.That(rig.Last.State != PackState.Running && rig.Last.Reason.Contains("can't be called while the pack loads"),
-                    "spawned while loading: " + rig.Last.State + " " + rig.Last.Reason);
                 return "";
             });
 

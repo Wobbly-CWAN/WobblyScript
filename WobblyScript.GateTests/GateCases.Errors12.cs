@@ -257,10 +257,13 @@ namespace WobblyScript.GateTests
                 rig.S.RaisePlayer("player_left", 2, new PlayerInfo { Name = "B" });
                 rig.Idle();
                 Check.Equal(1, Stops(rig), "the fifth error");
-                Keep(rig, pack, "players.died:connect(function() while true do end end)");
+                Keep(rig, pack, "task.every(1, function() end) players.died:connect(function() while true do end end)");
+                var scopes = pack.Scopes.ToList();
                 rig.S.RaisePlayer("player_died", 2, new PlayerInfo { Name = "B" });
                 rig.Idle();
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
+                foreach (var scope in scopes) CheckEmpty(scope, rig.S.Banners);
+                Check.That(scopes.Count > 0 && pack.Scopes.Count == 0, "scopes of a faulted pack");
                 Check.That(pack.Info.Reason.StartsWith("3 aborts in "), pack.Info.Reason);
                 // Aborts more than 60 s apart don't add up (0, 31 and 62 s).
                 rig = new Rig();

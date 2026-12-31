@@ -38,6 +38,10 @@ namespace WobblyScript.Core
         private IHost Host => scheduler.Host;
         private static string Today => DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+        public IWorldFile File => file;
+        /// <summary>False: the file is never written. Not before <see cref="Ready"/>, as all below.</summary>
+        public bool Persistent => persistent;
+        public StoredPack Data => data;
         /// <summary>The world's values. Not before <see cref="Ready"/>, as all below.</summary>
         public Block World => data.World;
 
@@ -105,20 +109,9 @@ namespace WobblyScript.Core
             if (!persistent) return make ? of[id] = Passing() : null;
 
             var account = make ? scheduler.People.Settle(id) : scheduler.People.Of(id);
-            string mine = account.Kind == null ? null : account.Kind + ":" + Hash(account.Kind, account.Key, account.Seat);
-            string mark = account.Local ? "pc:" + Hash("pc", Host.PcKey, account.Seat) : null;
-            block = mine == null ? null : Readable(mine);
-            bool adds = false;
-            if (block == null && mark != null)
-            {
-                var marked = Readable(mark);
-                // Another account of this kind has its own data.
-                if (marked != null && (mine == null || !marked.Ids.Any(i => i.StartsWith(account.Kind + ":", StringComparison.Ordinal))))
-                {
-                    block = marked;
-                    adds = mine != null;
-                }
-            }
+            string mine = Mine(account), mark = Mark(account);
+            block = Lookup(account.Kind, mine, mark);
+            bool adds = block != null && mine != null && !block.Ids.Contains(mine);
             if (block != null && Taken(block, id, account.Connection))
             {
                 if (!make) return null;
@@ -149,6 +142,30 @@ namespace WobblyScript.Core
                 Claim(block);
             }
             return block;
+        }
+
+        private string Mine(Account account) =>
+            account.Kind == null ? null : account.Kind + ":" + Hash(account.Kind, account.Key, account.Seat);
+
+        private string Mark(Account account) => account.Local ? "pc:" + Hash("pc", Host.PcKey, account.Seat) : null;
+
+        // Their own block, or on the host's PC the one with its mark. Another account of this kind has its own data.
+        private Block Lookup(string kind, string mine, string mark)
+        {
+            var block = mine == null ? null : Readable(mine);
+            if (block != null || mark == null) return block;
+            var marked = Readable(mark);
+            return marked != null && (mine == null || !marked.Ids.Any(i => i.StartsWith(kind + ":", StringComparison.Ordinal)))
+                ? marked : null;
+        }
+
+        /// <summary>The block of a player who is here, or null. Only looks.</summary>
+        public Block BlockHere(uint id)
+        {
+            if (of.TryGetValue(id, out var block)) return block;
+            scheduler.People.See(id);
+            var account = scheduler.People.Of(id);
+            return Lookup(account.Kind, Mine(account), Mark(account));
         }
 
         private Block Passing()
@@ -216,6 +233,32 @@ namespace WobblyScript.Core
             chars -= key.Length + old.Length;
             Changed(block);
             return true;
+        }
+
+        /// <summary>
+        /// Removes what these blocks hold, unreadable lines too. A readable block stays where it is: somebody may be using it.
+        /// </summary>
+        public void Drop(IEnumerable<Block> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                chars -= block.Chars;
+                // Nobody has an unreadable block of a person, and emptied it would hide their new one.
+                if (block.Unreadable) data.People.Remove(block);
+                block.Values.Clear();
+                block.Chars = 0;
+                block.Unreadable = false;
+                block.Text = null;
+            }
+            dirty = true;
+            dirtySince = Host.RealTime;
+        }
+
+        /// <returns>Whether all changes are on disk now.</returns>
+        public bool WriteNow()
+        {
+            HandOver();
+            return !dirty && file.Flush();
         }
 
         private void WarnWhenFull(Block block)

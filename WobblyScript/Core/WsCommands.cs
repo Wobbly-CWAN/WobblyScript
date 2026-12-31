@@ -5,10 +5,11 @@ using System.Linq;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What <c>ws</c> does besides listing the packs: errors, budget, modules and spawnables; reload and run in dev mode.</summary>
+    /// <summary>What <c>ws</c> does besides listing the packs: errors, budget, modules, spawnables and saved data;
+    /// reload and run in dev mode.</summary>
     internal static class WsCommands
     {
-        public const string Usage = "usage: ws list | errors [pack] | budget <pack> | modules | spawnables [filter] | reload | run <pack> <lua>";
+        public const string Usage = "usage: ws list | errors [pack] | budget <pack> | modules | spawnables [filter] | reload | run <pack> <lua> | " + DataCommands.Usage;
         private const string NeedsDev = " needs dev mode: set DevMode = true under [Dev] in WobblyScript's config";
         private const string RunScope = "dev:run";
         private static int runs;
@@ -25,6 +26,7 @@ namespace WobblyScript.Core
             else if (what == "budget" && words.Count == 2) Budget(scheduler, words[1], reply, error);
             else if (what == "modules" && words.Count == 1) Modules(scheduler, reply);
             else if (what == "spawnables" && words.Count <= 2) Spawnables(scheduler, words.Count == 2 ? words[1] : "", reply);
+            else if (what == "data") DataCommands.Run(scheduler, words.Skip(1).ToList(), reply, error);
             else if (what == "reload" && words.Count == 1)
             {
                 if (!devMode) error("ws reload" + NeedsDev);

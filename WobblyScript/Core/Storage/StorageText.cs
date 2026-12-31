@@ -94,8 +94,7 @@ namespace WobblyScript.Core
         {
             var pieces = new List<string> { Magic + "1\npack " + p.Pack + "\nsalt " + p.Salt + "\n" };
             foreach (var block in new[] { p.World }.Concat(p.People))
-                // A block without values isn't written: visiting a world leaves no trace.
-                if (block.Unreadable || block.Values.Count > 0)
+                if (block.Written)
                     pieces.Add(block.Text ?? (block.Text = Write(block, block == p.World)));
             pieces.Add(End + (pieces.Count - 1).ToString(CultureInfo.InvariantCulture) + "\n");
             return pieces;
@@ -211,5 +210,7 @@ namespace WobblyScript.Core
         public string Text;
         /// <summary><see cref="Text"/> is written back exactly as it was.</summary>
         public bool Unreadable;
+        /// <summary>A block without values isn't written: visiting a world leaves no trace.</summary>
+        public bool Written => Unreadable || Values.Count > 0;
     }
 }

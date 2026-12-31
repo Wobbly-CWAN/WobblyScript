@@ -9,7 +9,7 @@ namespace WobblyScript
     {
         public static void Add(WobblyScriptPlugin plugin)
         {
-            ModConsole.Add(plugin, new ModCommand("ws", "ws list|errors|budget|modules: the script packs; ws reload|run: dev mode", c => Ws(plugin, c))
+            ModConsole.Add(plugin, new ModCommand("ws", "ws list|errors|budget|modules: the script packs; ws data: what they saved; ws reload|run: dev mode", c => Ws(plugin, c))
                 { Audience = ModAudience.HostOnly });
             ModConsole.Add(plugin, new ModCommand("mode", "mode [<key>|<id>|none]: show or switch the game mode", c => Mode(plugin, c))
                 { Audience = ModAudience.HostOnly });

@@ -262,6 +262,17 @@ namespace WobblyScript.GateTests
                 rig.Idle();
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                 Check.That(pack.Info.Reason.StartsWith("3 aborts in "), pack.Info.Reason);
+                // Aborts more than 60 s apart don't add up (0, 31 and 62 s).
+                rig = new Rig();
+                pack = Loaded12(rig, "case");
+                Keep(rig, pack, "players.died:connect(function() while true do end end)");
+                for (int i = 0; i < 3; i++)
+                {
+                    rig.S.RaisePlayer("player_died", 2, new PlayerInfo { Name = "B" });
+                    rig.Idle();
+                    rig.Host.Time += 31;
+                }
+                Check.Equal(PackState.Running, pack.Info.State, "aborts 31 s apart: " + rig.LastErrors());
                 return "";
             });
 

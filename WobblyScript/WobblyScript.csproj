@@ -12,7 +12,7 @@
     <BepInExPluginName>WobblyScript</BepInExPluginName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
-    <ToolkitVersion>0.7.0</ToolkitVersion>
+    <ToolkitVersion>0.7.2</ToolkitVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>

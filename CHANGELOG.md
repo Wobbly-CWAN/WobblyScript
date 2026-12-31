@@ -2,7 +2,7 @@
 
 ## 1.1.0 (unreleased)
 
-Needs BepInEx and ModdingToolkit 0.7.0 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.
+Needs BepInEx and ModdingToolkit 0.7.2 or newer. No 1.0 call changed: packs written for 1.0 run as before. A pack that needs the new calls says `"wobblyscript": "1.1"` in its manifest.
 
 ### For players and hosts
 

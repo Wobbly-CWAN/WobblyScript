@@ -180,9 +180,11 @@ namespace WobblyScript.GateTests
                     ms = Math.Min(ms, watch.ElapsedMilliseconds);
                 }
                 Check.That(!rig.Host.Logged("subject too long"), "refused at 4096: " + rig.LastErrors());
-                Check.That(r != null || rig.Host.Logged("aborted: memory"), "4096: " + rig.LastErrors());
+                // In the game's Mono one search takes long enough that either guard can be the first to stop it.
+                bool late = OnMono && rig.Host.Logged("aborted: deadline");
+                Check.That(r != null || rig.Host.Logged("aborted: memory") || late, "4096: " + rig.LastErrors());
                 Check.That(OnMono || ms < 150, "%b on 4096 took " + ms + " ms");
-                return ms + " ms " + (r != null ? "finished" : "memory");
+                return ms + " ms " + (r != null ? "finished" : late ? "deadline" : "memory");
             });
             Add(list, "C26", () =>
             {

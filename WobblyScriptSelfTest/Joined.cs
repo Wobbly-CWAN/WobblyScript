@@ -341,7 +341,7 @@ namespace WobblyScriptSelfTest
             var things = new List<ModWorldObject>();
             yield return SpawnThing("j1flag", "flag", Ground(centre), true, things);
             yield return SpawnThing("j1ball", "beach_ball", Ground(centre + Right * 2f), true, things);
-            yield return SpawnThing("j1cart", "golf_cart", Ground(centre - Right * 4f), true, things);
+            yield return SpawnThing("j1cart", "golf_cart", Ground(centre - Right * 4f), false, things);
             Check("J1 the three things are there before the client is", things.Count == 3 && Client() == null,
                 things.Count + " things, client " + (Client() == null ? "out" : "already back in"));
             if (things.Count != 3) yield break;
@@ -353,7 +353,7 @@ namespace WobblyScriptSelfTest
             Check("J1 the client is put 5 m from them", o.Ok, F(Feet(client)));
             var still = new Outcome();
             yield return Ready(client, still);
-            Step("J1", "placed things=" + Things(things));
+            Step("J1", "placed things=" + Things(things) + " fixed=" + Things(things.Take(2)));
             yield return Order("J1", "picture", 0, null, 10f, o);
             Check("J1 the client is told to take a picture", o.Ok, o.Detail);
             yield return Wait(8f);
@@ -370,7 +370,7 @@ namespace WobblyScriptSelfTest
             string[] kinds = { "flag", "beach_ball", "golf_cart" };
             var things = new List<ModWorldObject>();
             // Once without watching: the game's names for the three, which the "absent" mark needs.
-            for (int i = 0; i < 3; i++) yield return SpawnThing("j2a" + i, kinds[i], places[i], true, things);
+            for (int i = 0; i < 3; i++) yield return SpawnThing("j2a" + i, kinds[i], places[i], kinds[i] != "golf_cart", things);
             if (things.Count != 3) { Check("J2 the three things spawn", false, things.Count.ToString()); yield break; }
             var first = Things(things);
             yield return T("clear");
@@ -379,9 +379,9 @@ namespace WobblyScriptSelfTest
             Step("J2", "absent things=" + first);
             yield return Wait(5f);
             things.Clear();
-            for (int i = 0; i < 3; i++) yield return SpawnThing("j2b" + i, kinds[i], places[i], true, things);
+            for (int i = 0; i < 3; i++) yield return SpawnThing("j2b" + i, kinds[i], places[i], kinds[i] != "golf_cart", things);
             if (things.Count != 3) { Check("J2 the three things spawn again", false, things.Count.ToString()); yield break; }
-            Step("J2", "there things=" + Things(things));
+            Step("J2", "there things=" + Things(things) + " fixed=" + Things(things.Take(2)));
             yield return Wait(8f);
             var moved = new[] { things[0], things[2] };
             var old = Things(moved);
@@ -390,6 +390,7 @@ namespace WobblyScriptSelfTest
             yield return Ask("move j2b0 " + N(Ground(places[0] + ahead * 10f) + Vector3.up * 0.2f), "move", a);
             yield return Ask("move j2b2 " + N(Ground(places[2] + ahead * 6f) + Vector3.up * 0.5f), "move", a);
             yield return Wait(3f);
+            Check("J2 the loose cart is still there after its move", things[2].IsValid);
             Check("J2 the flag moved 10 m and the cart 6 m on the host", moved.All(t => t.IsValid)
                 && Flat(moved[0].GameObject.transform.position, from[0]) > 8f && Flat(moved[1].GameObject.transform.position, from[1]) > 4f,
                 "answer " + (a[0] ?? "(nothing)") + ", " + Things(moved));
@@ -492,12 +493,29 @@ namespace WobblyScriptSelfTest
             int all = log.Count;
             var at = Feet(c);
             var circle = Ground(at + ahead * 15f);
-            var box = Ground(at + ahead * 30f);
+            // The box needs level ground: on a roof the client slides off and out of it.
+            var box = at;
+            bool level = false;
+            var heights = new List<string>();
+            foreach (float far in new[] { 30f, 25f, 35f, 40f, 20f })
+            {
+                box = Ground(at + ahead * far);
+                var beside = Ground(box + Right * 9f);
+                level = Mathf.Abs(box.y - at.y) <= 1.5f && Mathf.Abs(beside.y - at.y) <= 1.5f && Mathf.Abs(beside.y - box.y) <= 1.5f;
+                if (level) break;
+                heights.Add(F(far) + " m: " + F(box.y) + " and " + F(beside.y));
+            }
             Func<string, Func<string, IEnumerator>> marks = name => where => AreaReached(c, name, where);
             yield return OneArea(c, "c", "circle c " + F(circle.x) + " " + F(circle.z) + " 5", circle, Ground(circle + Right * 9f), "J5", marks("c"));
             yield return T("unarea");
-            yield return OneArea(c, "b", "box b " + N(box + Vector3.up * 2f) + " 6 4 6 45", box, Ground(box + Right * 9f), "J5", marks("b"));
-            yield return T("unarea");
+            if (!level)
+                Check("J5 area b: level ground for the box", false, "none within 1.5 m of the client's height " + F(at.y)
+                    + " (inside and outside): " + string.Join(", ", heights));
+            else
+            {
+                yield return OneArea(c, "b", "box b " + N(box + Vector3.up * 2f) + " 6 4 6 45", box, Ground(box + Right * 9f), "J5", marks("b"));
+                yield return T("unarea");
+            }
 
             var o = new Outcome();
             yield return Place(c, at);

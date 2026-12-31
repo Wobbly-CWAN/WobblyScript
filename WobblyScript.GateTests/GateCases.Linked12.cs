@@ -265,7 +265,7 @@ namespace WobblyScript.GateTests
                     return ScriptValue.Of(1.0);
                 });
                 m.Module.Function("end_mode", c => mode.EndScope(m.Rig.S.ActiveMode.Scope, "end", true));
-                mode = m.Rig.Load12("moded", "modes.register{ id = 'm', name = 'M', on_start = function() b = use('test.links').get('b') end, " +
+                mode = m.Rig.Load12("moded", "modes.register{ id = 'm', on_start = function() b = use('test.links').get('b') end, " +
                     "on_stop = function() b.button:press() log.info('say', use('test.links').seen) end }", UsesLinks);
                 m.Rig.S.RequestMode("moded:m");
                 m.Rig.Run(3);

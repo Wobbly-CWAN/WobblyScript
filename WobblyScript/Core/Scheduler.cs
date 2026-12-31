@@ -169,6 +169,10 @@ namespace WobblyScript.Core
         public PackRuntime Pack;
         public ModeDef Mode;
         public Scope Scope;
+        /// <summary>1.2: what <c>modes.stop</c> was given, "" without a text, null while nobody asked.</summary>
+        public string StopText;
+        /// <summary>The run that asked.</summary>
+        public WorkItem StopItem;
         public string Key => Pack.Info.Id + ":" + Mode.Id;
     }
 
@@ -825,6 +829,14 @@ namespace WobblyScript.Core
                 return true;
             }
 
+            // Also after an error, and before Done and Failed: those find the mode's scope ended.
+            if (ActiveMode?.StopItem == w && (abort != null || error != null || raw != null
+                    || w.Co.Coroutine.State != CoroutineState.ForceSuspended))
+            {
+                EndMode(ActiveMode, ActiveMode.StopText, true, "ended");
+                if (pack.Script == null) return true;      // on_stop ended the pack or the session
+            }
+
             if (abort == null && error == null && raw == null)
             {
                 switch (w.Co.Coroutine.State)
@@ -1166,7 +1178,7 @@ namespace WobblyScript.Core
             Enqueue(scope.StartItem);
         }
 
-        // 1.2: on_start refuses, or ends a mode that was running, with "false, why". Anything else than false goes on.
+        // 1.2: on_start refuses to start with "false, why" before its first wait. Anything else than false goes on.
         private void Answered(ActiveMode active, DynValue result)
         {
             var scope = active.Scope;
@@ -1174,17 +1186,33 @@ namespace WobblyScript.Core
             var values = result.Type == DataType.Tuple ? result.Tuple : new[] { result };
             var first = values.Length > 0 ? values[0].ToScalar() : DynValue.Nil;
             if (first.Type != DataType.Boolean || first.Boolean) return;
+            var pack = active.Pack;
+            if (scope.StartItem.Waited)
+            {
+                Once.Log(LogLevel.Warning, pack.Info.Id + " on_start", active.Mode.Id, "[" + pack.Info.Id +
+                    "] on_start answered false after a wait, which does nothing: use modes.stop(\"why\")");
+                return;
+            }
             var second = values.Length > 1 ? values[1].ToScalar() : DynValue.Nil;
             var why = second.Type == DataType.String ? Texts.Cut(second.String, Limits.ReasonChars) : "the mode didn't start";
-            bool waited = scope.StartItem.Waited;
-            active.Pack.EndScope(scope, "refused", runOnStop: waited);
+            EndMode(active, why, false, "didn't start");
+        }
+
+        // The script ends its own mode, or keeps it from starting. An empty text leaves no note and no ": why".
+        private void EndMode(ActiveMode active, string text, bool runOnStop, string verb)
+        {
+            active.Pack.EndScope(active.Scope, verb, runOnStop);
             if (active.Pack.Script == null) return;      // on_stop ended the pack or the session
             if (ActiveMode == active) ActiveMode = null;
             Host.ModeChanged("none");
-            ModeNotes[active.Key] = why;
-            var text = active.Mode.Name + (waited ? " ended: " : " didn't start: ") + why;
-            Host.Log(LogLevel.Info, "[" + active.Pack.Info.Id + "] " + text);
-            Host.Feed(text);
+            var line = active.Mode.Name + " " + verb;
+            if (text.Length > 0)
+            {
+                ModeNotes[active.Key] = text;
+                line += ": " + text;
+            }
+            Host.Log(LogLevel.Info, "[" + active.Pack.Info.Id + "] " + line);
+            Host.Feed(line);
         }
 
         // ---- retained memory

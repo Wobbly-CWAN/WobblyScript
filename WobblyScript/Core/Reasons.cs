@@ -7,6 +7,7 @@ namespace WobblyScript.Core
     internal static class Reasons
     {
         public const string Gone = "it's gone";
+        public const string NoMode = "no game mode of this pack is running";
         public const string NoPosition = "no position";
         public const string NotAllowed = "not allowed";
         public const string NotNow = "not available right now";

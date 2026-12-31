@@ -508,6 +508,12 @@ namespace WobblyScript.Core
             var declared = Info.Manifest.Modes.Select(m => m.Id).ToList();
             var registered = Modes.Select(m => m.Id).ToList();
             var missing = declared.Except(registered).ToList();
+            if (!Old)        // modes.register refuses what the manifest doesn't list
+            {
+                foreach (var id in missing)
+                    Host.Log(LogLevel.Warning, "[" + Info.Id + "] wobblyscript.json lists the mode '" + id + "', but no modes.register is for it");
+                return;
+            }
             var extra = registered.Except(declared).ToList();
             if (missing.Count == 0 && extra.Count == 0) return;
             var parts = new List<string>();

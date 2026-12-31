@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using MoonSharp.Interpreter;
 using WobblyScript.Core;
 
@@ -101,6 +102,16 @@ namespace WobblyScript.GateTests
                 : manifestExtra + ", \"uses\": { " + string.Join(", ", used.Select(m => "\"" + m + "\": 1")) + " }";
         }
 
+        // 1.2 has the modes in the manifest: what a script registers is listed there, each id as its own name.
+        private static string WithModes(string manifestExtra, string main)
+        {
+            if (manifestExtra.Contains("\"modes\"")) return manifestExtra;
+            var ids = Regex.Matches(main, "modes\\.register\\s*\\{\\s*id\\s*=\\s*[\"']([a-z0-9_.-]+)[\"']").Cast<Match>()
+                .Select(m => m.Groups[1].Value).Distinct().ToList();
+            return ids.Count == 0 ? manifestExtra
+                : manifestExtra + ", \"modes\": [" + string.Join(", ", ids.Select(i => "{ \"id\": \"" + i + "\", \"name\": \"" + i + "\" }")) + "]";
+        }
+
         public static PackDir Dir(string id, string main, string manifestExtra = "", params (string Path, string Text)[] files)
         {
             manifestExtra = WithUses(manifestExtra, main, files);
@@ -169,8 +180,8 @@ namespace WobblyScript.GateTests
         public static PackDir Dir12(string id, string main, string manifestExtra = "", string runtime = "1.2")
         {
             var dir = Dir(id, main, manifestExtra);
-            dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, WithUses(manifestExtra, main,
-                new (string Path, string Text)[0]), runtime));
+            dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, WithModes(WithUses(manifestExtra, main,
+                new (string Path, string Text)[0]), main), runtime));
             return dir;
         }
 

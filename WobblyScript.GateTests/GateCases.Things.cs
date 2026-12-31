@@ -785,7 +785,7 @@ namespace WobblyScript.GateTests
                 var w = Settable(new ThingWorld());
                 var rig = w.Rig;
                 var item = w.Put("a", "Stage lamp");
-                var pack = rig.Load12("things", "lib = use('test.things') modes.register{ id = 'm', name = 'M', on_start = function() " +
+                var pack = rig.Load12("things", "lib = use('test.things') modes.register{ id = 'm', on_start = function() " +
                     "local a = lib.get('a') for i = 1, 3000 do a.light.label = 'v' .. i end log.info('done') end }", UsesThings);
                 rig.S.RequestMode("things:m");
                 rig.Idle();
@@ -1088,7 +1088,7 @@ namespace WobblyScript.GateTests
                 var w = Settable(new ThingWorld());
                 var rig = w.Rig;
                 var item = w.Put("a", "Stage lamp");
-                const string main = "lib = use('test.things') modes.register{ id = 'm', name = 'M', on_start = function() " +
+                const string main = "lib = use('test.things') modes.register{ id = 'm', on_start = function() " +
                     "lib.get('a').light.label = 'set' end }";
                 foreach (var how in new[] { "fault", "reload" })
                 {

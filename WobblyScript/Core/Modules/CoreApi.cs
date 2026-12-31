@@ -29,6 +29,8 @@ namespace WobblyScript.Core
             { "players.find", new ModuleFn(PlayersNamed, max: 1) },
             { "use.use", new ModuleFn(UseNamed, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
+            { "modes.register", new ModuleFn(ModeDeclared, true, 1) },
+            { "modes.stop", new ModuleFn(ModeStop, max: 1) },
             { "time.now", new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0) },
         };
 
@@ -308,6 +310,51 @@ namespace WobblyScript.Core
             if (c.Pack.Modes.Count >= Limits.MaxModes) throw new ScriptRuntimeException(c.Name + ": too many modes (max " + Limits.MaxModes + ")");
             c.Pack.Modes.Add(new ModeDef { Id = id, Name = name, OnStart = start, OnStop = stop });
             return DynValue.Nil;
+        }
+
+        // 1.2: the manifest has the mode and its name; the script gives it its functions.
+        private static DynValue ModeDeclared(CallCtx c)
+        {
+            if (c.Pack.Phase != Phase.Loading) throw Late(c);
+            var t = c.ArgTable(0);
+            foreach (var pair in t.Pairs)
+            {
+                var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                if (key == "name") throw new ScriptRuntimeException("the name stands in wobblyscript.json, not here");
+                if (key != "id" && key != "on_start" && key != "on_stop")
+                    throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
+            }
+            var declared = c.Pack.Info.Manifest.Modes;
+            if (declared.Count == 0) throw new ScriptRuntimeException("wobblyscript.json lists no modes");
+            if (t.Get("id").IsNil() && declared.Count > 1)
+                throw new ScriptRuntimeException(c.Name + ": this pack has " + declared.Count + " modes, say which: " +
+                    string.Join(" or ", declared.Select(m => "id = \"" + m.Id + "\"")));
+            var id = Field(c, t, "id", declared[0].Id);
+            var mode = declared.Find(m => m.Id == id)
+                ?? throw new ScriptRuntimeException("wobblyscript.json has no mode '" + Texts.Cut(id, Limits.TraceNameChars) + "'" +
+                    Members.DidYouMean(id, declared.Select(m => m.Id)));
+            var start = Function(c, t, "on_start", true);
+            var stop = Function(c, t, "on_stop", false);
+            if (c.Pack.Modes.Any(m => m.Id == id)) throw new ScriptRuntimeException(c.Name + ": mode '" + id + "' is already registered");
+            c.Pack.Modes.Add(new ModeDef { Id = id, Name = mode.Name, OnStart = start, OnStop = stop });
+            return DynValue.Nil;
+        }
+
+        // Only notes the wish: the scheduler ends the mode once the calling function ends or waits.
+        private static DynValue ModeStop(CallCtx c)
+        {
+            var text = c.Args[0];
+            if (!text.IsNil() && text.Type != DataType.String)
+                throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (string expected)");
+            var active = c.Pack.Scheduler.ActiveMode;
+            if (active == null || active.Pack != c.Pack || active.Scope.Ending)
+                return DynValue.NewTuple(DynValue.False, DynValue.NewString(Reasons.NoMode));
+            if (active.StopText == null)
+            {
+                active.StopText = text.IsNil() ? "" : Texts.Cut(text.String, Limits.ReasonChars);
+                active.StopItem = c.Pack.CurrentItem;
+            }
+            return DynValue.True;
         }
 
         internal static string Where(CallCtx c) =>

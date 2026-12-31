@@ -140,7 +140,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 DeclareMap(rig.Module("mapoverlay.things"), map);
                 var pack = rig.Load12("party", "local things = use('mapoverlay.things')\n" +
-                    "modes.register{ id = 'm', name = 'M', on_start = function()\n" +
+                    "modes.register{ id = 'm', on_start = function()\n" +
                     " lamp = things.find('Stage lamp') gate = things.find('Main gate', 'door')\n" +
                     " lamp.light.color = things.red gate.door:open()\n" +
                     " log.info(tostring(lamp), lamp.light.color, gate.door.is_open, things.count, gate.position.x)\n" +

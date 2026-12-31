@@ -296,6 +296,144 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "return tostring(world.is_cheats_on)", "true", "on");
                 return "";
             });
+
+            Add(list, "MR1", () =>
+            {
+                const string start = "on_start = function() end }";
+                var (hill, race) = (Declares("hill"), Declares("hill", "race"));
+                foreach (var (main, modes, why) in new[]
+                {
+                    ("modes.register{ " + start, hill, null),
+                    ("modes.register{ id = 'hill', " + start, hill, null),
+                    ("modes.register{ id = 'hil', " + start, hill, "wobblyscript.json has no mode 'hil', did you mean 'hill'?"),
+                    ("modes.register{ " + start, race,
+                        "modes.register: this pack has 2 modes, say which: id = \"hill\" or id = \"race\""),
+                    ("modes.register{ name = 'Hill', " + start, hill, "the name stands in wobblyscript.json, not here"),
+                    ("modes.register{ onstop = 1, " + start, hill, "modes.register: unknown option onstop"),
+                    ("modes.register{ " + start, "", "wobblyscript.json lists no modes"),
+                })
+                {
+                    var rig = new Rig();
+                    rig.Start(Rig.Dir12("case", main, modes));
+                    rig.Idle();
+                    var reason = rig.Last.Reason;
+                    Check.That(why == null ? reason == null : reason != null && reason.EndsWith(why), main + ": " + reason);
+                }
+                return "";
+            });
+
+            Add(list, "MR2", () =>
+            {
+                var rig = new Rig();
+                rig.Load12("case", "modes.register{ id = 'hill', on_start = function() end } task.wait(0.1)", Declares("hill", "race"));
+                Play(rig, 1);
+                Check.Equal(1, rig.Host.LogCount("[case] wobblyscript.json lists the mode 'race', but no modes.register is for it"), "warnings");
+                Check.Equal(1, rig.Host.LogCount("no modes.register"), "for one mode");
+                return "";
+            });
+
+            Add(list, "MS1", () =>
+            {
+                var (rig, pack) = Hill(Makes + "task.wait(0.5) players.joined:connect(function(p) p:tint(color.red) " +
+                    "print(modes.stop('Red wins')) print('went on') end)");
+                rig.Host.NewBody(1);
+                Play(rig, 1);
+                Ended(rig, pack);
+                var said = rig.Host.Logs.Where(l => l.Contains("[case] ")).Select(l => l.Substring(l.IndexOf("[case] ") + 7)).ToList();
+                Check.That(string.Join("|", said).Contains("true|went on|stopped true|Hill ended: Red wins"), string.Join("|", said));
+                Check.Equal("Hill ended: Red wins", string.Join("|", rig.Host.Feeds), "feed");
+                Check.Equal(" (Red wins)", rig.S.ModeNote("case:hill"), "note");
+                Check.Equal(new Rgb(1, 1, 1), rig.Host.Bodies[1].Now, "tint back");
+                return "";
+            });
+
+            Add(list, "MS2", () =>
+            {
+                const string end = "commands.register{ name = 'end', run = function() modes.stop('cmd') end } ";
+                foreach (var (onStart, feed) in new[]
+                {
+                    ("modes.stop('early') print('went on')", "Hill ended: early"),
+                    ("modes.stop('waits') task.wait(5) print('never')", "Hill ended: waits"),
+                    ("task.wait(0.2) modes.stop('late')", "Hill ended: late"),
+                    ("task.every(0.2, function() modes.stop('every') end)", "Hill ended: every"),
+                    ("", "Hill ended: cmd"),
+                    ("modes.stop('first') print(modes.stop('second'))", "Hill ended: first"),
+                    ("modes.stop()", "Hill ended"),
+                })
+                {
+                    var (rig, pack) = Hill(Makes + onStart, end);
+                    if (onStart == "") Cmd(rig, 1, "end", isHost: true);
+                    Play(rig, 6);
+                    Ended(rig, pack);
+                    Check.Equal(1, Stops12(rig), "on_stop, " + feed);
+                    Check.Equal(feed, string.Join("|", rig.Host.Feeds), "feed");
+                    Check.That(!rig.Host.Logged("never"), "went on past the wait");
+                }
+                return "";
+            });
+
+            Add(list, "MS3", () =>
+            {
+                const string stop = "local ok, why = modes.stop() return tostring(ok) .. ' ' .. tostring(why)";
+                const string refused = "false no game mode of this pack is running";
+                var rig = new Rig();
+                var pack = rig.Load12("case", "modes.register{ id = 'hill', on_start = function() end, " +
+                    "on_stop = function() print(modes.stop('x')) end }", Declares("hill"));
+                var other = rig.Load12("other", "");
+                Says(rig, pack, stop, refused, "no mode");
+                Refuses(rig, pack, "modes.stop(1)", "bad argument #1 to 'modes.stop' (string expected)");
+                SwitchTo(rig, "case:hill");
+                Says(rig, other, stop, refused, "another pack's mode");
+                Check.That(rig.S.ActiveMode != null, "ended");
+                SwitchTo(rig, "none");
+                Check.Equal(1, rig.Host.LogCount("[case] " + refused), "inside on_stop");
+                Check.Equal(0, rig.Host.Feeds.Count, "feed");
+                return "";
+            });
+
+            Add(list, "MS4", () =>
+            {
+                foreach (var then in new[] { "error('boom')", "while true do end" })
+                {
+                    var (rig, pack) = Hill(Makes + "modes.stop('x') " + then);
+                    Play(rig, 1);
+                    Ended(rig, pack);
+                    Check.Equal(1, Stops12(rig), "on_stop, " + then);
+                    Check.Equal("Hill ended: x", string.Join("|", rig.Host.Feeds), then);
+                }
+                return "";
+            });
+
+            Add(list, "MS5", () =>
+            {
+                var rig = new Rig();
+                rig.Module("test.host").Function("pick", c => rig.S.RequestMode("case:race"));
+                var pack = rig.Load12("case", "local host = use('test.host') " +
+                    "modes.register{ id = 'hill', on_start = function() modes.stop('a') host.pick() end, " +
+                    "on_stop = function() print('stopped') end } modes.register{ id = 'race', on_start = function() end }",
+                    Declares("hill", "race") + ", \"uses\": { \"test.host\": 1 }");
+                SwitchTo(rig, "case:hill");
+                Play(rig, 1);
+                Check.Equal(1, rig.Host.LogCount("[case] stopped"), "on_stop");
+                Check.Equal("Hill ended: a", string.Join("|", rig.Host.Feeds), "one end");
+                Check.Equal("case:race", rig.S.ActiveMode?.Key, "the host's pick");
+                return "";
+            });
+        }
+
+        // The manifest's "modes"; each is called by its id with a capital.
+        private static string Declares(params string[] ids) => ", \"modes\": [" + string.Join(", ",
+            ids.Select(i => "{ \"id\": \"" + i + "\", \"name\": \"" + char.ToUpperInvariant(i[0]) + i.Substring(1) + "\" }")) + "]";
+
+        // A pack whose mode "Hill" runs with this on_start; its on_stop says whether the thing was still there.
+        private static (Rig, PackRuntime) Hill(string onStart, string top = "")
+        {
+            var rig = new Rig();
+            rig.Approved.Add("case/world.spawn");
+            var pack = rig.Load12("case", top + "modes.register{ on_start = function() " + onStart + " end, " +
+                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Asks("world.spawn") + Declares("hill"));
+            SwitchTo(rig, "case:hill");
+            return (rig, pack);
         }
 
         // A 1.2 pack with Alice and Bob there.

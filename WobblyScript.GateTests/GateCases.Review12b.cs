@@ -123,7 +123,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("t.end").Function("leave", c => rig.S.StopAll("left", false));
-                var pack = Started12(rig, "case", "local e = use('t.end') modes.register{ id = 'm', on_start = function() task.wait(0.1) return false, 'over' end, " +
+                var pack = Started12(rig, "case", "local e = use('t.end') modes.register{ id = 'm', on_start = function() task.wait(0.1) modes.stop('over') end, " +
                     "on_stop = function() log.info('bye') e.leave() end }", Uses(("t.end", 1)));
                 SwitchTo(rig, "case:m");
                 Play(rig, 1);

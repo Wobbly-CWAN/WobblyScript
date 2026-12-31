@@ -4,7 +4,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // A mode of a 1.2 pack that refuses to start, or ends itself.
+    // A mode of a 1.2 pack that refuses to start, or ends itself with modes.stop.
     internal static partial class GateCases
     {
         // A mode "m" with this on_start; its on_stop says whether the thing was still there.
@@ -62,7 +62,12 @@ namespace WobblyScript.GateTests
 
             Add(list, "MO2", () =>
             {
-                var (rig, pack) = Mode12(Makes + "task.wait(0.5) return false, 'race over'");
+                var (late, _) = Mode12(Makes + "task.wait(0.5) return false, 'race over'");
+                Play(late, 1);
+                Check.That(late.S.ActiveMode != null, "false after a wait ended the mode");
+                late.Expect("[case] on_start answered false after a wait, which does nothing: use modes.stop(\"why\")");
+                Check.Equal(0, late.Host.Feeds.Count, "feed");
+                var (rig, pack) = Mode12(Makes + "task.wait(0.5) modes.stop('race over')");
                 Check.That(rig.S.ActiveMode != null, "ended at once");
                 Play(rig, 1);
                 Ended(rig, pack);
@@ -92,7 +97,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "MO4", () =>
             {
-                var (rig, pack) = Mode12(Makes + "task.wait(2) log.info('went on') return false, 'x'");
+                var (rig, pack) = Mode12(Makes + "task.wait(2) log.info('went on') modes.stop('x')");
                 SwitchTo(rig, "none");
                 Play(rig, 3);
                 Check.Equal(1, Stops12(rig), "on_stop");

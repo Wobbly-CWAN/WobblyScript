@@ -55,7 +55,7 @@ namespace WobblyScript.Core
         internal static readonly Regex GrantRule = new Regex("^[a-z0-9_.-]{1,64}\\z");
 
         private static readonly Regex LuaName = new Regex("^[a-z][a-z0-9_]{0,63}\\z");
-        private static readonly HashSet<string> LuaKeywords = new HashSet<string>(StringComparer.Ordinal)
+        internal static readonly HashSet<string> LuaKeywords = new HashSet<string>(StringComparer.Ordinal)
         {
             "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or",
             "repeat", "return", "then", "true", "until", "while",

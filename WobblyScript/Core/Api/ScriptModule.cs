@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using WobblyScript.Core;
 
@@ -63,11 +64,13 @@ namespace WobblyScript
         // Why a module can't have this name or permission, or null.
         private static string Check(string owner, string name, string grant)
         {
-            if (name == null || name.Length > Limits.MaxModuleName || !ModuleName.IsMatch(name))
-                return "a module name is lowercase words with a dot between them, like mymod.admin, at most " +
-                    Limits.MaxModuleName + " characters";
+            if (name == null || name.Length > Limits.MaxModuleName || !(name.Contains('.') ? ModuleName : MemberName).IsMatch(name))
+                return "a module name is one word like mymod (at most 32 characters), or lowercase words with dots like " +
+                    "mymod.admin (at most " + Limits.MaxModuleName + ")";
             if (owner == ModuleRegistry.CoreOwner)      // it would count as core: no uses, no permission
                 return "a mod can't be called " + ModuleRegistry.CoreOwner;
+            var reserved = ModuleRegistry.NameProblem(name);
+            if (reserved != null) return reserved;
             var problem = grant == null ? null : CheckPermission(name, grant);
             if (problem != null) return problem;
             if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
@@ -81,7 +84,7 @@ namespace WobblyScript
             if (!PackManifest.GrantRule.IsMatch(permission))
                 return "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'";
             // Packs are approved by the permission's name, so two mods must not share one by accident.
-            var prefix = module.Substring(0, module.IndexOf('.') + 1);
+            var prefix = ModuleRegistry.FirstWord(module) + ".";
             if (!permission.StartsWith(prefix, StringComparison.Ordinal))
                 return "the permission's name must start with " + prefix + " like the module's";
             if (CorePermissions.IsCore(permission))

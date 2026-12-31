@@ -160,7 +160,7 @@ namespace WobblyScript.GateTests
                 v1.Event("done");
                 v2.Event("done");
                 Check.That(v1.Registered && v2.Registered && v1.Problem == null, "not registered: " + v1.Problem + v2.Problem);
-                foreach (var name in new[] { "notify", "nodot", "wobblyscript.x", "Bad.name", "a..b", "a.b\n", "a." + new string('b', 63), null })
+                foreach (var name in new[] { "notify", "wobblyscript.x", "Bad.name", "a..b", "a.b\n", "a." + new string('b', 63), null })
                 {
                     var bad = rig.Module(name);
                     Check.That(!bad.Registered && bad.Problem != null, "registered " + name);

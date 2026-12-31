@@ -189,7 +189,7 @@ namespace WobblyScript.Core
         /// <summary>Wraps a module function: refused during load unless load-safe, and no CLR exception reaches Lua raw.</summary>
         public static DynValue Boundary(PackRuntime pack, ModuleDef def, string fnName, ModuleFn f, LibraryRef library = null)
         {
-            string name = def.Name == fnName ? fnName : def.Name + "." + fnName;
+            string name = def.Owner == ModuleRegistry.CoreOwner && def.Name == fnName ? fnName : def.Name + "." + fnName;
             return DynValue.NewCallback((exec, args) =>
             {
                 pack.Charge();

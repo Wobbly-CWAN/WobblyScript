@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -275,6 +276,102 @@ namespace WobblyScript.GateTests
                 Check.Equal(1, w.Rig.Host.LogCount("] heard "), "handler runs; " + w.Rig.LastErrors());
                 Check.That(w.Rig.Host.Logged("] heard 512"), "512 keys: " + w.Rig.LastErrors());
                 Check.That(Reported(w.Rig).Contains("too many keys in a table (max 512)"), Reported(w.Rig));
+                return "";
+            });
+
+            Add(list, "NR1", () =>
+            {
+                var rig = new Rig();
+                foreach (var name in new[]
+                    { "hosttools", "a", new string('a', 32), "my_mod2", "t.other", "world.mine", "a." + new string('b', 62) })
+                {
+                    var m = rig.Module(name);
+                    Check.That(m.Registered, name + ": " + m.Problem);
+                    if (name == "hosttools") m.Function("hello", c => c.Return(ScriptValue.Of("hi")));
+                }
+                var pack = rig.Load12("p", "", Uses(("hosttools", 1)));
+                Says(rig, pack, "use('hosttools').hello()", "hi");
+                return "";
+            });
+
+            Add(list, "NR2", () =>
+            {
+                var rig = new Rig();
+                foreach (var name in new[]
+                    { "Host", "2fast", "_x", "my-mod", "x.", "", null, new string('a', 33), "a." + new string('b', 63) })
+                {
+                    var m = rig.Module(name);
+                    Check.That(!m.Registered, name + " was registered");
+                    Check.Equal("a module name is one word like mymod (at most 32 characters), or lowercase words with dots " +
+                        "like mymod.admin (at most 64)", m.Problem, name ?? "null");
+                }
+                return "";
+            });
+
+            Add(list, "NR3", () =>
+            {
+                var rig = new Rig();
+                var globals = rig.Load12("case", "").Script.Globals.Keys.Select(k => k.String)
+                    .Where(k => Regex.IsMatch(k, "^[a-z][a-z0-9_]{0,31}\\z"));
+                var names = ModuleRegistry.Reserved.Concat(ModuleRegistry.LuaNames).Concat(globals)
+                    .Where(n => Regex.IsMatch(n, "^[a-z]")).Distinct().ToList();
+                foreach (var name in names)
+                {
+                    var expected = name + (ModuleRegistry.Reserved.Contains(name) ? " is a core name" : " is one of Lua's own names");
+                    foreach (var major in new[] { 1, 7 })
+                    {
+                        Check.Equal(expected, rig.Module(name, major).Problem, name);
+                        Check.Equal(expected, ScriptModules.Offline(name, major).Problem, name + " offline");
+                    }
+                }
+                return names.Count + " names";
+            });
+
+            Add(list, "NR4", () =>
+            {
+                const string wrong = "the permission's name must start with hosttools. like the module's";
+                var rig = new Rig();
+                var tools = rig.Module("hosttools", grant: "hosttools.kick");
+                Check.That(tools.Registered, tools.Problem);
+                int major = 2;
+                foreach (var grant in new[] { "kick", "other.kick", "hosttoolsx.kick", "world.spawn" })
+                {
+                    Check.Equal(wrong, rig.Module("hosttools", major++, grant).Problem, grant);
+                    int reports = rig.Reports.Count;
+                    tools.Permission(grant, "x");
+                    Check.Equal(reports + 1, rig.Reports.Count, grant + " reports");
+                    Check.Equal(wrong, rig.Reports[reports].Error.Message, grant);
+                }
+                int before = rig.Reports.Count;
+                tools.Permission("hosttools.ban", "x");
+                Check.Equal(before, rig.Reports.Count, "a permission of its own");
+                return "";
+            });
+
+            Add(list, "NR5", () =>
+            {
+                var rig = new Rig();
+                string As(string owner, string name, int major = 1) => rig.Module(name, major, owner: owner).Problem;
+                string Belongs(string word) =>
+                    word + " and the names that start with " + word + ". belong to A: use your own mod's name";
+                Check.Equal(null, As("A", "tools"), "A tools");
+                Check.Equal("tools 1 is already registered by A", As("B", "tools"), "B tools 1");
+                Check.Equal(Belongs("tools"), As("B", "tools", 2), "B tools 2");
+                Check.Equal(Belongs("tools"), As("B", "tools.x"), "B tools.x");
+                Check.Equal(null, As("A", "tools", 2), "A tools 2");
+                Check.Equal(null, As("A", "tools.x"), "A tools.x");
+                Check.Equal(null, As("A", "kit.x"), "A kit.x");
+                Check.Equal(Belongs("kit"), As("B", "kit"), "B kit");
+                Check.Equal(null, As("B", "kit.y"), "B kit.y");
+                return "";
+            });
+
+            Add(list, "NR6", () =>
+            {
+                var rig = new Rig();
+                rig.Module("kick").Function("kick", c => { });
+                var pack = rig.Load12("p", "", Uses(("kick", 1)));
+                Refuses(rig, pack, "use('kick'):kick()", "call it with '.' like kick.kick(...)");
                 return "";
             });
         }

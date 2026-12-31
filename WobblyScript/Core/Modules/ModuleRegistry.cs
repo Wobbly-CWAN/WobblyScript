@@ -111,11 +111,30 @@ namespace WobblyScript.Core
         public const string CoreOwner = "wobblyscript";
 
         /// <summary>Core's names, reserved now, slice 2's included: other owners add modules, never change core calls.</summary>
-        private static readonly string[] Reserved =
+        public static readonly string[] Reserved =
         {
             "log", "events", "timer", "players", "notify", "time", "use", "addons", "modes", "commands", "settings",
-            "require", "net", "teleport", "task", "wait", "position", "color",
+            "require", "net", "teleport", "task", "wait", "position", "color", "areas", "world", "storage", "print", "warn",
+            "core", "wobblyscript", "player", "player_data", "area", "object", "event", "connection", "part", "names",
+            "thing", "any", "ui", "sound", "camera", "teams", "items", "chat", "game", "server", "client",
         };
+
+        // Lua's own globals and keywords, its type names, and what the sandbox leaves out.
+        public static readonly HashSet<string> LuaNames = new HashSet<string>(Allowlist.Lua.Where(n => !n.Contains('.'))
+            .Concat(PackManifest.LuaKeywords).Concat(new[]
+            {
+                "string", "number", "boolean", "function", "table", "os", "io", "debug", "package", "load", "loadstring",
+                "loadfile", "dofile", "collectgarbage", "setfenv", "getfenv", "json", "module", "dynamic",
+            }), StringComparer.Ordinal);
+
+        /// <returns>null, or why no mod's module can have this name.</returns>
+        public static string NameProblem(string name) =>
+            Reserved.Contains(name) ? name + " is a core name"
+            : LuaNames.Contains(name) ? name + " is one of Lua's own names"
+            : null;
+
+        /// <summary>The word a module's permissions start with.</summary>
+        public static string FirstWord(string name) => name.Split('.')[0];
 
         private readonly List<ModuleDef> modules = new List<ModuleDef>();
 
@@ -124,10 +143,16 @@ namespace WobblyScript.Core
         /// <returns>null, or why it was refused.</returns>
         public string Register(ModuleDef def)
         {
-            if (def.Owner != CoreOwner && Reserved.Contains(def.Name))
-                return def.Name + " is a core name";
+            var problem = def.Owner == CoreOwner ? null : NameProblem(def.Name);
+            if (problem != null) return problem;
             var same = modules.FirstOrDefault(m => m.Name == def.Name && m.Major == def.Major);
             if (same != null) return def.Name + " " + def.Major + " is already registered by " + same.Owner;
+            // A one-word name and all names under it are one mod's: its permissions start with that word.
+            var first = FirstWord(def.Name);
+            var other = modules.FirstOrDefault(m => m.Owner != def.Owner && m.Owner != CoreOwner && FirstWord(m.Name) == first &&
+                (m.Name == first || def.Name == first));
+            if (other != null)
+                return first + " and the names that start with " + first + ". belong to " + other.Owner + ": use your own mod's name";
             modules.Add(def);
             return null;
         }

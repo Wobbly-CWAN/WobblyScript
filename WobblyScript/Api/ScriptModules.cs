@@ -15,7 +15,7 @@ namespace WobblyScript
         /// A mod is trusted C#; nothing in WobblyScript can stop it.</para>
         /// </summary>
         /// <param name="mod">Your mod; problems are logged under its name.</param>
-        /// <param name="name">Lowercase words with dots, like <c>mymod.admin</c>.</param>
+        /// <param name="name">Your mod's name in one word, like <c>mymod</c>, or words with dots, like <c>mymod.admin</c>.</param>
         /// <param name="major">Raised when a change would break packs.</param>
         /// <remarks>
         /// A mod that also works without WobblyScript declares the dependency with

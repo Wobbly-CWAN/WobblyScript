@@ -88,7 +88,8 @@ namespace WobblyScript.GateTests
         public readonly HashSet<string> Approved = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>A module of another mod, through the public facade.</summary>
-        public ScriptModule Module(string name, int major = 1, string grant = null, string label = null) => ScriptModule.Create(S, "testmod",
+        public ScriptModule Module(string name, int major = 1, string grant = null, string label = null,
+            string owner = "testmod") => ScriptModule.Create(S, owner,
             (what, e) => Reports.Add((what, e)), name, major, 0, ScriptSide.Server, ScriptSession.Any, grant, label);
 
         /// <summary>A handle kind of another mod, through the public facade.</summary>

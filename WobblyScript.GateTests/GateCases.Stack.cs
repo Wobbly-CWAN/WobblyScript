@@ -35,11 +35,11 @@ namespace WobblyScript.GateTests
                 ("sort", SortInSort(100000), "aborted: stack"),
                 ("sort-budget", "local function f(n) if n==0 then " + Forever + " end table.sort({1,2}, function(a,b) f(n-1) end) end f(60)", "aborted: budget"),
                 ("sort-error", Sorts + "f(60)", "deep"),
-                ("sort-error-caught", Sorts + "local ok, e = pcall(f, 60) log.info('caught', ok, e)", "caught false case/server/main.lua:2: deep"),
+                ("sort-error-caught", Sorts + "local ok, e = pcall(f, 60) print('caught', ok, e)", "caught false case/server/main.lua:2: deep"),
                 ("lt-sort", "local mt={} local function f() table.sort({setmetatable({},mt), setmetatable({},mt)}) end mt.__lt=function() f() end f()", "aborted: stack"),
                 ("gsub", "local function f() string.gsub('a', '.', function() f() end) end f()", "aborted: stack"),
                 ("gsub-error", "local function f(n) if n==0 then error('deep') end string.gsub('a', '.', function() f(n-1) end) end f(40)", "deep"),
-                ("module-error", "local go=use('test.call',1).go local function f(n) if n==0 then error('deep') end go(function() f(n-1) end) end f(60)", "deep"),
+                ("module-error", "local go=use('test.call').go local function f(n) if n==0 then error('deep') end go(function() f(n-1) end) end f(60)", "deep"),
                 ("wrap", "local function f() coroutine.wrap(function() f() end)() end f()", "too many live coroutines"),
                 ("wrap-sort", "local function s(n) table.sort({1,2}, function() if n>0 then s(n-1) else coroutine.wrap(function() s(5) end)() end end) end s(5)", null),
                 ("iterator", Iterators + "f(100000)", "aborted: stack"),
@@ -56,7 +56,7 @@ namespace WobblyScript.GateTests
                     long used = StackUsed(() =>
                     {
                         var rig = new Rig();
-                        var pack = s.Name.StartsWith("require") ? StartFiles(rig, Rig.AddOn(s.Code), RequireChain()) : rig.Case(s.Code);
+                        var pack = s.Name.StartsWith("require") ? StartFiles(rig, Task12(s.Code), RequireChain()) : Case12(rig, s.Code);
                         if (s.Expect != null) Check.That(rig.Host.Logged(s.Expect), s.Name + ": no \"" + s.Expect + "\" in: " + rig.LastErrors());
                         rig.NextCallWorks(pack);
                     });
@@ -75,13 +75,13 @@ namespace WobblyScript.GateTests
                 long left = 1 << 20;
                 var rig = new Rig(options: new Options { StackLeft = () => left });
                 Check.Equal((long)Limits.StackBytes, rig.S.StackCap, "the cap at the start");
-                var pack = rig.Case(SortInSort(60) + " log.info('fits')");
+                var pack = Case12(rig, SortInSort(60) + " print('fits')");
                 Check.That(rig.Host.Logged("[case] fits"), "60 levels don't fit: " + rig.LastErrors());
                 left = Limits.StackReserveBytes + 32 * 1024;
                 rig.Eval(pack, SortInSort(60));
                 rig.Expect("aborted: stack");
                 left = Limits.StackReserveBytes - 1;
-                Check.That(rig.Eval(pack, "log.info('ran') return 1") == null && !rig.Host.Logged("[case] ran"), "it ran with no stack left");
+                Check.That(rig.Eval(pack, "print('ran') return 1") == null && !rig.Host.Logged("[case] ran"), "it ran with no stack left");
                 left = 1 << 20;
                 rig.NextCallWorks(pack);
                 return "";

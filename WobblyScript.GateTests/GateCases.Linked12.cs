@@ -548,6 +548,15 @@ namespace WobblyScript.GateTests
                 Sends("1.2", "f(200000)", 3, true);
                 Sends("1.2", "use('t.slow').go()", 10, true);
                 Sends("1.1", "error('x')", 3, true);
+                // What a command starts carries the joined player along; a repeating timer doesn't.
+                Sends("1.2", "task.spawn(function() f(200000) end)", 3, true);
+                Sends("1.2", "task.delay(0, function() f(200000) end)", 3, true);
+                Sends("1.2", "task.delay(0, function() while true do end end)", 3, true);
+                var (every, repeating) = Commands("1.2", "task.every(0, function() while true do end end)");
+                Check.Equal("sent to case", Cmd(every, 2, "x", true), "every; " + every.LastErrors());
+                Play(every, 5);
+                Check.That(repeating.Info.State == PackState.Faulted && repeating.Info.Reason.StartsWith("3 aborts in 60 s"),
+                    repeating.Info.State + ": " + repeating.Info.Reason);
                 return "";
             });
         }

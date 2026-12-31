@@ -139,7 +139,7 @@ namespace WobblyScript.Core
         /// <summary>Host Tools' modules of WobblyScript 1.1: one module "hosttools" since 1.2. Host Tools 0.3.0 still asks for these.</summary>
         public static readonly string[] OldHostTools = { "hosttools.info", "hosttools.emotes", "hosttools.kick", "hosttools.ban" };
 
-        /// <summary>The names of <see cref="OldHostTools"/> that a mod asked for.</summary>
+        /// <summary>The names of <see cref="OldHostTools"/> that Host Tools asked for.</summary>
         public readonly HashSet<string> Refused = new HashSet<string>(StringComparer.Ordinal);
 
         private readonly List<ModuleDef> modules = new List<ModuleDef>();
@@ -151,7 +151,7 @@ namespace WobblyScript.Core
         {
             var problem = def.Owner == CoreOwner ? null : NameProblem(def.Name);
             if (problem != null) return problem;
-            if (def.Owner != CoreOwner && OldHostTools.Contains(def.Name))
+            if (def.Owner == "Host Tools" && OldHostTools.Contains(def.Name))
             {
                 Refused.Add(def.Name);
                 return "Host Tools' script calls are for WobblyScript 1.1: update Host Tools to 0.4.0 or newer";

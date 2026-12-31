@@ -380,7 +380,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 foreach (var name in new[] { "hosttools.info", "hosttools.emotes", "hosttools.kick", "hosttools.ban" })
                 {
-                    var m = rig.Module(name);
+                    var m = rig.Module(name, owner: "Host Tools");
                     Check.That(!m.Registered, name + " registered");
                     Check.Equal("Host Tools' script calls are for WobblyScript 1.1: update Host Tools to 0.4.0 or newer", m.Problem, name);
                     m.Function("go", c => { });
@@ -409,7 +409,9 @@ namespace WobblyScript.GateTests
                 }
                 Check.Equal("needs Host Tools, which isn't installed", Reason("hosttools"), "nothing there");
                 Check.Equal("case needs Host Tools.", Note(), "not listed");
-                rig.Module("hosttools.kick");
+                Check.That(rig.Module("hosttools.info").Registered, "another mod's module by an old name");
+                Check.Equal("needs Host Tools, which isn't installed", Reason("hosttools"), "another mod's old name");
+                rig.Module("hosttools.kick", owner: "Host Tools");
                 Check.Equal("needs Host Tools 0.4.0 or newer, an older one is installed", Reason("hosttools"), "an old one there");
                 Check.Equal(null, Note(), "listed");
                 foreach (var name in new[] { "hosttools.info", "hosttools.emotes", "hosttools.kick", "hosttools.ban" })
@@ -425,7 +427,7 @@ namespace WobblyScript.GateTests
             Add(list, "HT5", () =>
             {
                 var rig = new Rig();
-                foreach (var name in ModuleRegistry.OldHostTools) Check.That(!rig.Module(name).Registered, name + " registered");
+                foreach (var name in ModuleRegistry.OldHostTools) Check.That(!rig.Module(name, owner: "Host Tools").Registered, name + " registered");
                 var tools = rig.Module("hosttools", grant: "hosttools.kick", owner: "Host Tools");
                 Check.That(tools.Registered, tools.Problem);
                 tools.Function("hello", c => c.Return(ScriptValue.Of("hi")));

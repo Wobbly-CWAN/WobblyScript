@@ -14,6 +14,7 @@ namespace WobblyScript
         private readonly WobblyScriptPlugin plugin;
         private readonly IPlayerMover mover;
         private readonly Holding holding;
+        private readonly OwnSeats seats;
 
         public GameHost(WobblyScriptPlugin plugin)
         {
@@ -21,6 +22,7 @@ namespace WobblyScript
             mover = new OwnMover(plugin, Log);
             holding = new Holding(this);
             Cameras = new CameraSigns(this);
+            seats = new OwnSeats(this, plugin);
             Objects = new WorldObjects(Log);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
         }
@@ -151,6 +153,62 @@ namespace WobblyScript
         internal CameraSigns Cameras { get; }
         public void SetView(uint id, View? view, Action<string> done) => Cameras.SetView(id, view, done);
         public bool HasView(uint id) => Cameras.HasView(id);
+        // Vehicles.
+
+        public long? Drives(uint id)
+        {
+            var vehicle = holding.Vehicles.Driven(id);
+            long key = vehicle ? Objects.KeyOf(vehicle) : 0;
+            return key == 0 ? (long?)null : key;
+        }
+
+        public string Prepare(long key)
+        {
+            var vehicle = Objects.GameObjectOf(key);
+            return vehicle ? holding.Vehicles.Prepare(vehicle, key) : "gone";
+        }
+
+        public bool InTheAir(long key)
+        {
+            var vehicle = Objects.GameObjectOf(key);
+            return vehicle && holding.Vehicles.InTheAir(vehicle);
+        }
+
+        public void Seat(uint id, long? from, long key, Action<string> done)
+        {
+            var p = Net.PlayerById(id);
+            var to = Objects.GameObjectOf(key);
+            var old = from.HasValue ? Objects.GameObjectOf(from.Value) : null;
+            if (p == null || !p.IsValid) done("player left");
+            else if (!to) done("gone");
+            else if (!seats.Available) done("failed");
+            else if (old) seats.Swap(old, to, done);
+            else seats.Enter(p, to, done);
+        }
+
+        public bool LooksAhead(long key)
+        {
+            var vehicle = Objects.GameObjectOf(key);
+            return !vehicle || holding.Vehicles.LooksAhead(vehicle);
+        }
+
+        public void Free(long key, bool fly) => holding.Vehicles.Free(key, fly);
+        public string HoldVehicle(uint id) => holding.Vehicles.Hold(id);
+        public bool VehicleHeld(uint id) => holding.Vehicles.IsHeld(id);
+
+        /// <summary>Called once a frame.</summary>
+        public void PumpVehicles()
+        {
+            seats.Tick();
+            holding.Vehicles.Pump();
+        }
+
+        /// <summary>The world is going.</summary>
+        public void ClearVehicles()
+        {
+            seats.Clear();
+            holding.Vehicles.Clear();
+        }
 
         /// <summary>With the plugin.</summary>
         public void Destroy() => holding.Destroy();

@@ -208,6 +208,7 @@ namespace WobblyScript
                 Scheduler.Tick();
                 Host.Objects.Pump();
                 Host.Cameras.Pump();
+                Host.PumpVehicles();
                 LastTickMs = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency;
             }
             catch (Exception e)
@@ -348,6 +349,7 @@ namespace WobblyScript
         {
             ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("world unloading", true));
             Scheduler.Packs.Clear();
+            Host.ClearVehicles();
             Host.Objects.Clear();
             Host.Cameras.Clear();
             reloadRequested = false;

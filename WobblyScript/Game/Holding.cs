@@ -26,7 +26,14 @@ namespace WobblyScript
         private GameObject handle;
         private bool noLock;
 
-        public Holding(GameHost host) { this.host = host; }
+        public Holding(GameHost host)
+        {
+            this.host = host;
+            Vehicles = new VehicleHolds(host, Handle);
+        }
+
+        /// <summary>The held vehicles, under the same handle.</summary>
+        public VehicleHolds Vehicles { get; }
 
         public string KeysOff(uint id)
         {
@@ -47,6 +54,7 @@ namespace WobblyScript
 
         public void LetGo(uint id)
         {
+            Vehicles.LetGo(id);
             if (!held.TryGetValue(id, out var h)) return;
             held.Remove(id);
             // Apart: one that fails must not leave the other. A body or controller that is gone holds nothing.
@@ -64,6 +72,7 @@ namespace WobblyScript
         /// <summary>With the plugin.</summary>
         public void Destroy()
         {
+            Vehicles.Clear();
             if (handle) UnityEngine.Object.Destroy(handle);
         }
 

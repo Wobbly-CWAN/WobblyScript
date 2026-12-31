@@ -119,6 +119,8 @@ namespace WobblyScript.GateTests
                 var m = Watchers();
                 m.Run("a", Fixed);
                 Views(m);
+                For(m, 2);
+                Check.That(m.Host.ViewLooks >= 3 && m.Host.ViewLooks <= 4, "looks in 2 s: " + m.Host.ViewLooks);
                 m.Host.ViewTaken.Add(2);
                 For(m, 0.6);
                 Check.Equal(FixedCall, Views(m), "set again");

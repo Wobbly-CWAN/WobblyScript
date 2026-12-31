@@ -201,7 +201,12 @@ namespace WobblyScript.GateTests
                 });
         }
 
-        public bool HasView(uint id) => !ViewTaken.Contains(id);
+        public int ViewLooks;
+        public bool HasView(uint id)
+        {
+            ViewLooks++;
+            return !ViewTaken.Contains(id);
+        }
 
         private void Unlook(uint id)
         {

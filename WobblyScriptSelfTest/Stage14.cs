@@ -21,19 +21,6 @@ namespace WobblyScriptSelfTest
 
         protected override float WorldLimit => Tier1 ? 3600f : base.WorldLimit;
 
-        // Their scripts couldn't be listed from the game's files: the sweep lists them from the spawned object.
-        private static readonly string[] Unlisted = { "chess_board", "king_of_the_jungle" };
-
-        // Scripts that give money or an unlock: the same list as gate ST1's.
-        private static readonly string[] Rewards =
-        {
-            "MoneyBag", "RocketCar", "IceCreamScoop", "UnlockWhenEnterActionEnterExitInteract", "UnlockClothesActionInteract",
-            "ActionInteractLocalReward", "ActionInteractMissionDialogReward", "MissionCommonComponentReward", "Present",
-            "CrabIslandCrab", "GardenGnomeReal", "LabGlobe", "SwordStonePlatform", "PuzzleTempleGoldenBanana", "QuizMasterPrize",
-            "RespawnRewardTrigger", "Chicken",
-            "FishingRod", "Wardrobe",
-        };
-
         private readonly Dictionary<(string Pack, string Grant), bool> tier1Approvals = new Dictionary<(string Pack, string Grant), bool>();
         private readonly List<string> tier1On = new List<string>();
         // True once start, ahead and spot are set.
@@ -165,8 +152,8 @@ namespace WobblyScriptSelfTest
         {
             var rows = SpawnTable.All;
             Check("T1-1 world objects are available", Ws.Host.ObjectsAvailable);
-            Check("T1-1 212 rows: 131 props and 81 vehicles",
-                rows.Count == 212 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 131 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 81,
+            Check("T1-1 209 rows: 128 props and 81 vehicles",
+                rows.Count == 209 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 128 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 81,
                 rows.Count + " rows, " + rows.Count(r => r.Kind == SpawnRow.PropKind) + " props");
             // Only listed here: T1-2 judges them.
             var unknown = rows.GroupBy(r => r.Id).Where(g => !g.Any(r => Ws.Host.PrefabKnown(r.Prefab))).Select(g => g.Key).ToList();
@@ -200,7 +187,7 @@ namespace WobblyScriptSelfTest
             }
             foreach (bool vehicles in new[] { false, true })
             {
-                var kinds = all.Where(k => (k.Row.Kind == SpawnRow.VehicleKind) == vehicles && !Unlisted.Contains(k.Row.Id)).ToList();
+                var kinds = all.Where(k => (k.Row.Kind == SpawnRow.VehicleKind) == vehicles).ToList();
                 int size = vehicles ? 2 : 6;
                 for (int from = 0; from < kinds.Count; from += size)
                 {
@@ -210,7 +197,6 @@ namespace WobblyScriptSelfTest
                     yield return Batch(batch);
                 }
             }
-            // ListScripts reads the only object there is: the unverified two were never in a batch.
             foreach (var kind in all.Where(k => k.Why != "ok"))
             {
                 for (int attempt = 0; attempt < 3 && kind.Why != "ok"; attempt++)
@@ -229,22 +215,15 @@ namespace WobblyScriptSelfTest
             var bad = every.Where(k => k.Why != "ok").ToList();
             Info("T1-2 BAD (" + bad.Count + "): " + string.Join(" ", bad.Select(k => k.Row.Id + "=" + k.Why)));
             Num("t1_sweep_ok", every.Count - bad.Count);
-            foreach (var id in Unlisted)
-            {
-                var kind = every.FirstOrDefault(k => k.Row.Id == id);
-                if (kind?.Why == "ok") Check("T1-2 " + id + " spawns", true);
-                else if (Edition.MayLack && kind?.Why == "no prefab") Skip("T1-2 " + id, "not in this game version");
-                else Skip("T1-2 " + id, "REMOVE BEFORE THE TAG: " + (kind?.Why ?? "not in the table"));
-            }
             // Nobody has compared Game Pass's catalog with Steam's: what it lacks is listed by name and isn't a failure there.
             var lacking = Edition.MayLack ? bad.Where(k => k.Why == "no prefab").Select(k => k.Row.Id).ToList() : new List<string>();
             if (Edition.MayLack) Info("T1-2 not in this game version (" + lacking.Count + "): " + string.Join(" ", lacking));
-            var known = bad.Where(k => !Unlisted.Contains(k.Row.Id) && !lacking.Contains(k.Row.Id)).ToList();
+            var known = bad.Where(k => !lacking.Contains(k.Row.Id)).ToList();
             // With kinds let off, a game that has none of them would pass: some of each have to have spawned.
             if (Edition.MayLack)
                 Check("T1-2 props and vehicles did spawn", new[] { SpawnRow.PropKind, SpawnRow.VehicleKind }.All(t => every.Any(k => k.Why == "ok" && k.Row.Kind == t)),
                     every.Count(k => k.Why == "ok") + " ok");
-            Check("T1-2 every kind but the two unverified is ok", every.Count > Unlisted.Length && known.Count == 0,
+            Check("T1-2 every kind is ok", every.Count == 209 && known.Count == 0,
                 (every.Count - bad.Count) + " of " + every.Count + " ok; " + string.Join(", ", known.Select(k => k.Row.Id + " (" + k.Why + ")")));
             Check("T1-2 nothing is left to delete", Ws.Host.Objects.DoomedCount == 0 && Ws.Host.Objects.Count == 0,
                 Ws.Host.Objects.DoomedCount + " doomed, " + Ws.Host.Objects.Count + " entries");
@@ -282,7 +261,6 @@ namespace WobblyScriptSelfTest
                     Info("T1-2 " + kind.Row.Id + " arrived at " + F(where) + ", wanted " + F(kind.Place));
                     kind.Why = "failed";
                 }
-                else if (Unlisted.Contains(kind.Row.Id)) ListScripts(kind.Row.Id);
             }
             var removed = new bool[batch.Count];
             yield return Until(() =>
@@ -295,18 +273,6 @@ namespace WobblyScriptSelfTest
             for (int i = 0; i < batch.Count; i++)
                 if (!removed[i] || !empty.Ok) batch[i].Why = "not removed";
             foreach (var kind in batch.Where(k => k.Why != "ok")) Info("T1-2 " + kind.Row.Id + " in a batch of " + batch.Count + ": " + kind.Why);
-        }
-
-        // The object in the hand of the sweep is the only one there is.
-        private static void ListScripts(string id)
-        {
-            var go = Ws.Host.Objects.Arrivals().FirstOrDefault()?.GameObject;
-            if (go == null) { Check("T1-2 " + id + "'s scripts can be listed", false, "no object"); return; }
-            var names = new List<string>();
-            foreach (var script in go.GetComponentsInChildren<MonoBehaviour>(true))
-                if (script != null) names.Add(Edition.ScriptName(script));
-            Info("T1-2 scripts of " + id + ": " + string.Join(" ", names.Distinct().OrderBy(n => n, StringComparer.Ordinal)));
-            Check("T1-2 " + id + " gives no money or unlock", !names.Any(n => Rewards.Contains(n)), string.Join(" ", names.Where(n => Rewards.Contains(n))));
         }
 
         // ---------------------------------------------------------------- from Lua

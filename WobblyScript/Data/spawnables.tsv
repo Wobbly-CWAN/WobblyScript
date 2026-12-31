@@ -19,7 +19,6 @@ bouncy_castle	prop	toys	47fecd2f235b49e4a9eafdadb734fb25	Bouncy Castle
 bowling_aid	prop	sports	dfb140c63bc082142ad8d466183569ae	Bowling Aid
 bowling_ball	prop	sports	69991e08243e93f47be0016526d08882	Bowling Ball
 bowling_pin	prop	sports	6a7edf2d8c92a5d42a73a709c353c97a	Bowling Pin
-bowling_pin_set	prop	sports	e138cded6df459c4fbf9f90b2c0c18bc	Bowling Pin Set
 breakable_crate	prop	jungle	a6384f8447cbfc142a51e5f9000410e7	Breakable crate
 brick_stack	prop	construction	60368c8419e50b442a24695d6d5491a7	Brick Stack
 bumper_boat_1	vehicle	sea vehicles	e9d628db5edcb5e42b2807c58491a3d1	BumberBoat1
@@ -43,7 +42,6 @@ checker_white	prop	board games	c8ad469972b0c3b4d9ee2cd005aba026	Checker White
 cheese	prop	food	af9d139562e33ed4c8ba96c3b49c505d	Cheese
 chess_bishop_black	prop	board games	c85b404782deb0f4aa04137b54fe2252	Chess Bishop Black
 chess_bishop_white	prop	board games	001ea52918bd79a47bacf04eb156a465	Chess Bishop White
-chess_board	prop	board games	9dc99e502b589cc489909b30029d01a8	Chess Board
 chess_king_black	prop	board games	b97b6bc2c11fa2345ae0547d258c5adf	Chess King Black
 chess_king_white	prop	board games	410a8ceb96ef5294e8f930a8162cc98f	Chess King White
 chess_knight_black	prop	board games	252605c21189e7b4fa952009c3aafeb1	Chess Knight Black
@@ -132,7 +130,6 @@ jackhammer	prop	tools	769e586d29cd8a046b352dab90cde86c	Jackhammer
 jeep	vehicle	land vehicles	5b207c266f587e947bd78d9adcb72a9c	Jeep
 jelly_car	vehicle	land vehicles	bc0d9f83fda514d4eab09363662514b7	JellyCar
 jet_ski	vehicle	sea vehicles	39108366795faf54dbd88f73d2025db6	JetSki
-king_of_the_jungle	prop	caves	89ba6265aaf34454e950d0f141a218ec	King Of The Jungle
 lab_race_car	vehicle	land vehicles	4f87b32d262ef9e428214f8a35c0def9	Lab Race Car
 lab_water_bottle	vehicle	land vehicles	6c279e26c51c84843b0374b32454121e	Lab Water Bottle
 large_plane	vehicle	air vehicles	93a6343ca380f324ba25bdf35e863ebc	Large Plane
@@ -221,6 +218,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: boot	a25eb06e236874f40b50b5f89d7d6f16	money bag
 # left out: bottled_water	f8d2e5a6eb787674fac568e9c0718281	a mission takes it as its delivery item
 # left out: bouncy_ball_with_face	6867e64fb8a8fd44c9acd7494ae800bf	a mission takes it as its delivery item
+# left out: bowling_pin_set	e138cded6df459c4fbf9f90b2c0c18bc	only its pins have a body, not the set: the toolkit answers Failed
 # left out: bread	ddadf63de2146f4449f01b135f7b935a	a mission takes it as its delivery item
 # left out: breakable_vase_1	63914810dcaee0f4cb951a0aade4a144	can drop a money bag museum artifact when broken
 # left out: breakable_vase_2	8798c2ed5a383f34bab3ef56ef8a79e4	can drop a money bag museum artifact when broken
@@ -229,6 +227,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: cat_fish	8fec6b8a86f4d5a4c89455b1d5a4c94f	money bag
 # left out: cat_food	2ade65f406f5a3c4aa3224ce9771dc30	a mission takes it as its delivery item
 # left out: char	fd67279d92af2c541995534fcf441470	money bag
+# left out: chess_board	9dc99e502b589cc489909b30029d01a8	no prefab on Steam or Game Pass
 # left out: clown_fish	46ff1b4231d9c2f4cb1d1c33fbc8b8b3	money bag
 # left out: cockle	02df7bfd8105a6442a18349933f3166b	money bag
 # left out: cod	385814bea1092f747b7599f029e7f874	money bag
@@ -254,6 +253,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: icecream_tub	25e80ad8526924d4dbaaa6ee81c90690	a mission takes it as its delivery item
 # left out: jelly_fish	e392628cbe102b042ad3fd7dd49520a9	money bag
 # left out: jungle_cog	1656faabe03805d46a0b6f13a2b86356	the same prefab as cog
+# left out: king_of_the_jungle	89ba6265aaf34454e950d0f141a218ec	no prefab on Steam or Game Pass
 # left out: large_cake	7b65398db8a8f0f41a481f3800d0b065	a mission takes it as its delivery item
 # left out: lion_fish	2b529b70f1bbe1246aa14b3b98820c48	money bag
 # left out: lobster	622f60fd697646f4ca1d2e98cb5a0bc6	money bag

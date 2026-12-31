@@ -15,7 +15,7 @@ namespace WobblyScript.GateTests
 
         private static PackDir Files12(string id, string main, params (string Path, string Text)[] files)
         {
-            var dir = Rig.Dir12(id, main);
+            var dir = Rig.Dir(id, main);
             foreach (var f in files) dir.Memory[f.Path] = Encoding.UTF8.GetBytes(f.Text);
             return dir;
         }

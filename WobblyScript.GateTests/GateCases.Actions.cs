@@ -61,7 +61,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 Ids(rig, 2);
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 var scope = Open(pack, "a");
                 In(rig, pack, scope, "z = players.find('0') q = players.find('1')");
                 var fields = new[] { ("is_dead", PlayerState.Dead), ("is_knocked_out", PlayerState.KnockedOut),
@@ -98,7 +98,7 @@ namespace WobblyScript.GateTests
                     "commands.register{ id='tp', who='everyone', run=function(p) p:teleport(position.new(1, 2, 3), { done=function() " +
                     "use('t.act').check() error('x') end }) end }\n" +
                     "modes.register{ id='m', on_start=function() players.find('0'):teleport(position.new(1, 2, 3), { done=function() print('mode done') end }) end }";
-                var pack = rig.Load12("case", main, Uses(("t.act", 1)) + Permits("players.control"));
+                var pack = rig.Load("case", main, Uses(("t.act", 1)) + Permits("players.control"));
                 var scope = Open(pack, "a");
                 In(rig, pack, scope, "z = players.find('0') function told(q, ok, why) print('done', q.name, q == z, ok, why) " +
                     "task.delay(60, function() end) end");
@@ -223,7 +223,7 @@ namespace WobblyScript.GateTests
                 Ids(rig, 3);
                 rig.Host.NewBody(0);
                 rig.Host.NewBody(1);
-                var pack = rig.Load12("case", "modes.register{ id='m', on_start=function() players.find('0'):tint(color.rgb(0, 1, 0)) end }");
+                var pack = rig.Load("case", "modes.register{ id='m', on_start=function() players.find('0'):tint(color.rgb(0, 1, 0)) end }");
                 var a = Open(pack, "a");
                 In(rig, pack, a, "z = players.find('0') q = players.find('1') r = players.find('2')");
 
@@ -424,7 +424,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("1,1,1 smooth", Last(rig, 0), "not undone at a fault");
 
                 // the game can't: said so, logged once; and everything goes back when the world ends
-                var other = rig.Load12("other", "");
+                var other = rig.Load("other", "");
                 var o = Open(other, "o");
                 In(rig, other, o, "z = players.find('0')");
                 rig.Run(20);
@@ -448,7 +448,7 @@ namespace WobblyScript.GateTests
                 rig.Host.NewBody(1);
                 rig.Host.Dress(0);
                 rig.Host.Dress(1);
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 var a = Open(pack, "a");
                 var b = Open(pack, "b");
                 In(rig, pack, a, "z = players.find('0') q = players.find('1') r = players.find('2')");
@@ -565,7 +565,7 @@ namespace WobblyScript.GateTests
                 Check.That(Of(1).Worn && Back(1) == backs + 1, "left bare after a failed take-off");
 
                 // the game can't: said so, logged once
-                var other = rig.Load12("other", "");
+                var other = rig.Load("other", "");
                 var o = Open(other, "o");
                 In(rig, other, o, "z = players.find('0')");
                 Wait(1.1);
@@ -606,7 +606,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 Ids(rig, 2);
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 var a = Open(pack, "a");
                 var b = Open(pack, "b");
                 In(rig, pack, a, "q = players.find('1') function say(t, k, to) local o = k and { replace = k } local ok, why if to then ok, why = to:banner(t, o) else ok, why = players.banner(t, o) end " +
@@ -637,7 +637,7 @@ namespace WobblyScript.GateTests
                 // per target, and per pack; a full queue still takes a replacement
                 rig.Run(600);
                 rig.Host.Banners.Clear();
-                var other = rig.Load12("other", "");
+                var other = rig.Load("other", "");
                 var o = Open(other, "o");
                 In(rig, pack, a, "say('now') say('all', 'k') say('mine', 'k', q) say('mine2', 'k', q)");
                 In(rig, other, o, "assert(players.banner('theirs', { replace = 'k' }))");
@@ -665,7 +665,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 2);
                 for (int i = 0; i < 3; i++) rig.Host.FreeSpots.Add(new Vec3 { X = i + 1, Y = 2.5f, Z = -i });
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 var a = Open(pack, "a");
                 In(rig, pack, a, "z = players.find('0') q = players.find('1') " +
                     "function spots(p, n) local l, why = p:free_spots(n) if not l then return 'nil ' .. why end local t = {} " +
@@ -685,7 +685,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "spots(q, 16)", "nil too soon");
 
                 // another pack has its own second
-                var other = rig.Load12("other", "");
+                var other = rig.Load("other", "");
                 Says(rig, other, "#players.find('0'):free_spots(1)", "1");
 
                 // refusals look for nothing and don't use the second up
@@ -726,7 +726,7 @@ namespace WobblyScript.GateTests
                 {
                     rig = new Rig();
                     rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs;
-                    return rig.Load12("case", main);
+                    return rig.Load("case", main);
                 }
                 string Work(int calls) => "for i = 1, " + calls + " do math.abs(i) end ";
                 string Mode(int calls) => "modes.register{ id = 'm', on_start = function() " + Work(calls) + "print('mode on') end }";
@@ -753,7 +753,7 @@ namespace WobblyScript.GateTests
                     Ids(rig, 3);
                     rig.Host.TeleportsNow = true;
                     rig.Host.SlowMs = 110;
-                    rig.Load12("case", "task.delay(0, function() local a, b = players.find('0'), players.find('1') " + code + " math.abs(1) print('through') end)");
+                    rig.Load("case", "task.delay(0, function() local a, b = players.find('0'), players.find('1') " + code + " math.abs(1) print('through') end)");
                     rig.Run(5);
                     Check.Equal(passes, rig.Host.Logged("through"), what + ": " + rig.LastErrors());
                     Check.Equal(!passes, Aborted(), what + ", aborted");
@@ -782,7 +782,7 @@ namespace WobblyScript.GateTests
                     rig.Host.TeleportsNow = true;
                     rig.Host.SlowMs = 110;
                     if (slowClock) rig.Clock.Ticks = () => rig.Clock.Now += rig.Clock.TicksPerMs / 200;
-                    return rig.Start(Rig.Dir12("case", "local a, b = players.find('0'), players.find('1') " + bodies));
+                    return rig.Start(Rig.Dir("case", "local a, b = players.find('0'), players.find('1') " + bodies));
                 }
                 string Every(string body) => "task.every(0, function() " + body + " end) ";
                 int CutOffs() => rig.Host.LogCount("[case] cut");
@@ -844,8 +844,8 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 3);
                 string main = "commands.register{ id='work', who='everyone', run=function(p) for i = 1, 200000 do end print('worked', p.name) end }";
-                var pack = rig.Load12("case", main);
-                rig.Load12("other", main);
+                var pack = rig.Load("case", main);
+                rig.Load("other", main);
                 string Ask(uint who, string name, bool remote)
                 {
                     var answer = rig.S.Commands.Run(new[] { name }, who, remote, !remote, out bool error);
@@ -873,10 +873,10 @@ namespace WobblyScript.GateTests
             Add(list, "TB3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 In(rig, pack, Open(pack, "a"), "assert(players.find('1'):banner('hi'))");
                 rig.S.UnloadAll("reload");
-                pack = rig.Load12("case", "");
+                pack = rig.Load("case", "");
                 Says(rig, pack, "players.find('1'):banner('hi')", "true");
                 Check.Equal(2, rig.Host.Banners.Count, "a target was remembered");
                 return "";
@@ -964,7 +964,7 @@ namespace WobblyScript.GateTests
                 }
 
                 var rig = new Rig();
-                Check.That(rig.Start(Rig.Dir12("bad", "", ", \"settings\": {}")) == null && rig.Last.Reason == "settings must be a list",
+                Check.That(rig.Start(Rig.Dir("bad", "", ", \"settings\": {}")) == null && rig.Last.Reason == "settings must be a list",
                     "the pack isn't refused: " + rig.Last.Reason);
 
                 const string declared = ", \"settings\": [" +
@@ -973,7 +973,7 @@ namespace WobblyScript.GateTests
                     "{ \"id\": \"quiet\", \"name\": \"Quiet\", \"type\": \"toggle\", \"default\": false }," +
                     "{ \"id\": \"area\", \"name\": \"Area\", \"type\": \"choice\", \"values\": [\"off\",\"small\"], \"default\": \"small\" }]";
                 const string all = "settings.minutes, type(settings.gather), tostring(settings.gather), tostring(settings.quiet), settings.area";
-                var pack = rig.Load12("case", "print('loaded', " + all + ")", declared);
+                var pack = rig.Load("case", "print('loaded', " + all + ")", declared);
                 Check.That(rig.Host.Logged("loaded 3 boolean true false small"), "defaults while loading: " + rig.LastErrors());
 
                 string Line(string expected)
@@ -997,7 +997,7 @@ namespace WobblyScript.GateTests
 
                 Errors(rig, pack, "return settings.nope", "this pack has no setting 'nope'");
                 Errors(rig, pack, "return settings.Minutes", "this pack has no setting 'Minutes'");
-                Errors(rig, rig.Load12("plain", ""), "return settings.minutes", "this pack has no setting 'minutes'");
+                Errors(rig, rig.Load("plain", ""), "return settings.minutes", "this pack has no setting 'minutes'");
 
                 // what the host window and the world page show
                 var minutes = pack.Info.Manifest.Settings[0];

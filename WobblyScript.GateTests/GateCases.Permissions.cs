@@ -17,9 +17,9 @@ namespace WobblyScript.GateTests
                 var gated = new[] { "p:respawn()", "p:shake(1, 0.1)" };
                 var rig = new Rig();
                 Ids(rig, 2);
-                var unlisted = rig.Load12("unlisted", "");
+                var unlisted = rig.Load("unlisted", "");
                 rig.Approved.Add("unlisted/players.control");       // a tick the manifest never asked for
-                var unticked = rig.Load12("unticked", "", Control);
+                var unticked = rig.Load("unticked", "", Control);
                 foreach (var pack in new[] { unlisted, unticked })
                 {
                     In(rig, pack, Open(pack, "p"), "p = players.find('1')");
@@ -40,7 +40,7 @@ namespace WobblyScript.GateTests
                 foreach (var call in gated) Says(rig, unticked, call, NotAllowed);
 
                 // Spawning, and what a spawned thing can do: removing needs no permission.
-                var spawns = rig.Load12("spawns", "", Permits("world.spawn"));
+                var spawns = rig.Load("spawns", "", Permits("world.spawn"));
                 var scope = Open(spawns, "s");
                 Says(rig, spawns, "select(2, world.spawn('flag', position.new(0, 0, 0)))", "not allowed");
                 Says(rig, unlisted, "select(2, world.spawn('flag', position.new(0, 0, 0)))", "not allowed");
@@ -69,14 +69,14 @@ namespace WobblyScript.GateTests
                 }
 
                 const string Core = "\"players.control\", \"world.spawn\", \"world.weather\", \"players.rename\"";
-                var none = rig.Load12("none", "", ", \"permissions\": [" + Core + "]");
+                var none = rig.Load("none", "", ", \"permissions\": [" + Core + "]");
                 Check.Equal(PackState.Running, none.Info.State, "core permissions only, none ticked");
 
                 const string Both = ", \"permissions\": [\"world.spawn\", \"test.perm\", \"players.control\", \"nothing.here\"], \"uses\": { \"test.grant\": 1 }";
-                Check.That(rig.Start(Rig.Dir12("waits", "", Both)) == null && rig.Last.Reason.Contains("needs your OK: Do it"),
+                Check.That(rig.Start(Rig.Dir("waits", "", Both)) == null && rig.Last.Reason.Contains("needs your OK: Do it"),
                     "the module's own permission still stops a load: " + rig.Last.Reason);
                 rig.Approved.Add("case/test.perm");
-                var pack = rig.Load12("case", "", Both);
+                var pack = rig.Load("case", "", Both);
                 Check.Equal(PackState.Running, pack.Info.State, "only the module's ticked");
 
                 var asked = Grants.Asked(pack.Info.Manifest, rig.S.Modules);

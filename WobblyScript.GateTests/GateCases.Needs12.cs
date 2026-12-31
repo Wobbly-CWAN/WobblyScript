@@ -64,7 +64,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             var mod = new GateMod();
             mod.Declare(rig.Module("t.gate"));
-            var pack = rig.Load12(id, "m = use('t.gate') g = m.find() " + main, extra ?? GateUses());
+            var pack = rig.Load(id, "m = use('t.gate') g = m.find() " + main, extra ?? GateUses());
             return (rig, mod, pack);
         }
 
@@ -250,7 +250,7 @@ namespace WobblyScript.GateTests
                 // The tick is for the name that was meant.
                 rig.Approved.Add("case/t.gate.all");
                 rig.Approved.Add("case/" + UseGates);
-                var pack = rig.Load12("case", "", Uses(("t.gate", 1)) + Permits("t.gate.all", UseGates));
+                var pack = rig.Load("case", "", Uses(("t.gate", 1)) + Permits("t.gate.all", UseGates));
                 Check.Equal("false not allowed", Text(rig, pack,
                     "local a, b = use('t.gate').kick() return tostring(a) .. ' ' .. b"), "the mistyped one");
                 Check.Equal(0, ran, "ran");
@@ -263,7 +263,7 @@ namespace WobblyScript.GateTests
                 var gates = rig.Module("t.gate", grant: "t.gate.all", label: "everything about gates");
                 gates.Permission(UseGates, "use the gates");
                 rig.Module("t.door").Permission(UseGates, "use the doors");
-                PackManifest Manifest(string extra) => Rig.Info(Rig.Dir12("case", "", extra)).Manifest;
+                PackManifest Manifest(string extra) => Rig.Info(Rig.Dir("case", "", extra)).Manifest;
                 var both = Manifest(Uses(("t.gate", 1), ("t.door", 1)) + Permits("t.gate.all", UseGates, "t.none.x", "world.spawn"));
 
                 var reg = rig.S.Modules;
@@ -293,7 +293,7 @@ namespace WobblyScript.GateTests
                 }
 
                 var rig = Needing();
-                var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function()\n\n" + need + "\nend }",
+                var pack = rig.Load("case", "modes.register{ id = 'm', on_start = function()\n\n" + need + "\nend }",
                     Uses(("t.gate", 1)));
                 SwitchTo(rig, "case:m");
                 Check.That(rig.S.ActiveMode == null, "the mode goes on; " + rig.LastErrors());
@@ -302,7 +302,7 @@ namespace WobblyScript.GateTests
                 Running(rig, pack);
 
                 var top = Needing();
-                top.Start(Rig.Dir12("case", "\n\n" + need, Uses(("t.gate", 1))));
+                top.Start(Rig.Dir("case", "\n\n" + need, Uses(("t.gate", 1))));
                 top.Idle();
                 Check.That(top.Last.State != PackState.Running, "it started");
                 Check.Equal("failed to load: " + said, top.Last.Reason, "state");

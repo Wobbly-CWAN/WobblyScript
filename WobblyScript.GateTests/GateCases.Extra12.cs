@@ -75,7 +75,7 @@ namespace WobblyScript.GateTests
                 rig.Host.TeleportsNow = true;
                 rig.Approved.Add("opts/" + CorePermissions.PlayersControl);
                 rig.Approved.Add("opts/world.spawn");
-                var pack = rig.Load12("opts", "p = players.all()[1] task.spawn(function() " +
+                var pack = rig.Load("opts", "p = players.all()[1] task.spawn(function() " +
                     "p:teleport(position.new(1, 2, 3), { done = function(who, ok) print('moved', who == p, ok) end }) " +
                     "made = world.spawn('flag', position.new(1, 2, 3), { done = function(o, ok) print('made', o == made, ok) end }) end)",
                     Permits("world.spawn", CorePermissions.PlayersControl));
@@ -97,7 +97,7 @@ namespace WobblyScript.GateTests
             Add(list, "PO13", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("tall", "box = areas.box(position.new(0, 0, 0), 4000, 4000, 4000)");
+                var pack = rig.Load("tall", "box = areas.box(position.new(0, 0, 0), 4000, 4000, 4000)");
                 foreach (var (y, inside) in new[] { (-1.0, "false"), (1, "true"), (1900, "true") })
                     Check.Equal(inside, Holds(rig, pack, 0, y, 0), "y " + y);
                 Says(rig, pack, "local who = box:players() return #who .. ' ' .. tostring(who[1] == players.all()[1])", "1 true", "players");
@@ -109,7 +109,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO9", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 string Sent(string code)
                 {
                     rig.Host.Banners.Clear();

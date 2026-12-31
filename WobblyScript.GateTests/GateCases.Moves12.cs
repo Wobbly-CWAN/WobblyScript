@@ -23,7 +23,7 @@ namespace WobblyScript.GateTests
                 foreach (var id in wanted)
                 {
                     Rig.Approved.Add(id + "/players.control");
-                    var pack = Rig.Start(Rig.Dir12(id, "", Permits("players.control")));
+                    var pack = Rig.Start(Rig.Dir(id, "", Permits("players.control")));
                     Check.That(pack != null, id + " didn't start: " + Rig.Last.Reason);
                     packs[id] = (pack, Open(pack, "moves"));
                     Run(id, "p = players.all()[2] function told(x) return function(_, ok, why) print('done', x, ok, why) end end " +
@@ -156,7 +156,7 @@ namespace WobblyScript.GateTests
             Add(list, "MQ6", () =>
             {
                 var m = new Movers();
-                var pack = m.Rig.Load12("case", "modes.register{ id='m', on_start=function() local p = players.all()[2] " +
+                var pack = m.Rig.Load("case", "modes.register{ id='m', on_start=function() local p = players.all()[2] " +
                     "for x = 1, 2 do p:teleport(position.new(x, 0, 0), { done = function() print('done', x) end }) end end }");
                 foreach (var status in new[] { null, "Busy" })
                 {
@@ -267,7 +267,7 @@ namespace WobblyScript.GateTests
             {
                 var m = new Movers(others);
                 m.Rig.Approved.Add("case/players.control");
-                var pack = m.Rig.Load12("case", "local function go(p, x) return p:teleport(position.new(x, 0, 0), { done = function() print('done', x) end }) end " +
+                var pack = m.Rig.Load("case", "local function go(p, x) return p:teleport(position.new(x, 0, 0), { done = function() print('done', x) end }) end " +
                     "modes.register{ id='m', on_start=function() local p = players.all()[2] go(p, 1) " + (two ? "go(p, 2) " : "") + "end, " +
                     "on_stop=function() " + onStop + " end }", Permits("players.control"));
                 m.Rig.S.RequestMode("case:m");

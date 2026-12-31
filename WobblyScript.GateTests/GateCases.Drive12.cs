@@ -29,7 +29,7 @@ namespace WobblyScript.GateTests
             {
                 if (permissions.Length == 0) permissions = new[] { "world.spawn", "players.control" };
                 foreach (var permission in permissions) Rig.Approved.Add(id + "/" + permission);
-                var pack = Rig.Start(Rig.Dir12(id, "", Permits(permissions), "1.2"));
+                var pack = Rig.Start(Rig.Dir(id, "", Permits(permissions), "1.2"));
                 Check.That(pack != null, id + " didn't start: " + Rig.Last.Reason);
                 packs[id] = (pack, Open(pack, "drives"));
                 Run("p = players.all()[2] function at(x, y, z) return position.new(x, y or 0, z or 0, 0) end", id);

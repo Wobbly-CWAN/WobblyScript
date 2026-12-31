@@ -56,7 +56,7 @@ namespace WobblyScript.GateTests
                     long used = StackUsed(() =>
                     {
                         var rig = new Rig();
-                        var pack = s.Name.StartsWith("require") ? StartFiles(rig, Task12(s.Code), RequireChain()) : Case12(rig, s.Code);
+                        var pack = s.Name.StartsWith("require") ? StartFiles(rig, Task(s.Code), RequireChain()) : Case(rig, s.Code);
                         if (s.Expect != null) Check.That(rig.Host.Logged(s.Expect), s.Name + ": no \"" + s.Expect + "\" in: " + rig.LastErrors());
                         rig.NextCallWorks(pack);
                     });
@@ -75,7 +75,7 @@ namespace WobblyScript.GateTests
                 long left = 1 << 20;
                 var rig = new Rig(options: new Options { StackLeft = () => left });
                 Check.Equal((long)Limits.StackBytes, rig.S.StackCap, "the cap at the start");
-                var pack = Case12(rig, SortInSort(60) + " print('fits')");
+                var pack = Case(rig, SortInSort(60) + " print('fits')");
                 Check.That(rig.Host.Logged("[case] fits"), "60 levels don't fit: " + rig.LastErrors());
                 left = Limits.StackReserveBytes + 32 * 1024;
                 rig.Eval(pack, SortInSort(60));

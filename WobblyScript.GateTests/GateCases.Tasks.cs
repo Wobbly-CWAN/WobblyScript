@@ -38,7 +38,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "for i=1,10000 do task.delay(1000 + i, function() ran=(ran or 0)+1 end) end");
+                var pack = rig.Load("case", "for i=1,10000 do task.delay(1000 + i, function() ran=(ran or 0)+1 end) end");
                 Check.Equal(10000, pack.Timers.Count, "waiting");
                 long looks = rig.S.TimerLooks;
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -59,9 +59,9 @@ namespace WobblyScript.GateTests
             Add(list, "TM2", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "last=0 for i=1,2000 do task.delay(1 + (i % 7) * 0.001, function() " +
+                var pack = rig.Load("case", "last=0 for i=1,2000 do task.delay(1 + (i % 7) * 0.001, function() " +
                     "if i ~= last + 1 then bad = 1 end last = i end) end");
-                var other = rig.Load12("other", "beats=0 task.every(0, function() beats = beats + 1 end)");
+                var other = rig.Load("other", "beats=0 task.every(0, function() beats = beats + 1 end)");
                 rig.Idle();
                 rig.Clock.Ticks = () => rig.Clock.Now += 100;      // 0.01 ms a look, so the budget is the same on every PC
                 rig.Host.Time += 2;
@@ -84,7 +84,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "n=0 task.every(1, function() n = n + 1 end)");
+                var pack = rig.Load("case", "n=0 task.every(1, function() n = n + 1 end)");
                 rig.Host.Time += 10;
                 rig.Run(2);
                 Check.Equal(1.0, LuaNumber(pack, "n"), "behind");
@@ -94,7 +94,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(2.0, LuaNumber(pack, "n"), "a second after the late one");
 
                 rig = new Rig();
-                pack = rig.Load12("case", "n=0 task.every(0, function() n = n + 1 for i=1,200000 do end end)");
+                pack = rig.Load("case", "n=0 task.every(0, function() n = n + 1 for i=1,200000 do end end)");
                 for (int i = 0; i < 40; i++)
                 {
                     rig.Frame();
@@ -104,7 +104,7 @@ namespace WobblyScript.GateTests
 
                 // Made in any order, each fires at its own time.
                 rig = new Rig();
-                pack = rig.Load12("case", "n=0 for _, s in ipairs({ 50, 40, 9, 30, 2, 20, 7, 1, 60, 3 }) do task.delay(s, function() n = n + 1 end) end");
+                pack = rig.Load("case", "n=0 for _, s in ipairs({ 50, 40, 9, 30, 2, 20, 7, 1, 60, 3 }) do task.delay(s, function() n = n + 1 end) end");
                 foreach (var (at, ran) in new[] { (1.5, 1), (5.0, 3), (8.0, 4), (25.0, 6), (45.0, 8), (65.0, 10) })
                 {
                     rig.Host.Time = at;
@@ -118,7 +118,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "odd=0 even=0 local t={} for i=1,10000 do t[i] = task.delay(1 + i % 5, function() " +
+                var pack = rig.Load("case", "odd=0 even=0 local t={} for i=1,10000 do t[i] = task.delay(1 + i % 5, function() " +
                     "if i % 2 == 1 then odd = odd + 1 else even = even + 1 end end) end for i=1,10000,2 do t[i]:cancel() end");
                 Check.Equal(5000, pack.Timers.Count, "waiting after cancel");
                 Check.Equal(5000, pack.TimerCount, "counted after cancel");
@@ -129,7 +129,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, pack.Timers.Count + pack.TimerCount, "left");
 
                 rig = new Rig();
-                pack = rig.Load12("case", "local b task.delay(1, function() b:cancel() end) b = task.delay(1, function() late=1 end) " +
+                pack = rig.Load("case", "local b task.delay(1, function() b:cancel() end) b = task.delay(1, function() late=1 end) " +
                     "local e e = task.every(1, function() e:cancel() end)");
                 rig.Host.Time += 2;
                 rig.Idle();
@@ -137,7 +137,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, pack.Timers.Count + pack.TimerCount, "a timer that cancelled itself came back");
 
                 rig = new Rig();
-                pack = rig.Load12("case", "modes.register{ id='m', on_start=function() for i=1,100 do task.every(i, function() end) end end }");
+                pack = rig.Load("case", "modes.register{ id='m', on_start=function() for i=1,100 do task.every(i, function() end) end end }");
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.Equal(100, pack.Timers.Count, "the mode's");
@@ -154,7 +154,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM5", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "commands.register{ id='say', run=function() said = said + 1 end }\n" +
+                var pack = rig.Load("case", "commands.register{ id='say', run=function() said = said + 1 end }\n" +
                     "ran=0 died=0 said=0 " +
                     "players.died:connect(function() died = died + 1 end) " +
                     "for i=1,400 do task.delay(1, function() ran = ran + 1 " +
@@ -184,7 +184,7 @@ namespace WobblyScript.GateTests
             Add(list, "TM6", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "for i=1,10000 do task.delay(1, function() " +
+                var pack = rig.Load("case", "for i=1,10000 do task.delay(1, function() " +
                     "if i == 1 then more = pcall(task.delay, 100, function() end) and 1 or 0 end end) end");
                 rig.Clock.Ticks = () => rig.Clock.Now += 100;
                 rig.Host.Time += 2;
@@ -202,7 +202,7 @@ namespace WobblyScript.GateTests
             Add(list, "T1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case",
+                var pack = rig.Load("case",
                     "task.spawn(function() print('task') task.wait(1) print('woke') end) print('spawned')");
                 var logs = rig.Host.Logs;
                 Check.That(logs.FindIndex(l => l.EndsWith("spawned")) < logs.FindIndex(l => l.EndsWith("task")), "it ran inside spawn");
@@ -230,7 +230,7 @@ namespace WobblyScript.GateTests
                 Scope ending = null;
                 PackRuntime owner = null;
                 rig.Module("t.end").Function("scope", c => owner.EndScope(ending, "test", false));
-                owner = rig.Load12("case", "", Uses(("t.end", 1)));
+                owner = rig.Load("case", "", Uses(("t.end", 1)));
                 ending = Open(owner, "own");
                 In(rig, owner, ending, "task.spawn(function() use('t.end').scope() task.wait(1) print('woke') end)");
                 Check.That(ending.Ended, "the scope didn't end; " + rig.LastErrors());
@@ -238,7 +238,7 @@ namespace WobblyScript.GateTests
 
                 // the scope's end takes its tasks, asleep or queued; 100 switches leave nothing
                 rig = new Rig();
-                pack = rig.Load12("case",
+                pack = rig.Load("case",
                     "modes.register{ id='m', on_start=function() " +
                     "task.spawn(function() task.wait(3) print('late') end) " +
                     "task.spawn(function() while true do task.wait(0) end end) " +
@@ -285,7 +285,7 @@ namespace WobblyScript.GateTests
                     "modes.register{ id='m', on_start=function() end }\n" +
                     "task.delay(0, function() local ok, e = pcall(commands.register, { id='x', run=function() end }) " +
                     "print('late', ok, e) end)";
-                var pack = rig.Load12("case", main, Uses(("t.act", 1)));
+                var pack = rig.Load("case", main, Uses(("t.act", 1)));
                 rig.Run(3);
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] late false") && l.Contains("at the top of main.lua")), Lines(rig));
                 Check.Equal(6, pack.Commands.Count, "commands");
@@ -327,7 +327,7 @@ namespace WobblyScript.GateTests
                     rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false, primary: true);
                     rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
-                    return rig.Load12("case", "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end\n" +
+                    return rig.Load("case", "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end\n" +
                         "commands.register{ id='x', who='everyone', run=function() " + body + " end }\n" +
                         "commands.register{ id='ok', who='everyone', run=function() print('ok ran') end }\n" +
                         addOn, Uses(("t.slow", 1)));
@@ -352,8 +352,8 @@ namespace WobblyScript.GateTests
 
                 // two packs with one name; a full queue
                 rig = new Rig();
-                var a = rig.Load12("pa", "commands.register{ id='x', run=function() print('A') end }");
-                rig.Load12("pb", "commands.register{ id='x', run=function() print('B') end }");
+                var a = rig.Load("pa", "commands.register{ id='x', run=function() print('A') end }");
+                rig.Load("pb", "commands.register{ id='x', run=function() print('B') end }");
                 Check.Equal("error: more than one pack has x: pa:x, pb:x", Cmd(rig, 1, "x", isHost: true), "clash");
                 Check.Equal("sent to pb", Cmd(rig, 1, "pb:x", isHost: true), "by pack");
                 Check.That(rig.Host.Logged("[pb] B") && !rig.Host.Logged("[pa] A"), "the wrong one");
@@ -366,7 +366,7 @@ namespace WobblyScript.GateTests
                 void Refused(string code, string reason)
                 {
                     var bad = new Rig();
-                    bad.Start(Rig.Dir12("case", code));
+                    bad.Start(Rig.Dir("case", code));
                     var info = bad.Last;
                     bad.Idle();
                     Check.That(info.State == PackState.Faulted && info.Reason.Contains(reason), code + ": " + info.State + " " + info.Reason);

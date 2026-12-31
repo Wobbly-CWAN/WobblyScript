@@ -65,7 +65,7 @@ namespace WobblyScript.GateTests
             Add(list, "A1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 var found = Reachable(pack.Script);
                 // NM1 checks every other library's members, and skips these five.
                 foreach (var name in new[] { "addons", "events", "log", "notify", "timer" })
@@ -79,7 +79,7 @@ namespace WobblyScript.GateTests
             Add(list, "A2", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 foreach (var expression in Escapes)
                 {
                     int errors = rig.Host.LogCount("eval");
@@ -96,7 +96,7 @@ namespace WobblyScript.GateTests
             // The registered types are exactly MoonSharp's own five (by full name, in the snapshot); none from WobblyScript.
             Add(list, "A3", () =>
             {
-                new Rig().Load12("case", "");
+                new Rig().Load("case", "");
                 Check.Equal(MoonSharpSetup.ExpectedSnapshot, MoonSharpSetup.Snapshot(), "snapshot");
                 return "";
             });
@@ -104,7 +104,7 @@ namespace WobblyScript.GateTests
             Add(list, "A4", () =>
             {
                 var rig = new Rig();
-                Case12(rig, 
+                Case(rig, 
                     "local p = players.all()[1]\n" +
                     "print(type(p), p.name, pcall(function() return p.foo end) == false, tostring(p == players.find(p.id)))\n" +
                     "local mt = getmetatable(p)\n" +
@@ -119,7 +119,7 @@ namespace WobblyScript.GateTests
             Add(list, "A5", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 var uncharged = new List<string>();
                 int count = 0;
                 Reachable(pack.Script, (name, v) =>
@@ -136,7 +136,7 @@ namespace WobblyScript.GateTests
             {
                 const string refused = "this coroutine can't be resumed here";
                 var rig = new Rig();
-                var pack = rig.Load12("p",
+                var pack = rig.Load("p",
                     "task.spawn(function() done=coroutine.running() " +
                     "mine=coroutine.create(function() return 7 end) wrapped=coroutine.wrap(function() return 8 end) end) " +
                     "modes.register{ id='m', on_start=function() kept=coroutine.create(function() end) " +

@@ -70,7 +70,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack) = Field(3);
                 var other = new Rig();
                 other.Approved.Add("case/players.control");
-                var control = other.Load12("case", "", Permits("players.control"));
+                var control = other.Load("case", "", Permits("players.control"));
                 Keep(other, control, "players.all()[1]:respawn(position.new(1, 2, 3))");
                 Check.Equal((float?)null, other.Host.Respawns.Single().Yaw, "respawn");
 
@@ -152,7 +152,7 @@ namespace WobblyScript.GateTests
             Add(list, "BQ1", () =>
             {
                 var rig = With();
-                var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() local out = {} " +
+                var pack = rig.Load("case", "modes.register{ id = 'm', on_start = function() local out = {} " +
                     "for _, t in ipairs{ " + Scores + " } do out[#out + 1] = tostring(players.banner(t)) end " +
                     "print('answers', table.concat(out, ', ')) modes.stop() end }");
                 SwitchTo(rig, "case:m");
@@ -187,8 +187,8 @@ namespace WobblyScript.GateTests
             Add(list, "BQ4", () =>
             {
                 var rig = With(2);
-                var a = rig.Load12("a", "");
-                var b = rig.Load12("b", "");
+                var a = rig.Load("a", "");
+                var b = rig.Load("b", "");
                 Banners(rig, a, "'a0', 'a1', 'a2', 'a3'");
                 Check.Equal("true", Banners(rig, b, "'b1'"), "B's");
                 Check.Equal("true", Banners(rig, a, "'a4'"), "A's");
@@ -197,8 +197,8 @@ namespace WobblyScript.GateTests
 
                 // its own goes, though another has two
                 rig = With(2);
-                var first = rig.Load12("a", "");
-                var newer = rig.Load12("b", "");
+                var first = rig.Load("a", "");
+                var newer = rig.Load("b", "");
                 Banners(rig, first, "'o0', 'o1', 'o2', 'o3'");
                 Check.Equal("true", Banners(rig, newer, "'b1'"), "full");
                 Check.Equal("true", Banners(rig, newer, "'b2'"), "B's second");
@@ -210,7 +210,7 @@ namespace WobblyScript.GateTests
             Add(list, "BQ5", () =>
             {
                 var rig = With(2);
-                var packs = new[] { "a", "b", "c", "d" }.Select(id => rig.Load12(id, "")).ToList();
+                var packs = new[] { "a", "b", "c", "d" }.Select(id => rig.Load(id, "")).ToList();
                 Banners(rig, packs[0], "'shown', 'a'");
                 Banners(rig, packs[1], "'b'");
                 Banners(rig, packs[2], "'c'");
@@ -235,8 +235,8 @@ namespace WobblyScript.GateTests
             Add(list, "BQ8", () =>
             {
                 var rig = With(2);
-                var a = rig.Load12("a", "");
-                var b = rig.Load12("b", "");
+                var a = rig.Load("a", "");
+                var b = rig.Load("b", "");
                 Banners(rig, a, Scores);
                 Counted(rig, a, b);
                 Banners(rig, b, "'b1'");

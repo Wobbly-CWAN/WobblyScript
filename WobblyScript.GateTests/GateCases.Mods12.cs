@@ -194,7 +194,7 @@ namespace WobblyScript.GateTests
                     m.Function("zero", c => c.Return(ScriptValue.Of(0), ScriptValue.Of("text")));
                     m.Function("alone", c => c.Return(ScriptValue.Nil));
                     m.Function("code", c => c.Return(ScriptValue.Of(false), ScriptValue.Of(3)));
-                    var pack = rig.Load12("things", "local t = use('test.things')\nfor i = 1, 3 do t.none() t.no() end\nt.none()\n" +
+                    var pack = rig.Load("things", "local t = use('test.things')\nfor i = 1, 3 do t.none() t.no() end\nt.none()\n" +
                         "for i = 1, 50 do t.count() end\nt.yes() t.zero() t.alone() t.code()\nr = tostring(t.no())", UsesThings);
                     var lines = rig.Host.Logs.Where(l => l.Contains("test.things.")).ToList();
                     if (!dev)
@@ -289,7 +289,7 @@ namespace WobblyScript.GateTests
                     Check.That(m.Registered, name + ": " + m.Problem);
                     if (name == "hosttools") m.Function("hello", c => c.Return(ScriptValue.Of("hi")));
                 }
-                var pack = rig.Load12("p", "", Uses(("hosttools", 1)));
+                var pack = rig.Load("p", "", Uses(("hosttools", 1)));
                 Says(rig, pack, "use('hosttools').hello()", "hi");
                 return "";
             });
@@ -311,7 +311,7 @@ namespace WobblyScript.GateTests
             Add(list, "NR3", () =>
             {
                 var rig = new Rig();
-                var globals = rig.Load12("case", "").Script.Globals.Keys.Select(k => k.String)
+                var globals = rig.Load("case", "").Script.Globals.Keys.Select(k => k.String)
                     .Where(k => Regex.IsMatch(k, "^[a-z][a-z0-9_]{0,31}\\z"));
                 var names = ModuleRegistry.Reserved.Concat(ModuleRegistry.LuaNames).Concat(globals)
                     .Where(n => Regex.IsMatch(n, "^[a-z]")).Distinct().ToList();
@@ -370,7 +370,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("kick").Function("kick", c => { });
-                var pack = rig.Load12("p", "", Uses(("kick", 1)));
+                var pack = rig.Load("p", "", Uses(("kick", 1)));
                 Refuses(rig, pack, "use('kick'):kick()", "call it with '.' like kick.kick(...)");
                 return "";
             });
@@ -398,12 +398,12 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 string Reason(string module)
                 {
-                    Check.That(rig.Start(Rig.Dir12("case", "", Uses((module, 1)))) == null, "started with " + module);
+                    Check.That(rig.Start(Rig.Dir("case", "", Uses((module, 1)))) == null, "started with " + module);
                     return rig.Last.Reason;
                 }
                 string Note()
                 {
-                    var dir = Rig.Dir12("case", "", Uses(("hosttools", 1)));
+                    var dir = Rig.Dir("case", "", Uses(("hosttools", 1)));
                     dir.Bundled = true;
                     return UsesCheck.HiddenNote(Rig.Info(dir), rig.S.Modules);
                 }
@@ -426,7 +426,7 @@ namespace WobblyScript.GateTests
                 Check.That(tools.Registered, tools.Problem);
                 tools.Function("hello", c => c.Return(ScriptValue.Of("hi")));
                 rig.Approved.Add("p/hosttools.kick");
-                var pack = rig.Load12("p", "", Uses(("hosttools", 1)) + ", \"permissions\": [\"hosttools.kick\"]");
+                var pack = rig.Load("p", "", Uses(("hosttools", 1)) + ", \"permissions\": [\"hosttools.kick\"]");
                 Says(rig, pack, "use('hosttools').hello()", "hi");
                 return "";
             });

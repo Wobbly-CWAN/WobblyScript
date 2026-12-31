@@ -9,7 +9,7 @@ namespace WobblyScript.GateTests
     {
         private static PackRuntime Started12(Rig rig, string id, string main, string extra = "")
         {
-            var pack = rig.Start(Rig.Dir12(id, main, extra));
+            var pack = rig.Start(Rig.Dir(id, main, extra));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();
             return pack;

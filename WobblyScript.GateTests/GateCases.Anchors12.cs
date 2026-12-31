@@ -191,7 +191,7 @@ namespace WobblyScript.GateTests
                     h.H.AddPlayer(3, "Cat", false);
                     h.H.Looks[3] = new HoldLook(false, false, false);
                     h.M.Rig.Approved.Add("case/players.control");
-                    var pack = h.M.Rig.Load12("case", "modes.register{ id='m', on_start=function() for _, p in ipairs(players.all()) do p:anchor() end " +
+                    var pack = h.M.Rig.Load("case", "modes.register{ id='m', on_start=function() for _, p in ipairs(players.all()) do p:anchor() end " +
                         onStart + " end }", Permits("players.control"));
                     h.M.Rig.S.RequestMode("case:m");
                     h.M.Rig.Run(3);
@@ -550,7 +550,7 @@ end }";
                     h.H.AddPlayer(3, "Cat", false);
                     h.H.Looks[3] = new HoldLook(false, false, false);
                     h.M.Rig.Approved.Add("case/players.control");
-                    h.M.Rig.Load12("case", main, Permits("players.control"));
+                    h.M.Rig.Load("case", main, Permits("players.control"));
                     h.M.Rig.S.RequestMode("case:m");
                     h.M.Rig.Run(3);
                     return h;
@@ -579,7 +579,7 @@ end }";
                 var h = new Held();
                 h.H.TeleportsNow = false;
                 h.M.Rig.Approved.Add("case/players.control");
-                h.M.Rig.Load12("case", "modes.register{ id='m', on_start=function() players.all()[2]:anchor(position.new(10, 0, 0)) end, " +
+                h.M.Rig.Load("case", "modes.register{ id='m', on_start=function() players.all()[2]:anchor(position.new(10, 0, 0)) end, " +
                     "on_stop=function() players.all()[2]:teleport(position.new(30, 0, 0)) end }", Permits("players.control"));
                 h.M.Rig.S.RequestMode("case:m");
                 h.M.Rig.Run(3);
@@ -718,7 +718,7 @@ end }";
                 var rig = new Rig();
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Approved.Add("case/players.control");
-                rig.Load12("case", "local p = players.all()[2] modes.register{ id='m', on_start=function() " +
+                rig.Load("case", "local p = players.all()[2] modes.register{ id='m', on_start=function() " +
                     "p:teleport(position.new(1, 0, 0)) p:respawn() modes.stop() end, " +
                     "on_stop=function() print('home', p:respawn(position.new(9, 0, 0))) end }", Permits("players.control"));
                 rig.S.RequestMode("case:m");

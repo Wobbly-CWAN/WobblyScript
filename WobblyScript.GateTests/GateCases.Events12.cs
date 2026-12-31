@@ -23,7 +23,7 @@ namespace WobblyScript.GateTests
             events.Event("hit");
             const string slow = "local s = 0 for i = 1, 120000 do s = s + 1 end print('chunk') ";
             var main = "players.died:connect(function() print('died') end) use('t.ev').hit:connect(function() print('hit') end) " + slow + end;
-            var dir = Rig.Dir12("case", main, Uses(("t.ev", 1)));
+            var dir = Rig.Dir("case", main, Uses(("t.ev", 1)));
             var pack = rig.Start(dir);
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Frame();
@@ -84,7 +84,7 @@ namespace WobblyScript.GateTests
 
                 var switching = new Rig { PollEvery = 1000 };
                 switching.S.BeforeModeSwitch = () => switching.Diff.Poll(switching.S, switching.Host);
-                switching.Load12("case", "modes.register{ id = 'm', on_start = function() " + JoinedSays + "end }");
+                switching.Load("case", "modes.register{ id = 'm', on_start = function() " + JoinedSays + "end }");
                 switching.Host.AddPlayer(2, "Bob", false);
                 SwitchTo(switching, "case:m");
                 switching.PollEvery = 1;
@@ -96,7 +96,7 @@ namespace WobblyScript.GateTests
             Add(list, "JO3", () =>
             {
                 var rig = With(2);
-                rig.Load12("case", "modes.register{ id = 'm', on_start = function() " + JoinedSays + "end }");
+                rig.Load("case", "modes.register{ id = 'm', on_start = function() " + JoinedSays + "end }");
                 SwitchTo(rig, "case:m");
                 SwitchTo(rig, "none");
                 SwitchTo(rig, "case:m");
@@ -175,7 +175,7 @@ namespace WobblyScript.GateTests
             Add(list, "PL2-count", () =>
             {
                 var rig = With(3);
-                var pack = rig.Load12("case", "players.died:connect(function(p) " +
+                var pack = rig.Load("case", "players.died:connect(function(p) " +
                     "if p.name == 'P3' then good = (good or 0) + 1 else bad = (bad or 0) + 1 error('x') end end) " +
                     "commands.register{ id = 'bad', who = 'everyone', run = function() error('y') end } " +
                     "commands.register{ id = 'greedy', who = 'everyone', run = function() " +
@@ -229,9 +229,9 @@ namespace WobblyScript.GateTests
                     module.Function("poke", c => module.Raise("poked"));
                     bool other = name == "another pack";
                     const string listens = "use('t.ev').hit:connect(function() n = (n or 0) + 1 error('x') end) ";
-                    var pack = rig.Load12("case", raises + (other ? "" : listens) + extra +
+                    var pack = rig.Load("case", raises + (other ? "" : listens) + extra +
                         "commands.register{ id = 'go', who = 'everyone', run = function() " + run + " end }", Uses(("t.ev", 1)));
-                    var hears = other ? rig.Load12("b", listens, Uses(("t.ev", 1))) : pack;
+                    var hears = other ? rig.Load("b", listens, Uses(("t.ev", 1))) : pack;
                     for (int i = 0; i < 7; i++)
                     {
                         var sent = Cmd(rig, 2, "go", true);
@@ -322,7 +322,7 @@ namespace WobblyScript.GateTests
                 var module = rig.Module("t.cb");
                 module.Function("later", c => later = c.Args.Function(0));
                 module.Event("pair");
-                var pack = rig.Load12("case", "local function f() task.wait(60) end p = players.find('2') a = " + Near + " " +
+                var pack = rig.Load("case", "local function f() task.wait(60) end p = players.find('2') a = " + Near + " " +
                     "for _, e in ipairs{'joined', 'left', 'died', 'respawned', 'seated', 'unseated'} do players[e]:connect(f) end " +
                     "p.died:connect(f) a.entered:connect(f) a.left:connect(f) use('t.cb').pair:connect(f) " +
                     "commands.register{ id = 'go', who = 'everyone', run = function() " +
@@ -391,7 +391,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("test.lib").Function("raise", c => Happens(rig, "players.died"));
-                var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
+                var pack = rig.Load("case", "", Uses(("test.lib", 1)));
                 Keep(rig, pack, "players.died:connect(function() print('heard') end) " +
                     "players.seated:connect(function() task.wait(5) if not raised then raised = true use('test.lib').raise() end " +
                     "woke = (woke or 0) + 1 end)");
@@ -498,7 +498,7 @@ namespace WobblyScript.GateTests
             Add(list, "EV3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "players.died:connect(function() print('pack') end) " +
+                var pack = rig.Load("case", "players.died:connect(function() print('pack') end) " +
                     "modes.register{ id = 'm', on_start = function() players.died:connect(function() print('mode') end) end }");
                 SwitchTo(rig, "case:m");
                 Check.Equal(2, pack.Listeners.Count, "with the mode on; " + rig.LastErrors());
@@ -593,7 +593,7 @@ namespace WobblyScript.GateTests
 
                 // A mode that ends takes along what is queued for its connections.
                 rig = new Rig();
-                pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() players.died:connect(function() print('mode') end) end }");
+                pack = rig.Load("case", "modes.register{ id = 'm', on_start = function() players.died:connect(function() print('mode') end) end }");
                 SwitchTo(rig, "case:m");
                 Happens(rig, "players.died");
                 Check.Equal(1, pack.Queue.Count, "queued");

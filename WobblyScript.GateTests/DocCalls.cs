@@ -110,7 +110,7 @@ namespace WobblyScript.GateTests
                 lua.Append("local o = world.spawn('flag', 0, 0, 0)\n");
                 foreach (var m in objectMembers) lua.Append("log.info('object " + m.Name + " ' .. type(o['" + m.Name + "']))\n");
                 rig.Approved.Add("case/world.spawn");
-                rig.Load("case", Rig.AddOn(lua.ToString()), Asks("world.spawn"));
+                rig.Load("case", lua.ToString(), Asks("world.spawn"));
                 foreach (var m in objectMembers)
                     Check.That(rig.Host.Logged("object " + m.Name + " " + (m.Method ? "function" : "")), "object " + m.Name + " isn't what the file says");
                 foreach (var m in areaMembers)
@@ -243,7 +243,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             BoardThings(rig);
             rig.Approved.Add("case/world.spawn");
-            var pack = rig.Load12("case", "", SpawnGrant.Replace("grants", "permissions"));
+            var pack = rig.Load("case", "", SpawnGrant.Replace("grants", "permissions"));
             var builtins = LuaNames();
             var found = new List<string>();
             string KindOf(DynValue v) => v.UserData?.Object is EventRef ? "event" : v.Type == DataType.ClrFunction ? "method" : "fact";

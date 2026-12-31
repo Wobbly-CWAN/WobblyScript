@@ -50,7 +50,7 @@ namespace WobblyScript.GateTests
         // A second pack of the same world.
         private static PackRuntime Second(ThingWorld w, string id, string setup, string extra = UsesThings)
         {
-            var pack = w.Rig.Load12(id, "", extra);
+            var pack = w.Rig.Load(id, "", extra);
             Check.That(w.Rig.Eval(pack, setup) != null, "setup " + id + ": " + w.Rig.LastErrors());
             return pack;
         }
@@ -248,9 +248,9 @@ namespace WobblyScript.GateTests
                     var press = how == "at once" ? "bell.button:press()"
                         : how == "through task.spawn" ? "task.spawn(function() bell.button:press() end)"
                         : "lib.later(function() bell.button:press() end)";
-                    var pack = rig.Load12("things", "lib = use('test.things')\nbell = lib.get('a')\nruns = 0\n" +
+                    var pack = rig.Load("things", "lib = use('test.things')\nbell = lib.get('a')\nruns = 0\n" +
                         "bell.button.pressed:connect(function() runs = runs + 1 " + press + " end)", UsesThings);
-                    var other = rig.Load12("other", "task.every(0.1, function() print('say tick') end)");
+                    var other = rig.Load("other", "task.every(0.1, function() print('say tick') end)");
                     const string warning = "things/server/main.lua:4: test.things.button.pressed: left out, 1000 events in a row set each other off. " +
                         "A task.wait before this call lets it go on";
                     foreach (int round in new[] { 1, 2 })
@@ -273,7 +273,7 @@ namespace WobblyScript.GateTests
                     var w = PressWorld(out var item);
                     var rig = w.Rig;
                     w.Put("b", "B");
-                    var packs = new[] { ("things", "a", "b"), ("two", "b", "a") }.Select(p => rig.Load12(p.Item1,
+                    var packs = new[] { ("things", "a", "b"), ("two", "b", "a") }.Select(p => rig.Load(p.Item1,
                         "lib = use('test.things')\nmine, yours = lib.get('" + p.Item2 + "'), lib.get('" + p.Item3 + "')\nruns = 0\n" +
                         "mine.button.pressed:connect(function() runs = runs + 1 yours.button:press() end)", UsesThings)).ToList();
                     Check.That(rig.Eval(packs[1], "yours.button:press()") != null, rig.LastErrors());
@@ -290,7 +290,7 @@ namespace WobblyScript.GateTests
             {
                 var w = PressWorld(out var item);
                 var rig = w.Rig;
-                var pack = rig.Load12("things", "bell = use('test.things').get('a') runs = 0 " +
+                var pack = rig.Load("things", "bell = use('test.things').get('a') runs = 0 " +
                     "bell.button.pressed:connect(function() runs = runs + 1 task.wait(0.1) bell.button:press() end) " +
                     "bell.button:press()", UsesThings);
                 Play(rig, 140);
@@ -608,7 +608,7 @@ namespace WobblyScript.GateTests
                 var item = w.Put("a", "A");
                 w.Button.Method("press", (b, call) => w.Thing.Raise(item, "button.pressed", ScriptValue.Nil));
                 w.Button.Method("by", (b, call) => w.Thing.Raise(item, "button.pressed", ScriptValue.PlayerWithId(2)));
-                var pack = rig.Load12("things", "lib = use('test.things') a = lib.get('a') " +
+                var pack = rig.Load("things", "lib = use('test.things') a = lib.get('a') " +
                     "a.button.pressed:connect(function() task.wait(60) end) " +
                     "commands.register{ id = 'press', who = 'everyone', run = function() a.button:press() end } " +
                     "commands.register{ id = 'by', who = 'everyone', run = function() a.button:by() end }", UsesThings);
@@ -665,7 +665,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("pack", Said(rig, at), "after the mode");
 
                 // While the main chunk is still cut into slices.
-                var sliced = rig.Start(Rig.Dir12("sliced", "use('test.things').button.pressed:connect(function() print('say heard') end) " +
+                var sliced = rig.Start(Rig.Dir("sliced", "use('test.things').button.pressed:connect(function() print('say heard') end) " +
                     "local s = 0 for i = 1, 120000 do s = s + 1 end print('say chunk')", UsesThings));
                 Check.That(sliced != null, "didn't start: " + rig.Last.Reason);
                 rig.Frame();

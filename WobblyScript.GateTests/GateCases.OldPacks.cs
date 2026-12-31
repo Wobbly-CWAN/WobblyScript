@@ -43,7 +43,7 @@ namespace WobblyScript.GateTests
                 string Reason(string version)
                 {
                     var rig = new Rig();
-                    return rig.Start(Rig.Dir12("p", "", runtime: version)) != null ? "loads" : rig.Last.Reason;
+                    return rig.Start(Rig.Dir("p", "", runtime: version)) != null ? "loads" : rig.Last.Reason;
                 }
                 foreach (var version in new[] { "0.1", "1.1", "1.1.9" }) Check.Equal(TooOld(version), Reason(version), version);
                 Check.Equal("loads", Reason("1.2"), "1.2");
@@ -57,7 +57,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var registry = new PackRegistry(rig.Host, new MemorySource("scripts",
-                    Rig.Dir12("good", "print('good runs')"), Rig.Dir12("old", "print('old runs')", runtime: "1.1")));
+                    Rig.Dir("good", "print('good runs')"), Rig.Dir("old", "print('old runs')", runtime: "1.1")));
                 registry.Scan();
                 var picks = HostPicks.Parse("good,old", "none");
                 foreach (var id in picks.Packs) rig.S.StartPack(registry.Get(id), Side.Server, SessionKind.Offline);
@@ -74,7 +74,7 @@ namespace WobblyScript.GateTests
             Add(list, "OP5", () =>
             {
                 var rig = new Rig();
-                var dir = Rig.Dir12("p", "print('updated runs')", runtime: "1.1");
+                var dir = Rig.Dir("p", "print('updated runs')", runtime: "1.1");
                 var registry = new PackRegistry(rig.Host, new MemorySource("scripts", dir));
                 registry.Scan();
                 registry.Get("p").Enabled = true;

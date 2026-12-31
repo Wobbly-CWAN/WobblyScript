@@ -18,7 +18,7 @@ namespace WobblyScript.GateTests
         private static PackRuntime Spawner(Rig rig, string id, string main = "")
         {
             rig.Approved.Add(id + "/world.spawn");
-            return rig.Load12(id, main, SpawnGrant);
+            return rig.Load(id, main, SpawnGrant);
         }
 
         // One pack that may spawn, with a scope that stays and hears object_gone.
@@ -167,7 +167,7 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack, scope) = Yard();
                 rig.Approved.Add("modes/world.spawn");
-                var modes = rig.Load12("modes", "modes.register{ id = 'm', on_start = function() " +
+                var modes = rig.Load("modes", "modes.register{ id = 'm', on_start = function() " +
                     "world.spawn('flag', position.new(0, 0, 0)) world.spawn('golf_cart', position.new(0, 0, 0)) end }\n", SpawnGrant);
                 var addon = Open(modes, "addon");
                 In(rig, modes, addon, "kept = world.spawn('beach_ball', position.new(0, 0, 0))");

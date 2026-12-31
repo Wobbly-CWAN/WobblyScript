@@ -101,7 +101,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("newer/world.spawn");
-                var newer = rig.Load12("newer", "", Permits("world.spawn"));
+                var newer = rig.Load("newer", "", Permits("world.spawn"));
                 void Both(string what, string spawn, string word)
                 {
                     const string answer = " return tostring(r) .. ' ' .. tostring(why)";
@@ -120,7 +120,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var grant = CorePermissions.PlayersControl;
                 rig.Approved.Add("spawns/" + grant);
-                var pack = rig.Load12("spawns", "", Permits(grant));
+                var pack = rig.Load("spawns", "", Permits(grant));
                 int made = 0;
                 void Respawns(string args, Vec3? at, float? yaw, bool done)
                 {
@@ -172,11 +172,11 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Kept12();
                 // An add-on's areas stay; a case's Eval would take its own away again.
-                pack = rig.Load12("round", "box = areas.circle(position.new(100, 10, 200), 5, { height = 2 })");
+                pack = rig.Load("round", "box = areas.circle(position.new(100, 10, 200), 5, { height = 2 })");
                 foreach (var (y, inside) in new[] { (9.9, "false"), (10.1, "true"), (11.9, "true"), (12.1, "false") })
                     Check.Equal(inside, Holds(rig, pack, 103, y, 200), "height 2, y " + y);
                 Check.Equal("false", Holds(rig, pack, 105.1, 11, 200), "outside the ring");
-                var endless = rig.Load12("endless", "box = areas.circle(position.new(100, 10, 200), 5)");
+                var endless = rig.Load("endless", "box = areas.circle(position.new(100, 10, 200), 5)");
                 foreach (var y in new[] { -5000.0, 10, 5000 })
                     Check.Equal("true", Holds(rig, endless, 103, y, 200), "no height, y " + y);
                 Refuses(rig, pack, "areas.circle(position.new(0, 0, 0), 9000)", "areas.circle: radius is 0.5 to 2000, got 9000");
@@ -193,7 +193,7 @@ namespace WobblyScript.GateTests
                 int checks = 0;
                 foreach (var yaw in new[] { 0, 45, 90 })
                 {
-                    var pack = rig.Load12("box" + yaw, "box = areas.box(position.new(100, 10, 200, " + yaw + "), 4, 2, 10)");
+                    var pack = rig.Load("box" + yaw, "box = areas.box(position.new(100, 10, 200, " + yaw + "), 4, 2, 10)");
                     double turn = yaw * Math.PI / 180, cos = Math.Cos(turn), sin = Math.Sin(turn);
                     foreach (var sideX in new[] { -1, 1 })
                         foreach (var sideZ in new[] { -1, 1 })
@@ -212,7 +212,7 @@ namespace WobblyScript.GateTests
                         checks++;
                     }
                 }
-                var sizes = rig.Load12("sizes", "");
+                var sizes = rig.Load("sizes", "");
                 Refuses(rig, sizes, "areas.box(position.new(0, 0, 0), 0.1, 2, 2)", "areas.box: width is 0.5 to 4000, got 0.1");
                 Refuses(rig, sizes, "areas.box(position.new(0, 0, 0), 2, 9000, 2)", "areas.box: height is 0.5 to 4000, got 9000");
                 Refuses(rig, sizes, "areas.box(position.new(0, 0, 0), 2, 2, -1)", "areas.box: depth is 0.5 to 4000, got -1");
@@ -229,7 +229,7 @@ namespace WobblyScript.GateTests
                 rig.Host.AddPlayer(2, "Bob", false);
                 rig.Host.FeetAt[1] = new ScriptPosition(0, 0, 0);
                 rig.Host.FeetAt[2] = new ScriptPosition(0, 3, 4);
-                var pack = rig.Load12("far", 
+                var pack = rig.Load("far", 
                     "a, b = players.find('1'), players.find('2') spot = position.new(0, 0, 0, 90) " +
                     "o = world.spawn('flag', position.new(6, 8, 0, 45)) area = areas.circle(spot, 5) " +
                     "door = use('test.door').get() red = use('test.paint').red() " +

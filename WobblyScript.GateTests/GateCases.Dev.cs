@@ -119,8 +119,8 @@ namespace WobblyScript.GateTests
                 const string main =
                     "task.every(1, function() print('tick') end)\n" +
                     "modes.register{ id='m', on_start=function() end, on_stop=function() print('mode stopped') end }";
-                var first = Rig.Dir12("case", main, Uses(("t.adm", 1)) + ", \"permissions\": [\"t.admin\"]");
-                var other = Rig.Dir12("bad", "");
+                var first = Rig.Dir("case", main, Uses(("t.adm", 1)) + ", \"permissions\": [\"t.admin\"]");
+                var other = Rig.Dir("bad", "");
                 var dir = first;
                 Func<PackRuntime> start = () =>
                 {
@@ -168,7 +168,7 @@ namespace WobblyScript.GateTests
                 // an update that asks for one more
                 rig.Approved.Add("case/t.admin");
                 Check.That(start() != null, "didn't start: " + rig.Last.Reason);
-                dir = Rig.Dir12("case", main, Uses(("t.adm", 1), ("t.kik", 1)) + ", \"permissions\": [\"t.admin\", \"t.kick\"]");
+                dir = Rig.Dir("case", main, Uses(("t.adm", 1), ("t.kik", 1)) + ", \"permissions\": [\"t.admin\", \"t.kick\"]");
                 reload();
                 Check.That(start() == null && rig.Last.Reason.Contains("needs your OK: Kick"), "the new permission: " + rig.Last.Reason);
                 return "";
@@ -178,7 +178,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("t.adm", grant: "t.admin", label: "Ban");
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
 
                 // dev mode off: neither runs nor reloads anything
                 int reloads = 0;
@@ -235,7 +235,7 @@ namespace WobblyScript.GateTests
                 rig.Host.Time += 61;
                 Ws(rig, "ws run case while true do end");
                 Check.That(Ws(rig, "ws errors").Contains("aborted:"), "an abort isn't kept");
-                rig.Start(Rig.Dir12("worse", "oops("));
+                rig.Start(Rig.Dir("worse", "oops("));
                 Check.That(Ws(rig, "ws errors worse").Contains("refused: "), "a refused pack");
                 Check.Equal("no errors from nope", Ws(rig, "ws errors nope"), "no errors");
 

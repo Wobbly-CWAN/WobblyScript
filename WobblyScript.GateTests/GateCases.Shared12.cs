@@ -553,7 +553,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             rig.Host.TeleportsNow = true;
             for (uint id = 2; id <= count; id++) rig.Host.AddPlayer(id, "P" + id, false);
-            var pack = rig.Load12("case", "");
+            var pack = rig.Load("case", "");
             Keep(rig, pack, "places = {} for i = 1, " + count + " do places[i] = position.new(i, 0, 0) end");
             return (rig, pack);
         }

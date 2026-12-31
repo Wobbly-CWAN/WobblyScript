@@ -35,7 +35,7 @@ function buy(id) local paid, why = who(id):take_money(5) if paid then burgers = 
         {
             rig.Approved.Add(id + "/players.money");
             rig.Host.Wallet.Purse[1] = rig.Host.Wallet.Purse[2] = 100;
-            return rig.Load12(id, main, MoneyPermission);
+            return rig.Load(id, main, MoneyPermission);
         }
 
         private static int gone;

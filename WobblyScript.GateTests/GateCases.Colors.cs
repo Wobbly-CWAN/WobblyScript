@@ -17,7 +17,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 foreach (var pair in Palette.Split(' '))
                 {
                     var name = pair.Split(':')[0];
@@ -34,7 +34,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO2", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 Refuses(rig, pack, "local _ = color.rde", "color has no member 'rde', did you mean 'red'?");
                 Refuses(rig, pack, "local _ = color.grey", "color has no member 'grey', use color.gray");
                 Refuses(rig, pack, "local _ = color.rgba(1, 1, 1, 1)", "color.rgba isn't there yet, use color.rgb(r, g, b)");
@@ -46,7 +46,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 Says(rig, pack, "return tostring(color.rgb(0, 1, 0.5))", "#00ff80", "edges");
                 foreach (var (value, got) in new[] { ("-0.01", "-0.01"), ("1.01", "1.01"), ("255", "255"), ("0/0", "NaN") })
                     foreach (var call in new[] { "color.rgb(@, 0, 0)", "color.rgb(0, @, 0)", "color.rgb(0, 0, @)" })
@@ -59,7 +59,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 foreach (var (text, wanted) in new[]
                 {
                     ("#ff8800", "#ff8800"), ("FF8800", "#ff8800"), ("  #Ff8800  ", "#ff8800"), ("red", "#e53935"),
@@ -78,7 +78,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO5", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 Says(rig, pack, "return color.text(color.red, 'Red team')", "<color=#e53935>Red team</color>", "words");
                 Says(rig, pack, "return color.text(color.red, 'a</color><b>x')", "<color=#e53935>a/colorbx</color>", "typed tags");
                 Says(rig, pack, "return color.text(color.red, 1.5)", "<color=#e53935>1.5</color>", "a number");
@@ -91,7 +91,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO6", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 string Sent(string code, PackRuntime by)
                 {
                     rig.Host.Banners.Clear();
@@ -116,7 +116,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Host.NewBody(1);
-                var pack = rig.Load12("paint", "p = players.all()[1]");
+                var pack = rig.Load("paint", "p = players.all()[1]");
                 void Tints(string code, float r, float g, float b)
                 {
                     rig.Host.Time += 60;
@@ -147,7 +147,7 @@ namespace WobblyScript.GateTests
                 rig.Host.Time += 60;
                 rig.Run(2);
                 rig.Host.Paints.Clear();
-                rig.Load12("keeps", "local p = players.all()[1] task.spawn(function() p:tint(color.blue) task.wait(2) print(tostring(p:tint(nil))) end)");
+                rig.Load("keeps", "local p = players.all()[1] task.spawn(function() p:tint(color.blue) task.wait(2) print(tostring(p:tint(nil))) end)");
                 rig.Run(300);
                 Check.Equal(0x1e / 255f, rig.Host.Paints.First().Colour.R, "painted blue first");
                 var last = rig.Host.Paints.Last().Colour;
@@ -159,7 +159,7 @@ namespace WobblyScript.GateTests
             Add(list, "CO8", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("paint", "");
+                var pack = rig.Load("paint", "");
                 Refuses(rig, pack, "players.banner(color.red)", null);
                 Refuses(rig, pack, "players.all()[1]:banner(color.red)", null);
                 Refuses(rig, pack, "local _ = players.find(color.red)", null);

@@ -32,9 +32,9 @@ namespace WobblyScript.GateTests
                 foreach (var (name, code) in shapes)
                 {
                     var rig = new Rig();
-                    var other = rig.Load12("other", "");
+                    var other = rig.Load("other", "");
                     Keep(rig, other, "task.spawn(function() task.wait(3) print('neighbour') end)");
-                    var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() task.wait(1) " + code + " print('no') end)");
+                    var pack = rig.Load("case", "\n" + Recurse + "task.spawn(function() task.wait(1) " + code + " print('no') end)");
                     rig.Run((int)(4 / Rig.FrameSeconds));
                     Check.That(!rig.Host.Logged("internal error in the script engine") && !rig.Host.Logged(" at WobblyScript."), name + ": " + rig.LastErrors());
                     // A pcall around the resume of a script's own coroutine catches the error and goes on; the pack is dropped all the same.
@@ -58,7 +58,7 @@ namespace WobblyScript.GateTests
             Add(list, "CS3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 Says(rig, pack, "local function f(n) if n == 0 then return 'done' end return f(n - 1) end return f(100000)", "done", "tail calls");
                 return "";
             });
@@ -66,7 +66,7 @@ namespace WobblyScript.GateTests
             Add(list, "CS4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 Keep(rig, pack, Recurse + "task.spawn(function() task.wait(1) local deep = f(3000) local t = {} for i = 1, 8000 do t[i] = i end " +
                     "print('kept', deep, select('#', table.unpack(t))) end)");
                 rig.Run((int)(3 / Rig.FrameSeconds));
@@ -81,7 +81,7 @@ namespace WobblyScript.GateTests
                 foreach (var code in new[] { b14, b15 })
                 {
                     var rig = new Rig();
-                    var pack = rig.Start(Rig.Dir12("case", "\n" + code));
+                    var pack = rig.Start(Rig.Dir("case", "\n" + code));
                     rig.Idle();
                     Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                     Check.Equal(OverflowText, pack.Info.Reason, "reason");
@@ -100,7 +100,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false);
-                    var pack = rig.Load12("case", Recurse + "commands.register{ id = 'deep', who = 'everyone', run = function() " + code + " end } " +
+                    var pack = rig.Load("case", Recurse + "commands.register{ id = 'deep', who = 'everyone', run = function() " + code + " end } " +
                         "commands.register{ id = 'fine', who = 'everyone', run = function() print('fine') end }");
                     for (int i = 0; i < 3; i++)
                     {

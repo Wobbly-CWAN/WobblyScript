@@ -31,7 +31,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             Ids(rig, players);
-            var pack = rig.Load12("case", "");
+            var pack = rig.Load("case", "");
             In(rig, pack, Open(pack, "listens"), PlayerHandlers);
             return (rig, pack);
         }
@@ -182,7 +182,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 3);
                 rig.Approved.Add("case/players.control");
-                var pack = rig.Load12("case", "", Permits("players.control"));
+                var pack = rig.Load("case", "", Permits("players.control"));
                 var scope = Open(pack, "a");
                 In(rig, pack, scope, "p = players.find('1') q = players.find('2')\n" +
                     "function said(who, ok, why) print('done', who.id, ok, why) end");
@@ -256,7 +256,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 Ids(rig, 3);
                 rig.Approved.Add("case/players.control");
-                var pack = rig.Load12("case", "", Permits("players.control"));
+                var pack = rig.Load("case", "", Permits("players.control"));
                 In(rig, pack, Open(pack, "a"), "p = players.find('1') q = players.find('2')");
                 foreach (var (call, seconds, strength) in new[] { ("0.05, 2", 0.1f, 0.5f), ("9, -1", 5f, 0f), ("1.5, 0.25", 1.5f, 0.25f) })
                 {

@@ -47,7 +47,6 @@ namespace WobblyScript.GateTests
         private static void RunCallExample(CallsEntry entry, string code, List<CallsEntry> entries, string at)
         {
             var needs = entries.Where(e => e.Needs != null && Uses(code, e)).Select(e => e.Needs).Distinct().ToList();
-            bool load = Regex.IsMatch(code, @"\b(addons|modes|commands)\.register\{|\b(use|require)\(");
             var extra = "";
             if (needs.Count > 0) extra += ", \"grants\": [" + string.Join(",", needs.Select(n => "\"" + n + "\"")) + "]";
             if (code.Contains("modes.register{")) extra += ", \"modes\": [ { \"id\": \"round\", \"name\": \"Round\" } ]";
@@ -57,7 +56,7 @@ namespace WobblyScript.GateTests
             var memory = new Dictionary<string, byte[]>(StringComparer.Ordinal)
             {
                 [PackManifest.FileName] = Encoding.UTF8.GetBytes(manifest),
-                ["server/main.lua"] = Encoding.UTF8.GetBytes(load ? code : Rig.AddOn(code)),
+                ["server/main.lua"] = Encoding.UTF8.GetBytes(code),
                 ["shared/util.lua"] = Encoding.UTF8.GetBytes("return { greet = function(name) return \"Hi \" .. name end }"),
             };
 

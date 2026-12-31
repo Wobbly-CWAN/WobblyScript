@@ -19,7 +19,7 @@ namespace WobblyScript.GateTests
         // Every item runs once, so nothing is left to do when this returns, except what sleeps or waits for its time.
         private static PackRuntime Loaded12(Rig rig, string id, string extra = "")
         {
-            var pack = rig.Load12(id, "", extra);
+            var pack = rig.Load(id, "", extra);
             Check.Equal(PackState.Running, pack.Info.State, id + ": " + rig.LastErrors());
             return pack;
         }
@@ -77,7 +77,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/players.control");
-                var dir = Rig.Dir12("case",
+                var dir = Rig.Dir("case",
                     "util = require('shared/util') " +
                     "commands.register{ id = 'go', who = 'host', run = function() task.wait(0.1) print('in command') end } " +
                     "modes.register{ id = 'm', on_start = function() task.wait(0.1) print('in on_start') end } " +
@@ -111,7 +111,7 @@ namespace WobblyScript.GateTests
                 const string nested = "task.wait doesn't work inside table.sort, string.gsub or __tostring";
                 const string top = "task.wait doesn't work at the top of a required file; put it in a function and call that from main.lua";
                 var rig = new Rig();
-                var dir = Rig.Dir12("case", "modes.register{ id = 'm', on_start = function() end, " +
+                var dir = Rig.Dir("case", "modes.register{ id = 'm', on_start = function() end, " +
                     "on_stop = function() print('stop', pcall(function() task.wait() end)) end }");
                 dir.Memory["shared/top.lua"] = System.Text.Encoding.UTF8.GetBytes(
                     "local ok, why = pcall(function() task.wait() end) print('top', ok, why) return 1");
@@ -234,7 +234,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
                 rig.Module("test.lib").Function("end_mode", c => rig.S.SwitchMode("none"));
-                var pack = rig.Load12("case",
+                var pack = rig.Load("case",
                     "modes.register{ id = 'm', on_start = function() world.spawn('flag', position.new(0, 0, 0)) task.wait(1) print('mode went on') end } " +
                     "modes.register{ id = 'n', on_start = function() " +
                     "task.spawn(function() task.wait(1) use('test.lib').end_mode() end) " +
@@ -354,7 +354,7 @@ namespace WobblyScript.GateTests
 
                 rig.Host.AddPlayer(2, "Bob", false);
                 Keep(rig, a, "woke = 0");
-                var d = rig.Load12("d", "commands.register{ id = 'many', who = 'everyone', run = function() " +
+                var d = rig.Load("d", "commands.register{ id = 'many', who = 'everyone', run = function() " +
                     "for i = 1, 130 do task.spawn(function() task.wait(8) end) end end }");
                 Cmd(rig, 2, "many", true);
                 rig.Run(10);
@@ -369,7 +369,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("test.lib").Function("raise", c => rig.S.RaiseCore("players.died", null, null, null, null, p => new DynValue[0], true));
-                var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
+                var pack = rig.Load("case", "", Uses(("test.lib", 1)));
                 // Runs of a handler, not of a timer: the queue's cap leaves fired timers out anyway. The first to wake raises the
                 // event while the 255 others are still in the queue.
                 Keep(rig, pack, "players.died:connect(function() print('heard') end) " +
@@ -404,7 +404,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Approved.Add("case/players.control");
                 rig.Host.AddPlayer(2, "Bob", false);
-                var pack = rig.Load12("case", "commands.register{ id = 'go', who = 'everyone', run = function(p) task.wait(1) " +
+                var pack = rig.Load("case", "commands.register{ id = 'go', who = 'everyone', run = function(p) task.wait(1) " +
                     "local ok, why = p:teleport(position.new(1, 2, 3)) print('tp', ok, why, p.position) end }", Permits("players.control"));
                 Cmd(rig, 2, "go", true);
                 Check.Equal(1, Sleepers(pack), "asleep; " + rig.LastErrors());

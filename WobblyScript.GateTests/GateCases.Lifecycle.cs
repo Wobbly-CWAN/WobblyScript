@@ -29,9 +29,9 @@ end }
             Add(list, "L2", () =>
             {
                 var rig = new Rig();
-                Case12(rig, "local ok,e=pcall(modes.register, {id='z', on_start=function() end}) print(ok, e)");
+                Case(rig, "local ok,e=pcall(modes.register, {id='z', on_start=function() end}) print(ok, e)");
                 Check.Equal(1, rig.Host.LogCount("at the top of main.lua"), "late registration");
-                var pack = new Rig().Load12("d", "modes.register{id='m', on_start=function() end} modes.register{id='m', on_start=function() end}");
+                var pack = new Rig().Load("d", "modes.register{id='m', on_start=function() end} modes.register{id='m', on_start=function() end}");
                 Check.That(pack.Info.State == PackState.Faulted && pack.Info.Reason.Contains("already registered"), pack.Info.Reason);
                 return "";
             });
@@ -39,7 +39,7 @@ end }
             Add(list, "L3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("p", CyclePack);
+                var pack = rig.Load("p", CyclePack);
                 var script = pack.Script;
                 var addOn = pack.Scopes.Single(s => s.Id == "pack");
                 string addOnCounts = Counts(addOn);
@@ -89,7 +89,7 @@ end }
             Add(list, "L4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
+                var pack = rig.Load("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
                     "use('test.spawn').spawn() end, on_stop=function() while true do end end }");
                 rig.S.RequestMode("p:m");
                 rig.Run(2);
@@ -107,7 +107,7 @@ end }
                 foreach (var (body, text) in new[] { ("error('nope')", "nope"), ("while true do end", "aborted: budget") })
                 {
                     var rig = new Rig();
-                    var pack = rig.Load12("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
+                    var pack = rig.Load("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
                         "use('test.spawn').spawn() " + body + " end, on_stop=function() print('mode stopped') end }");
                     rig.S.RequestMode("p:m");
                     rig.Frame();
@@ -125,7 +125,7 @@ end }
             Add(list, "L6", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("p",
+                var pack = rig.Load("p",
                     "modes.register{ id='a', on_start=function() task.every(0, function() end) end, on_stop=function() print('a stops') end }" +
                     "modes.register{ id='b', on_start=function() print('b starts') end }");
                 rig.S.RequestMode("p:a");
@@ -143,13 +143,13 @@ end }
             Add(list, "L8", () =>
             {
                 var rig = new Rig();
-                var u = rig.Load12("u",
+                var u = rig.Load("u",
                     "ticks=0 task.every(0, function() ticks=ticks+1 end) " +
                     "players.joined:connect(function(p) print('u saw', p.name) end) " +
                     "players.left:connect(function(p) end) " +
                     "use('test.spawn').spawn() print('u started', 1)");
                 Check.Equal("none", rig.S.ActiveMode?.Key ?? "none", "mode at start");
-                rig.Load12("g",
+                rig.Load("g",
                     "modes.register{ id='a', on_start=function() end } modes.register{ id='b', on_start=function() end }");
                 var scope = u.Scopes.Single(s => s.Id == "pack");
                 bool ended = false;
@@ -177,7 +177,7 @@ end }
             Add(list, "L9", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("p", "print('nothing')");
+                var pack = rig.Load("p", "print('nothing')");
                 Check.Equal(PackState.Running, pack.Info.State, "state");
                 Check.That(!rig.S.ModeKeys().Any(), "modes");
                 pack.Stop("world unloading", true);

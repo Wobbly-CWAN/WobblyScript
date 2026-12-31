@@ -71,7 +71,7 @@ namespace WobblyScript.GateTests
         {
             rig.S.UnloadAll("world unloading");
             foreach (var file in rig.Host.Files.Values) file.Reopen();
-            return rig.Load12(id, main);
+            return rig.Load(id, main);
         }
 
         private static void Storage12(List<GateCase> list)
@@ -79,7 +79,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD1", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 foreach (var data in new[] { "storage", Alice })
                 {
                     string dot = data == "storage" ? data + "." : data + ":";
@@ -101,7 +101,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD2", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Do(rig, pack, "storage.set('hill', 1) " + Alice + ":set('hill', 2) return 1");
                 Refuses(rig, pack, "storage.set('hill', nil)",
                     "storage.set(\"hill\") got nil: check the value first, or use storage.remove(\"hill\")");
@@ -130,7 +130,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD3", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Do(rig, pack, "for i = 1, 100 do storage.set('n', i) end return 1");
                 var file = FileOf(rig);
                 Pass(rig, 0.85);
@@ -155,7 +155,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD4", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", TownMain);
+                var pack = rig.Load("town", TownMain);
                 Do(rig, pack, "storage.set('a', 1) return 1");
                 pack = Again(rig, TownMain);
                 Check.Equal("1", Ask(rig, pack, "storage.get('a')"), "after the world was left");
@@ -174,7 +174,7 @@ namespace WobblyScript.GateTests
                 old.Set(old.World, "late", "1");
                 old.HandOver();
                 Check.Equal(saves, FileOf(rig).Saves.Count, "a closed storage wrote");
-                pack = rig.Load12("town", "");
+                pack = rig.Load("town", "");
                 Check.Equal("3 nil", Ask(rig, pack, "storage.get('a'), storage.get('late')"), "after ws reload");
                 Do(rig, pack, "storage.set('a', 4) return 1");
                 pack.Fault("too slow");
@@ -185,7 +185,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD5", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town",
+                var pack = rig.Load("town",
                     "players.left:connect(function(p) p.data:set('bye', 1) task.delay(10, function() p.data:set('later', 2) end) end)\n" +
                     "modes.register{ id = 'm', on_start = function() end, " +
                     "on_stop = function() players.all()[1].data:set('end', 3) end }");
@@ -205,8 +205,8 @@ namespace WobblyScript.GateTests
             Add(list, "SD6", () =>
             {
                 var rig = Hosted();
-                var a = rig.Load12("a", "");
-                var b = rig.Load12("b", "");
+                var a = rig.Load("a", "");
+                var b = rig.Load("b", "");
                 Do(rig, a, "storage.set('k', 'of a') " + Alice + ":set('k', 'of a') return 1");
                 Do(rig, b, "storage.set('k', 'of b') " + Alice + ":set('k', 'of b') return 1");
                 Check.Equal("of a of a", Ask(rig, a, "storage.get('k'), " + Alice + ":get('k')"), "a");
@@ -222,13 +222,13 @@ namespace WobblyScript.GateTests
             Add(list, "SD7", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 var first = FileOf(rig);
                 Do(rig, pack, "storage.set('world', 1) " + Alice + ":set('world', 1) return 1");
                 rig.S.UnloadAll("world unloading");
                 Check.That(first.Text.Contains("\"world\"\t1\n"), "world 1 lost it: " + first.Text);
                 rig.Host.Files.Clear();
-                pack = rig.Load12("town", "");
+                pack = rig.Load("town", "");
                 Check.Equal("nil nil", Ask(rig, pack, "storage.get('world'), " + Alice + ":get('world')"), "world 2");
                 Do(rig, pack, "storage.set('two', 2) return 1");
                 int saves = first.Saves.Count;
@@ -241,7 +241,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD8", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "players.joined:connect(function(p) if not first and p.name == 'P2' then first = p end end)");
+                var pack = rig.Load("town", "players.joined:connect(function(p) if not first and p.name == 'P2' then first = p end end)");
                 Join(rig, 2, Signed(SteamB, 2));
                 Do(rig, pack, P2 + ":set('coins', 7) return 1");
                 Leave(rig, 2);
@@ -262,7 +262,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD9", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Join(rig, 2, Signed(SteamB, 2, 0));
                 Join(rig, 3, Signed(SteamB, 2, 1));
                 Do(rig, pack, "local p = players.all() p[2].data:set('who', 'first') p[3].data:set('who', 'guest') return 1");
@@ -287,7 +287,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD10", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Do(rig, pack, Alice + ":set('mine', 'A') return 1");
                 rig.S.UnloadAll("world unloading");
                 // The Crossplay exe on the same PC, then no account, then another Steam account.
@@ -323,7 +323,7 @@ namespace WobblyScript.GateTests
                 foreach (var kind in new[] { "steam", "epic" })
                 {
                     var rig = Hosted();
-                    var pack = rig.Load12("town", "");
+                    var pack = rig.Load("town", "");
                     Do(rig, pack, Alice + ":set('mine', 'A') return 1");
                     rig.S.UnloadAll("world unloading");
                     // B hosts a copy of the world.
@@ -350,7 +350,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD12", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Join(rig, 2, Unknown(2));
                 Check.Equal("true 3 false", Ask(rig, pack, P2 + ":set('c', 3), " + P2 + ":get('c'), " + P2 + ".is_saved"), "by IP");
                 Pass(rig, 2);
@@ -373,7 +373,7 @@ namespace WobblyScript.GateTests
                     if (what == "not loaded") file.IsLoaded = false;
                     if (what == "another pack's") file.Text = kept;
                     rig.Host.NoFiles = what == "no file at all";
-                    var pack = rig.Start(Rig.Dir12("town", "print('main ran')"));
+                    var pack = rig.Start(Rig.Dir("town", "print('main ran')"));
                     Pass(rig, 4.8);
                     Check.Equal(what != "not loaded", rig.Host.Logged("main ran"), what + ": the main chunk before 5 s");
                     Pass(rig, 0.4);
@@ -399,7 +399,7 @@ namespace WobblyScript.GateTests
                 var rig = Hosted();
                 rig.Host.Files["storage.town"] = new TestFile
                     { IsLoaded = false, Text = "wobblyscript storage 1\npack town\nsalt " + Salt + "\nworld\n\"a\"\t41\nend 1\n" };
-                var pack = rig.Start(Rig.Dir12("town", "print('read ' .. storage.get('a'))"));
+                var pack = rig.Start(Rig.Dir("town", "print('read ' .. storage.get('a'))"));
                 Pass(rig, 1);
                 Check.That(!rig.Host.Logged("read "), "didn't wait");
                 FileOf(rig).IsLoaded = true;
@@ -412,7 +412,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD15", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Join(rig, 2, Signed(SteamB, 2));
                 Do(rig, pack, "storage.set('w', 1) " + P2 + ":set('coins', 5) return 1");
                 rig.S.UnloadAll("world unloading");
@@ -440,7 +440,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD16", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Do(rig, pack, Alice + ":set('a', string.rep('x', 200000)) return 1");
                 Check.That(!rig.Host.Feeds.Any(f => f.Contains("for one person")), "warned below 80%");
                 Do(rig, pack, Alice + ":set('b', string.rep('x', 20000)) return 1");
@@ -479,7 +479,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD17", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 var file = FileOf(rig);
                 file.Refuse = 2;
                 Do(rig, pack, "storage.set('a', 1) return 1");
@@ -496,7 +496,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD19", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Join(rig, 2, Signed(EpicA, 2, kind: "epic"));
                 Join(rig, 3, Signed(EpicA, 2, kind: "epic"));
                 Do(rig, pack, "for _, p in ipairs(players.all()) do p.data:set('a', 1) print(tostring(p.data), p.data:get('a'), p) end return 1");
@@ -524,7 +524,7 @@ namespace WobblyScript.GateTests
                 var rig = Hosted();
                 for (int game = 1; game <= 2; game++)
                 {
-                    if (game == 1) rig.Load12("town", main);
+                    if (game == 1) rig.Load("town", main);
                     else Again(rig, main);
                     rig.S.RequestMode("town:m");
                     rig.Run(5);
@@ -536,7 +536,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD21", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Join(rig, 2, Signed(SteamB, 2));
                 Do(rig, pack, "local _ = " + P2 + ":get('a') " + P2 + ":remove('a') return 1");
                 Pass(rig, 3);
@@ -549,7 +549,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD22", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Join(rig, 2, Signed(SteamB, 2));
                 Do(rig, pack, P2 + ":set('a', 1) return 1");
                 rig.S.UnloadAll("world unloading");
@@ -572,8 +572,8 @@ namespace WobblyScript.GateTests
                 foreach (var asked in new[] { 3.0, 0.5 })
                 {
                     var rig = Hosted();
-                    var pack = rig.Load12("town", "");
-                    var other = rig.Load12("other", "");
+                    var pack = rig.Load("town", "");
+                    var other = rig.Load("other", "");
                     Join(rig, 2, Unknown(2));
                     Pass(rig, Math.Min(asked, 2));
                     if (asked < 2)
@@ -590,7 +590,7 @@ namespace WobblyScript.GateTests
             Add(list, "SD24", () =>
             {
                 var rig = Hosted();
-                var pack = rig.Load12("town", "");
+                var pack = rig.Load("town", "");
                 Do(rig, pack, "storage.set('a', 1) return 1");
                 Pass(rig, 1.1);
                 var file = FileOf(rig);

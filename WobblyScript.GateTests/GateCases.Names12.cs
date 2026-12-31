@@ -166,7 +166,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Module("test.lib").Function("go", c => { });
                 rig.Module("test.paint", grant: "test.paint", label: "paint");
-                var pack = rig.Load12("case", "", ", \"optional\": { \"test.lib\": 1, \"test.gone\": 1, \"test.paint\": 1 }");
+                var pack = rig.Load("case", "", ", \"optional\": { \"test.lib\": 1, \"test.gone\": 1, \"test.paint\": 1 }");
                 const string use = "local lib, why = use('%s') return why or tostring(lib)";
                 Says(rig, pack, use.Replace("%s", "test.lib"), "test.lib", "by name alone");
                 Says(rig, pack, use.Replace("%s", "test.gone"), "test.gone isn't installed", "optional and missing");
@@ -181,7 +181,7 @@ namespace WobblyScript.GateTests
             Add(list, "SET1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "", ", \"settings\": [" +
+                var pack = rig.Load("case", "", ", \"settings\": [" +
                     "{ \"id\": \"quiet\", \"name\": \"Quiet\", \"type\": \"toggle\", \"default\": false }, " +
                     "{ \"id\": \"minutes\", \"name\": \"Minutes\", \"type\": \"choice\", \"values\": [\"5\", \"10\"], \"default\": \"5\" }]");
                 const string read = "return tostring(settings.quiet) .. ' ' .. type(settings.quiet) .. ' ' .. settings.minutes";
@@ -199,7 +199,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Start(Rig.Dir12("case", "", Permits("world.spawn")));
+                var pack = rig.Start(Rig.Dir("case", "", Permits("world.spawn")));
                 string Spawn(string kind, string options = "") => "world.spawn('" + kind + "', position.new(0, 0, 0)" + options + ")";
                 const string fix = "local ok, why = o:%s() return tostring(why)";
                 var anchor = fix.Replace("%s", "anchor");
@@ -237,7 +237,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Load12("case", "", Permits("world.spawn"));
+                var pack = rig.Load("case", "", Permits("world.spawn"));
                 rig.Host.KnownPrefabs = new HashSet<string> { "f1" };
                 const string spawn = "local o, why = world.spawn('%s', position.new(0, 0, 0)) return why or o.kind";
                 Says(rig, pack, "local k = world.kinds() return #k .. ' ' .. k[1].kind", "1 flag", "kinds of this version");
@@ -252,7 +252,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Load12("case", "", Permits("world.spawn"));
+                var pack = rig.Load("case", "", Permits("world.spawn"));
                 Keep(rig, pack, "o = world.spawn('flag', position.new(0, 0, 0)) v = world.spawn('taxi', position.new(5, 0, 0))");
                 Says(rig, pack, "return tostring(o:anchor()) .. tostring(o:release())", "truetrue", "a prop");
                 Says(rig, pack, "local ok, why = v:anchor() return why", "vehicles can't be anchored", "a vehicle");
@@ -273,7 +273,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     if (ticked) rig.Approved.Add("case/world.spawn");
-                    var pack = rig.Load12("case", "", listed ? Permits("world.spawn") : "");
+                    var pack = rig.Load("case", "", listed ? Permits("world.spawn") : "");
                     Says(rig, pack, spawn, wanted, wanted);
                     if (log != null) rig.Expect(log);
                 }
@@ -299,7 +299,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     rig.Host.Map = map;
-                    var pack = rig.Load12("case", "warn('at load ' .. world.map)");
+                    var pack = rig.Load("case", "warn('at load ' .. world.map)");
                     rig.Expect("at load " + name);
                     Says(rig, pack, "return world.map", name, name);
                 }
@@ -310,12 +310,12 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 const string main = "warn('on ' .. world.map)";
-                rig.Load12("case", main);
+                rig.Load("case", main);
                 rig.Expect("on island");
                 rig.S.StopAll("world unloading", true);
                 rig.S.Packs.Clear();
                 rig.Host.Map = MapKind.Space;
-                rig.Load12("case", main);
+                rig.Load("case", main);
                 rig.Expect("on space");
                 return "";
             });
@@ -337,7 +337,7 @@ namespace WobblyScript.GateTests
                 })
                 {
                     var rig = new Rig();
-                    rig.Start(Rig.Dir12("case", main, modes));
+                    rig.Start(Rig.Dir("case", main, modes));
                     rig.Idle();
                     var reason = rig.Last.Reason;
                     Check.That(why == null ? reason == null : reason != null && reason.EndsWith(why), main + ": " + reason);
@@ -348,7 +348,7 @@ namespace WobblyScript.GateTests
             Add(list, "MR2", () =>
             {
                 var rig = new Rig();
-                rig.Load12("case", "modes.register{ id = 'hill', on_start = function() end } task.wait(0.1)", Declares("hill", "race"));
+                rig.Load("case", "modes.register{ id = 'hill', on_start = function() end } task.wait(0.1)", Declares("hill", "race"));
                 Play(rig, 1);
                 Check.Equal(1, rig.Host.LogCount("[case] wobblyscript.json lists the mode 'race', but no modes.register is for it"), "warnings");
                 Check.Equal(1, rig.Host.LogCount("no modes.register"), "for one mode");
@@ -400,9 +400,9 @@ namespace WobblyScript.GateTests
                 const string stop = "local ok, why = modes.stop() return tostring(ok) .. ' ' .. tostring(why)";
                 const string refused = "false no game mode of this pack is running";
                 var rig = new Rig();
-                var pack = rig.Load12("case", "modes.register{ id = 'hill', on_start = function() end, " +
+                var pack = rig.Load("case", "modes.register{ id = 'hill', on_start = function() end, " +
                     "on_stop = function() print(modes.stop('x')) end }", Declares("hill"));
-                var other = rig.Load12("other", "");
+                var other = rig.Load("other", "");
                 Says(rig, pack, stop, refused, "no mode");
                 Refuses(rig, pack, "modes.stop(1)", "bad argument #1 to 'modes.stop' (string expected)");
                 SwitchTo(rig, "case:hill");
@@ -431,7 +431,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("test.host").Function("pick", c => rig.S.RequestMode("case:race"));
-                var pack = rig.Load12("case", "local host = use('test.host') " +
+                var pack = rig.Load("case", "local host = use('test.host') " +
                     "modes.register{ id = 'hill', on_start = function() modes.stop('a') host.pick() end, " +
                     "on_stop = function() print('stopped') end } modes.register{ id = 'race', on_start = function() end }",
                     Declares("hill", "race") + ", \"uses\": { \"test.host\": 1 }");
@@ -446,7 +446,7 @@ namespace WobblyScript.GateTests
             Add(list, "CA1", () =>
             {
                 var rig = With(2);
-                var pack = rig.Load12("case", "commands.register{ id = 'a', who = 'everyone', run = function(p, words) " +
+                var pack = rig.Load("case", "commands.register{ id = 'a', who = 'everyone', run = function(p, words) " +
                     "local answers = { text = { 'hi' }, number = { 2.5 }, no = { false, 'not now' }, yes = { true }, nothing = {}, " +
                     "none = { nil, 'x' }, table = { {} }, fn = { print }, userdata = { p }, bare = { false }, " +
                     "tags = { '<b>x\\n' }, long = { string.rep('y', 300) } } return table.unpack(answers[words[1]]) end }");
@@ -464,7 +464,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(wanted, string.Join("|", rig.Host.Answers), word + " " + rig.LastErrors());
                 }
                 var other = new Rig();
-                other.Start(Rig.Dir12("case", "commands.register{ name = 'a', run = function() end }"));
+                other.Start(Rig.Dir("case", "commands.register{ name = 'a', run = function() end }"));
                 other.Idle();
                 Check.That(other.Last.Reason != null && other.Last.Reason.EndsWith("name is called id since 1.2"), other.Last.Reason);
                 return "";
@@ -473,7 +473,7 @@ namespace WobblyScript.GateTests
             Add(list, "CA2", () =>
             {
                 var rig = With(2);
-                var pack = rig.Load12("case", "commands.register{ id = 'slow', who = 'everyone', " +
+                var pack = rig.Load("case", "commands.register{ id = 'slow', who = 'everyone', " +
                     "run = function() task.wait(1) return 'done' end }");
                 Cmd(rig, 1, "slow", isHost: true);
                 Check.Equal(0, rig.Host.Answers.Count, "before the wait is over");
@@ -490,7 +490,7 @@ namespace WobblyScript.GateTests
             Add(list, "CA3", () =>
             {
                 var rig = With(1);
-                rig.Load12("case", "commands.register{ id = 'bad', run = function() error('boom') end }");
+                rig.Load("case", "commands.register{ id = 'bad', run = function() error('boom') end }");
                 Check.Equal("sent to case", Cmd(rig, 1, "bad", isHost: true), "answer");
                 Check.Equal(0, rig.Host.Answers.Count, "no answer of its own");
                 rig.Expect("boom");
@@ -515,7 +515,7 @@ namespace WobblyScript.GateTests
                     (Toggle("end"), "1.2", "settings: 'end'" + named),
                     ("", "soon", "\"wobblyscript\" must be a version like \"1.2\""),
                 })
-                    Check.Equal(why, Rig.Info(Rig.Dir12("case", "", extra, runtime)).Reason, runtime + " " + extra);
+                    Check.Equal(why, Rig.Info(Rig.Dir("case", "", extra, runtime)).Reason, runtime + " " + extra);
                 return "";
             });
         }
@@ -529,7 +529,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             rig.Approved.Add("case/world.spawn");
-            var pack = rig.Load12("case", top + "modes.register{ on_start = function() " + onStart + " end, " +
+            var pack = rig.Load("case", top + "modes.register{ on_start = function() " + onStart + " end, " +
                 "on_stop = function() print('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn") + Declares("hill"));
             SwitchTo(rig, "case:hill");
             return (rig, pack);
@@ -539,7 +539,7 @@ namespace WobblyScript.GateTests
         private static (Rig, PackRuntime) Two12()
         {
             var rig = With(2);
-            return (rig, rig.Load12("case", ""));
+            return (rig, rig.Load("case", ""));
         }
 
         // The banners so far, as target and text.

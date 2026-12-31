@@ -27,7 +27,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             Ids(rig, players);
             for (uint i = 0; i < players; i++) rig.Host.Place(i, 500, 2, 500);
-            var pack = rig.Load12("case", "");
+            var pack = rig.Load("case", "");
             var scope = Open(pack, "listens");
             In(rig, pack, scope, AreaHandlers);
             return (rig, pack, scope);
@@ -43,7 +43,7 @@ namespace WobblyScript.GateTests
             {
                 Ids(rig, 1);
                 At(0, -2.25f);
-                pack = rig.Start(Rig.Dir12("case", ""));
+                pack = rig.Start(Rig.Dir("case", ""));
                 rig.Idle();
                 Make(area);
                 Look();
@@ -236,7 +236,7 @@ namespace WobblyScript.GateTests
             Add(list, "AR4", () =>
             {
                 var (rig, pack, scope) = Map();
-                var other = rig.Load12("other", "");
+                var other = rig.Load("other", "");
                 In(rig, other, Open(other, "listens"), AreaHandlers);
                 var mine = Open(pack, "mine");
                 In(rig, pack, scope, "n = 0");
@@ -410,7 +410,7 @@ namespace WobblyScript.GateTests
             {
                 // A mode switched off and a pack that faults take their areas with them.
                 var (rig, pack, scope) = Map();
-                var modes = rig.Load12("modes", "modes.register{ id = 'm', on_start = function() areas.circle(position.new(0, 0, 0), 1) end }\n");
+                var modes = rig.Load("modes", "modes.register{ id = 'm', on_start = function() areas.circle(position.new(0, 0, 0), 1) end }\n");
                 var addon = Open(modes, "addon");
                 In(rig, modes, addon, "kept = areas.circle(position.new(0, 0, 0), 1)");
                 rig.S.RequestMode("modes:m");

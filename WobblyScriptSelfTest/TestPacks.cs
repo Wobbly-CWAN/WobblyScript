@@ -426,24 +426,24 @@ end }
         }
 
         /// <summary>
-        /// Writes ws-test-example with one example, in an add-on's start as the gate DOC2 runs it; "" for one that does nothing.
+        /// Writes ws-test-example with one example as its script; "" for one that does nothing.
         /// It asks for <see cref="Tier1Grants"/>. Null, or why the example isn't in it (the pack then warns so).
         /// </summary>
         public static string WriteExamplePack(string root, string heading)
         {
-            string why = null, main = Rig.AddOn("", "idle");
+            string why = null, main = "";
             if (heading.Length > 0)
             {
                 var code = ExampleCode(heading);
                 if (code == null)
                 {
                     why = "no Lua example under " + heading;
-                    main = Rig.AddOn("log.warn(\"" + why + "\")", "idle");
+                    main = "warn(\"" + why + "\")";
                 }
                 else
                 {
                     ExampleExtras.TryGetValue(heading, out var extra);
-                    main = Rig.AddOn(extra + code, "example");
+                    main = extra + code;
                 }
             }
             Pack(root, ExampleId, Manifest11(ExampleId, "Example", ", \"grants\": [\"" + string.Join("\", \"", Tier1Grants) + "\"]"),

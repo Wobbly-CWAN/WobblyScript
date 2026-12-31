@@ -95,16 +95,16 @@ namespace WobblyScript.GateTests
             ScriptHandleKind<T>.Create(S, (what, e) => Reports.Add((what, e)), name, isValid);
 
         // Another mod's module is only there for a pack that lists it: the test modules are listed for the packs that use them.
-        private static string WithUses(string manifestExtra, string main, (string Path, string Text)[] files)
+        private static string WithUses(string manifestExtra, string main)
         {
             if (manifestExtra.Contains("\"uses\"")) return manifestExtra;
-            var used = new[] { "test.spawn", "test.boom", "test.call" }.Where(m =>
-                (main != null && main.Contains("use('" + m + "'")) || files.Any(f => f.Text.Contains("use('" + m + "'"))).ToList();
+            var used = new[] { "test.spawn", "test.boom", "test.call" }
+                .Where(m => main != null && main.Contains("use('" + m + "'")).ToList();
             return used.Count == 0 ? manifestExtra
                 : manifestExtra + ", \"uses\": { " + string.Join(", ", used.Select(m => "\"" + m + "\": 1")) + " }";
         }
 
-        // 1.2 has the modes in the manifest: what a script registers is listed there, each id as its own name.
+        // The manifest has the modes: what a script registers is listed there, each id as its own name.
         private static string WithModes(string manifestExtra, string main)
         {
             if (manifestExtra.Contains("\"modes\"")) return manifestExtra;
@@ -114,15 +114,15 @@ namespace WobblyScript.GateTests
                 : manifestExtra + ", \"modes\": [" + string.Join(", ", ids.Select(i => "{ \"id\": \"" + i + "\", \"name\": \"" + i + "\" }")) + "]";
         }
 
-        public static PackDir Dir(string id, string main, string manifestExtra = "", params (string Path, string Text)[] files)
+        /// <summary>A pack that states 1.2 or <c>runtime</c>; <see cref="Load"/> loads it.</summary>
+        public static PackDir Dir(string id, string main, string manifestExtra = "", string runtime = "1.2")
         {
-            manifestExtra = WithUses(manifestExtra, main, files);
+            manifestExtra = WithModes(WithUses(manifestExtra, main), main);
             var memory = new Dictionary<string, byte[]>(StringComparer.Ordinal)
             {
-                [PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, manifestExtra)),
+                [PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, manifestExtra, runtime)),
             };
             if (main != null) memory["server/main.lua"] = Encoding.UTF8.GetBytes(main);
-            foreach (var f in files) memory[f.Path] = Encoding.UTF8.GetBytes(f.Text);
             return new PackDir { Id = id, Folder = id, Where = "memory/" + id, Memory = memory };
         }
 
@@ -144,15 +144,6 @@ namespace WobblyScript.GateTests
         {
             Last = Info(dir);
             return S.StartPack(Last, Side.Server, Host.Session);
-        }
-
-        /// <summary>Starts a pack and runs its main chunk and add-on starts.</summary>
-        public PackRuntime Load(string id, string main, string manifestExtra = "")
-        {
-            var pack = Start(Dir(id, main, manifestExtra));
-            Check.That(pack != null, id + " didn't start: " + Last.Reason);
-            Idle();
-            return pack;
         }
 
         public void Frame()
@@ -179,28 +170,16 @@ namespace WobblyScript.GateTests
             for (int i = 1; i < 200 && Busy; i++) Frame();
         }
 
-        /// <summary>A pack that states 1.2 or <c>runtime</c>; <see cref="Load12"/> loads it.</summary>
-        public static PackDir Dir12(string id, string main, string manifestExtra = "", string runtime = "1.2")
+        /// <summary>Starts a pack and runs its main chunk.</summary>
+        public PackRuntime Load(string id, string main, string manifestExtra = "")
         {
-            var dir = Dir(id, main, manifestExtra);
-            dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(Manifest(id, WithModes(WithUses(manifestExtra, main,
-                new (string Path, string Text)[0]), main), runtime));
-            return dir;
-        }
-
-        /// <summary><see cref="Load"/> for a pack that states 1.2.</summary>
-        public PackRuntime Load12(string id, string main, string manifestExtra = "")
-        {
-            var pack = Start(Dir12(id, main, manifestExtra));
+            var pack = Start(Dir(id, main, manifestExtra));
             Check.That(pack != null, id + " didn't start: " + Last.Reason);
             Idle();
             return pack;
         }
 
-        public static string AddOn(string code, string id = "case") =>
-            "addons.register{ id = \"" + id + "\", start = function()\n" + code + "\nend }\n";
-
-        /// <summary>Runs code as a new add-on work item of a loaded pack; returns its result, or null when it failed.</summary>
+        /// <summary>Runs code as a new work item of a loaded pack, in a scope of its own; returns its result, or null when it failed.</summary>
         public DynValue Eval(PackRuntime pack, string code)
         {
             Check.That(pack.Script != null, "the pack has no Script");

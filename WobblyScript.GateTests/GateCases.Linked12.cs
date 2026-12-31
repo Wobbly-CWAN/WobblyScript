@@ -112,7 +112,7 @@ namespace WobblyScript.GateTests
             /// <summary>A 1.2 pack with a global for each name.</summary>
             public PackRuntime Pack(string id, params string[] names)
             {
-                var pack = Rig.Load12(id, "", UsesLinks);
+                var pack = Rig.Load(id, "", UsesLinks);
                 Check.That(Rig.Eval(pack, "lib = use('test.links') " +
                     string.Join(" ", names.Select(n => n + " = lib.get('" + n + "')"))) != null, "setup " + id + ": " + Rig.LastErrors());
                 return pack;
@@ -268,7 +268,7 @@ namespace WobblyScript.GateTests
                     return ScriptValue.Of(1.0);
                 });
                 m.Module.Function("end_mode", c => mode.EndScope(m.Rig.S.ActiveMode.Scope, "end", true));
-                mode = m.Rig.Load12("moded", "modes.register{ id = 'm', on_start = function() b = use('test.links').get('b') end, " +
+                mode = m.Rig.Load("moded", "modes.register{ id = 'm', on_start = function() b = use('test.links').get('b') end, " +
                     "on_stop = function() b.button:press() print('say', use('test.links').seen) end }", UsesLinks);
                 m.Rig.S.RequestMode("moded:m");
                 m.Rig.Run(3);
@@ -507,7 +507,7 @@ namespace WobblyScript.GateTests
                     var rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false);
                     rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
-                    var pack = rig.Start(Rig.Dir12("case", Recurse + "commands.register{ id = 'x', who = 'everyone', run = function() " +
+                    var pack = rig.Start(Rig.Dir("case", Recurse + "commands.register{ id = 'x', who = 'everyone', run = function() " +
                         body + " end }", Uses(("t.slow", 1))));
                     Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                     rig.Idle();

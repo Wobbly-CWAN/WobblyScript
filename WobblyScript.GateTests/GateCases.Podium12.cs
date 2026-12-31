@@ -24,7 +24,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             BoardThings(rig);
             rig.Approved.Add("case/world.spawn");
-            var pack = rig.Load12("case", "", Permits("world.spawn"));
+            var pack = rig.Load("case", "", Permits("world.spawn"));
             var scope = Open(pack, "boards");
             rig.Host.HoldSpawns = !arrived;
             In(rig, pack, scope, "b = world.spawn('number_board_red', position.new(1, 0, 2))");

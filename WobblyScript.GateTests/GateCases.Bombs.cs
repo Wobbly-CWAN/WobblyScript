@@ -13,12 +13,12 @@ namespace WobblyScript.GateTests
 
         private static bool OnMono => Type.GetType("Mono.Runtime") != null;
 
-        private static string Task12(string code) => "task.spawn(function()\n" + code + "\nend)\n";
+        private static string Task(string code) => "task.spawn(function()\n" + code + "\nend)\n";
 
         /// <summary>A 1.2 pack that runs the code in a task of its own, so an error there leaves the pack running.</summary>
-        private static PackRuntime Case12(Rig rig, string code)
+        private static PackRuntime Case(Rig rig, string code)
         {
-            var pack = Started12(rig, "case", Task12(code));
+            var pack = Started12(rig, "case", Task(code));
             Check.That(!rig.Busy, "still busy after 200 frames");
             return pack;
         }
@@ -27,7 +27,7 @@ namespace WobblyScript.GateTests
         private static string Refused(string code, string text)
         {
             var rig = new Rig();
-            var pack = Case12(rig, code);
+            var pack = Case(rig, code);
             rig.Expect(text);
             rig.NextCallWorks(pack);
             return "";
@@ -39,7 +39,7 @@ namespace WobblyScript.GateTests
         private static string Bomb(Options options, string code, params string[] allowed)
         {
             var rig = new Rig(options: options);
-            var pack = Case12(rig, code);
+            var pack = Case(rig, code);
             var outcome = Outcome(rig);
             Check.That(allowed.Contains(outcome), outcome);
             rig.NextCallWorks(pack);
@@ -50,7 +50,7 @@ namespace WobblyScript.GateTests
         private static void Differs(List<string> wrong, string label, string code, params string[] expected)
         {
             var rig = new Rig();
-            var pack = Case12(rig, code);
+            var pack = Case(rig, code);
             var got = rig.Host.Logs.Where(l => l.StartsWith("Info [case] ") && !l.Contains("] compiled ")).Select(l => l.Substring(5)).ToList();
             if (!got.SequenceEqual(expected) || pack.Info.State != PackState.Running)
                 wrong.Add(label + " -> " + string.Join(" / ", got) + " (" + pack.Info.State + ") " + rig.LastErrors());
@@ -64,7 +64,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var watch = Stopwatch.StartNew();
-                Case12(rig, "print('[' .. string.rep('',1e9) .. ']')");
+                Case(rig, "print('[' .. string.rep('',1e9) .. ']')");
                 Check.That(rig.Host.Logged("[case] []"), rig.LastErrors());
                 Check.That(watch.ElapsedMilliseconds < 2000, "slow: " + watch.ElapsedMilliseconds);
                 return "";
@@ -76,7 +76,7 @@ namespace WobblyScript.GateTests
                 var options = new Options { MeterKind = MeterKind.Heap };
                 if (!OnMono) return Bomb(options, Doubling, "memory");
                 var rig = new Rig(options: options);
-                Case12(rig, "local x='a' for i=1,26 do x=x..x end print(#x)");
+                Case(rig, "local x='a' for i=1,26 do x=x..x end print(#x)");
                 return "recorded: " + Outcome(rig);
             });
             Add(list, "C5", () =>
@@ -89,7 +89,7 @@ namespace WobblyScript.GateTests
             Add(list, "C8", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "T={} for i=1,50000 do T[i]=(i*7919)%50021 end");
+                var pack = Case(rig, "T={} for i=1,50000 do T[i]=(i*7919)%50021 end");
                 var watch = Stopwatch.StartNew();
                 rig.Eval(pack, "table.sort(T)");
                 long ms = watch.ElapsedMilliseconds;
@@ -101,7 +101,7 @@ namespace WobblyScript.GateTests
             Add(list, "C9", () =>
             {
                 var rig = new Rig();
-                Case12(rig, "local t={} for i=1,1000 do t[i]=i%7 end table.sort(t, function() return true end) print('finished')");
+                Case(rig, "local t={} for i=1,1000 do t[i]=i%7 end table.sort(t, function() return true end) print('finished')");
                 Check.That(rig.Host.Logged("[case] finished"), rig.LastErrors());
                 return "";
             });
@@ -120,7 +120,7 @@ namespace WobblyScript.GateTests
                 })
                 {
                     var rig = new Rig();
-                    var pack = Case12(rig, "S=('a'):rep(19000)");
+                    var pack = Case(rig, "S=('a'):rep(19000)");
                     var watch = Stopwatch.StartNew();
                     rig.Eval(pack, "local s=S " + call);
                     long ms = watch.ElapsedMilliseconds;
@@ -135,7 +135,7 @@ namespace WobblyScript.GateTests
             Add(list, "C18", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "local t={} for i=1,1e8 do t[i]=i end");
+                var pack = Case(rig, "local t={} for i=1,1e8 do t[i]=i end");
                 var outcome = Outcome(rig);
                 Check.That(OnMono || outcome == "memory" || outcome == "budget", outcome);
                 rig.NextCallWorks(pack);
@@ -145,7 +145,7 @@ namespace WobblyScript.GateTests
             Add(list, "C19", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "string.gsub(('x'):rep(100), 'x', {x = ('v'):rep(1000000)})");
+                var pack = Case(rig, "string.gsub(('x'):rep(100), 'x', {x = ('v'):rep(1000000)})");
                 rig.Expect("too long");
                 Check.That(OnMono || pack.TotalAlloc < 64L << 20, "allocated " + pack.TotalAlloc);
                 rig.NextCallWorks(pack);
@@ -156,7 +156,7 @@ namespace WobblyScript.GateTests
             Add(list, "C22", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "");
+                var pack = Case(rig, "");
                 var r = rig.Eval(pack,
                     "local r, n = string.gsub('hello world from lua', '(%w+)', {hello = 'HI', lua = 5.5}) " +
                     "local r2 = string.gsub('abc', '%w', function(c) return c:upper() .. '.' end) " +
@@ -172,7 +172,7 @@ namespace WobblyScript.GateTests
             {
                 Refused("string.format('%q', ('\\0'):rep(600000))", "too long");
                 var rig = new Rig();
-                var pack = Case12(rig, "local s = string.format('%q', ('\\0'):rep(400000)) print(#s > 400000)");
+                var pack = Case(rig, "local s = string.format('%q', ('\\0'):rep(400000)) print(#s > 400000)");
                 Check.That(rig.Host.Logged("[case] true"), "400 KB: " + rig.LastErrors());
                 return "";
             });
@@ -180,7 +180,7 @@ namespace WobblyScript.GateTests
             {
                 Refused("string.find(('a'):rep(4097), '%bab')", "for a %b pattern");
                 var rig = new Rig(realClock: true);
-                var pack = Case12(rig, "S=('a'):rep(4096)");
+                var pack = Case(rig, "S=('a'):rep(4096)");
                 MoonSharp.Interpreter.DynValue r = null;
                 long ms = long.MaxValue;
                 for (int i = 0; i < 3 && (i == 0 || ms >= 150); i++)     // the best of three: a busy PC isn't a slow matcher
@@ -208,7 +208,7 @@ namespace WobblyScript.GateTests
                 })
                 {
                     var rig = new Rig();
-                    var pack = Case12(rig, "S=" + subject);
+                    var pack = Case(rig, "S=" + subject);
                     var watch = Stopwatch.StartNew();
                     rig.Eval(pack, call);
                     long ms = watch.ElapsedMilliseconds;
@@ -224,7 +224,7 @@ namespace WobblyScript.GateTests
                 Refused("local s = ('a'):rep(65537) return s:find(('a'):rep(511)..'b', 1, true)", "for this plain search");
                 Refused("local s = ('a'):rep(4000000) return s:find('aaaaaaaab', 1, true)", "for this plain search");
                 var rig = new Rig();
-                var pack = Case12(rig, "");
+                var pack = Case(rig, "");
                 var r = rig.Eval(pack, "return ((('a'):rep(4000000) .. 'bc'):find('bc', 1, true))");
                 Check.That(r != null && r.Number == 4000001, "a short pattern in a long subject: " + rig.LastErrors());
                 return "";
@@ -232,7 +232,7 @@ namespace WobblyScript.GateTests
             Add(list, "C27", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "");
+                var pack = Case(rig, "");
                 var r = rig.Eval(pack,
                     "local a = ('a'):rep(65536):find(('a'):rep(511)..'b', 1, true) " +
                     "local b = ('a'):rep(65536):find('ab') " +
@@ -246,7 +246,7 @@ namespace WobblyScript.GateTests
             Add(list, "C28", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "");
+                var pack = Case(rig, "");
                 var r = rig.Eval(pack, "return string.gmatch('ab', 'a')");
                 Check.That(r != null && r.Type == MoonSharp.Interpreter.DataType.ClrFunction, "no iterator: " + rig.LastErrors());
                 Check.That(pack.Charged.Contains(r.Callback), "the gmatch iterator doesn't charge");
@@ -260,7 +260,7 @@ namespace WobblyScript.GateTests
             Add(list, "C29", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "");
+                var pack = Case(rig, "");
                 foreach (var call in new[] { "coroutine.create, pcall", "coroutine.wrap, tostring" })
                 {
                     var r = rig.Eval(pack, "local ok, e = pcall(" + call + ") return tostring(ok) .. ' ' .. tostring(e)");
@@ -275,7 +275,7 @@ namespace WobblyScript.GateTests
             Add(list, "C31", () =>
             {
                 var rig = new Rig();
-                var pack = Case12(rig, "");
+                var pack = Case(rig, "");
                 Func<string, int> lines = tag => rig.Host.LogCount("] " + tag + " ");
                 rig.Eval(pack, "for i = 1, 101 do print('first ' .. i) end");
                 Check.Equal(100, lines("first"), "a burst");
@@ -358,7 +358,7 @@ namespace WobblyScript.GateTests
 
                 // What a pack reaches as pcall and xpcall still charges the guard.
                 var guarded = new Rig();
-                var pack = Case12(guarded, "");
+                var pack = Case(guarded, "");
                 foreach (var name in new[] { "pcall", "xpcall" })
                 {
                     var r = guarded.Eval(pack, "return rawget(_G, '" + name + "')");

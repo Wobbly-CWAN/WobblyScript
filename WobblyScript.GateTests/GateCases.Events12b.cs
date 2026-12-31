@@ -149,7 +149,7 @@ namespace WobblyScript.GateTests
                 foreach (var after in new[] { "the area is removed", "the player leaves", "the mode ends" })
                 {
                     var rig = With(2);
-                    var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() a = " + Near + " " +
+                    var pack = rig.Load("case", "modes.register{ id = 'm', on_start = function() a = " + Near + " " +
                         "a.entered:connect(function(p) task.wait(2) print('on', p.name) end) end }");
                     SwitchTo(rig, "case:m");
                     rig.Host.Place(2, 100, 2, 3);
@@ -206,7 +206,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Start(Rig.Dir12("case",
+                var pack = rig.Start(Rig.Dir("case",
                     "task.every(0.1, function() if o and not watched then watched = true " +
                     "a.entered:connect(function() end) " +
                     "o.gone:connect(function(why) print('pack', why) end) end end) " +
@@ -226,7 +226,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = With(2);
                 rig.Approved.Add("case/world.spawn");
-                var pack = rig.Start(Rig.Dir12("case", "commands.register{ id = 'rm', who = 'everyone', run = function() first:remove() end } " +
+                var pack = rig.Start(Rig.Dir("case", "commands.register{ id = 'rm', who = 'everyone', run = function() first:remove() end } " +
                     "task.delay(1, function() second:remove() end)", Permits("world.spawn")));
                 rig.Idle();
                 Keep(rig, pack, "first = world.spawn('flag', position.new(0, 0, 0)) second = world.spawn('flag', position.new(1, 0, 0)) " +
@@ -265,9 +265,9 @@ namespace WobblyScript.GateTests
                 module.Event("hit");
                 module.Function("go", c => { });
                 module.Def.Events.Add("go");     // the facade refuses a function and an event of one name
-                var pack = rig.Load12("case", "local m = use('t.ev') m.hit:connect(function(n) print('hit', n) end) " +
+                var pack = rig.Load("case", "local m = use('t.ev') m.hit:connect(function(n) print('hit', n) end) " +
                     "print(tostring(m.hit), type(m.go), tostring(m.hit == m.hit))", Uses(("t.ev", 1)));
-                var other = rig.Load12("other", "local ok, why = pcall(use, 't.ev') print(tostring(ok), why) " +
+                var other = rig.Load("other", "local ok, why = pcall(use, 't.ev') print(tostring(ok), why) " +
                     "print('core', (pcall(function() return events.player_died end)))");
                 rig.Host.Logs.RemoveAll(l => l.Contains("compiled"));
                 module.Raise("hit", ScriptValue.Of(3));
@@ -337,10 +337,10 @@ namespace WobblyScript.GateTests
                 var a = w.Put("a", "Lamp a");
                 var b = w.Put("b", "Lamp b");
                 var one = Holding(w, "a", "b");
-                var two = rig.Load12("two", "", UsesThings);
+                var two = rig.Load("two", "", UsesThings);
                 const string set = "local lib = use('test.things') for _, k in ipairs{'a', 'b'} do " +
                     "local l = lib.get(k).light l.color = lib.rgb(1, 2, 3) l.hue = 'mine' end";
-                var mine = rig.Load12("modes", "modes.register{ id = 'm', on_start = function() " + set + " end }", UsesThings);
+                var mine = rig.Load("modes", "modes.register{ id = 'm', on_start = function() " + set + " end }", UsesThings);
                 var first = Open(one, "set");
                 var second = Open(two, "set");
                 var was = b.Lamp.Color;

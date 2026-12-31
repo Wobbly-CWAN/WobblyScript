@@ -77,7 +77,7 @@ namespace WobblyScript.GateTests
                 {
                     var m = Watchers();
                     m.Rig.Approved.Add("case/players.control");
-                    var pack = m.Rig.Load12("case", "modes.register{ id='m', on_start=function() local p = players.all()[2] " + Fixed + " " +
+                    var pack = m.Rig.Load("case", "modes.register{ id='m', on_start=function() local p = players.all()[2] " + Fixed + " " +
                         onStart + " end }", Permits("players.control"));
                     m.Rig.S.RequestMode("case:m");
                     m.Rig.Run(3);
@@ -223,7 +223,7 @@ namespace WobblyScript.GateTests
                 Said(rig, "e false the mode or script has ended");
 
                 var other = new Rig();
-                var plain = other.Start(Rig.Dir12("case", ""));
+                var plain = other.Start(Rig.Dir("case", ""));
                 other.Host.AddPlayer(2, "Bob", false);
                 Says(other, plain, "select(2, players.all()[1]:set_camera('player'))", "not allowed");
                 return "errors and reasons";

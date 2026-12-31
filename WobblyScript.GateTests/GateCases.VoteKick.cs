@@ -497,7 +497,7 @@ namespace WobblyScript.GateTests
             string Said(Rig rig) => rig.Host.Logs.Last(l => l.StartsWith("Info")).Substring(5);
             string Ran(Rig rig, string manifest)
             {
-                var pack = rig.Start(Rig.Dir12("opt", ask, manifest));
+                var pack = rig.Start(Rig.Dir("opt", ask, manifest));
                 Check.That(pack != null, "didn't start: " + rig.Last.Reason);
                 rig.Idle();
                 return Said(rig);
@@ -524,7 +524,7 @@ namespace WobblyScript.GateTests
                 Opt(without);
                 Check.That(Ran(without, optional).EndsWith("test.opt needs the permission test.opt in permissions"),
                     "unlisted: " + Said(without));
-                var m = Rig.Info(Rig.Dir12("opt", "", extra)).Manifest;
+                var m = Rig.Info(Rig.Dir("opt", "", extra)).Manifest;
                 Check.That(Grants.OptionalOnly(m, "test.opt", rig.S.Modules), "not optional only");
                 Check.Equal("test.opt Use the optional thing", string.Join(";", Grants.Asked(m, rig.S.Modules).Select(a => a.Grant + " " + a.Label)), "asked");
                 return "unapproved: nil and why, and the pack runs; the host is still asked";
@@ -534,7 +534,7 @@ namespace WobblyScript.GateTests
                 string Refused(string manifest)
                 {
                     var rig = new Rig();
-                    Check.That(rig.Start(Rig.Dir12("opt", "", manifest)) == null, "loaded: " + manifest);
+                    Check.That(rig.Start(Rig.Dir("opt", "", manifest)) == null, "loaded: " + manifest);
                     return rig.Last.Reason;
                 }
                 Check.Equal("test.opt is in uses and in optional", Refused(extra + ", \"uses\": { \"test.opt\": 1 }"), "both");
@@ -547,7 +547,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var m = Opt(rig);
                 rig.Approved.Add("opt/test.opt");
-                var pack = rig.Start(Rig.Dir12("opt", "use('test.opt').rang:connect(function() print('rang') end)", extra));
+                var pack = rig.Start(Rig.Dir("opt", "use('test.opt').rang:connect(function() print('rang') end)", extra));
                 rig.Idle();
                 m.Raise("rang");
                 rig.Idle();
@@ -562,7 +562,7 @@ namespace WobblyScript.GateTests
             Add(list, "HID1", () =>
             {
                 var rig = new Rig();
-                var dir = Rig.Dir12("needs", "", ", \"uses\": { \"t.none\": 1 }");
+                var dir = Rig.Dir("needs", "", ", \"uses\": { \"t.none\": 1 }");
                 dir.Bundled = true;
                 var needs = Rig.Info(dir);
                 var tag = Rig.Info(new BundledSource().List().First(d => d.Id == "tag"));

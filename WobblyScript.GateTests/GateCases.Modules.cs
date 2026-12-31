@@ -29,7 +29,7 @@ namespace WobblyScript.GateTests
                     var t = c.Args.Table(0);
                     seen = t["a"].AsNumber + " " + t[2].AsNumber + " " + t["missing"].Type + " " + t.Length + " " + t.Pairs.Count();
                 });
-                var pack = rig.Load12("case", Task12(
+                var pack = rig.Load("case", Task(
                     "local function loop() while true do end end " +
                     "local t = setmetatable({ 10, 20, a = 1 }, { __index = loop, __pairs = loop, __len = loop, __newindex = loop }) " +
                     "use('t.echo').take(t) print('after')"), Uses(("t.echo", 1)));
@@ -68,7 +68,7 @@ namespace WobblyScript.GateTests
                     }
                     c.Return(ScriptValue.Of(t));
                 });
-                var pack = rig.Load12("case", Task12(
+                var pack = rig.Load("case", Task(
                     "local m = use('t.limits') " +
                     "local got = {} local function try(name, ...) got[#got + 1] = name .. '=' .. tostring((pcall(m.take, ...))) end " +
                     "local function nest(n) local t = {} for i = 2, n do t = { t } end return t end " +
@@ -121,7 +121,7 @@ namespace WobblyScript.GateTests
                     c.Return(ScriptValue.Of(t), ScriptValue.Nil, ScriptValue.Of(c.Script.PackId + " " + c.Args.Count), ScriptValue.Of(c.Args.OptBool(1, true)));
                 });
                 m.Function("keep", c => kept = c);
-                var pack = rig.Load12("case", Task12(
+                var pack = rig.Load("case", Task(
                     "local m = use('t.mod') " +
                     "local ok, e = pcall(m.boom) print('boom', ok, e) pcall(m.boom) " +
                     "ok, e = pcall(m.fail) print('fail', ok, e) " +
@@ -188,8 +188,8 @@ namespace WobblyScript.GateTests
                 Check.That(def.Functions.Count == 1 && !rig.S.Modules.Named("t.thread").Any(), "another thread added something");
                 Check.That(rig.Reports.Any(r => r.What.Contains("another thread")), "no thread report");
 
-                rig.Load12("one", "task.spawn(function() print(use('t.ver').which()) end)", Uses(("t.ver", 1)));
-                rig.Load12("two", "task.spawn(function() print(use('t.ver').which()) end)", Uses(("t.ver", 2)));
+                rig.Load("one", "task.spawn(function() print(use('t.ver').which()) end)", Uses(("t.ver", 1)));
+                rig.Load("two", "task.spawn(function() print(use('t.ver').which()) end)", Uses(("t.ver", 2)));
                 Check.That(rig.Host.Logged("[one] 1") && rig.Host.Logged("[two] 2"), Lines(rig));
                 return "";
             });
@@ -204,11 +204,11 @@ namespace WobblyScript.GateTests
                 v1.Event("done");
                 v2.Event("done");
                 other.Event("done");
-                string Listen(string extra) => Task12("use('t.ver').done:connect(function(a, t, p) print('got', a, t and t.n, p and p.name) end) " + extra);
-                var one = rig.Load12("one", Listen("print(pcall(function() return use('t.ver').nope:connect(function() end) end)) " +
+                string Listen(string extra) => Task("use('t.ver').done:connect(function(a, t, p) print('got', a, t and t.n, p and p.name) end) " + extra);
+                var one = rig.Load("one", Listen("print(pcall(function() return use('t.ver').nope:connect(function() end) end)) " +
                     "use('t.other').done:connect(function() end)"), Uses(("t.ver", 1), ("t.other", 1)));
-                var two = rig.Load12("two", Listen(""), Uses(("t.ver", 2)));
-                var none = rig.Load12("three", Task12("print('unlisted', pcall(use, 't.ver')) " +
+                var two = rig.Load("two", Listen(""), Uses(("t.ver", 2)));
+                var none = rig.Load("three", Task("print('unlisted', pcall(use, 't.ver')) " +
                     "local n = players.joined:connect(function() end) n:disconnect()"));
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[one] false") && l.Contains("t.ver has no member 'nope', did you mean 'done'?")), Lines(rig));
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[three] unlisted false") && l.Contains("t.ver isn't in this pack's \"uses\"")), Lines(rig));
@@ -252,7 +252,7 @@ namespace WobblyScript.GateTests
                 rig.Module("t.ver", 1);
                 rig.Module("t.ver", 2);
                 rig.Module("t.other", 1);
-                rig.Load12("case", Task12(
+                rig.Load("case", Task(
                     "print('v1', type(use('t.ver'))) " +
                     "print('v2', pcall(use, 't.ver', 2)) " +
                     "print('other', pcall(use, 't.other')) " +
@@ -277,7 +277,7 @@ namespace WobblyScript.GateTests
                         calls++;
                         rig.Clock.Advance(c.Args.Number(0));
                     });
-                    return rig.Load12("case", "local m = use('t.slow') " + code, Uses(("t.slow", 1)));
+                    return rig.Load("case", "local m = use('t.slow') " + code, Uses(("t.slow", 1)));
                 }
                 string Once(string body) => "task.spawn(function() " + body + " end)";
 

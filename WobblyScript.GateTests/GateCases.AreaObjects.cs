@@ -226,7 +226,7 @@ namespace WobblyScript.GateTests
                     Ids(rig, 2);
                     for (uint i = 0; i < 2; i++) rig.Host.Place(i, 500, 2, 500);
                     rig.Approved.Add("case/world.spawn");
-                    var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() local a = " + ThingBox + " " +
+                    var pack = rig.Load("case", "modes.register{ id = 'm', on_start = function() local a = " + ThingBox + " " +
                         "a." + kind + ":connect(function() print('ev in') modes.stop() end) " +
                         "b = world.spawn('beach_ball', position.new(0, 2, -2.25)) c = world.spawn('beach_ball', position.new(0, 2, -2.25)) end }",
                         Permits("world.spawn"));

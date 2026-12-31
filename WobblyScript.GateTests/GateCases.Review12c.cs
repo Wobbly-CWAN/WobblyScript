@@ -155,7 +155,7 @@ namespace WobblyScript.GateTests
                     return i.Alive;
                 });
                 module.Function("nth", c => c.Return(ScriptValue.Of(thing, items[(int)c.Args.Number(0)])));
-                var pack = rig.Load12("things", "", UsesThings);
+                var pack = rig.Load("things", "", UsesThings);
                 Keep(rig, pack, "lib = use('test.things') for i = 0, 1023 do lib.nth(i).gone:connect(function() end) end");
                 items[3].Alive = items[9].Alive = false;
                 Play(rig, 1.1);
@@ -170,7 +170,7 @@ namespace WobblyScript.GateTests
                 var w = PressWorld(out _);
                 var pack = Holding(w, "a");
                 Keep(w.Rig, pack, "a.button.pressed:connect(function() a.button:press() end)");
-                var two = w.Rig.Load12("two", "", UsesThings);
+                var two = w.Rig.Load("two", "", UsesThings);
                 Keep(w.Rig, two, "use('test.things').get('a').button.pressed:connect(function() end)");
                 Keep(w.Rig, pack, "a.button:press()");
                 w.Rig.Run(2000);
@@ -195,7 +195,7 @@ namespace WobblyScript.GateTests
                 {
                     for (int n = (int)c.Args.Number(0); n > 0; n--) thing.SetByScript(items[next++], "door.is_open", ScriptValue.Of(true));
                 });
-                var pack = rig.Load12("things", "", UsesThings);
+                var pack = rig.Load("things", "", UsesThings);
                 Keep(rig, pack, "lib = use('test.things')");
                 for (int i = 0; i < 4; i++) Keep(rig, pack, "lib.open(4096)");
                 asked = 0;

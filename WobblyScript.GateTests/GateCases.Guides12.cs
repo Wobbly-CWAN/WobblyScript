@@ -37,7 +37,7 @@ namespace WobblyScript.GateTests
                 foreach (var way in ways)
                 {
                     var rig = With();
-                    var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() players.banner('go') " +
+                    var pack = rig.Load("case", "modes.register{ id = 'm', on_start = function() players.banner('go') " +
                         "players.died:connect(function() " + way.Handler + " end) " +
                         "task.delay(2, function() players.banner('late') end) end, " +
                         "on_stop = function() " + way.OnStop + " end }");
@@ -56,7 +56,7 @@ namespace WobblyScript.GateTests
             Add(list, "GW3", () =>
             {
                 var rig = With();
-                var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() players.banner('go') " +
+                var pack = rig.Load("case", "modes.register{ id = 'm', on_start = function() players.banner('go') " +
                     "players.banner('soon') end }");
                 SwitchTo(rig, "case:m");
                 pack.Stop("end", false);

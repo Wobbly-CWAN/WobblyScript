@@ -17,7 +17,7 @@ namespace WobblyScript.GateTests
                 var calls = new List<string>();
                 var m = Guarded(rig, calls);
                 rig.Approved.Add("case/" + Manage);
-                var pack = rig.Load12("case", Task12("local m = use('t.admin') use('t.admin').ping:connect(function() print('ping') end) " +
+                var pack = rig.Load("case", Task("local m = use('t.admin') use('t.admin').ping:connect(function() print('ping') end) " +
                     "function go() print('go', pcall(m.go)) end"), Uses(("t.admin", 1)) + Permits(Manage));
                 rig.Eval(pack, "go()");
                 Logged(rig, "go true 1");
@@ -60,7 +60,7 @@ namespace WobblyScript.GateTests
                 });
                 m.Function("drop", c => { slot.Run(); slot.Run(); undo.Cancel(); undo.Run(); });
                 m.Function("runs", c => { undo = c.OnEnd(() => undone++); undo.Run(); undo.Run(); });
-                rig.Load12("case", Task12("local m = use('t.v') for i = 1, 3000 do m.make() m.drop() end print('undone') " +
+                rig.Load("case", Task("local m = use('t.v') for i = 1, 3000 do m.make() m.drop() end print('undone') " +
                     "m.runs() m.make() m.make() print('third', (pcall(m.make)))"), Uses(("t.v", 1)));
                 Logged(rig, "undone");
                 Logged(rig, "third false");
@@ -84,7 +84,7 @@ namespace WobblyScript.GateTests
                     c.OnEnd(() => ran.Add("c"));
                     c.OnEnd(() => { ran.Add("d"); a.Cancel(); b.Run(); });
                 });
-                rig.Load12("case", Task12("use('t.v').make()"), Uses(("t.v", 1)));
+                rig.Load("case", Task("use('t.v').make()"), Uses(("t.v", 1)));
                 rig.S.StopAll("x", false);
                 Check.Equal("d b c", string.Join(" ", ran), "order");
                 return "";
@@ -105,7 +105,7 @@ namespace WobblyScript.GateTests
                 m.Function("list", c => got.Add(string.Join(",", new[] { 1, 2, 3 }.Select(i =>
                     (c.Args.Table(0)[i].AsHandleOf(kind)?.Id ?? -1) + "/" + (c.Args.Table(0)[i].AsHandleOf(other)?.Id ?? -1)))));
                 m.Function("engine", c => throw new MoonSharp.Interpreter.ScriptRuntimeException("secret"));
-                rig.Load12("case", Task12("local m = use('t.a') print('1', pcall(m.swallow, 'x')) print('2', pcall(m.num, 0/0)) " +
+                rig.Load("case", Task("local m = use('t.a') print('1', pcall(m.swallow, 'x')) print('2', pcall(m.num, 0/0)) " +
                     "print('3', pcall(m.num, 1e308 * 10)) m.type('x') m.list({ m.mk(1), m.mk(10), 'x' }) " +
                     "print('4', pcall(function() m:type(1) end)) print('5', pcall(m.engine))"), Uses(("t.a", 1)));
                 foreach (var part in new[]

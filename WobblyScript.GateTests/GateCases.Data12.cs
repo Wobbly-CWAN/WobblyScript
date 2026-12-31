@@ -46,7 +46,7 @@ namespace WobblyScript.GateTests
         private static Rig Town(out PackRuntime pack)
         {
             var rig = Hosted();
-            pack = rig.Load12("town", "");
+            pack = rig.Load("town", "");
             Join(rig, 2, Signed(SteamB, 2));
             Do(rig, pack, "storage.set('best', 42) " + Alice + ":set('coins', 1) " + P2 + ":set('coins', 2) return 1");
             Pass(rig, 1.2);
@@ -147,7 +147,7 @@ namespace WobblyScript.GateTests
 
                 var broken = Hosted();
                 var junk = Given(broken, "town", Header + "world\nnonsense\n" + PersonBlock("\"steam:123456\"", 5, "junk\n") + "end 2\n");
-                var town = broken.Load12("town", "");
+                var town = broken.Load("town", "");
                 Check.Equal("false", Ask(broken, town, "storage.is_saved"), "unreadable");
                 Data(broken, "town reset world confirm");
                 Has(TakeCopies(broken).Single(), "nonsense");
@@ -161,7 +161,7 @@ namespace WobblyScript.GateTests
                 // An unreadable block and the one the same person got since.
                 var twice = Hosted();
                 var first = Given(twice, "town", Header + "end 0\n");
-                town = twice.Load12("town", "");
+                town = twice.Load("town", "");
                 Do(twice, town, Alice + ":set('coins', 1) return 1");
                 Pass(twice, 1.2);
                 string ids = "\"" + Stored(twice).People[0].Ids.First(i => i.StartsWith("steam:")) + "\"";
@@ -178,7 +178,7 @@ namespace WobblyScript.GateTests
                 // An unreadable block with this PC's mark, above the one the mark is now on: it doesn't come back empty.
                 var marked = Hosted(Unknown(local: true));
                 var two = Given(marked, "town", Header + "end 0\n");
-                town = marked.Load12("town", "");
+                town = marked.Load("town", "");
                 Do(marked, town, Alice + ":set('coins', 1) return 1");
                 Pass(marked, 1.2);
                 var mark = "\"" + Stored(marked).People[0].Ids.Single() + "\"";
@@ -230,7 +230,7 @@ namespace WobblyScript.GateTests
                         if (what == "newer") { file.CanSave = false; file.Trouble = newer; }
                         if (what == "not loaded") file.IsLoaded = false;
                         if (what == "damaged") { file.Text = null; file.Trouble = "town's saved data was damaged"; }
-                        if (running) rig.Load12("town", "");
+                        if (running) rig.Load("town", "");
                         if (running) Pass(rig, 5.5);
                         var text = file.Text;
                         foreach (var line in new[] { "town", "town reset all confirm", "town prune 1 confirm", "town copy-to city confirm" })
@@ -286,7 +286,7 @@ namespace WobblyScript.GateTests
                 // A running pack's memory loses them too: the next save doesn't bring them back.
                 var live = Hosted();
                 var old = Given(live, "town", Header + PersonBlock("\"steam:333333\"", 31) + "end 1\n");
-                pack = live.Load12("town", "");
+                pack = live.Load("town", "");
                 Data(live, "town prune 30 confirm");
                 Do(live, pack, "storage.set('b', 2) return 1");
                 Pass(live, 1.2);
@@ -309,7 +309,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(before, from.Text, "the old file");
                 Check.Equal(saves, from.Saves.Count, "saves of the old file");
                 Check.Equal(Stored(rig).Salt, Stored(rig, "city").Salt, "salt");
-                var city = rig.Load12("city", "");
+                var city = rig.Load("city", "");
                 Check.Equal("42 1 2 true", Ask(rig, city, "storage.get('best'), " + Alice + ":get('coins'), " + P2 + ":get('coins'), storage.is_saved"),
                     "under the new id");
 
@@ -336,7 +336,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, to.Saves.Count + from.Saves.Count, "saves");
                 foreach (var running in new[] { "town", "hills" })
                 {
-                    rig.Load12(running, "");
+                    rig.Load(running, "");
                     Check.Equal("error: switch both off and load the world again first", Data(rig, "town copy-to hills confirm"), running);
                     rig.S.UnloadAll("world unloading");
                 }

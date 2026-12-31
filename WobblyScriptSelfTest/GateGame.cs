@@ -9,7 +9,7 @@ namespace WobblyScript.GateTests
         internal static string DoublingOutcome(Options options)
         {
             var rig = new Rig(options: options);
-            Case12(rig, Doubling);
+            Case(rig, Doubling);
             return Outcome(rig);
         }
     }

@@ -25,7 +25,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             rig.Approved.Add("strict/world.spawn");
-            return (rig, rig.Load12("strict", "", Permits("world.spawn")));
+            return (rig, rig.Load("strict", "", Permits("world.spawn")));
         }
 
         private static List<ModuleDef> CoreLibraries(Rig rig) => rig.S.Modules.All
@@ -83,7 +83,7 @@ namespace WobblyScript.GateTests
                 int ran = 0;
                 rig.Module("test.lib").Function("go", c => ran++);
                 rig.Approved.Add("strict/world.spawn");
-                var pack = rig.Load12("strict", "", Uses(("test.lib", 1)) + Permits("world.spawn"));
+                var pack = rig.Load("strict", "", Uses(("test.lib", 1)) + Permits("world.spawn"));
                 Refuses(rig, pack, "players:all()", "call it with '.' like players.all(...)");
                 Refuses(rig, pack, "world:spawn('flag', 0, 0, 0)", "call it with '.' like world.spawn(...)");
                 Check.Equal(0, rig.Host.Objects.Count, "spawned");
@@ -98,7 +98,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("test.lib").Function("go", c => { });
-                var pack = rig.Load12("strict", "", Uses(("test.lib", 1)));
+                var pack = rig.Load("strict", "", Uses(("test.lib", 1)));
                 // Core's libraries of 1.2 aren't in the registry, their names are core's all the same.
                 foreach (var name in new[] { "position", "color" })
                     Check.Equal(name + " is a core name", rig.S.Modules.Register(new ModuleDef { Name = name, Major = 1, Owner = "testmod" }), name);
@@ -142,7 +142,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 const string count = "local n = 0 for _ in pairs(world) do n = n + 1 end ";
-                var strict = rig.Load12("newer", "");
+                var strict = rig.Load("newer", "");
                 Refuses(rig, strict, count, null);
                 Says(rig, strict, "return type(world)", "userdata", "1.2");
                 return "";

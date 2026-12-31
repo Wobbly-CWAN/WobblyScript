@@ -54,7 +54,7 @@ namespace WobblyScript.GateTests
             Add(list, "NU3", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "", ", \"settings\": [{ \"id\": \"goals\", \"name\": \"Goals to win\", " +
+                var pack = rig.Load("case", "", ", \"settings\": [{ \"id\": \"goals\", \"name\": \"Goals to win\", " +
                     "\"type\": \"number\", \"min\": 1, \"max\": 20, \"default\": 5 }]");
                 const string read = "return tostring(settings.goals + 1) .. ' ' .. type(settings.goals)";
                 Says(rig, pack, read, "6 number", "the default");

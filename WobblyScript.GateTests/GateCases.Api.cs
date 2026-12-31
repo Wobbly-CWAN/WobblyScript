@@ -52,7 +52,7 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E1", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("p", WorldPack);
+                var pack = rig.Load("p", WorldPack);
                 rig.S.RequestMode("p:m");
                 rig.Run(3);
                 var scopes = pack.Scopes.ToList();
@@ -81,7 +81,7 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E2", () =>
             {
                 var rig = new Rig();
-                rig.Load12("case",
+                rig.Load("case",
                     "local n={} for i=1,1000 do local ok,why=players.banner('b'..i) n[why or 'ok']=(n[why or 'ok'] or 0)+1 end " +
                     "print('ok', n.ok, 'full', n['too many banners are waiting']) " +
                     "local ok,why=players.banner('b1') print(why)");
@@ -100,7 +100,7 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E3", () =>
             {
                 var rig = new Rig();
-                rig.Load12("case",
+                rig.Load("case",
                     "local n=0 task.every(0, function() n=n+1 print('every', n) end) " +
                     "task.delay(1, function() print('after') end) " +
                     "local t=task.every(0, function() print('cancelled ran') end) t:cancel()");
@@ -111,7 +111,7 @@ end, on_stop = function() print('mode stopped') end }
                 Check.Equal(1, rig.Host.LogCount("[case] after"), "after(1)");
                 Check.Equal(0, rig.Host.LogCount("cancelled ran"), "cancel");
                 var many = new Rig();
-                many.Load12("case", "for i=1,10000 do task.delay(100, function() end) end print('10000') task.delay(100, function() end)");
+                many.Load("case", "for i=1,10000 do task.delay(100, function() end) end print('10000') task.delay(100, function() end)");
                 Check.That(many.Host.Logged("[case] 10000"), "10000 timers refused: " + many.LastErrors());
                 many.Expect("too many timers (10000): this backstop stops a script that makes them in an endless loop");
                 return "";
@@ -120,7 +120,7 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E4", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case",
+                var pack = rig.Load("case",
                     "local go=use('test.boom').go local ok,e=pcall(go) print(ok, e) pcall(go) " +
                     "print(pcall(use, 'test.client'))");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] false") && l.Contains("test.boom.go failed (see log)")),
@@ -134,14 +134,14 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E6", () =>
             {
                 var rig = new Rig();
-                rig.Load12("case",
+                rig.Load("case",
                     "print('p1', players.all()[1].name, players.all()[1].is_host) " +
                     "local joined " +
                     "players.joined:connect(function(p) joined=p print('joined', p.name, p.is_valid, p.is_host, p.is_on_host_pc) end) " +
                     "players.left:connect(function(p) print('left', p==joined, p.is_valid, p.name, " +
                     "p.is_on_host_pc, p.is_host, p.position, p:banner('bye')) end)");
                 // a pack that first meets the handle in the leave event
-                rig.Load12("l", "players.left:connect(function(p) print('late', p.name) end)");
+                rig.Load("l", "players.left:connect(function(p) print('late', p.name) end)");
                 rig.Host.AddPlayer(2, "Bob", true);
                 rig.Run(3);
                 rig.Host.RemovePlayer(2);
@@ -157,8 +157,8 @@ end, on_stop = function() print('mode stopped') end }
             {
                 long heap = 100L << 20;
                 var rig = new Rig(options: new Options { HeapSize = () => heap, HeapSizeCollected = () => heap });
-                var small = rig.Load12("small", "task.every(0, function() local t={} for i=1,10 do t[i]=i end end)");
-                var large = rig.Load12("large", "task.every(0, function() local t={} for i=1,3000 do t[i]=i end end)");
+                var small = rig.Load("small", "task.every(0, function() local t={} for i=1,10 do t[i]=i end end)");
+                var large = rig.Load("large", "task.every(0, function() local t={} for i=1,3000 do t[i]=i end end)");
                 rig.Run(400);
                 Check.That(small.Info.State == PackState.Running && large.Info.State == PackState.Running, "faulted early");
                 heap += 600L << 20;
@@ -176,7 +176,7 @@ end, on_stop = function() print('mode stopped') end }
                 var rig = new Rig();
                 void Refused(string manifest, string reason, params (string, string)[] files)
                 {
-                    var dir = Rig.Dir12("p", "");
+                    var dir = Rig.Dir("p", "");
                     foreach (var (path, text) in files) dir.Memory[path] = Encoding.UTF8.GetBytes(text);
                     dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(manifest);
                     Check.That(rig.Start(dir) == null, "started: " + manifest);
@@ -197,8 +197,8 @@ end, on_stop = function() print('mode stopped') end }
                 Refused(M(extra: ",\"permissions\":[" + string.Join(",", Enumerable.Range(0, 17).Select(i => "\"g" + i + "\"")) + "]"), "too many permissions");
                 Refused(M(), "differ only in case", ("server/Main.lua", ""));
 
-                var registry = new PackRegistry(rig.Host, new MemorySource("first", Rig.Dir12("twice", "")),
-                    new MemorySource("second", Rig.Dir12("twice", "")));
+                var registry = new PackRegistry(rig.Host, new MemorySource("first", Rig.Dir("twice", "")),
+                    new MemorySource("second", Rig.Dir("twice", "")));
                 registry.Scan();
                 Check.Equal(2, registry.Packs.Count, "entries");
                 Check.Equal(PackState.Duplicate, registry.Packs[1].State, "second copy");
@@ -207,7 +207,7 @@ end, on_stop = function() print('mode stopped') end }
 
                 // The manifest's version is a minimum.
                 Check.Equal("1.2.0", Limits.RuntimeVersion.ToString(), "runtime version");
-                var asks = Rig.Dir12("p", "");
+                var asks = Rig.Dir("p", "");
                 asks.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(M());
                 var other = new Rig();
                 Check.That(other.Start(asks) != null, "asks for 1.2: " + other.Last.Reason);
@@ -218,7 +218,7 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E10", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("case", "");
+                var pack = rig.Load("case", "");
                 rig.Eval(pack, "coroutine.yield()");
                 rig.Expect("attempt to yield out of a handler");
                 rig.NextCallWorks(pack);
@@ -256,7 +256,7 @@ end, on_stop = function() print('mode stopped') end }
                 var rig = new Rig();
                 void NotLoaded(string uses, string reason)
                 {
-                    Check.That(rig.Start(Rig.Dir12("u", "print('ran')", ",\"uses\":" + uses)) == null, "started " + uses);
+                    Check.That(rig.Start(Rig.Dir("u", "print('ran')", ",\"uses\":" + uses)) == null, "started " + uses);
                     Check.Equal(PackState.NotLoaded, rig.Last.State, "state");
                     Check.Equal(reason, rig.Last.Reason, "reason");
                 }
@@ -266,7 +266,7 @@ end, on_stop = function() print('mode stopped') end }
                 NotLoaded("{\"test.client\":1}", "needs test.client 1 on the server side");
                 Check.That(rig.S.Packs.Count == 0 && rig.Host.LogCount("[u] ran") == 0 && rig.Host.LogCount("compiled") == 0, "code ran");
                 rig.Host.Session = SessionKind.CustomServers;
-                var pack = rig.Start(Rig.Dir12("u", "print('ran')", ",\"uses\":{\"test.cs\":1}"));
+                var pack = rig.Start(Rig.Dir("u", "print('ran')", ",\"uses\":{\"test.cs\":1}"));
                 rig.Idle();
                 Check.That(pack != null && pack.Info.State == PackState.Running, "not running in a CustomServers session");
                 return "";
@@ -288,7 +288,7 @@ end, on_stop = function() print('mode stopped') end }
             Add(list, "E14", () =>
             {
                 var rig = new Rig();
-                var pack = rig.Load12("p",
+                var pack = rig.Load("p",
                     "use('test.spawn').spawn() " +
                     "modes.register{ id='m', on_start=function() local s=use('test.spawn') s.spawn() s.spawn() s.spawn() end }");
                 rig.S.RequestMode("p:m");
@@ -307,9 +307,9 @@ end, on_stop = function() print('mode stopped') end }
                 foreach (bool allowed in new[] { false, true })
                 {
                     var rig = new Rig(options: new Options { MeterKind = MeterKind.Heap, HeapMeterAllowed = allowed });
-                    var a = rig.Start(Rig.Dir12("a", "print('main') task.delay(0, function() print('ran') end)"));
+                    var a = rig.Start(Rig.Dir("a", "print('main') task.delay(0, function() print('ran') end)"));
                     var plainInfo = rig.Last;
-                    var m = rig.Start(Rig.Dir12("m", "print('main') modes.register{ id='m', on_start=function() end }"));
+                    var m = rig.Start(Rig.Dir("m", "print('main') modes.register{ id='m', on_start=function() end }"));
                     var modeInfo = rig.Last;
                     rig.Idle();
                     foreach (var info in new[] { plainInfo, modeInfo })
@@ -341,7 +341,7 @@ end, on_stop = function() print('mode stopped') end }
                         HeapSizeCollected = () => { collected++; return retained ? Heap() : start; },
                     });
                     // retained keeps its strings, so the fake heap (the metered total) matches what is really held
-                    var pack = rig.Start(Rig.Dir12("case", retained
+                    var pack = rig.Start(Rig.Dir("case", retained
                         ? "local keep = {} task.every(0, function() for i=1,4 do keep[#keep+1] = ('x'):rep(4000000) end end)"
                         : "task.every(0, function() for i=1,4 do local s=('x'):rep(4000000) end end)"));
                     int max = rig.S.MeterKind == MeterKind.Thread ? 400 : 200;
@@ -377,7 +377,7 @@ end, on_stop = function() print('mode stopped') end }
                 const string boom = "error(('y'):rep(4000000))";
                 var rig = new Rig();
                 // An error at the top of main.lua faults the pack and puts the message in the reason (errors in a row: ER1).
-                rig.Start(Rig.Dir12("case", boom));
+                rig.Start(Rig.Dir("case", boom));
                 rig.Idle();
                 var pack = rig.Last;
                 Check.Equal(PackState.Faulted, pack.State, "state: " + rig.LastErrors().Length);
@@ -387,7 +387,7 @@ end, on_stop = function() print('mode stopped') end }
                 Check.That(pack.Reason.Length <= 300, "reason of " + pack.Reason.Length);
                 // The same from a handler, which has its own path to the log and the feed.
                 rig = new Rig();
-                var handler = rig.Load12("case", "task.every(0, function() " + boom + " end)");
+                var handler = rig.Load("case", "task.every(0, function() " + boom + " end)");
                 rig.Run(20);
                 Check.Equal(PackState.Running, handler.Info.State, "handler: " + handler.Info.State);
                 Check.That(rig.Host.Logged("stopped after 5 errors in a row"), "not stopped");

@@ -12,7 +12,7 @@ namespace WobblyScript.GateTests
         {
             var rig = new Rig();
             rig.Approved.Add("case/world.spawn");
-            var pack = rig.Start(Rig.Dir12("case", "modes.register{ id = 'm', on_start = function() " + onStart + " end, " +
+            var pack = rig.Start(Rig.Dir("case", "modes.register{ id = 'm', on_start = function() " + onStart + " end, " +
                 "on_stop = function() print('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn")));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();

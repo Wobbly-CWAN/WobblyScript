@@ -16,7 +16,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             before?.Invoke(rig);
             rig.Host.AddPlayer(2, "Bob", false);
-            var pack = rig.Start(Rig.Dir12("stays", main, extra));
+            var pack = rig.Start(Rig.Dir("stays", main, extra));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();
             rig.PollEvery = int.MaxValue;

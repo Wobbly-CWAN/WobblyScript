@@ -110,7 +110,7 @@ namespace WobblyScript.GateTests
                 m.Function("opt", c => c.Return(
                     ScriptValue.Of(c.Args.OptColor(0, new ScriptColor(9, 9, 9))),
                     ScriptValue.Of(c.Args.OptPosition(1, new ScriptPosition(9, 9, 9)))));
-                Pack = Rig.Load12("case", "v = use('t.val') print('loaded')", Uses(("t.val", 1)));
+                Pack = Rig.Load("case", "v = use('t.val') print('loaded')", Uses(("t.val", 1)));
                 Logged(Rig, "loaded");
             }
 

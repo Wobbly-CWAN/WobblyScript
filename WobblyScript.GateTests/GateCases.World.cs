@@ -12,7 +12,7 @@ namespace WobblyScript.GateTests
         private static PackRuntime Sky(Rig rig, string id, string main = "")
         {
             rig.Approved.Add(id + "/world.weather");
-            return rig.Load12(id, main, Permits("world.weather") + Declares("show"));
+            return rig.Load(id, main, Permits("world.weather") + Declares("show"));
         }
 
         private static (Rig, PackRuntime) Sky()
@@ -117,7 +117,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Remove("case/world.weather");
                 Says(rig, pack, "world.set_hour(4)", "false not allowed");
                 Says(rig, pack, "world.set_hour(nil)", "false not allowed");
-                var unlisted = rig.Load12("unlisted", "");
+                var unlisted = rig.Load("unlisted", "");
                 rig.Approved.Add("unlisted/world.weather");
                 Says(rig, unlisted, "world.set_hour(4)", "false not allowed");
                 Says(rig, unlisted, "world.hour", "3");             // reading needs no permission

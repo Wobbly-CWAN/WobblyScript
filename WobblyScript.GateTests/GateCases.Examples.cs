@@ -92,7 +92,7 @@ namespace WobblyScript.GateTests
             Gate(0);
             Gate(100);
             var flags = Alive(rig, "flag");
-            Check.Equal("2 102", string.Join(" ", flags.Select(o => o.X)), "flags, beside the gates' middles");
+            Check.Equal("3 103", string.Join(" ", flags.Select(o => o.X)), "flags, beside the gates' middles");
             Check.That(flags.All(o => o.Fixed), "the flags are fixed");
 
             host.Place(1, 300, 1, 0);

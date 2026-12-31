@@ -152,8 +152,9 @@ namespace WobblyScriptSelfTest
         {
             var rows = SpawnTable.All;
             Check("T1-1 world objects are available", Ws.Host.ObjectsAvailable);
-            Check("T1-1 213 rows: 128 props and 85 vehicles",
-                rows.Count == 213 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 128 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 85,
+            Check("T1-1 213 rows: 128 props, 81 vehicles and 4 number boards",
+                rows.Count == 213 && rows.Count(r => r.Kind == SpawnRow.PropKind) == 128 && rows.Count(r => r.Kind == SpawnRow.VehicleKind) == 81
+                    && rows.Count(r => r.Kind == SpawnRow.BoardKind) == 4,
                 rows.Count + " rows, " + rows.Count(r => r.Kind == SpawnRow.PropKind) + " props");
             // Only listed here: T1-2 judges them.
             var unknown = rows.GroupBy(r => r.Id).Where(g => !g.Any(r => Ws.Host.PrefabKnown(r.Prefab))).Select(g => g.Key).ToList();

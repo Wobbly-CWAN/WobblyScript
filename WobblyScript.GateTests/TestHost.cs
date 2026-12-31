@@ -164,6 +164,7 @@ namespace WobblyScript.GateTests
         public void LetGo(uint id)
         {
             HoldCalls.Add("let go " + id);
+            VehicleCalls.Add("let go " + id);
             VehiclesHeld.Remove(id);
         }
         public HoldLook? Look(uint id) => Looks.TryGetValue(id, out var look) ? look : (HoldLook?)null;
@@ -227,7 +228,7 @@ namespace WobblyScript.GateTests
             SignList.Pump(RealTime);
         }
 
-        // Vehicles. "prepare 3", "seat 2 3", "seat 2 1>3", "free 3 fly", "hold vehicle 2", in the order of the calls.
+        // Vehicles. "prepare 3", "let go 2", "seat 2 3", "seat 2 1>3", "free 3 fly", "hold vehicle 2", in the order of the calls.
         public readonly List<string> VehicleCalls = new List<string>();
         /// <summary>The key each player drives, by id.</summary>
         public readonly Dictionary<uint, long> Driving = new Dictionary<uint, long>();
@@ -250,12 +251,42 @@ namespace WobblyScript.GateTests
             return PrepareAnswer;
         }
 
+        /// <summary>Seats are answered by <see cref="AnswerSeats"/>, not before Seat returns.</summary>
+        public bool HoldSeats;
+        private readonly List<Action> seats = new List<Action>();
+
         public void Seat(uint id, long? from, long key, Action<string> done)
         {
             VehicleCalls.Add("seat " + id + " " + (from.HasValue ? from + ">" : "") + key);
             var why = SeatAnswers.Count > 0 ? SeatAnswers.Dequeue() : null;
-            if (why == null) Driving[id] = key;
-            done(why);
+            Action answer = () =>
+            {
+                // A seat that failed got them out all the same; one that was taken is refused before that.
+                if (why != "seat taken") Sit(id, why == null);
+                if (why == null)
+                {
+                    Driving[id] = key;
+                    var v = Objects[key];
+                    Place(id, v.X, v.Y + 1, v.Z);
+                }
+                done(why);
+            };
+            if (HoldSeats) seats.Add(answer);
+            else answer();
+        }
+
+        public void AnswerSeats()
+        {
+            var due = seats.ToList();
+            seats.Clear();
+            foreach (var answer in due) answer();
+        }
+
+        public void Sit(uint id, bool seated)
+        {
+            States[(id, PlayerState.Seated)] = seated;
+            Looks[id] = new HoldLook(seated, false, false);
+            if (!seated) Driving.Remove(id);
         }
 
         public string HoldVehicle(uint id)

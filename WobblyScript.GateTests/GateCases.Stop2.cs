@@ -17,8 +17,8 @@ namespace WobblyScript.GateTests
                 var calls = new List<string>();
                 var m = Guarded(rig, calls);
                 rig.Approved.Add("case/" + Manage);
-                var pack = rig.Load("case", Rig.AddOn("local m = use('t.admin', 1) events.on('t.admin.ping', function() log.info('ping') end) " +
-                    "function go() log.info('go', pcall(m.go)) end"), Uses(("t.admin", 1)) + Asks(Manage));
+                var pack = rig.Load12("case", Task12("local m = use('t.admin') use('t.admin').ping:connect(function() print('ping') end) " +
+                    "function go() print('go', pcall(m.go)) end"), Uses(("t.admin", 1)) + Permits(Manage));
                 rig.Eval(pack, "go()");
                 Logged(rig, "go true 1");
                 rig.Approved.Clear();
@@ -60,8 +60,8 @@ namespace WobblyScript.GateTests
                 });
                 m.Function("drop", c => { slot.Run(); slot.Run(); undo.Cancel(); undo.Run(); });
                 m.Function("runs", c => { undo = c.OnEnd(() => undone++); undo.Run(); undo.Run(); });
-                rig.Load("case", Rig.AddOn("local m = use('t.v', 1) for i = 1, 3000 do m.make() m.drop() end log.info('undone') " +
-                    "m.runs() m.make() m.make() log.info('third', (pcall(m.make)))"), Uses(("t.v", 1)));
+                rig.Load12("case", Task12("local m = use('t.v') for i = 1, 3000 do m.make() m.drop() end print('undone') " +
+                    "m.runs() m.make() m.make() print('third', (pcall(m.make)))"), Uses(("t.v", 1)));
                 Logged(rig, "undone");
                 Logged(rig, "third false");
                 Check.Equal(1, undone, "undone before the stop");
@@ -84,7 +84,7 @@ namespace WobblyScript.GateTests
                     c.OnEnd(() => ran.Add("c"));
                     c.OnEnd(() => { ran.Add("d"); a.Cancel(); b.Run(); });
                 });
-                rig.Load("case", Rig.AddOn("use('t.v', 1).make()"), Uses(("t.v", 1)));
+                rig.Load12("case", Task12("use('t.v').make()"), Uses(("t.v", 1)));
                 rig.S.StopAll("x", false);
                 Check.Equal("d b c", string.Join(" ", ran), "order");
                 return "";
@@ -105,13 +105,13 @@ namespace WobblyScript.GateTests
                 m.Function("list", c => got.Add(string.Join(",", new[] { 1, 2, 3 }.Select(i =>
                     (c.Args.Table(0)[i].AsHandleOf(kind)?.Id ?? -1) + "/" + (c.Args.Table(0)[i].AsHandleOf(other)?.Id ?? -1)))));
                 m.Function("engine", c => throw new MoonSharp.Interpreter.ScriptRuntimeException("secret"));
-                rig.Load("case", Rig.AddOn("local m = use('t.a', 1) log.info('1', pcall(m.swallow, 'x')) log.info('2', pcall(m.num, 0/0)) " +
-                    "log.info('3', pcall(m.num, 1e308 * 10)) m.type('x') m.list({ m.mk(1), m.mk(10), 'x' }) " +
-                    "log.info('4', pcall(function() m:type(1) end)) log.info('5', pcall(m.engine))"), Uses(("t.a", 1)));
+                rig.Load12("case", Task12("local m = use('t.a') print('1', pcall(m.swallow, 'x')) print('2', pcall(m.num, 0/0)) " +
+                    "print('3', pcall(m.num, 1e308 * 10)) m.type('x') m.list({ m.mk(1), m.mk(10), 'x' }) " +
+                    "print('4', pcall(function() m:type(1) end)) print('5', pcall(m.engine))"), Uses(("t.a", 1)));
                 foreach (var part in new[]
                 {
                     "1 false", "bad argument #1 to 'swallow' (number expected)", "bad argument #1 to 'num' (finite number expected)", "3 false",
-                    "t.a.type: call it with '.', not ':'", "t.a.engine failed (see log)",
+                    "call it with '.' like t.a.type(...)", "t.a.engine failed (see log)",
                 }) Check.That(rig.Host.Logged(part), "no '" + part + "': " + Lines(rig));
                 Check.That(!rig.Host.Logged("secret"), "the module's text reached the script");
                 Check.Equal("Text,Nil 1/-1,-1/-1,-1/-1", string.Join(" ", got), "values");

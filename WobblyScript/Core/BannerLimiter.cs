@@ -3,7 +3,10 @@ using System.Collections.Generic;
 
 namespace WobblyScript.Core
 {
-    /// <summary>One banner per 4 s per target, a queue of 3 per target, repeats dropped. Shared by all packs.</summary>
+    /// <summary>
+    /// One banner per 4 s per target, a queue of 3 per target, repeats dropped. Shared by all packs. In a full queue, a
+    /// banner of 1.2 takes the place of an older one.
+    /// </summary>
     internal sealed class BannerLimiter
     {
         private sealed class Entry { public Scope Scope; public string Text; public string Key; }
@@ -46,15 +49,29 @@ namespace WobblyScript.Core
                 var failed = Send(t, text, now);
                 if (failed != null) return failed;
             }
-            else if (t.Queue.Count < Limits.BannerQueue)
+            else
             {
+                if (t.Queue.Count >= Limits.BannerQueue && !MakeRoom(t, scope.Pack)) return Words.For(scope.Pack, Refusal.BannerFull);
                 t.Queue.Add(new Entry { Scope = scope, Text = text, Key = own });
                 scope.QueuedBanners++;
             }
-            else return Words.For(scope.Pack, Refusal.BannerFull);
 
             Remember(t, text, now);
             return null;
+        }
+
+        // Takes out the pack's own oldest waiting banner, else the oldest of a pack that has more than one waiting: nobody
+        // loses their only one to another pack.
+        private static bool MakeRoom(Target t, PackRuntime pack)
+        {
+            if (pack.Old) return false;
+            var gone = t.Queue.Find(e => e.Scope.Pack == pack)
+                ?? t.Queue.Find(e => t.Queue.Exists(o => o != e && o.Scope.Pack == e.Scope.Pack));
+            if (gone == null) return false;
+            t.Queue.Remove(gone);
+            gone.Scope.QueuedBanners--;
+            t.Recent.Remove(gone.Text);        // never shown, so it may be sent again
+            return true;
         }
 
         private static void Remember(Target t, string text, double now)

@@ -70,7 +70,7 @@ namespace WobblyScript.GateTests
                 var (rig, pack) = Two12();
                 const string say = "local out = {} for _, t in ipairs{ %s } do local ok, why = players.banner(t) out[#out + 1] = " +
                     "why or tostring(ok) end return table.concat(out, ', ')";
-                Says(rig, pack, say.Replace("%s", "'a', 'b', 'c', 'd', 'e'"), "true, true, true, true, too many banners are waiting",
+                Says(rig, pack, say.Replace("%s", "'a', 'b', 'c', 'd', 'e'"), "true, true, true, true, true",
                     "five at once");
                 Says(rig, pack, say.Replace("%s", "'a'"), "that banner was just shown", "the same text");
                 return "";

@@ -130,7 +130,10 @@ namespace WobblyScript.Core
         /// <summary>What one <c>cmd</c> may pass to a command, after its name.</summary>
         public const int MaxCommandWords = 16;
         public const int MaxWordChars = 200;
-        /// <summary>A joined player's failed commands in FaultWindowSeconds before their cmd to that pack is refused.</summary>
+        /// <summary>
+        /// A joined player's commands in FaultWindowSeconds that ran out of time, memory or stack, or for a pack before 1.2
+        /// failed with an ordinary error too, before their cmd to that pack is refused.
+        /// </summary>
         public const int RemoteFailures = 3;
         public const int RemoteShutOutSeconds = 60;
         /// <summary>What joined players' commands may have waiting per pack, together: the rest stays the pack's own.</summary>

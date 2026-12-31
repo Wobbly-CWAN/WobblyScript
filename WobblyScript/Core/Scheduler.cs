@@ -987,8 +987,9 @@ namespace WobblyScript.Core
                 // Packs of 1.2 aren't dropped for errors: Ran stops the one timer or connection.
                 limit = !full && !remote.HasValue && pack.Old && pack.Faults.Error(now);
             }
-            // A joined player can't kill a pack: what their cmd does wrong only shuts that player out for a while.
-            if (remote.HasValue && !full) pack.RemoteFailed(remote.Value, now);
+            // A joined player can't kill a pack: what their cmd does wrong can only shut that player out for a while.
+            // A script's mistake shuts nobody out; what slows the game down does, and 1.1's packs keep 1.1's rule.
+            if (remote.HasValue && !full && (abort != null || pack.Old || error is OutOfStack)) pack.RemoteFailed(remote.Value, now);
             // A load failure has its own reason, so it goes to the callback first.
             if (limit && pack.Phase == Phase.Loaded)
                 pack.Fault((abort == null ? Limits.FaultErrors + " errors" : stalled ? Limits.FaultStalls + " stalled calls" : Limits.FaultAborts + " aborts")

@@ -6,7 +6,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // Linked changes, ScriptThing.SetByScript.
+    // Linked changes, ScriptThing.SetByScript, and who is locked out after what a command did wrong.
     internal static partial class GateCases
     {
         /// <summary>A button, door, lamp or lever of <see cref="Links"/>: what it shows, what the map has, and what it moves.</summary>
@@ -510,6 +510,41 @@ namespace WobblyScript.GateTests
                 Check.Equal("True 0", door.On + " " + m.Saved, "held; " + m.Rig.LastErrors());
                 pack.EndScope(scope, "end", false);
                 Check.Equal("False 1", door.On + " " + door.Resets, "put back");
+                return "";
+            });
+
+            Add(list, "LO1", () =>
+            {
+                (Rig, PackRuntime) Commands(string runtime, string body)
+                {
+                    var rig = new Rig();
+                    rig.Host.AddPlayer(2, "Bob", false);
+                    rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
+                    var pack = rig.Start(Rig.Dir12("case", Recurse + "commands.register{ name = 'x', who = 'everyone', run = function() " +
+                        body + " end }", Uses(("t.slow", 1)), runtime));
+                    Check.That(pack != null, "didn't start: " + rig.Last.Reason);
+                    rig.Idle();
+                    return (rig, pack);
+                }
+
+                void Sends(string runtime, string body, int times, bool shutOut)
+                {
+                    var (rig, pack) = Commands(runtime, body);
+                    for (int i = 0; i < times; i++)
+                    {
+                        Check.Equal("sent to case", Cmd(rig, 2, "x", true), body + " " + i + "; " + rig.LastErrors());
+                        Play(rig, 1);
+                    }
+                    Check.Equal(shutOut, pack.ShutOut(2, rig.Host.RealTime), runtime + " " + body + ": shut out; " + rig.LastErrors());
+                    Check.Equal(PackState.Running, pack.Info.State, body + ": " + rig.LastErrors());
+                }
+
+                Sends("1.2", "error('x')", 10, false);
+                Sends("1.2", "while true do end", 3, true);
+                Sends("1.2", "local t = {} for i = 1, 100 do t[i] = string.rep('x', 4000000) end", 3, true);
+                Sends("1.2", "f(200000)", 3, true);
+                Sends("1.2", "use('t.slow', 1).go()", 10, true);
+                Sends("1.1", "error('x')", 3, true);
                 return "";
             });
         }

@@ -88,6 +88,12 @@ namespace WobblyScript.Core
         public PausedFull(string message) : base(message) { }
     }
 
+    /// <summary>A stack overflow: unlike other errors it counts against the joined player whose cmd ran into it.</summary>
+    internal sealed class OutOfStack : ScriptRuntimeException
+    {
+        public OutOfStack(string message) : base(message) { }
+    }
+
     /// <summary>The <c>task</c> library of a 1.2 pack; <see cref="Tasks"/> has the one of older packs.</summary>
     internal static class TaskLibrary
     {

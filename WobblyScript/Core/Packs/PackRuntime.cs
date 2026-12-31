@@ -206,7 +206,7 @@ namespace WobblyScript.Core
         internal InterpreterException StackOverflow(string text, uint? remote)
         {
             if (!remote.HasValue) PendingFault = text;      // without this line it is an ordinary error
-            return new ScriptRuntimeException(text);
+            return new OutOfStack(text);
         }
 
         /// <summary>
@@ -246,7 +246,9 @@ namespace WobblyScript.Core
             return true;
         }
 
-        /// <summary>A joined player's cmd ended in an error or an abort.</summary>
+        /// <summary>
+        /// A joined player's cmd ran out of time, memory or stack, or for a pack before 1.2 ended in an error too.
+        /// </summary>
         public void RemoteFailed(uint player, double now) => RemoteCount(remoteFailures, player, now, Limits.RemoteFailures);
 
         /// <summary>A joined player's cmd made a slow module call.</summary>

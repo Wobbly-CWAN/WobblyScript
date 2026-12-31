@@ -289,7 +289,7 @@ modes.register{ id = "race", name = "Race", on_start = function() log.info("race
 - When two packs have the same name, it's `cmd <pack>:<name>`.
 - A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
 - Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
-- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three errors or ten slow module calls in a minute that player is refused for a minute. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 128 timers waiting.
+- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three commands that run out of time, memory or stack, or ten slow module calls, in a minute that player is refused for a minute. A Lua error alone doesn't count, except in a pack whose manifest says a `wobblyscript` version before 1.2. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 128 timers waiting.
 - Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
 ### Permissions

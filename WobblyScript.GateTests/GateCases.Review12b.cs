@@ -139,7 +139,7 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Commands12("kept = {} commands.register{ name = 'go', who = 'everyone', run = function() " +
                     "kept[#kept + 1] = coroutine.create(function() end) end } " +
-                    "commands.register{ name = 'bad', who = 'everyone', run = function() error('x') end }", 2, 3);
+                    "commands.register{ name = 'bad', who = 'everyone', run = function() while true do end end }", 2, 3);
                 for (int i = 0; i < 32; i++)
                 {
                     Cmd(rig, 2, "go", true);
@@ -156,7 +156,7 @@ namespace WobblyScript.GateTests
                     Cmd(rig, 3, "bad", true);
                     rig.Idle();
                 }
-                Check.That(pack.ShutOut(3, rig.Host.RealTime), "their own errors count");
+                Check.That(pack.ShutOut(3, rig.Host.RealTime), "their own endless commands count");
                 return "";
             });
         }

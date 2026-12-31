@@ -77,12 +77,20 @@ namespace WobblyScript.GateTests
 
             Add(list, "RE5", () =>
             {
-                var (rig, pack) = Commands12("commands.register{ name = 'bad', who = 'everyone', run = function() task.wait(0.1) error('x') end }",
-                    2, 3);
+                var (rig, pack) = Commands12("commands.register{ name = 'bad', who = 'everyone', run = function() task.wait(0.1) error('x') end } " +
+                    "commands.register{ name = 'spin', who = 'everyone', run = function() task.wait(0.1) while true do end end }", 2, 3);
                 for (int i = 0; i < 3; i++)
                 {
                     Check.Equal("sent to case", Cmd(rig, 2, "bad", true), "bad " + i);
                     Play(rig, 0.5);
+                }
+                // Ordinary errors shut nobody out.
+                Check.Equal("sent to case", Cmd(rig, 2, "bad", true), "after three errors; " + rig.LastErrors());
+                Play(rig, 0.5);
+                for (int i = 0; i < 3; i++)
+                {
+                    Check.Equal("sent to case", Cmd(rig, 2, "spin", true), "spin " + i);
+                    Play(rig, 2);
                 }
                 Check.That(Cmd(rig, 2, "bad", true).Contains("refuses your commands"), "not shut out; " + rig.LastErrors());
                 Check.Equal("sent to case", Cmd(rig, 3, "bad", true), "the other player");

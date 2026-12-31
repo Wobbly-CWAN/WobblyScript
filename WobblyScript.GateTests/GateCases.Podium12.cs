@@ -158,6 +158,19 @@ namespace WobblyScript.GateTests
                 Podium(8, stops: 5);
                 return "1 to 16 players, a leaver, a stopped mode";
             });
+
+            Add(list, "PD8", () =>
+            {
+                // Spawned as block, board, place by place: something is in the way of both for place 2.
+                PodiumRefused(null, null, "blocked", "blocked", null, null);
+                return "a refused block and board: that player stays on the ground";
+            });
+
+            Add(list, "PD9", () =>
+            {
+                PodiumRefused("blocked", "blocked", "blocked", "blocked", "blocked", "blocked");
+                return "everything refused";
+            });
         }
 
         private static void For(Rig rig, double seconds) => rig.Run((int)Math.Ceiling(seconds / Rig.FrameSeconds));
@@ -165,19 +178,25 @@ namespace WobblyScript.GateTests
         // The example pack, run to its end. At `leaves` seconds player 2 goes; at `stops` seconds the mode is switched off.
         private static void Podium(int players, double leaves = 0, double stops = 0)
         {
-            var rig = new Rig();
-            BoardThings(rig);
+            var (rig, pack) = PodiumRig(players);
             var host = rig.Host;
-            for (uint id = 2; id <= players; id++) host.AddPlayer(id, "P" + id, false);
-            host.FeetAt[1] = new ScriptPosition(0, 0, 0, 0);
-            host.TeleportsNow = true;
-            var pack = StartExample(rig, "podium");
             var what = players + " players" + (leaves > 0 ? ", one left" : "") + (stops > 0 ? ", stopped" : "");
             var everyone = Enumerable.Range(1, players).Select(i => (uint)i).ToList();
             rig.S.RequestMode("podium:podium");
 
-            if (stops == 1 || leaves == 1) Seconds(rig, 1);
-            else Seconds(rig, 5);
+            // Before anything appears: everybody held at a free place, the first three in front of their blocks.
+            Seconds(rig, 1);
+            Check.Equal(0, host.AliveObjects, what + ": nothing yet");
+            Check.Equal(players, host.Teleports.Count, what + ": one teleport each");
+            Check.Equal(players, host.Teleports.Select(t => t.Id).Distinct().Count(), what + ": everybody moved");
+            var first = Spots(players);
+            for (int i = 0; i < Math.Min(3, players); i++) first[i] = (first[i].X, 0, 3);
+            Check.That(first.All(s => host.Teleports.Count(t => At(t, s)) == 1), what + ": waiting places " +
+                string.Join(", ", host.Teleports.Select(t => t.X + " " + t.Y + " " + t.Z)));
+            Check.That(everyone.All(id => host.ViewCalls.Contains("view " + id + " 0 5.2 8 > 0 2.5 0")),
+                what + ": cameras first " + string.Join(", ", host.ViewCalls.Take(3)));
+
+            if (stops != 1 && leaves != 1) Seconds(rig, 4);
             if (leaves > 0)
             {
                 host.RemovePlayer(2);
@@ -193,11 +212,13 @@ namespace WobblyScript.GateTests
                 Check.Equal(Math.Min(3, players), host.Numbers.Select(n => n.Key).Distinct().Count(), what + ": numbers");
                 Check.That(everyone.All(id => rig.S.Anchors.Holds(id)), what + ": held");
                 var spots = Spots(players);
+                var waiting = spots.Take(3).Select(p => (p.X, 0.0, 3.0)).ToList();
                 foreach (var t in host.Teleports)
-                    Check.That(spots.Any(s => Math.Abs(s.X - t.X) < 0.01 && Math.Abs(s.Y - t.Y) < 0.01 && Math.Abs(s.Z - t.Z) < 0.01),
-                        what + ": a place at " + t.X + " " + t.Y + " " + t.Z);
-                Check.Equal(everyone.Count, host.Teleports.Where(t => everyone.Contains(t.Id)).Select(t => (t.X, t.Z)).Distinct().Count(),
-                    what + ": own places");
+                    Check.That(spots.Concat(waiting).Any(p => At(t, p)), what + ": a place at " + t.X + " " + t.Y + " " + t.Z);
+                var last = everyone.Select(id => host.Teleports.Last(t => t.Id == id)).ToList();
+                Check.That(last.All(t => spots.Any(p => At(t, p))), what + ": on their places " +
+                    string.Join(", ", last.Select(t => t.X + " " + t.Y + " " + t.Z)));
+                Check.Equal(everyone.Count, last.Select(t => (t.X, t.Z)).Distinct().Count(), what + ": own places");
                 Check.That(everyone.All(id => host.ViewCalls.Contains("view " + id + " 0 5.2 8 > 0 2.5 0")),
                     what + ": cameras " + string.Join(", ", host.ViewCalls.Take(3)));
             }
@@ -206,9 +227,57 @@ namespace WobblyScript.GateTests
             Seconds(rig, stops > 0 ? 3 : 20);
             Check.That(!everyone.Any(id => rig.S.Anchors.Holds(id)), what + ": let go");
             Check.That(everyone.All(id => host.ViewCalls.LastOrDefault(c => c.StartsWith("view " + id + " ")) is var last
-                && (last == null && stops == 1 || last == "view " + id + " own")), what + ": own cameras");
+                && last == "view " + id + " own"), what + ": own cameras");
             Check.Equal(0, host.Signs.Count, what + ": signs");
             Check.Equal(0, host.AliveObjects, what + ": things");
+            Clean(rig, pack);
+        }
+
+        // The players and the example, with the middle at 0 0 0 facing along z.
+        private static (Rig, PackRuntime) PodiumRig(int players)
+        {
+            var rig = new Rig();
+            BoardThings(rig);
+            var host = rig.Host;
+            for (uint id = 2; id <= players; id++) host.AddPlayer(id, "P" + id, false);
+            host.FeetAt[1] = new ScriptPosition(0, 0, 0, 0);
+            host.TeleportsNow = true;
+            return (rig, StartExample(rig, "podium"));
+        }
+
+        private static bool At((uint Id, float X, float Y, float Z, float? Yaw) t, (double X, double Y, double Z) p) =>
+            Math.Abs(p.X - t.X) < 0.01 && Math.Abs(p.Y - t.Y) < 0.01 && Math.Abs(p.Z - t.Z) < 0.01;
+
+        // A scene in which the toolkit refuses some pieces, given as the answers to the six spawns.
+        private static void PodiumRefused(params string[] answers)
+        {
+            var (rig, pack) = PodiumRig(3);
+            var host = rig.Host;
+            foreach (var answer in answers) host.SpawnAnswers.Enqueue(answer);
+            host.HoldSpawns = true;                     // the toolkit answers some frames later, never inside the call
+            rig.S.RequestMode("podium:podium");
+            Seconds(rig, 3);
+            host.AnswerSpawns();
+            Seconds(rig, 2);
+
+            var there = Enumerable.Range(0, 3).Select(i => answers[2 * i] == null).ToList();
+            var expected = Spots(3).Select((p, i) => there[i] ? p : (p.X, 0.0, 3.0)).ToList();
+            var everyone = new uint[] { 1, 2, 3 };
+            Check.Equal(answers.Count(a => a == null) / 2, Alive(rig, "foam_half_oblong").Count, "blocks");
+            Check.Equal(answers.Count(a => a == null) / 2, Alive(rig, "number_board_blue").Count, "boards");
+            Check.That(everyone.All(id => rig.S.Anchors.Holds(id)), "held");
+            var last = everyone.Select(id => host.Teleports.Last(t => t.Id == id)).ToList();
+            Check.That(expected.All(p => last.Count(t => At(t, p)) == 1),
+                "places " + string.Join(", ", last.Select(t => t.X + " " + t.Y + " " + t.Z)));
+            foreach (var t in last)
+                Check.Equal(there[expected.FindIndex(p => At(t, p))] ? 2 : 1, host.Teleports.Count(x => x.Id == t.Id),
+                    "teleports of " + t.Id);
+
+            Seconds(rig, 20);
+            Check.That(!everyone.Any(id => rig.S.Anchors.Holds(id)), "let go");
+            Check.That(everyone.All(id => host.ViewCalls.Last(c => c.StartsWith("view " + id + " ")) == "view " + id + " own"),
+                "own cameras");
+            Check.Equal(0, host.AliveObjects, "things");
             Clean(rig, pack);
         }
 

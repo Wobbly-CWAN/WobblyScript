@@ -74,7 +74,7 @@ internal static class Program
     {
         var bench = new ScriptBench(devMode: true);
         Declare(bench.Module("mymap.things", grant: "mymap.things"));
-        const string open = "gate = use('mymap.things', 1).find('Main gate') gate.door.is_open = true ";
+        const string open = "gate = use('mymap.things').find('Main gate') gate.door.is_open = true ";
         bench.Start("a", open);
         bench.Start("b", open + "modes.register{ id = 'm', name = 'M', on_start = function() gate.door.is_open = true end }");
         bench.Mode("b:m");
@@ -88,7 +88,7 @@ internal static class Program
         Equal("True", scripts.ToString(), "after pack a");
         bench.Stop("b");
         Equal("", scripts.ToString(), "after pack b");
-        bench.Start("c", "local things = use('mymap.things', 1) thing, why = things.find('Main gate', 'light') p = things.find('Main gate')");
+        bench.Start("c", "local things = use('mymap.things') thing, why = things.find('Main gate', 'light') p = things.find('Main gate')");
         Equal("nil \"Main gate\" has no light. It has: door, button \"Main gate\"", bench.Run("c", "return thing, why, p"), "a missing part");
         Equal("error: c/run6:1: \"Main gate\" has no light. It has: door, button", bench.Run("c", "return p.light.color"), "an error");
         Equal("1", bench.Log.Count(l => l.Contains("mymap.things.find: \"Main gate\" has no light")).ToString(), "refusals logged");
@@ -100,7 +100,7 @@ internal static class Program
         foreach (var pack in new[] { "d", "f" }) bench.Stop(pack);
         // A pressed button opens the gate for the pack that pressed, until it stops.
         ByHand(false);
-        const string find = "gate = use('mymap.things', 1).find('Main gate') ";
+        const string find = "gate = use('mymap.things').find('Main gate') ";
         bench.Start("g", find + "gate.button:press()");
         Equal("true", bench.Run("g", "return gate.door.is_open"), "pressed by a script");
         bench.Stop("g");

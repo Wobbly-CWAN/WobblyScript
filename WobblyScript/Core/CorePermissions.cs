@@ -8,15 +8,13 @@ namespace WobblyScript.Core
     internal static class CorePermissions
     {
         public const string Spawn = "world.spawn", PlayersControl = "players.control", WorldWeather = "world.weather",
-            PlayersRename = "players.rename", PlayersMoney = "players.money";
+            PlayersMoney = "players.money";
 
-        /// <summary><c>players.rename</c> has no call yet; a manifest may already list it.</summary>
         public static readonly (string Name, string Label)[] All =
         {
             (Spawn, "spawn props and vehicles (some, like potions, affect players)"),
             (PlayersControl, "move, hold and respawn players, put them in vehicles, and change their view"),
             (WorldWeather, "change the time of day and the weather, and start new days"),
-            (PlayersRename, "change players' name tags"),
             (PlayersMoney, "take and give players' real money"),
         };
 

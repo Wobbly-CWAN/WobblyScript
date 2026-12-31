@@ -92,13 +92,13 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var module = rig.Module("test.grant", grant: "test.perm", label: "Do it");
                 module.Function("go", c => { });
-                foreach (var (name, grant) in new[] { ("players.x", "players.control"), ("world.x", "world.weather"), ("players.y", "players.rename") })
+                foreach (var (name, grant) in new[] { ("players.x", "players.control"), ("world.x", "world.weather") })
                 {
                     var taken = rig.Module(name, grant: grant, label: "Mine");
                     Check.That(!taken.Registered && taken.Problem == "names starting with " + name.Split('.')[0] + ". are WobblyScript's own", name + ": " + taken.Problem);
                 }
 
-                const string Core = "\"players.control\", \"world.spawn\", \"world.weather\", \"players.rename\"";
+                const string Core = "\"players.control\", \"world.spawn\", \"world.weather\"";
                 var none = rig.Load("none", "", ", \"permissions\": [" + Core + "]");
                 Check.Equal(PackState.Running, none.Info.State, "core permissions only, none ticked");
 
@@ -114,7 +114,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("Do it", asked[0].Label, "the module's label");
                 Check.That(asked.Skip(1).All(a => a.Label == CorePermissions.Label(a.Grant)), "core labels");
                 Check.Equal("nothing.here", string.Join(",", Grants.Unnamed(pack.Info.Manifest, rig.S.Modules)), "unnamed");
-                Check.That(Grants.Unnamed(none.Info.Manifest, rig.S.Modules).Count == 0 && CorePermissions.IsCore("players.rename"), "players.rename");
+                Check.That(Grants.Unnamed(none.Info.Manifest, rig.S.Modules).Count == 0, "unnamed core permissions");
                 Check.That(!rig.Host.Logged("no installed module names the grant players"), "a core name warned as unnamed");
                 return "";
             });

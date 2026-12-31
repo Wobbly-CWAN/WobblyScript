@@ -9,30 +9,40 @@
 -- ranking[1] won. middle: a place on flat ground, facing the camera.
 local function show_podium(ranking, points, middle, seconds)
   local side = middle:facing(middle.yaw + 90)          -- along the row
-  local things, spots = {}, {}
+  local things, blocks, spots = {}, {}, {}
+  -- Nothing can appear where a player stands. So everybody goes to a free place first, the first three in front of
+  -- where their blocks will be.
+  for place, player in ipairs(ranking) do
+    if place <= 3 then
+      spots[place] = side:forward((2 - place) * 3.4):facing(middle.yaw)
+      player:anchor(spots[place]:forward(3))
+    else                                               -- the others: left and right, each pair further back
+      local pair = math.floor((place - 4) / 2)
+      local way = place % 2 == 0 and -1 or 1
+      spots[place] = side:forward(way * (7.3 + 1.2 * pair)):facing(middle.yaw):forward(-1.5 * pair)
+      player:anchor(spots[place])
+    end
+    player:set_camera("fixed", middle:forward(8):offset(0, 5.2, 0), middle:offset(0, 2.5, 0))
+  end
+  task.wait(2)                                         -- until they are there
   for place = 1, math.min(3, #ranking) do
     local height = 2 * (4 - place) / 3                 -- 2 m, 1.33 m, 0.67 m
-    local spot = side:forward((2 - place) * 3.4):offset(0, height, 0):facing(middle.yaw)
-    local block = world.spawn("foam_half_oblong",
-      spot:forward(-1.4):offset(0, -1, 0):facing(side.yaw), { anchored = true })
-    if block then table.insert(things, block) end
-    local board = world.spawn("number_board_blue", spot:forward(-2.9))
+    spots[place] = spots[place]:offset(0, height, 0)
+    blocks[place] = world.spawn("foam_half_oblong",
+      spots[place]:forward(-1.4):offset(0, -1, 0):facing(side.yaw), { anchored = true })
+    if blocks[place] then table.insert(things, blocks[place]) end
+    local board = world.spawn("number_board_blue", spots[place]:forward(-2.9))
     if board then
       board.number = points[ranking[place].id] or 0
       table.insert(things, board)
     end
-    spots[place] = spot
-  end
-  for place = 4, #ranking do                           -- the others: left and right, each pair further back
-    local pair = math.floor((place - 4) / 2)
-    local way = place % 2 == 0 and -1 or 1
-    spots[place] = side:forward(way * (7.3 + 1.2 * pair)):facing(middle.yaw):forward(-1.5 * pair)
   end
   task.wait(2)                                         -- the blocks have to be there first
   for place, player in ipairs(ranking) do
-    player:anchor(spots[place])
-    player:set_camera("fixed", middle:forward(8):offset(0, 5.2, 0), middle:offset(0, 2.5, 0))
-    player:banner("You came in place " .. place .. ". " .. ranking[1].name .. " won!")
+    -- Without its block (a car is parked there, say) a player stays on the ground.
+    if blocks[place] and blocks[place].is_valid then player:anchor(spots[place]) end
+    player:banner("You came in place " .. place .. " with " .. (points[player.id] or 0) .. " points. " ..
+      ranking[1].name .. " won!")
   end
   task.wait(seconds)
   for _, player in ipairs(ranking) do

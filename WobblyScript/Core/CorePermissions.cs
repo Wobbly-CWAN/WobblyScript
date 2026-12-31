@@ -1,3 +1,5 @@
+using System;
+
 namespace WobblyScript.Core
 {
     /// <summary>
@@ -17,6 +19,23 @@ namespace WobblyScript.Core
             (PlayersRename, "change players' name tags"),
             (PlayersMoney, "take and give players' real money"),
         };
+
+        // 1.1's tick for players.control allowed much less than it does now, so the host is asked once more and the answer
+        // is kept under an entry of its own.
+        private const string ControlKey = "/" + PlayersControl, ControlEntry = ControlKey + ".2";
+
+        /// <summary>The config entry that keeps the host's answer to &lt;pack&gt;/&lt;permission&gt;.</summary>
+        public static string ConfigKey(string grantKey) => grantKey.EndsWith(ControlKey, StringComparison.Ordinal)
+            ? grantKey.Substring(0, grantKey.Length - ControlKey.Length) + ControlEntry : grantKey;
+
+        /// <summary>The &lt;pack&gt;/&lt;permission&gt; of a config entry.</summary>
+        public static string GrantKey(string configKey) => configKey.EndsWith(ControlEntry, StringComparison.Ordinal)
+            ? configKey.Substring(0, configKey.Length - ControlEntry.Length) + ControlKey : configKey;
+
+        /// <summary>What an entry that isn't there yet starts with: the yes given in 1.1, which called world.spawn "spawn".</summary>
+        /// <remarks><paramref name="old"/> gives the text of an entry, "" when there is none.</remarks>
+        public static bool StartsAllowed(string pack, string permission, Func<string, string> old) =>
+            permission == Spawn && old(pack + "/spawn") == "true";
 
         public static bool IsCore(string name) => Label(name) != null;
 

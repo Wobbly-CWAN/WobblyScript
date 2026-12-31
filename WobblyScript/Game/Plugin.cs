@@ -127,7 +127,9 @@ namespace WobblyScript
         {
             var key = HostDraft.GrantKey(pack, grant);
             if (!approvals.TryGetValue(key, out var entry))     // asked on every call of a module that needs it
-                approvals[key] = entry = Config.Bind("Approved", key, false, "Whether the script pack '" + pack + "' may use " + grant);
+                approvals[key] = entry = Config.Bind("Approved", CorePermissions.ConfigKey(key),
+                    CorePermissions.StartsAllowed(pack, grant, old => Stored("Approved", old)),
+                    "Whether the script pack '" + pack + "' may use " + grant);
             return entry;
         }
 
@@ -152,10 +154,8 @@ namespace WobblyScript
             if (!numbers.TryGetValue(key, out var entry))
             {
                 // A section of its own, for the other type. A setting that was a choice in the pack's last version starts
-                // with the number stored then; binding is the only way to read it, and an empty one is dropped again.
-                var before = Config.Bind("PackSettings", key, "");
-                int start = setting.NumberOf(before.Value);
-                if (before.Value.Length == 0) Config.Remove(before.Definition);
+                // with the number stored then.
+                int start = setting.NumberOf(Stored("PackSettings", key));
                 numbers[key] = entry = Config.Bind("PackNumbers", key, start, "The script pack '" + pack + "': " + setting.Name);
             }
             return entry;
@@ -163,10 +163,18 @@ namespace WobblyScript
 
         private readonly Dictionary<string, ConfigEntry<int>> numbers = new Dictionary<string, ConfigEntry<int>>(StringComparer.Ordinal);
 
+        // The text of an old entry, "" when there is none. Binding is the only way to read it, and an empty one is dropped again.
+        private string Stored(string section, string key)
+        {
+            var entry = Config.Bind(section, key, "");
+            if (entry.Value.Length == 0) Config.Remove(entry.Definition);
+            return entry.Value;
+        }
+
         // The world page and the config command write the store; the window then shows that.
         private void OnAnySettingChanged(object sender, SettingChangedEventArgs e)
         {
-            if (e.ChangedSetting.Definition.Section == "Approved") Draft.Forget(e.ChangedSetting.Definition.Key);
+            if (e.ChangedSetting.Definition.Section == "Approved") Draft.Forget(CorePermissions.GrantKey(e.ChangedSetting.Definition.Key));
             if (e.ChangedSetting.Definition.Section == "PackNumbers") KeepOnStep((ConfigEntry<int>)e.ChangedSetting);
         }
 

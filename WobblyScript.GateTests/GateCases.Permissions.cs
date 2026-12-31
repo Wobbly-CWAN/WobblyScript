@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using WobblyScript.Core;
@@ -55,6 +56,35 @@ namespace WobblyScript.GateTests
                 Says(rig, spawns, "select('#', a:remove())", "0");
                 Check.Equal(0, rig.Host.AliveObjects, "removed");
                 return gated.Length + " player calls and 4 spawning ones";
+            });
+
+            Add(list, "GR3", () =>
+            {
+                // The config file, read as Plugin.Approval binds its entry.
+                var file = new Dictionary<string, string>(StringComparer.Ordinal);
+                string Text(string key) => file.TryGetValue(key, out var text) ? text : "";
+                bool Allowed(string permission)
+                {
+                    var entry = CorePermissions.ConfigKey(HostDraft.GrantKey("p", permission));
+                    return file.ContainsKey(entry) ? file[entry] == "true" : CorePermissions.StartsAllowed("p", permission, Text);
+                }
+
+                foreach (var old in new[] { "true", "false", null })
+                {
+                    file.Clear();
+                    if (old != null) file["p/players.control"] = file["p/spawn"] = old;
+                    Check.That(!Allowed("players.control"), "players.control isn't asked again after " + (old ?? "no entry"));
+                    Check.Equal(old == "true", Allowed("world.spawn"), "world.spawn after " + (old ?? "no entry"));
+                    Check.That(!Allowed("world.weather"), "another permission took the tick for spawn");
+                }
+                file["p/spawn"] = "true";
+                file["p/world.spawn"] = "false";
+                Check.That(!Allowed("world.spawn"), "a no given in 1.2");
+
+                Check.Equal("p/players.control.2", CorePermissions.ConfigKey("p/players.control"), "entry");
+                foreach (var key in new[] { "p/players.control", "p/world.spawn", "p/t.gate.use" })
+                    Check.Equal(key, CorePermissions.GrantKey(CorePermissions.ConfigKey(key)), "back from the entry");
+                return "";
             });
 
             Add(list, "GR2", () =>

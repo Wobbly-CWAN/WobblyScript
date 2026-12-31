@@ -59,6 +59,13 @@ namespace WobblyScript.Core
         public bool Parachute;
     }
 
+    /// <summary>How somebody who may be held looks right now.</summary>
+    internal struct HoldLook
+    {
+        public bool Seated, Lying, KeysOn;
+        public HoldLook(bool seated, bool lying, bool keysOn) { Seated = seated; Lying = lying; KeysOn = keysOn; }
+    }
+
     /// <summary>What the runtime needs from the game.</summary>
     internal interface IHost
     {
@@ -144,6 +151,17 @@ namespace WobblyScript.Core
 
         /// <summary>What a pack's command answered, for the player who typed it; <c>error</c> for a refusal.</summary>
         void Answer(uint player, string text, bool error);
+
+        /// <summary>Takes the player's keys away on their PC and here. Not while seated.</summary>
+        /// <returns>null, or "seated", "no character", "unavailable".</returns>
+        string KeysOff(uint id);
+        /// <summary>On their feet, locked against falling over, facing this way (null: as they are).</summary>
+        /// <returns>null, or a word as <see cref="KeysOff"/>'s; "unavailable" also when they stand but can't be locked.</returns>
+        string Stand(uint id, float? yaw);
+        /// <summary>Gives back keys and lock. Nothing when we hold nothing; safe while they're seated or gone.</summary>
+        void LetGo(uint id);
+        /// <returns>null without a body.</returns>
+        HoldLook? Look(uint id);
     }
 
     internal interface IHostScope

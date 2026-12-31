@@ -11,12 +11,16 @@ namespace WobblyScript
     internal sealed class GameHost : IHost
     {
         private readonly WobblyScriptPlugin plugin;
+        private readonly IPlayerMover mover;
+        private readonly Holding holding;
 
         public GameHost(WobblyScriptPlugin plugin)
         {
             this.plugin = plugin;
+            mover = new OwnMover(plugin, Log);
+            holding = new Holding(this);
             Objects = new WorldObjects(Log);
-            World("hooking the game's save", () => WorldClock.OnSave(Saving), false);
+            Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
         }
 
         /// <summary>The spawned things.</summary>
@@ -93,8 +97,7 @@ namespace WobblyScript
                 done(ModMoveStatus.TargetLeft.ToString());
                 return;
             }
-            p.Teleport(plugin, new Vector3(x, y, z), yaw.HasValue ? Quaternion.Euler(0f, yaw.Value, 0f) : (Quaternion?)null,
-                r => done(r.Status == ModMoveStatus.Done ? null : r.Status.ToString()));
+            mover.Teleport(p, new Vector3(x, y, z), yaw, done);
         }
 
         private bool bodyIdWarned;
@@ -123,31 +126,40 @@ namespace WobblyScript
         public string FixObject(long key, bool fix) => Objects.Fix(key, fix);
         public bool RemoveObject(long key) => Objects.Remove(key);
 
-        // The clock and the weather: WorldClock's calls, each logged once when it throws.
-        private readonly HashSet<string> worldFailed = new HashSet<string>(StringComparer.Ordinal);
+        public string KeysOff(uint id) => holding.KeysOff(id);
+        public string Stand(uint id, float? yaw) => holding.Stand(id, yaw);
+        public void LetGo(uint id) => holding.LetGo(id);
+        public HoldLook? Look(uint id) => holding.Look(id);
 
-        private T World<T>(string what, Func<T> call, T otherwise)
+        /// <summary>With the plugin.</summary>
+        public void Destroy() => holding.Destroy();
+
+        // Game calls that a version may lack, each logged once when it throws.
+        private readonly HashSet<string> gameFailed = new HashSet<string>(StringComparer.Ordinal);
+
+        internal T Guarded<T>(string what, Func<T> call, T otherwise)
         {
             try { return call(); }
             catch (Exception e)
             {
-                if (worldFailed.Add(what)) Log(LogLevel.Warning, what + " failed: " + e.GetType().Name + ": " + e.Message);
+                if (gameFailed.Add(what)) Log(LogLevel.Warning, what + " failed: " + e.GetType().Name + ": " + e.Message);
                 return otherwise;
             }
         }
 
-        public double? Hour() => World("reading the hour", WorldClock.Hour, null);
-        public bool SetHour(double hour) => World("setting the hour", () => WorldClock.SetHour(hour), false);
-        public int? Day() => World("reading the day", WorldClock.Day, null);
-        public IReadOnlyList<string> Weathers() => World("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
-        public int Weather() => World("reading the weather", WorldClock.Weather, -1);
-        public bool SetWeather(int index) => World("setting the weather", () => WorldClock.SetWeather(index), false);
+        // The clock and the weather: WorldClock's calls.
+        public double? Hour() => Guarded("reading the hour", WorldClock.Hour, null);
+        public bool SetHour(double hour) => Guarded("setting the hour", () => WorldClock.SetHour(hour), false);
+        public int? Day() => Guarded("reading the day", WorldClock.Day, null);
+        public IReadOnlyList<string> Weathers() => Guarded("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
+        public int Weather() => Guarded("reading the weather", WorldClock.Weather, -1);
+        public bool SetWeather(int index) => Guarded("setting the weather", () => WorldClock.SetWeather(index), false);
         public event Action BeforeSave;
         public void SetSaved(double? hour, int? weather) =>
-            World("saving the hour and weather", () => WorldClock.SetSaved(hour, weather), false);
+            Guarded("saving the hour and weather", () => WorldClock.SetSaved(hour, weather), false);
 
         // Inside the game's SaveAll: nothing may be thrown into it.
-        private void Saving() => World("before the game's save", () =>
+        private void Saving() => Guarded("before the game's save", () =>
         {
             BeforeSave?.Invoke();
             return true;

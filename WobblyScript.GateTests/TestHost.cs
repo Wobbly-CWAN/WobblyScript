@@ -141,6 +141,27 @@ namespace WobblyScript.GateTests
         public readonly List<(uint Id, float Seconds, float Strength)> Shakes = new List<(uint, float, float)>();
         public bool ShakeOk = true;
 
+        /// <summary>"keys off 2", "stand 2 90", "let go 2", in the order of the calls.</summary>
+        public readonly List<string> HoldCalls = new List<string>();
+        public string KeysOffAnswer = null, StandAnswer = null;
+        /// <summary>What Look answers, by id; a player without one here has no body.</summary>
+        public readonly Dictionary<uint, HoldLook> Looks = new Dictionary<uint, HoldLook>();
+
+        public string KeysOff(uint id)
+        {
+            HoldCalls.Add("keys off " + id);
+            return KeysOffAnswer;
+        }
+
+        public string Stand(uint id, float? yaw)
+        {
+            HoldCalls.Add("stand " + id + (yaw.HasValue ? " " + yaw.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : ""));
+            return StandAnswer;
+        }
+
+        public void LetGo(uint id) => HoldCalls.Add("let go " + id);
+        public HoldLook? Look(uint id) => Looks.TryGetValue(id, out var look) ? look : (HoldLook?)null;
+
         // The clock and the weather. A lock is another mod's: the call goes through and the value stays.
         public double? HourNow = 12;
         public bool HourLocked, WeatherLocked;

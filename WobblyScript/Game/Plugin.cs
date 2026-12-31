@@ -116,6 +116,8 @@ namespace WobblyScript
             Net.SessionChanged += OnSessionChanged;
         }
 
+        private void OnDestroy() => Host?.Destroy();
+
         private void LoadDraft() => Draft.Load(hostPacks.Value, hostMode.Value);
 
         private void OnHostSettingChanged(object sender, EventArgs e) => LoadDraft();

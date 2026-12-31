@@ -17,13 +17,10 @@ local BREAK_NOTICE = 10           -- "Next round in 10 seconds", this long befor
 local GATHER_WAIT = 15
 local OUTSIDE = 8
 local MAX_RETURNS = 3
-local MOVE_AGAIN = 0.5            -- a busy teleport is asked again this much later
-local MOVE_TRIES = 5              -- asks in all
 local OVER_AFTER = 30             -- play time from which "Tag is over" has the scores
 local BANNER_GAP = 4
 local SPOTS = 16
 local GREEN = color.rgb(0.1, 1, 0.1)
-local BUSY = "still busy, try again in a moment"   -- what a move answers while another one is under way
 local NO_ROOM = "Tag: the host needs open ground around them to gather everyone"
 
 -- ---- players
@@ -156,38 +153,9 @@ local function spot_for(S, P, now)
   return best
 end
 
--- A busy teleport (another move of that player is still under way) is asked again from tick(), MOVE_TRIES times in all.
-local function move(S, P, now, tries)
-  tries = tries or 1
-  P.again_at = nil
+local function move(S, P, now)
   if not P.at then return end      -- no body to move
-  local function busy()
-    if tries >= MOVE_TRIES then return end
-    P.again_at, P.again_tries = time.now() + MOVE_AGAIN, tries + 1
-    S.again = true
-  end
-  local ok, why = P.h:teleport(spot_for(S, P, now), { done = function(_, _, reason)
-    if reason == BUSY then busy() end
-  end })
-  if why == BUSY then busy() end
-end
-
--- Only while a round with a play area is on, and for a player who is here with a body.
-local function move_again(S, now)
-  S.again = false
-  local playing = S.radius and (S.phase == "play" or S.phase == "gather")
-  for _, P in ipairs(S.order) do
-    local at = P.again_at
-    if at then
-      if not playing or P.dead or not P.at then
-        P.again_at = nil
-      elseif now >= at then
-        move(S, P, now, P.again_tries)
-      else
-        S.again = true
-      end
-    end
-  end
+  P.h:teleport(spot_for(S, P, now))
 end
 
 -- ---- state
@@ -509,7 +477,6 @@ local function tick(S)
   S.ticks = S.ticks + 1
   look(S, now, S.ticks % DEAD_EVERY == 0)
   if S.arrivals then came_back(S, now) end
-  if S.again then move_again(S, now) end
   if S.phase == "gather" then
     local waiting = false
     for id in pairs(S.pending) do

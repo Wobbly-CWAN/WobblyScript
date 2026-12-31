@@ -65,8 +65,6 @@ namespace WobblyScript.Core
         /// <summary>The names <c>player:has_perm</c> asked the host about.</summary>
         public readonly HashSet<string> PermNames = new HashSet<string>(StringComparer.Ordinal);
         public bool PermCapLogged;
-        /// <summary>The players this pack is teleporting.</summary>
-        public readonly HashSet<uint> PendingMoves = new HashSet<uint>();
         /// <summary>When the pack last respawned each player, and last shook their camera.</summary>
         public readonly Dictionary<uint, double> RespawnAt = new Dictionary<uint, double>();
         /// <summary>When the pack last changed the hour, and the weather.</summary>
@@ -543,6 +541,7 @@ namespace WobblyScript.Core
             // Ahead of the ends: what those remove raises events, which this scope's own connections mustn't hear.
             for (int i = scope.Handlers.Count - 1; i >= 0; i--) Listeners.Remove(scope.Handlers[i]);
             scope.Sleepers.Clear();
+            Scheduler.Moves.Drop(scope);
             Queue.RemoveAll(w => w.Scope == scope);
             // A 1.2 mode's waiting banners were said while it ran: they still go out, unless the pack stops too.
             if (Old || Stopping || scope.Mode == null) Scheduler.Banners.DropScope(scope);

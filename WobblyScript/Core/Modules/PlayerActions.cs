@@ -18,7 +18,7 @@ namespace WobblyScript.Core
         internal static string Why(string status) => Whys.TryGetValue(status, out var why) ? why : "failed";
 
         // Only respawn's: a teleport keeps answering "failed" for a status it never gets, as in 1.0.
-        private static string RespawnWhy(string status) => status == "RespawnNotAllowed" ? "respawn not allowed" : Why(status);
+        internal static string RespawnWhy(string status) => status == "RespawnNotAllowed" ? "respawn not allowed" : Why(status);
 
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 
@@ -36,7 +36,7 @@ namespace WobblyScript.Core
             return why == null ? DynValue.True : No(why);
         }
 
-        /// <summary>Asks the game to move the player. Null, or why it didn't ask.</summary>
+        /// <summary>Gives the move to the <see cref="MoveQueue"/>. Null, or why it was refused.</summary>
         internal static string Move(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
         {
             if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value)))
@@ -45,47 +45,7 @@ namespace WobblyScript.Core
             if (!p.Host.IsAuthority) return Reasons.NotHost;
             if (p.Host.PlayerById(p.Id) == null) return Reasons.PlayerLeft;
 
-            var pack = c.Pack;
-            uint id = p.Id;
-            // The game may answer before Teleport returns, which frees the slot: the queue needs its own limit.
-            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return Words.For(c.Pack, Refusal.Busy);
-            if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || !pack.PendingMoves.Add(id)) return Words.For(c.Pack, Refusal.Busy);
-            var scope = c.Scope;
-            uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
-            bool fromRemote = pack.FromRemote;
-            uint? about = pack.CurrentAbout;
-            var what = c.Name + " done" + CoreApi.Where(c);
-            bool answered = false;
-            long began = pack.Clock.Ticks();
-            try
-            {
-                p.Host.Teleport(id, (float)at.X, (float)at.Y, (float)at.Z, yaw, status =>
-                {
-                    if (answered) return;
-                    answered = true;
-                    pack.PendingMoves.Remove(id);
-                    if (done == null || scope.Ended || !pack.Live) return;
-                    // Always queued: the game may answer before Teleport returns.
-                    pack.Scheduler.Enqueue(new WorkItem
-                    {
-                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
-                        Args = new[]
-                        {
-                            pack.Handles.Get(id), DynValue.NewBoolean(status == null),
-                            status == null ? DynValue.Nil : DynValue.NewString(Words.FromGame(pack, Why(status))),
-                        },
-                    });
-                });
-            }
-            catch (Exception e)
-            {
-                answered = true;
-                pack.PendingMoves.Remove(id);
-                Failed(pack, c.Name, e);
-                return Words.For(c.Pack, Refusal.Unavailable);
-            }
-            finally { Excuse(pack, began); }
-            return null;
+            return Add(c, p.Id, MoveQueue.MoveKind.Teleport, Facing(at, yaw), done);
         }
 
         internal static DynValue RespawnAt(PlayerRef p, CallCtx c, ScriptPosition? at, float? yaw, DynValue done)
@@ -93,61 +53,55 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
             if (denied != null) return No(denied);
-            Vec3? spot = null;
-            if (at.HasValue)
-            {
-                var a = at.Value;
-                if (!Fits(a.X) || !Fits(a.Y) || !Fits(a.Z)) return No(Words.For(pack, Refusal.BadPosition));
-                spot = new Vec3 { X = (float)a.X, Y = (float)a.Y, Z = (float)a.Z };
-            }
+            if (at.HasValue && (!Fits(at.Value.X) || !Fits(at.Value.Y) || !Fits(at.Value.Z))) return No(Words.For(pack, Refusal.BadPosition));
             if (yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value))) return No(Words.For(pack, Refusal.BadPosition));
 
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
             if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
 
-            uint id = p.Id;
-            // As in Teleport: one move at a time per player, and the queue has its own limit.
-            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return No(Words.For(c.Pack, Refusal.Busy));
-            if (pack.PendingMoves.Count >= Limits.MaxPendingMoves || pack.PendingMoves.Contains(id)) return No(Words.For(c.Pack, Refusal.Busy));
-            double now = p.Host.RealTime;
-            if (pack.RespawnAt.TryGetValue(id, out var last) && now - last < Limits.RespawnGapSeconds) return No(Reasons.TooSoon);
-            pack.PendingMoves.Add(id);
-            pack.RespawnAt[id] = now;
+            var why = Add(c, p.Id, MoveQueue.MoveKind.Respawn, at.HasValue ? Facing(at.Value, yaw) : (Spot?)null, done);
+            return why == null ? DynValue.True : No(why);
+        }
+
+        private static Spot Facing(ScriptPosition at, float? yaw) =>
+            new Spot(new ScriptPosition(at.X, at.Y, at.Z, yaw ?? 0), yaw.HasValue);
+
+        private static string Add(CallCtx c, uint id, MoveQueue.MoveKind kind, Spot? at, DynValue done)
+        {
+            var pack = c.Pack;
+            // The game may answer before it returns, which frees the player's queue: the work queue needs its own limit.
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return Words.For(pack, Refusal.Busy);
+            var move = new MoveQueue.Move { Pack = pack, Scope = c.Scope, Kind = kind, At = at, Name = c.Name, Done = Answer(c, id, done) };
+            long began = pack.Clock.Ticks();
+            var why = pack.Scheduler.Moves.Add(id, move);
+            Excuse(pack, began);
+            return why;
+        }
+
+        // Queues the script's done for the move's answer, unless its scope has ended by then.
+        private static Action<string> Answer(CallCtx c, uint id, DynValue done)
+        {
+            if (done == null) return _ => { };
+            var pack = c.Pack;
             var scope = c.Scope;
             uint? actor = pack.CurrentActor, remote = pack.CurrentRemote;
             bool fromRemote = pack.FromRemote;
             uint? about = pack.CurrentAbout;
             var what = c.Name + " done" + CoreApi.Where(c);
-            bool answered = false;
-            long began = pack.Clock.Ticks();
-            try
+            return why =>
             {
-                p.Host.Respawn(id, spot, yaw, status =>
+                if (scope.Ended || !pack.Live) return;
+                // Always queued: the game may answer before it returns.
+                pack.Scheduler.Enqueue(new WorkItem
                 {
-                    if (answered) return;
-                    answered = true;
-                    pack.PendingMoves.Remove(id);
-                    if (done == null || scope.Ended || !pack.Live) return;
-                    pack.Scheduler.Enqueue(new WorkItem
+                    Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
+                    Args = new[]
                     {
-                        Pack = pack, Scope = scope, Fn = done, What = what, Actor = actor, RemoteFrom = remote, FromRemote = fromRemote, About = about,
-                        Args = new[]
-                        {
-                            pack.Handles.Get(id), DynValue.NewBoolean(status == null),
-                            status == null ? DynValue.Nil : DynValue.NewString(Words.FromGame(pack, RespawnWhy(status))),
-                        },
-                    });
+                        pack.Handles.Get(id), DynValue.NewBoolean(why == null),
+                        why == null ? DynValue.Nil : DynValue.NewString(why),
+                    },
                 });
-            }
-            catch (Exception e)
-            {
-                answered = true;
-                pack.PendingMoves.Remove(id);
-                Failed(pack, c.Name, e);
-                return No(Words.For(c.Pack, Refusal.Unavailable));
-            }
-            finally { Excuse(pack, began); }
-            return DynValue.True;
+            };
         }
 
         public static DynValue Shake(PlayerRef p, CallCtx c)

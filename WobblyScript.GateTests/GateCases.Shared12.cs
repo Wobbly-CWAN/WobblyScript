@@ -515,8 +515,11 @@ namespace WobblyScript.GateTests
                 rig.Host.TeleportsNow = false;
                 Keep(rig, pack, "players.all()[1]:teleport(position.new(0, 0, 0))");
                 rig.Host.Teleports.Clear();
-                Returns(rig, pack, "players.teleport({position.new(1, 0, 0)})", "false still busy, try again in a moment");
+                Keep(rig, pack, "assert(players.teleport({position.new(1, 0, 0)}))");
                 Check.Equal("2:1,0,0, 3:1,0,0,", Moved(rig), "the others are moved");
+                rig.Host.Moves[0](null);
+                rig.Frame();
+                Check.Equal("1:1,0,0,", Moved(rig), "the one who was moving, after that");
                 return "";
             });
 

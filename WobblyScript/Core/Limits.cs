@@ -229,7 +229,7 @@ namespace WobblyScript.Core
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;
         public const int MaxReplaceKey = 32;
-        /// <summary>Teleports of one pack still under way; one per player.</summary>
+        /// <summary>Moves of one pack that wait or are under way.</summary>
         public const int MaxPendingMoves = 64;
         /// <summary>The wire clamps positions at 2000 on each axis.</summary>
         public const int MaxCoordinate = 1990;
@@ -265,5 +265,10 @@ namespace WobblyScript.Core
 
         /// <summary>This runtime's version, checked against a manifest's "wobblyscript".</summary>
         public static readonly System.Version RuntimeVersion = new System.Version(1, 2, 0);
+
+        /// <summary>Moves of one player that wait or are under way, over all packs.</summary>
+        public const int MaxMovesPerPlayer = 8;
+        /// <summary>A 1.2 move that the game answers busy is asked again this much later, until it has waited so long.</summary>
+        public const double MoveAgainSeconds = 0.25, MoveWaitSeconds = 15;
     }
 }

@@ -66,7 +66,8 @@ namespace WobblyScript.GateTests
                         plain++;
                     }
                 Check.That(plain >= 19, "only " + plain + " functions");
-                // A 1.1 pack may go on passing more.
+                // A 1.1 pack may go on passing more. It never waits for a move, so the game answers the one under way first.
+                rig.Host.Moves.ForEach(move => move(null));
                 rig.Host.AddPlayer(2, "Bob", false);
                 var older = rig.Start(Rig.Dir12("older", "", runtime: "1.1"));
                 Says(rig, older, "return #players.all(1, 2) .. ' ' .. tostring(players.all()[1].teleport(1, 2, 3, nil, 5))", "2 true", "1.1");

@@ -710,48 +710,19 @@ namespace WobblyScript.GateTests
                     Check.That(done(), what + ": " + g.Said());
                 }
 
-                // answered busy, bounded
+                // the game says busy: core asks again, the pack's one call is all there is
                 New();
                 g.Host.TeleportStatus = "Busy";
                 Leave();
                 g.Until(out_ + 7.5);
                 Check.Equal(moves, Asked(), "sent back too soon");
-                g.Until(out_ + 9);
-                Check.That(Asked() >= moves + 2, "not asked again: " + (Asked() - moves));
-                g.Until(out_ + 14);
-                Check.Equal(moves + 5, Asked(), "five asks, then it gives up");
+                g.Until(out_ + 10);
+                Check.That(Asked() >= moves + 5, "not asked again: " + (Asked() - moves));
                 Check.That(g.Host.Teleports.Skip(moves).All(t => t.Id == runner), "all for the runner");
-                g.Clean();
-
-                // stops once it works
-                New();
-                g.Host.TeleportStatus = "Busy";
-                Leave();
-                g.Until(out_ + 7.5);
-                Step(() => Asked() >= moves + 2, "a second ask");
-                Check.Equal(moves + 2, Asked(), "two asks");
                 g.Host.TeleportStatus = null;
-                g.Run(1);
-                Check.Equal(moves + 3, Asked(), "the third");
+                int busy = Asked();
                 g.Run(3);
-                Check.Equal(moves + 3, Asked(), "asked on after it worked");
-                g.Clean();
-
-                // one player's move works while another's still waits: only the waiting one is asked again
-                New();
-                int For(uint id) => g.Host.Teleports.Skip(moves).Count(x => x.Id == id);
-                g.Host.TeleportStatus = "Busy";
-                Leave();
-                g.Run(0.2);
-                g.Put(other, -41);
-                Step(() => For(runner) == 2, "the runner's second ask");
-                Step(() => For(other) == 2, "the other's second ask");
-                g.Host.TeleportStatus = null;
-                Step(() => For(runner) == 3, "the runner's third ask");
-                g.Host.TeleportStatus = "Busy";
-                g.Run(1.5);
-                Check.Equal(3, For(runner), "asked on after it worked, while another waits");
-                Check.That(For(other) > 2, "the other wasn't asked again");
+                Check.Equal(busy + 1, Asked(), "one more ask, which works");
                 g.Clean();
 
                 // busy at once: the pack's own move is still under way
@@ -764,11 +735,11 @@ namespace WobblyScript.GateTests
                 g.Put(runner, 0);
                 g.Run(1);
                 g.State(runner, PlayerState.Dead, false);
-                g.Run(1);       // long enough for the respawn to be noticed: its move is refused and waits
-                Check.Equal(moves + 1, Asked(), "refused before it reaches the game");
+                g.Run(1);       // long enough for the respawn to be noticed: its move waits
+                Check.Equal(moves + 1, Asked(), "it went out early");
                 g.Host.Moves.Last()(null);
                 g.Run(1);
-                Check.Equal(moves + 2, Asked(), "the respawn's move was dropped");
+                Check.Equal(moves + 2, Asked(), "the respawn's move was lost");
                 Check.Equal(runner, g.Host.Teleports.Last().Id, "who");
                 g.Clean();
 
@@ -782,20 +753,6 @@ namespace WobblyScript.GateTests
                 Check.Equal(moves + 1, Asked(), "asked after the player left");
                 g.Clean();
 
-                // the round ends
-                New(minutes: "2");
-                Step(() => g.Count(" seconds!") == 1, "10 s left");
-                g.Run(1);
-                moves = Asked();
-                Leave();
-                g.Host.TeleportStatus = "Busy";
-                Step(() => g.Its().Count == 0, "the round's end");
-                int n = Asked();
-                Check.That(n > moves && n < moves + 5, "asks before the end: " + (n - moves));
-                g.Run(3);
-                Check.Equal(n, Asked(), "asked again after the round");
-                g.Clean();
-
                 // the mode is switched off
                 New();
                 g.Host.TeleportStatus = "Busy";
@@ -805,7 +762,7 @@ namespace WobblyScript.GateTests
                 g.Run(4);
                 Check.Equal(moves + 1, Asked(), "asked after the mode was switched off");
                 g.Clean();
-                return "a busy teleport is asked again, 5 times at most";
+                return "a busy teleport is asked again by core";
             });
 
             Add(list, "TG7", () =>
@@ -1233,13 +1190,13 @@ namespace WobblyScript.GateTests
                     g.Rig.S.RequestMode(TestPacks.MoveKey);
                     g.Run(0.2);
                     Check.That(Line("move asked ").EndsWith("move asked true nil to 48.000 40.250 -86.500"), Line("move asked "));
-                    Check.Equal(1, g.Pack.PendingMoves.Count, "under way");
+                    Check.Equal(1, g.Rig.S.Moves.Waiting(g.Pack), "under way");
                     g.Rig.S.RequestMode("none");
                     g.Run(0.2);
-                    Check.Equal(1, g.Pack.PendingMoves.Count, "still under way with the mode off");
+                    Check.Equal(1, g.Rig.S.Moves.Waiting(g.Pack), "still under way with the mode off");
                     g.Host.Moves.Last()(null);
                     g.Run(0.2);
-                    Check.That(g.Pack.PendingMoves.Count == 0 && !g.Host.Logged("move done ran"), "its done ran, or its slot is taken");
+                    Check.That(g.Rig.S.Moves.Waiting(g.Pack) == 0 && !g.Host.Logged("move done ran"), "its done ran, or its slot is taken");
                     Typed(TestPacks.AgainLine(2089));
                     Check.That(Line("again ").EndsWith("again true nil"), Line("again "));
                     g.Clean();

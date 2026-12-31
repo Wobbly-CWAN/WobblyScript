@@ -23,5 +23,6 @@ namespace WobblyScript.Core
         public const string BannerFull = "too many banners are waiting";
         public const string TooSoon = "too soon";
         public const string NoVehicles = "vehicles can't be anchored";
+        public const string NewerMove = "a newer move took its place";
     }
 }

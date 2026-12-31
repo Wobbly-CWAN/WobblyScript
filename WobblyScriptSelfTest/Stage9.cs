@@ -1095,7 +1095,7 @@ namespace WobblyScriptSelfTest
             yield return OutfitsBack("T7");
         }
 
-        private int Moving() => Pack(TestPacks.TagTest)?.PendingMoves.Count ?? -1;
+        private int Moving() => Pack(TestPacks.TagTest) is PackRuntime tag ? Ws.Scheduler.Moves.Waiting(tag) : -1;
 
         private IEnumerator TagMove()
         {

@@ -25,13 +25,13 @@ namespace WobblyScript.Core
         /// <returns>null when the banner was sent or queued, else why not.</returns>
         public string Banner(Scope scope, uint? id, string text, string replace = null)
         {
-            if (!host.IsAuthority) return "not the host";
+            if (!host.IsAuthority) return Reasons.NotHost;
             double now = host.RealTime;
             long key = id.HasValue ? id.Value : -1L;
             if (!targets.TryGetValue(key, out var t)) targets[key] = t = new Target { Id = id };
 
             string own = replace == null ? null : scope.Pack.Info.Id + "/" + replace;
-            if (own == null && t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return "duplicate";
+            if (own == null && t.Recent.TryGetValue(text, out double at) && now - at < Limits.BannerDuplicateSeconds) return Words.For(scope.Pack, Refusal.BannerRepeat);
 
             var queued = own == null ? null : t.Queue.Find(e => e.Key == own);
             if (queued != null)
@@ -51,7 +51,7 @@ namespace WobblyScript.Core
                 t.Queue.Add(new Entry { Scope = scope, Text = text, Key = own });
                 scope.QueuedBanners++;
             }
-            else return "queue full";
+            else return Words.For(scope.Pack, Refusal.BannerFull);
 
             Remember(t, text, now);
             return null;

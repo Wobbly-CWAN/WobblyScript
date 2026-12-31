@@ -87,7 +87,7 @@ namespace WobblyScript.GateTests
                 rig = new Rig(options: new Options { Collect = () => { collections++; rig.Clock.Advance(400); } });
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "held = {} for i = 1, 64 do held[i] = coroutine.create(function() end) end");
-                Keep(rig, pack, "players.unseated:connect(function() for i = 1, 5000 do end local ok = pcall(coroutine.create, print) " +
+                Keep(rig, pack, "players.unseated:connect(function() for i = 1, 5000 do end local ok = pcall(coroutine.create, function() end) " +
                     "for i = 1, 100 do end log.info('done', ok) end)");
                 for (int i = 0; i < 4; i++)
                 {

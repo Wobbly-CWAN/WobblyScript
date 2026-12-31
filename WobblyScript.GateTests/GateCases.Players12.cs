@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
         private static readonly (string Kind, string Var, string Members)[] Kinds12 =
         {
             ("player", "p", "id:string name:string is_local:boolean is_host:boolean is_valid:boolean is_dead:boolean " +
-                "is_knocked_out:boolean is_seated:boolean is_in_water:boolean position:userdata teleport:function " +
+                "is_knocked_out:boolean is_seated:boolean is_in_water:boolean position:userdata teleport:function banner:function " +
                 "respawn:function free_spots:function tint:function shake:function has_perm:function outfit:function distance_to:function"),
             ("area", "a", "is_valid:boolean contains:function players:function remove:function"),
             ("object", "o", "kind:string is_vehicle:boolean is_valid:boolean position:userdata teleport:function " +

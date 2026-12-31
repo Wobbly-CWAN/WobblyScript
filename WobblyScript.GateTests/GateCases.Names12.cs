@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -28,6 +29,99 @@ namespace WobblyScript.GateTests
                     "area#1 true", "core's area");
                 return "";
             });
+
+            Add(list, "BA1", () =>
+            {
+                var (rig, pack) = Two12();
+                Says(rig, pack, "return select('#', players.banner('a')) .. tostring(players.banner('b'))", "1true", "answer");
+                Check.Equal("all:a", Sent(rig), "one banner to everyone");
+                return "";
+            });
+
+            Add(list, "BA2", () =>
+            {
+                var (rig, pack) = Two12();
+                Says(rig, pack, "return tostring(players.find('2'):banner('a'))", "true", "answer");
+                Check.Equal("2:a", Sent(rig), "that player only");
+                return "";
+            });
+
+            Add(list, "BA3", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "p = players.find('2')");
+                rig.Host.RemovePlayer(2);
+                Says(rig, pack, "local ok, why = p:banner('a') return tostring(ok) .. ' ' .. why", "false player left", "after they left");
+                return "";
+            });
+
+            Add(list, "BA4", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "p = players.find('2')");
+                Refuses(rig, pack, "players.banner(p, 'a')", "players.banner(text) is for everyone, use player:banner(text) for one");
+                Refuses(rig, pack, "p.banner('a')", "call it with ':' like player:banner(text)");
+                Check.Equal("", Sent(rig), "banners");
+                return "";
+            });
+
+            Add(list, "BA5", () =>
+            {
+                var (rig, pack) = Two12();
+                const string say = "local out = {} for _, t in ipairs{ %s } do local ok, why = players.banner(t) out[#out + 1] = " +
+                    "why or tostring(ok) end return table.concat(out, ', ')";
+                Says(rig, pack, say.Replace("%s", "'a', 'b', 'c', 'd', 'e'"), "true, true, true, true, too many banners are waiting",
+                    "five at once");
+                Says(rig, pack, say.Replace("%s", "'a'"), "that banner was just shown", "the same text");
+                return "";
+            });
+
+            Add(list, "BA6", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "players.banner('first') players.banner('old', { replace = 'k' }) players.banner('new', { replace = 'k' })");
+                Play(rig, 30);
+                Check.Equal("all:first all:new", Sent(rig), "the second replaced the first");
+                Refuses(rig, pack, "players.banner('a', { replce = 'k' })", "players.banner: unknown option replce");
+                return "";
+            });
+
+            Add(list, "PT1", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "print('a', 1, nil, true)");
+                Check.That(rig.Host.Logs.Contains("Info [case] a 1 nil true"), string.Join(" | ", rig.Host.Logs));
+                return "";
+            });
+
+            Add(list, "PT2", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "print(position.new(1, 2, 3), color.red, players.all()[1])");
+                Check.That(rig.Host.Logs.Contains("Info [case] (1.0, 2.0, 3.0) #e53935 player#1"), string.Join(" | ", rig.Host.Logs));
+                return "";
+            });
+
+            Add(list, "PT3", () =>
+            {
+                var (rig, pack) = Two12();
+                Keep(rig, pack, "warn('a') warn(string.rep('x', 5000))");
+                Check.That(rig.Host.Logs.Contains("Warning [case] a"), rig.LastErrors());
+                var line = rig.Host.Logs.Single(l => l.Contains("xxxx"));
+                Check.Equal(Limits.LogLineChars, line.Length - "Warning ".Length, "a long line");
+                return "";
+            });
         }
+
+        // A 1.2 pack with Alice and Bob there.
+        private static (Rig, PackRuntime) Two12()
+        {
+            var rig = With(2);
+            return (rig, rig.Load12("case", ""));
+        }
+
+        // The banners so far, as target and text.
+        private static string Sent(Rig rig) =>
+            string.Join(" ", rig.Host.Banners.Select(b => (b.Target?.ToString() ?? "all") + ":" + b.Text));
     }
 }

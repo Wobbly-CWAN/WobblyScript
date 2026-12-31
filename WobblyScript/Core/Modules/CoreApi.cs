@@ -25,6 +25,7 @@ namespace WobblyScript.Core
             { "areas.circle", new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader) },
             { "areas.box", new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader) },
             { "world.spawn", new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader) },
+            { "players.banner", new ModuleFn(BannerToAll, max: 2) },
         };
 
         /// <summary>
@@ -129,8 +130,18 @@ namespace WobblyScript.Core
                 else if (def.Functions.TryGetValue(def.Name, out var global)) s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
                 else s.Globals.Set(def.Name, pack.ModuleTable(s, def));
             }
-            if (!pack.Old)
-                foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(s, def));
+            if (pack.Old) return;
+            foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(s, def));
+            Global(s, pack, "print", c => Log(c, LogLevel.Info));
+            Global(s, pack, "warn", c => Log(c, LogLevel.Warning));
+        }
+
+        // A global function that only a pack of 1.2 has.
+        private static void Global(Script s, PackRuntime pack, string name, Func<CallCtx, DynValue> f)
+        {
+            var function = Boundary(pack, Def(name), name, new ModuleFn(f, true, ModuleFn.Any));
+            pack.Charged.Add(function.Callback);
+            s.Globals.Set(name, function);
         }
 
         // A global function that 1.2 took away: calling it says what to use.
@@ -447,30 +458,45 @@ namespace WobblyScript.Core
         private static DynValue Banner(CallCtx c)
         {
             uint? target = c.Args[0].IsNil() ? (uint?)null : c.ArgPlayer(0).Id;
-            var words = c.ArgString(1);
-            // A 1.2 pack's banner may hold coloured text, whose tags must stay whole.
-            var text = c.Pack.Old ? Texts.Cut(words, Limits.BannerChars) : Texts.CutRich(words, Limits.BannerChars, Limits.BannerBytes);
-            if (!c.Pack.Old)
-            {
-                // CutRich gives null only for a text over the limit, whose own size is told then.
-                int bytes = Encoding.UTF8.GetByteCount(text ?? words);
-                if (bytes > Limits.BannerBytes)
-                    throw new ScriptRuntimeException(c.Name + ": that banner is too long to send: " +
-                        bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
-                        Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
-            }
-            var replace = ReplaceKey(c);
-            if (target.HasValue && c.Pack.Host.PlayerById(target.Value) == null)
-                return DynValue.NewTuple(DynValue.False, DynValue.NewString("player left"));
-            var why = c.Pack.Scheduler.Banners.Banner(c.Scope, target, text, replace);
+            if (!c.Pack.Old) return Send(c, target, 1);
+            var text = Texts.Cut(c.ArgString(1), Limits.BannerChars);
+            return Show(c, target, text, ReplaceKey(c, 2));
+        }
+
+        private static DynValue BannerToAll(CallCtx c)
+        {
+            if (c.Args[0].UserData?.Object is PlayerRef)
+                throw new ScriptRuntimeException(c.Name + "(text) is for everyone, use player:banner(text) for one");
+            return Send(c, null, 0);
+        }
+
+        /// <summary>1.2: the text and then the options, from argument <paramref name="first"/> on.</summary>
+        internal static DynValue Send(CallCtx c, uint? target, int first)
+        {
+            var words = c.ArgString(first);
+            // A banner may hold coloured text, whose tags must stay whole.
+            var text = Texts.CutRich(words, Limits.BannerChars, Limits.BannerBytes);
+            // CutRich gives null only for a text over the limit, whose own size is told then.
+            int bytes = Encoding.UTF8.GetByteCount(text ?? words);
+            if (bytes > Limits.BannerBytes)
+                throw new ScriptRuntimeException(c.Name + ": that banner is too long to send: " +
+                    bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
+                    Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
+            return Show(c, target, text, ReplaceKey(c, first + 1));
+        }
+
+        private static DynValue Show(CallCtx c, uint? target, string text, string replace)
+        {
+            var why = target.HasValue && c.Pack.Host.PlayerById(target.Value) == null ? Reasons.PlayerLeft
+                : c.Pack.Scheduler.Banners.Banner(c.Scope, target, text, replace);
             return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         }
 
         // The banner's options: { replace = "key" } and nothing else.
-        private static string ReplaceKey(CallCtx c)
+        private static string ReplaceKey(CallCtx c, int at)
         {
-            if (c.Args[2].IsNil()) return null;
-            var t = c.ArgTable(2);
+            if (c.Args[at].IsNil()) return null;
+            var t = c.ArgTable(at);
             foreach (var pair in t.Pairs)
                 if (pair.Key.Type != DataType.String || pair.Key.String != "replace")
                     throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));

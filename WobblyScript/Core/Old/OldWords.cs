@@ -9,6 +9,8 @@ namespace WobblyScript.Core
             {
                 case Refusal.BadPosition: return "bad position";
                 case Refusal.TooFast: return "too fast";
+                case Refusal.BannerRepeat: return "duplicate";
+                case Refusal.BannerFull: return "queue full";
                 default: return "vehicles can't be fixed";
             }
         }

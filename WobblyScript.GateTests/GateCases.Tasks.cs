@@ -225,6 +225,17 @@ namespace WobblyScript.GateTests
                 Logged(rig, "pcall true true");
                 Check.That(!rig.Host.Logged("aborted"), "aborted: " + rig.LastErrors());
 
+                // A function that ends its own scope and then waits isn't kept among that scope's sleepers.
+                rig = new Rig();
+                Scope ending = null;
+                PackRuntime owner = null;
+                rig.Module("t.end").Function("scope", c => owner.EndScope(ending, "test", false));
+                owner = rig.Load12("case", "", Uses(("t.end", 1)));
+                ending = Open(owner, "own");
+                In(rig, owner, ending, "task.spawn(function() use('t.end').scope() task.wait(1) print('woke') end)");
+                Check.That(ending.Ended, "the scope didn't end; " + rig.LastErrors());
+                Check.Equal(0, ending.Sleepers.Count, "kept after its scope ended");
+
                 // Goes in 3c: an old pack's wait is only for the task's own function, and its 16 coroutines.
                 rig = new Rig();
                 var older = rig.Case("");

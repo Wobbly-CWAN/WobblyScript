@@ -390,7 +390,7 @@ namespace WobblyScriptSelfTest
             yield return Guard("A4b a seated client is tagged", ClientSeated(), 300f);
             if (PartAStops()) yield break;
             yield return Guard("A6 the client leaves as it", LeavesAsIt(), 240f);
-            if (PartAStops()) yield break;
+            if (tripped) yield break;    // no PartAStops here: A6 ends with the client gone
             Check("Ao saved outfits of the host's players are unchanged", Saved(P(0)) == savedOne && Saved(P(1)) == savedTwo,
                 "player 1 " + savedOne + " -> " + Saved(P(0)) + "; player 2 " + savedTwo + " -> " + Saved(P(1)));
             Check("Ao no outfit call failed", OutfitLog());

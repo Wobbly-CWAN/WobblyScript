@@ -102,7 +102,9 @@ namespace WobblyScriptSelfTest
                 var last = Body(c);
                 while (progress < 12f + 8f && Time.realtimeSinceStartup - began < 3f)
                 {
-                    foreach (var b in bodies) if (b && !b.isKinematic) b.velocity = dir * 40f;
+                    // Moved by its position, 40 m/s: a velocity alone was braked after a few metres (run 1).
+                    foreach (var b in bodies) if (b) { b.position += dir * 40f * Time.fixedDeltaTime; if (!b.isKinematic) b.velocity = Vector3.zero; }
+                    Physics.SyncTransforms();
                     yield return new WaitForFixedUpdate();
                     var now = Body(c);
                     float was = progress;
@@ -243,6 +245,8 @@ namespace WobblyScriptSelfTest
             yield return Wait(1f);
             Check(check + ": touch passes it on", still && IsGreen(victim) && !IsGreen(it),
                 "last " + F(tagged) + " m apart, victim green " + IsGreen(victim) + ", old it green " + IsGreen(it));
+            // Side by side the new it would tag straight back once its wait is over.
+            yield return Place(it, OnGround(Feet(victim) - dir * 8f), o);
             Step("NT", check + " done");
         }
 
@@ -256,6 +260,7 @@ namespace WobblyScriptSelfTest
             Store(TestPacks.TagTest + "/minutes", TestPacks.OneMinute);
             tagMark = log.Count;
             float began = Time.realtimeSinceStartup;
+            string cWore = Clothes(Look(c)), hWore = Clothes(Look(host));
             yield return Switch(TestPacks.TagTestKey, () => Ws.ModeSetting.Value = TestPacks.TagTestKey);
             yield return Until(() => Green2().Count == 1, 40f, o);
             Check("NT the round starts with one green player of three", o.Ok && Net.Players.Count() == 3, Net.Players.Count() + " players, green " + Green2().Count);
@@ -279,8 +284,8 @@ namespace WobblyScriptSelfTest
                 (banner() ?? "no banner") + " after " + F(Time.realtimeSinceStartup - began) + " s");
             Step("NT", "ended");
             yield return Wait(3f);
-            Check("NT after the end nobody is green and nobody is without outfit", end.Ok && Green2().Count == 0 && !Bare(c) && !Bare(host),
-                "green " + Green2().Count + ", client " + Clothes(Look(c)) + ", host " + Clothes(Look(host)));
+            Check("NT after the end nobody is green and everybody wears what they wore", end.Ok && Green2().Count == 0 && Clothes(Look(c)) == cWore && Clothes(Look(host)) == hWore,
+                "green " + Green2().Count + ", client " + cWore + " -> " + Clothes(Look(c)) + " | host " + hWore + " -> " + Clothes(Look(host)));
             yield return Wait(3f);
             Ws.ModeSetting.Value = "none";
             yield return Wait(5f);

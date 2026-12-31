@@ -1102,6 +1102,7 @@ namespace WobblyScript.GateTests
                     Check.That(!watch.Poll(101) && !watch.Poll(102), "a reload with nothing changed");
 
                     WritePack(root, "scripts", id, "log.info('the player\\'s own')");
+                    Write(root, "scripts", id, PackManifest.FileName, Rig.Manifest(id, runtime: "1.2"));
                     Check.That(!watch.Poll(103) && watch.Poll(104), "the player's copy doesn't reload");
                     registry.Scan(newWorld: true);
                     var own = registry.Get(id);
@@ -1115,6 +1116,7 @@ namespace WobblyScript.GateTests
                     rig.S.UnloadAll("reload");
 
                     WritePack(root, "scripts-dev", id, "log.info('dev')");
+                    Write(root, "scripts-dev", id, PackManifest.FileName, Rig.Manifest(id, runtime: "1.2"));
                     registry.Scan(newWorld: true);
                     Check.That(registry.Get(id).Dir.Folder.Contains("scripts-dev"), "the dev copy doesn't win");
                     return "";

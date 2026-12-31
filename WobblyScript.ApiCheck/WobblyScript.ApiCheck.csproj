@@ -22,8 +22,10 @@
     <Reference Include="MoonSharp.Interpreter" HintPath="$(MSBuildThisFileDirectory)../lib/MoonSharp.Interpreter.dll" Private="true" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
     <PackageReference Include="System.Reflection.Metadata" Version="8.0.0" Condition="'$(TargetFramework)' == 'net48'" />
-    <!-- Only for the compiler: ScriptValue.Of has an overload for the toolkit's ModPlayer. No DLL of it in the output. -->
+    <!-- Only for the compiler: ScriptValue.Of has overloads for the toolkit's ModPlayer and Unity's GameObject. No DLL of
+         them in the output. -->
     <PackageReference Include="WobblyCWAN.ModdingToolkit" Version="0.7.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="UnityEngine.Modules" Version="2022.3.62" ExcludeAssets="runtime" PrivateAssets="all" />
     <!-- Host Tools as released, v0.3.0, byte for byte (fixtures/hosttools-0.3.0/SHA256SUMS). -->
     <EmbeddedResource Include="fixtures/hosttools-0.3.0/mono/HostTools.dll" LogicalName="HostTools.net48.dll" Condition="'$(TargetFramework)' == 'net48'" />
     <EmbeddedResource Include="fixtures/hosttools-0.3.0/il2cpp/HostTools.dll" LogicalName="HostTools.net6.0.dll" Condition="'$(TargetFramework)' == 'net6.0'" />

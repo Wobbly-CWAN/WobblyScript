@@ -558,7 +558,7 @@ local function on_start()
   task.every(TICK, function() tick(S) end)
 end
 
--- One banner: a second one would be queued and dropped with the mode.
+-- One banner: a second one would only show 4 s later.
 local function on_stop()
   local S = current
   current = nil

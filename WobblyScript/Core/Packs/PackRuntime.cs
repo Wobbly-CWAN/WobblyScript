@@ -544,7 +544,8 @@ namespace WobblyScript.Core
             for (int i = scope.Handlers.Count - 1; i >= 0; i--) Listeners.Remove(scope.Handlers[i]);
             scope.Sleepers.Clear();
             Queue.RemoveAll(w => w.Scope == scope);
-            Scheduler.Banners.DropScope(scope);
+            // A 1.2 mode's waiting banners were said while it ran: they still go out, unless the pack stops too.
+            if (Old || Stopping || scope.Mode == null) Scheduler.Banners.DropScope(scope);
             var caller = Scheduler.Enter(null, true);
             try
             {

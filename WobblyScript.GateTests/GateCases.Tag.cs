@@ -902,14 +902,15 @@ namespace WobblyScript.GateTests
                 Check.That(last.StartsWith("Tag is over. P" + runner + " ") && last.EndsWith(", P" + it + " 0"), "with scores: " + last);
                 Gone(game);
 
-                // another banner under 4 s ago: the last one is dropped with the mode
+                // another banner under 4 s ago: the last one waits, and still shows after the mode
                 game = new TagGame(2);
                 game.Start();
                 game.Run(5);
                 said = game.Host.Banners.Count;
                 Off(game);
                 game.Run(10);
-                Check.Equal(said, game.Host.Banners.Count, "a queued banner outlived the mode: " + game.Said());
+                Check.Equal(said + 1, game.Host.Banners.Count, "the waiting banner: " + game.Said());
+                Check.Equal("Tag is over", game.Texts().Last(), game.Said());
                 Gone(game);
 
                 // while gathering; the answers come afterwards

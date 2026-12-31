@@ -124,7 +124,7 @@ namespace WobblyScript.Core
         }
 
         // Queues the script's done for the move's answer, unless its scope has ended by then.
-        private static Action<string> Answer(CallCtx c, uint id, DynValue done)
+        internal static Action<string> Answer(CallCtx c, uint id, DynValue done)
         {
             if (done == null) return _ => { };
             var pack = c.Pack;

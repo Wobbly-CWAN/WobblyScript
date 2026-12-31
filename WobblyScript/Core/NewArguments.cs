@@ -148,7 +148,7 @@ namespace WobblyScript.Core
             return spot?.At ?? default;
         }
 
-        // drive(kind, place?)
+        // drive(kind, place?, options?)
         public static DynValue Drive(PlayerRef p, CallCtx c)
         {
             var kind = c.ArgString(0);
@@ -159,8 +159,17 @@ namespace WobblyScript.Core
                 place = Places.Spot(c, c.Args[1], "place");
                 if (!place.HasValue) refusal = Reasons.NoPosition;
             }
-            c.NoMore(2, true);
-            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal);
+            DynValue done = null;
+            if (!c.Args[2].IsNil())
+                foreach (var pair in c.ArgTable(2).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "done") done = Done(c, pair.Value);
+                    else if (key == "yaw") throw Yaw(c);
+                    else throw Unknown(c, pair.Key);
+                }
+            c.NoMore(3, true);
+            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal, done);
         }
 
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.

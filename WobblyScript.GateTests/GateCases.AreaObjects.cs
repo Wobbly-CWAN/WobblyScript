@@ -179,6 +179,7 @@ namespace WobblyScript.GateTests
                 f.Rig.Approved.Add("other/world.spawn");
                 var other = Started12(f.Rig, "other", "", Permits("world.spawn"));
                 Check.Equal("", f.After(() => Keep(f.Rig, other, "world.spawn('beach_ball', position.new(0, 2, 0))")), "another pack's");
+                Check.That(!f.Host.Logs.Any(l => l.StartsWith("Error")), f.Rig.LastErrors());
                 return "";
             });
 

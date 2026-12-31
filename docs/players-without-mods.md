@@ -42,32 +42,27 @@ Scripts run on the host's PC only, so every call works in a game with players wh
 
 ## Call by call
 
-| Calls | Mark | For a player without mods | How we know |
-|---|---|---|---|
-| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | everyone | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_local` were not used on them: read from code |
-| `event player_joined`, `event player_left` | everyone | fire for them | two-PC test |
-| `player.is_dead`, `player.is_seated` | everyone | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
-| `player.is_knocked_out`, `player.is_in_water` | everyone | read for them | read from code; tested for the host's own players only |
-| `player:teleport` | everyone | they are moved | two-PC test |
-| `event player_died`, `event player_respawned` | everyone | fire for them | two-PC test |
-| `event player_seated`, `event player_unseated` | everyone | fire for them | two-PC test |
-| `player:respawn` | everyone | they are respawned | two-PC test |
-| `player:shake` | everyone | their camera shakes | two-PC test: the joined PC's camera moved |
-| `areas.circle`, `areas.box`, `area:contains`, `area:players` | everyone | areas find them by where they stand | two-PC test for `areas.circle` and `area:players`. `areas.box` and `area:contains` were not tested with a joined player: read from code |
-| `event area_entered`, `event area_left` | everyone | fire for them | two-PC test, with a round area |
-| `area:remove`, `area:valid` | host | nothing to see | offline tests |
-| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | everyone | the things are the game's own, so they see them | two-PC test: spawned things appeared, moved and went away, and things spawned with `fixed = true` stood in the right place. `object:fix` and `object:loosen` were not tested with a joined player, and neither was pushing a loose thing: read from code |
-| `world.spawnables`, `world.objects`, `object.kind`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | one-PC tests and offline tests |
-| `world.set_hour`, `world.set_weather` | everyone | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | two-PC test. A new day with a joined player was not tested |
-| `world.hour`, `world.weather`, `world.weathers` | host | nothing to see | one-PC tests |
-| `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |
-| `player:outfit` | everyone | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
-| `notify.banner` | everyone | the game's banner | two-PC tests, to everyone (picture from the joined PC) and to one joined player |
-| `commands.register` | modded-only | nothing: they have no console | a joined player with ModdingToolkit typed commands in a two-PC test |
-| `addons.register`, `modes.register` | host | the mode runs for them; they can't switch it | two-PC test |
-| `player:has_perm` | host | answered on the host from the host's rules | read from code for a joined player |
-| `player:free_spots` | host | nothing to see | one-PC tests |
-| `log.info`, `log.warn`, `log.error`, `time.real`, `time.game`, `timer.after`, `timer.every`, `timer.cancel`, `events.on`, `events.off`, `settings.get`, `use`, `require`, `task.spawn`, `wait`, `event world_unloading` | host | nothing to see | one-PC tests |
+What a player without mods notices of each call. Calls that aren't listed only do something on the host's PC, such as timers, logs and settings.
+
+| Calls | For a player without mods | How we know |
+|---|---|---|
+| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_local` were not used on them: read from code |
+| `event player_joined`, `event player_left` | fire for them | two-PC test |
+| `player.is_dead`, `player.is_seated` | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
+| `player.is_knocked_out`, `player.is_in_water` | read for them | read from code; tested for the host's own players only |
+| `player:teleport` | they are moved | two-PC test |
+| `event player_died`, `event player_respawned` | fire for them | two-PC test |
+| `event player_seated`, `event player_unseated` | fire for them | two-PC test |
+| `player:respawn` | they are respawned | two-PC test |
+| `player:shake` | their camera shakes | two-PC test: the joined PC's camera moved |
+| `areas.circle`, `areas.box`, `area:contains`, `area:players` | areas find them by where they stand | two-PC test for `areas.circle` and `area:players`. `areas.box` and `area:contains` were not tested with a joined player: read from code |
+| `event area_entered`, `event area_left` | fire for them | two-PC test, with a round area |
+| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | the things are the game's own, so they see them | two-PC test: spawned things appeared, moved and went away, and things spawned with `anchored = true` stood in the right place. `object:fix` and `object:loosen` were not tested with a joined player, and neither was pushing a loose thing: read from code |
+| `world.set_hour`, `world.set_weather` | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | two-PC test. A new day with a joined player was not tested |
+| `player:tint` | they see every coloured body | two-PC test, pictures from the joined PC |
+| `player:outfit` | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
+| `notify.banner` | the game's banner | two-PC tests, to everyone (picture from the joined PC) and to one joined player |
+| `commands.register` | **modkit-only:** they have no console, so they can't type commands | a joined player with ModdingToolkit typed commands in a two-PC test |
 
 ## What was tested, and what wasn't
 

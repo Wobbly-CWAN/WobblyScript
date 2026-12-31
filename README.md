@@ -83,7 +83,7 @@ Clothes don't turn green, so whoever is "it" plays without their outfit and gets
 
 ## Vote Kick
 
-Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.3.0 or newer on the host's PC. Without Host Tools it isn't listed. The window says "Vote Kick needs Host Tools." instead. One known limit: if Vote Kick is ticked and Host Tools is removed later, the feed gets a line each game and there is no box to untick.
+Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.4.0 or newer on the host's PC. Without Host Tools it isn't listed. The window says "Vote Kick needs Host Tools." instead. One known limit: if Vote Kick is ticked and Host Tools is removed later, the feed gets a line each game and there is no box to untick.
 
 **Friends without mods** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`, and they can only start a vote if the host picks "Anyone (two thumbs down)". They get no "your vote counted" answer; the running tally is the only feedback.
 

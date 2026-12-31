@@ -286,7 +286,7 @@ namespace WobblyScript.GateTests
                     rig.Host.Logs.Clear();
                     // A line of its own each: the same error twice is logged once.
                     line++;
-                    Check.That(rig.Eval(pack, "log.info('here')" + new string('\n', line - 1) + code) == null, code + " ran on");
+                    Check.That(rig.Eval(pack, "print('here')" + new string('\n', line - 1) + code) == null, code + " ran on");
                     Check.That(rig.Host.Logged("[things] here"), "didn't get there: " + rig.LastErrors());
                     Check.That(rig.Host.Logs.Any(l => l.Contains("eval:" + line + ": " + text)),
                         "not logged: " + string.Join(" | ", rig.Host.Logs));
@@ -574,7 +574,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(5L, both, "charges for one round");
 
                 rig.Host.Logs.Clear();
-                Check.That(rig.Eval(pack, "log.info('here') while true do local _ = lamp.light.color end") == null, "the loop ended");
+                Check.That(rig.Eval(pack, "print('here') while true do local _ = lamp.light.color end") == null, "the loop ended");
                 Check.That(rig.Host.Logged("[things] here"), "didn't get there: " + rig.LastErrors());
                 rig.Expect("eval aborted");
                 rig.NextCallWorks(pack);
@@ -786,7 +786,7 @@ namespace WobblyScript.GateTests
                 var rig = w.Rig;
                 var item = w.Put("a", "Stage lamp");
                 var pack = rig.Load12("things", "lib = use('test.things') modes.register{ id = 'm', on_start = function() " +
-                    "local a = lib.get('a') for i = 1, 3000 do a.light.label = 'v' .. i end log.info('done') end }", UsesThings);
+                    "local a = lib.get('a') for i = 1, 3000 do a.light.label = 'v' .. i end print('done') end }", UsesThings);
                 rig.S.RequestMode("things:m");
                 rig.Idle();
                 Check.That(rig.Host.Logged("[things] done"), "didn't finish: " + rig.LastErrors());

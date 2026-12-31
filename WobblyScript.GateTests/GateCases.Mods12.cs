@@ -264,7 +264,7 @@ namespace WobblyScript.GateTests
                 var w = new ThingWorld();
                 w.Module.Event("many");
                 var pack = Holding(w);
-                In(w.Rig, pack, Open(pack, "s"), "lib.many:connect(function(t) log.info('heard', #t) end)");
+                In(w.Rig, pack, Open(pack, "s"), "lib.many:connect(function(t) print('heard', #t) end)");
                 foreach (int size in new[] { Limits.MaxTableKeys, Limits.MaxTableKeys + 1 })
                 {
                     var t = new ScriptTable();

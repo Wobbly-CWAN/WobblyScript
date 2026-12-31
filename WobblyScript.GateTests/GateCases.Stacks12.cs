@@ -11,7 +11,7 @@ namespace WobblyScript.GateTests
         private const string OverflowText = "case/server/main.lua:2: stack overflow (a function that keeps calling itself?)";
         // All on one line: after an empty one, so the text above names line 2.
         private const string Recurse = "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end ";
-        private const string OneTask = "task.spawn(function() local t = {} for k = 1, 50 do t[k] = k end log.info('again', #t) end)";
+        private const string OneTask = "task.spawn(function() local t = {} for k = 1, 50 do t[k] = k end print('again', #t) end)";
 
         private static void Stacks12(List<GateCase> list)
         {
@@ -33,8 +33,8 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     var other = rig.Load12("other", "");
-                    Keep(rig, other, "task.spawn(function() task.wait(3) log.info('neighbour') end)");
-                    var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() task.wait(1) " + code + " log.info('no') end)");
+                    Keep(rig, other, "task.spawn(function() task.wait(3) print('neighbour') end)");
+                    var pack = rig.Load12("case", "\n" + Recurse + "task.spawn(function() task.wait(1) " + code + " print('no') end)");
                     rig.Run((int)(4 / Rig.FrameSeconds));
                     Check.That(!rig.Host.Logged("raw exception"), name + ": " + rig.LastErrors());
                     // A pcall around the resume of a script's own coroutine catches the error and goes on; the pack is dropped all the same.
@@ -68,7 +68,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = rig.Load12("case", "");
                 Keep(rig, pack, Recurse + "task.spawn(function() task.wait(1) local deep = f(3000) local t = {} for i = 1, 8000 do t[i] = i end " +
-                    "log.info('kept', deep, select('#', table.unpack(t))) end)");
+                    "print('kept', deep, select('#', table.unpack(t))) end)");
                 rig.Run((int)(3 / Rig.FrameSeconds));
                 Check.That(rig.Host.Logged("[case] kept 3000 8000"), rig.LastErrors());
                 return "";
@@ -105,7 +105,7 @@ namespace WobblyScript.GateTests
                     var rig = new Rig();
                     rig.Host.AddPlayer(2, "Bob", false);
                     var pack = rig.Load12("case", Recurse + "commands.register{ id = 'deep', who = 'everyone', run = function() " + code + " end } " +
-                        "commands.register{ id = 'fine', who = 'everyone', run = function() log.info('fine') end }");
+                        "commands.register{ id = 'fine', who = 'everyone', run = function() print('fine') end }");
                     for (int i = 0; i < 3; i++)
                     {
                         Check.That(Cmd(rig, 2, "deep", true).StartsWith("sent"), name + ": not sent");

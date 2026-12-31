@@ -41,7 +41,7 @@ namespace WobblyScript.GateTests
                 Rig.Approved.Add(id + "/world.spawn");
                 return Second(W, id, "lib = use('test.things') bell = lib.get('a') " +
                     "function say(...) local t = {} for i = 1, select('#', ...) do t[i] = tostring((select(i, ...))) end " +
-                    "log.info('say', table.concat(t, ' ')) end", UsesThings + Permits("world.spawn"));
+                    "print('say', table.concat(t, ' ')) end", UsesThings + Permits("world.spawn"));
             }
 
             /// <returns>The host's key of what the pack now has as <paramref name="name"/>.</returns>
@@ -284,11 +284,11 @@ namespace WobblyScript.GateTests
                 var pack = Holding(w, "a");
                 var seen = new List<bool> { Listens(w, item) };
                 var scope = Open(pack, "mode");
-                In(w.Rig, pack, scope, "c = a.button.pressed:connect(function() log.info('say ran') end)");
+                In(w.Rig, pack, scope, "c = a.button.pressed:connect(function() print('say ran') end)");
                 seen.Add(Listens(w, item));
                 In(w.Rig, pack, scope, "c:disconnect()");
                 seen.Add(Listens(w, item));
-                In(w.Rig, pack, scope, "a.button.pressed:connect(function() log.info('say ran') end)");
+                In(w.Rig, pack, scope, "a.button.pressed:connect(function() print('say ran') end)");
                 pack.EndScope(scope, "end", false);
                 seen.Add(Listens(w, item));
                 Check.Equal("False True False False", string.Join(" ", seen), "before, connected, disconnected, after the end");
@@ -385,7 +385,7 @@ namespace WobblyScript.GateTests
                     Check.Equal(wanted, Said(rig, at, "a") != "", what + ": raised; " + rig.LastErrors());
                     Check.Equal(wanted, Listens(w, item), what + ": Listens");
                 }
-                const string say = ":connect(function() log.info('say ran') end)";
+                const string say = ":connect(function() print('say ran') end)";
                 Same(false, "nothing");
                 In(rig, a, scope, "c = a.button.pressed" + say);
                 Same(true, "connected");
@@ -401,7 +401,7 @@ namespace WobblyScript.GateTests
 
                 rig.Approved.Add("b/test.things");
                 var second = Second(w, "b", "a = use('test.things').get('a')", UsesThings + Permits("test.things"));
-                Keep(rig, second, "a.button.pressed:connect(function() log.info('say ran') end)");
+                Keep(rig, second, "a.button.pressed:connect(function() print('say ran') end)");
                 int before = rig.Host.Logs.Count;
                 w.Thing.Raise(item, "button.pressed", ScriptValue.OfObject(1));
                 rig.Idle();

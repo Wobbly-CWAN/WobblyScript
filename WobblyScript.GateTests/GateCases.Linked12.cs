@@ -144,7 +144,7 @@ namespace WobblyScript.GateTests
                 var pack = m.Pack("things", "b", "d", "l");
                 var scope = Open(pack, "go");
                 Keep(m.Rig, pack, "x = 0");
-                In(m.Rig, pack, scope, "b.button:press() log.info('say', d.door.is_open, l.lamp.is_on)");
+                In(m.Rig, pack, scope, "b.button:press() print('say', d.door.is_open, l.lamp.is_on)");
                 Check.Equal("true false", Said(m.Rig), "read in the next line; " + m.Rig.LastErrors());
                 Check.Equal("0 1 1", m.Saved + " " + door.Sets + " " + lamp.Sets, "saved and setters");
                 pack.EndScope(scope, "end", false);
@@ -269,7 +269,7 @@ namespace WobblyScript.GateTests
                 });
                 m.Module.Function("end_mode", c => mode.EndScope(m.Rig.S.ActiveMode.Scope, "end", true));
                 mode = m.Rig.Load12("moded", "modes.register{ id = 'm', on_start = function() b = use('test.links').get('b') end, " +
-                    "on_stop = function() b.button:press() log.info('say', use('test.links').seen) end }", UsesLinks);
+                    "on_stop = function() b.button:press() print('say', use('test.links').seen) end }", UsesLinks);
                 m.Rig.S.RequestMode("moded:m");
                 m.Rig.Run(3);
                 var caller = m.Pack("caller");
@@ -297,7 +297,7 @@ namespace WobblyScript.GateTests
                     };
                     var pack = m.Pack("things", "b");
                     var scope = Open(pack, "go");
-                    Warned(m.Rig, pack, scope, "local x = 1\nb.button:press()\nx = 2\nlog.info('say', x)");
+                    Warned(m.Rig, pack, scope, "local x = 1\nb.button:press()\nx = 2\nprint('say', x)");
                     Check.Equal("2", Said(m.Rig), "press returns; " + m.Rig.LastErrors());
                     Check.Equal("True False True 0", one.On + " " + two.On + " " + three.On + " " + m.Saved, "the others");
                     var warnings = Warnings(m.Rig);

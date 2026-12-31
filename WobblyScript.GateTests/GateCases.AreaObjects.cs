@@ -11,8 +11,8 @@ namespace WobblyScript.GateTests
         private const string ThingBox = "areas.box(position.new(0, 0, 0), 10, 4, 1)";
 
         private const string ThingHandlers =
-            "a.object_entered:connect(function(o, by) log.info('ev in ' .. o.id .. ' ' .. (by and tostring(by.id) or 'nil')) end) " +
-            "a.object_left:connect(function(o) log.info('ev out ' .. o.id) end)";
+            "a.object_entered:connect(function(o, by) print('ev in ' .. o.id .. ' ' .. (by and tostring(by.id) or 'nil')) end) " +
+            "a.object_left:connect(function(o) print('ev out ' .. o.id) end)";
 
         // A 1.2 pack that may spawn, players 0 and 1 far off, and the area it listens to unless it connects later.
         private sealed class Pitch
@@ -160,7 +160,7 @@ namespace WobblyScript.GateTests
                 void Spawn(string name)
                 {
                     f.Spawn(name, 0);
-                    f.Do(name + ".gone:connect(function(why) log.info('ev gone ' .. why) end)");
+                    f.Do(name + ".gone:connect(function(why) print('ev gone ' .. why) end)");
                 }
                 Spawn("b");
                 Check.Equal("gone removed", f.After("b:remove()"), "removed");
@@ -210,7 +210,7 @@ namespace WobblyScript.GateTests
                     var f = new Pitch(connect: false);
                     var one = f.Spawn("b", -2.25f);
                     var two = f.Spawn("c", -2.25f);
-                    f.Do("a.object_entered:connect(function(o) log.info('ev in ' .. o.id) " + act + " end)");
+                    f.Do("a.object_entered:connect(function(o) print('ev in ' .. o.id) " + act + " end)");
                     f.Look();
                     var events = f.After(() => one.Z = two.Z = 0);
                     Check.That(!f.Host.Logs.Any(l => l.StartsWith("Error")), act + ": " + f.Rig.LastErrors());
@@ -227,7 +227,7 @@ namespace WobblyScript.GateTests
                     for (uint i = 0; i < 2; i++) rig.Host.Place(i, 500, 2, 500);
                     rig.Approved.Add("case/world.spawn");
                     var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() local a = " + ThingBox + " " +
-                        "a." + kind + ":connect(function() log.info('ev in') modes.stop() end) " +
+                        "a." + kind + ":connect(function() print('ev in') modes.stop() end) " +
                         "b = world.spawn('beach_ball', position.new(0, 2, -2.25)) c = world.spawn('beach_ball', position.new(0, 2, -2.25)) end }",
                         Permits("world.spawn"));
                     rig.S.RequestMode("case:m");

@@ -44,7 +44,7 @@ modes.register{ id = 'm', on_start = function()
   task.every(1, function() end)
   players.left:connect(function(p) end)
   use('test.spawn').spawn()
-end, on_stop = function() log.info('mode stopped') end }
+end, on_stop = function() print('mode stopped') end }
 ";
 
         private static void Api(List<GateCase> list)
@@ -83,8 +83,8 @@ end, on_stop = function() log.info('mode stopped') end }
                 var rig = new Rig();
                 rig.Load12("case",
                     "local n={} for i=1,1000 do local ok,why=players.banner('b'..i) n[why or 'ok']=(n[why or 'ok'] or 0)+1 end " +
-                    "log.info('ok', n.ok, 'full', n['too many banners are waiting']) " +
-                    "local ok,why=players.banner('b1') log.info(why)");
+                    "print('ok', n.ok, 'full', n['too many banners are waiting']) " +
+                    "local ok,why=players.banner('b1') print(why)");
                 // 1.2 drops its own oldest waiting banner for a new one (BQ4).
                 Check.That(rig.Host.Logged("[case] ok 1000 full nil"), rig.LastErrors() + string.Join(" | ", rig.Host.Logs));
                 Check.That(rig.Host.Logged("[case] that banner was just shown"), "no duplicate");
@@ -101,9 +101,9 @@ end, on_stop = function() log.info('mode stopped') end }
             {
                 var rig = new Rig();
                 rig.Load12("case",
-                    "local n=0 task.every(0, function() n=n+1 log.info('every', n) end) " +
-                    "task.delay(1, function() log.info('after') end) " +
-                    "local t=task.every(0, function() log.info('cancelled ran') end) t:cancel()");
+                    "local n=0 task.every(0, function() n=n+1 print('every', n) end) " +
+                    "task.delay(1, function() print('after') end) " +
+                    "local t=task.every(0, function() print('cancelled ran') end) t:cancel()");
                 int before = rig.Host.LogCount("[case] every");
                 rig.Run(10);
                 Check.Equal(before + 10, rig.Host.LogCount("[case] every"), "every(0) in 10 frames");
@@ -111,7 +111,7 @@ end, on_stop = function() log.info('mode stopped') end }
                 Check.Equal(1, rig.Host.LogCount("[case] after"), "after(1)");
                 Check.Equal(0, rig.Host.LogCount("cancelled ran"), "cancel");
                 var many = new Rig();
-                many.Load12("case", "for i=1,10000 do task.delay(100, function() end) end log.info('10000') task.delay(100, function() end)");
+                many.Load12("case", "for i=1,10000 do task.delay(100, function() end) end print('10000') task.delay(100, function() end)");
                 Check.That(many.Host.Logged("[case] 10000"), "10000 timers refused: " + many.LastErrors());
                 many.Expect("too many timers (10000): this backstop stops a script that makes them in an endless loop");
                 return "";
@@ -121,8 +121,8 @@ end, on_stop = function() log.info('mode stopped') end }
             {
                 var rig = new Rig();
                 var pack = rig.Load12("case",
-                    "local go=use('test.boom').go local ok,e=pcall(go) log.info(ok, e) pcall(go) " +
-                    "log.info(pcall(use, 'test.client'))");
+                    "local go=use('test.boom').go local ok,e=pcall(go) print(ok, e) pcall(go) " +
+                    "print(pcall(use, 'test.client'))");
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] false") && l.Contains("test.boom.go failed (see log)")),
                     string.Join(" | ", rig.Host.Logs));
                 Check.Equal(1, rig.Host.LogCount("InvalidOperationException"), "log lines");
@@ -135,13 +135,13 @@ end, on_stop = function() log.info('mode stopped') end }
             {
                 var rig = new Rig();
                 rig.Load12("case",
-                    "log.info('p1', players.all()[1].name, players.all()[1].is_host) " +
+                    "print('p1', players.all()[1].name, players.all()[1].is_host) " +
                     "local joined " +
-                    "players.joined:connect(function(p) joined=p log.info('joined', p.name, p.is_valid, p.is_host, p.is_on_host_pc) end) " +
-                    "players.left:connect(function(p) log.info('left', p==joined, p.is_valid, p.name, " +
+                    "players.joined:connect(function(p) joined=p print('joined', p.name, p.is_valid, p.is_host, p.is_on_host_pc) end) " +
+                    "players.left:connect(function(p) print('left', p==joined, p.is_valid, p.name, " +
                     "p.is_on_host_pc, p.is_host, p.position, p:banner('bye')) end)");
                 // a pack that first meets the handle in the leave event
-                rig.Load12("l", "players.left:connect(function(p) log.info('late', p.name) end)");
+                rig.Load12("l", "players.left:connect(function(p) print('late', p.name) end)");
                 rig.Host.AddPlayer(2, "Bob", true);
                 rig.Run(3);
                 rig.Host.RemovePlayer(2);
@@ -295,7 +295,7 @@ end, on_stop = function() log.info('mode stopped') end }
                 var rig = new Rig();
                 void NotLoaded(string uses, string reason)
                 {
-                    Check.That(rig.Start(Rig.Dir12("u", "log.info('ran')", ",\"uses\":" + uses)) == null, "started " + uses);
+                    Check.That(rig.Start(Rig.Dir12("u", "print('ran')", ",\"uses\":" + uses)) == null, "started " + uses);
                     Check.Equal(PackState.NotLoaded, rig.Last.State, "state");
                     Check.Equal(reason, rig.Last.Reason, "reason");
                 }
@@ -305,7 +305,7 @@ end, on_stop = function() log.info('mode stopped') end }
                 NotLoaded("{\"test.client\":1}", "needs test.client 1 on the server side");
                 Check.That(rig.S.Packs.Count == 0 && rig.Host.LogCount("[u] ran") == 0 && rig.Host.LogCount("compiled") == 0, "code ran");
                 rig.Host.Session = SessionKind.CustomServers;
-                var pack = rig.Start(Rig.Dir12("u", "log.info('ran')", ",\"uses\":{\"test.cs\":1}"));
+                var pack = rig.Start(Rig.Dir12("u", "print('ran')", ",\"uses\":{\"test.cs\":1}"));
                 rig.Idle();
                 Check.That(pack != null && pack.Info.State == PackState.Running, "not running in a CustomServers session");
                 return "";
@@ -346,9 +346,9 @@ end, on_stop = function() log.info('mode stopped') end }
                 foreach (bool allowed in new[] { false, true })
                 {
                     var rig = new Rig(options: new Options { MeterKind = MeterKind.Heap, HeapMeterAllowed = allowed });
-                    var a = rig.Start(Rig.Dir12("a", "log.info('main') task.delay(0, function() log.info('ran') end)"));
+                    var a = rig.Start(Rig.Dir12("a", "print('main') task.delay(0, function() print('ran') end)"));
                     var plainInfo = rig.Last;
-                    var m = rig.Start(Rig.Dir12("m", "log.info('main') modes.register{ id='m', on_start=function() end }"));
+                    var m = rig.Start(Rig.Dir12("m", "print('main') modes.register{ id='m', on_start=function() end }"));
                     var modeInfo = rig.Last;
                     rig.Idle();
                     foreach (var info in new[] { plainInfo, modeInfo })

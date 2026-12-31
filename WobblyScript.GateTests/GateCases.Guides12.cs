@@ -15,9 +15,9 @@ namespace WobblyScript.GateTests
                 var rig = With();
                 var pack = Loaded12(rig, "case");
                 var names = new[] { "died", "respawned", "seated", "unseated" };
-                Keep(rig, pack, "local function seen(...) return #{...}, select('#', ...) end log.info('plain', seen()) " +
+                Keep(rig, pack, "local function seen(...) return #{...}, select('#', ...) end print('plain', seen()) " +
                     "local me = players.all()[1] " + string.Concat(names.Select(n =>
-                    "me." + n + ":connect(function(...) log.info('" + n + "', seen(...)) end) ")));
+                    "me." + n + ":connect(function(...) print('" + n + "', seen(...)) end) ")));
                 foreach (var name in names) Happens(rig, "player_" + name);
                 rig.Idle();
                 Check.Equal("plain 0 1 died 0 1 respawned 0 1 seated 0 1 unseated 0 1", Marks(rig), rig.LastErrors());

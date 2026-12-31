@@ -205,7 +205,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "local waits = {" + waits + "} players.unseated:connect(function() seq = (seq or 0) + 1 local n = seq " +
-                    "task.wait(waits[n]) ended = (ended or 0) + 1 if n ~= " + good + " and n <= 6 then error('x') end log.info('went on') end)");
+                    "task.wait(waits[n]) ended = (ended or 0) + 1 if n ~= " + good + " and n <= 6 then error('x') end print('went on') end)");
                 Raises(rig, runs);
                 rig.Idle();
                 Play(rig, 4);

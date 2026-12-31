@@ -373,7 +373,7 @@ namespace WobblyScript.GateTests
                     if (what == "not loaded") file.IsLoaded = false;
                     if (what == "another pack's") file.Text = kept;
                     rig.Host.NoFiles = what == "no file at all";
-                    var pack = rig.Start(Rig.Dir12("town", "log.info('main ran')"));
+                    var pack = rig.Start(Rig.Dir12("town", "print('main ran')"));
                     Pass(rig, 4.8);
                     Check.Equal(what != "not loaded", rig.Host.Logged("main ran"), what + ": the main chunk before 5 s");
                     Pass(rig, 0.4);
@@ -399,7 +399,7 @@ namespace WobblyScript.GateTests
                 var rig = Hosted();
                 rig.Host.Files["storage.town"] = new TestFile
                     { IsLoaded = false, Text = "wobblyscript storage 1\npack town\nsalt " + Salt + "\nworld\n\"a\"\t41\nend 1\n" };
-                var pack = rig.Start(Rig.Dir12("town", "log.info('read ' .. storage.get('a'))"));
+                var pack = rig.Start(Rig.Dir12("town", "print('read ' .. storage.get('a'))"));
                 Pass(rig, 1);
                 Check.That(!rig.Host.Logged("read "), "didn't wait");
                 FileOf(rig).IsLoaded = true;
@@ -508,7 +508,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("town", "");
                 Join(rig, 2, Signed(EpicA, 2, kind: "epic"));
                 Join(rig, 3, Signed(EpicA, 2, kind: "epic"));
-                Do(rig, pack, "for _, p in ipairs(players.all()) do p.data:set('a', 1) log.info(tostring(p.data), p.data:get('a'), p) end return 1");
+                Do(rig, pack, "for _, p in ipairs(players.all()) do p.data:set('a', 1) print(tostring(p.data), p.data:get('a'), p) end return 1");
                 var seen = Ask(rig, pack, "players.all()[1].id, players.all()[1].name, tostring(players.all()[1].data)");
                 FileOf(rig).Trouble = "town's data can't be written to the disk right now";
                 Pass(rig, 1.1);
@@ -528,7 +528,7 @@ namespace WobblyScript.GateTests
                     "    local role = p.data:get('role') or 'police'\n" +
                     "    p.data:set('role', role) p.data:set('coins', p.data:get('coins', 0) + 5)\n" +
                     "    p.data:set('tint', p.data:get('tint') or color.blue) p:tint(p.data:get('tint'))\n" +
-                    "    log.info(role .. ' ' .. p.data:get('coins') .. ' ' .. tostring(p.data:get('tint') == color.blue))\n" +
+                    "    print(role .. ' ' .. p.data:get('coins') .. ' ' .. tostring(p.data:get('tint') == color.blue))\n" +
                     "  end\nend }";
                 var rig = Hosted();
                 for (int game = 1; game <= 2; game++)

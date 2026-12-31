@@ -71,7 +71,7 @@ namespace WobblyScript.GateTests
             Add(list, "AC1", () =>
             {
                 var h = new Held();
-                h.Run("log.info('a', p:anchor(position.new(10, 0, 0, 90)))");
+                h.Run("print('a', p:anchor(position.new(10, 0, 0, 90)))");
                 Said(h.M.Rig, "a true");
                 Check.Equal(90f, h.H.Teleports.Single().Yaw, "yaw");
                 Check.Equal(Taken + " 90", h.Calls(), "taking hold");
@@ -149,7 +149,7 @@ namespace WobblyScript.GateTests
                 var h = new Held();
                 h.Sit(true);
                 h.H.HoldVehicleAnswer = "not a vehicle";       // a seat that isn't a vehicle's
-                h.Run("log.info('a', p:anchor())");
+                h.Run("print('a', p:anchor())");
                 Said(h.M.Rig, "a false seated");
                 h.For(1);
                 Check.Equal("", h.Calls(), "calls");
@@ -161,10 +161,10 @@ namespace WobblyScript.GateTests
                 var h = new Held();
                 h.Anchor(10);
                 h.Calls();
-                h.Run("log.info('r', p:release())");
+                h.Run("print('r', p:release())");
                 Said(h.M.Rig, "r true");
                 Check.Equal("let go 2", h.Calls(), "release");
-                h.Run("log.info('again', p:release())");
+                h.Run("print('again', p:release())");
                 Said(h.M.Rig, "again true");
                 h.For(1);
                 Check.Equal("", h.Calls(), "the second");
@@ -361,11 +361,11 @@ namespace WobblyScript.GateTests
                 var h = new Held();
                 h.Sit(true);
                 h.H.TeleportStatus = "StillSeated";
-                h.Run("log.info('a', p:anchor(position.new(10, 0, 0)))");
+                h.Run("print('a', p:anchor(position.new(10, 0, 0)))");
                 Said(h.M.Rig, "a true");
                 Check.Equal("teleport 2, let go 2", h.Calls(), "calls");
                 Said(h.M.Rig, "player:anchor: Bob couldn't be moved: still seated");
-                h.Run("log.info('r', p:release())");
+                h.Run("print('r', p:release())");
                 Said(h.M.Rig, "r true");
                 h.For(1);
                 Check.Equal("", h.Calls(), "after");
@@ -415,18 +415,18 @@ namespace WobblyScript.GateTests
             {
                 var h = new Held(("a", "1.2"), ("b", "1.2"), ("old", "1.1"));
                 h.H.IsAuthority = false;
-                h.Run("log.info('host', p:anchor()) log.info('host2', p:release())");
+                h.Run("print('host', p:anchor()) print('host2', p:release())");
                 Said(h.M.Rig, "host false not the host");
                 Said(h.M.Rig, "host2 false not the host");
                 h.H.IsAuthority = true;
-                h.Run("log.info('far', p:anchor(position.new(1e9, 0, 0)))");
+                h.Run("print('far', p:anchor(position.new(1e9, 0, 0)))");
                 Said(h.M.Rig, "far false position out of range");
                 var ended = Open(h.M.Pack("a"), "ended");
                 ended.Ended = true;
-                In(h.M.Rig, h.M.Pack("a"), ended, "p = players.all()[2] log.info('ended', p:anchor())");
+                In(h.M.Rig, h.M.Pack("a"), ended, "p = players.all()[2] print('ended', p:anchor())");
                 Said(h.M.Rig, "ended false the mode or script has ended");
                 h.M.Rig.Approved.Remove("a/players.control");
-                h.Run("log.info('denied', p:anchor())");
+                h.Run("print('denied', p:anchor())");
                 Said(h.M.Rig, "denied false not allowed");
                 h.Run("log.info('old', p.anchor, p.release)", "old");
                 Said(h.M.Rig, "old nil nil");
@@ -439,7 +439,7 @@ namespace WobblyScript.GateTests
                 }
                 h.M.Rig.Approved.Add("a/players.control");
                 h.Calls();
-                h.Run("log.info('full', p:anchor(position.new(10, 0, 0))) log.info('free', p:release())");
+                h.Run("print('full', p:anchor(position.new(10, 0, 0))) print('free', p:release())");
                 Said(h.M.Rig, "full false too many at once");
                 Check.Equal("", h.Calls(), "a refused hold");
                 return "the reasons";
@@ -452,7 +452,7 @@ namespace WobblyScript.GateTests
                 {
                     var h = new Held();
                     h.H.TeleportsNow = false;
-                    h.Run("local a = areas.circle(position.new(8, 2, 3), 1) a.entered:connect(function() log.info('entered') end)");
+                    h.Run("local a = areas.circle(position.new(8, 2, 3), 1) a.entered:connect(function() print('entered') end)");
                     h.For(1);
                     h.Run("p:anchor(position.new(14, 2, 3))");
                     if (!early) h.For(1);
@@ -504,7 +504,7 @@ modes.register{ id = 'm', on_start = function()
   kick_off()
   task.spawn(function() while true do task.wait(6) task.spawn(goals[1]) end end)
   while red.goals < 5 and blue.goals < 5 do task.wait(1) end
-  log.info('over', red.goals, blue.goals)
+  print('over', red.goals, blue.goals)
   modes.stop((red.goals > blue.goals and 'Red' or 'Blue') .. ' wins')
 end }";
                 const string hide = things + @"
@@ -541,7 +541,7 @@ modes.register{ id = 'm', on_start = function()
     end
     task.wait(0.2)
   end
-  log.info('over', #hiding)
+  print('over', #hiding)
   players.banner(#hiding > 0 and 'The hiders win!' or 'Everyone is found!')
   modes.stop('The round is over')
 end }";
@@ -678,8 +678,8 @@ end }";
                 // The game acts some frames after it was asked and answers later still: a look falls on both sides.
                 var h = new Held();
                 h.H.TeleportsNow = false;
-                h.Run("local a = areas.circle(position.new(8, 1, 3), 1) a.entered:connect(function() log.info('entered') end) " +
-                    "a.left:connect(function() log.info('left') end)");
+                h.Run("local a = areas.circle(position.new(8, 1, 3), 1) a.entered:connect(function() print('entered') end) " +
+                    "a.left:connect(function() print('left') end)");
                 h.For(1);
                 h.Run("p:teleport(position.new(14, 1, 3))");
                 h.For(0.3);
@@ -703,7 +703,7 @@ end }";
                 bool starting = true;
                 m.Rig.S.Moves.Starting += (id, move) => { if (starting) throw new InvalidOperationException("starting"); };
                 m.Rig.S.Moves.Finished += (id, move, why) => throw new InvalidOperationException("finished");
-                m.Run("a", "log.info('sent', go(1))");
+                m.Run("a", "print('sent', go(1))");
                 Said(m.Rig, "sent false not available right now");
                 Check.That(!m.Rig.S.Moves.Busy(2), "the queue is stuck");
                 starting = false;
@@ -722,7 +722,7 @@ end }";
                 rig.Approved.Add("case/players.control");
                 rig.Load12("case", "local p = players.all()[2] modes.register{ id='m', on_start=function() " +
                     "p:teleport(position.new(1, 0, 0)) p:respawn() modes.stop() end, " +
-                    "on_stop=function() log.info('home', p:respawn(position.new(9, 0, 0))) end }", Permits("players.control"));
+                    "on_stop=function() print('home', p:respawn(position.new(9, 0, 0))) end }", Permits("players.control"));
                 rig.S.RequestMode("case:m");
                 rig.Run(3);
                 Said(rig, "home true");
@@ -739,7 +739,7 @@ end }";
                 try
                 {
                     TestPacks.WriteHold(root);
-                    var rig = new Rig();
+                    var rig = new Rig { OldNamesOnPurpose = true }; // the self-test's packs move to print in piece S
                     var host = rig.Host;
                     host.AddPlayer(2, "Bob", false);
                     foreach (var p in host.PlayerList) host.Looks[p.Id] = new HoldLook(false, false, true);
@@ -787,7 +787,7 @@ end }";
                 try
                 {
                     TestPacks.WriteNew(root);
-                    var rig = new Rig();
+                    var rig = new Rig { OldNamesOnPurpose = true }; // the self-test's packs move to print in piece S
                     var host = rig.Host;
                     host.AddPlayer(2, "Bob", false);
                     host.TeleportsNow = host.TeleportsMove = true;

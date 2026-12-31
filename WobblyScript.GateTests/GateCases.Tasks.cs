@@ -203,7 +203,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = rig.Load12("case",
-                    "task.spawn(function() log.info('task') task.wait(1) log.info('woke') end) log.info('spawned')");
+                    "task.spawn(function() print('task') task.wait(1) print('woke') end) print('spawned')");
                 var logs = rig.Host.Logs;
                 Check.That(logs.FindIndex(l => l.EndsWith("spawned")) < logs.FindIndex(l => l.EndsWith("task")), "it ran inside spawn");
                 Check.Equal(1, Sleepers(pack), "asleep");
@@ -216,9 +216,9 @@ namespace WobblyScript.GateTests
 
                 // negative and NaN are 0; each wake has its own budget; pcall is no obstacle
                 Keep(rig, pack,
-                    "task.spawn(function() task.wait(-5) task.wait(0/0) log.info('zero') end) " +
-                    "task.spawn(function() for i = 1, 5 do for j = 1, 300000 do end task.wait(0) end log.info('long done') end) " +
-                    "task.spawn(function() log.info('pcall', (pcall(function() task.wait(0) end)), (pcall(task.wait, 0))) end)");
+                    "task.spawn(function() task.wait(-5) task.wait(0/0) print('zero') end) " +
+                    "task.spawn(function() for i = 1, 5 do for j = 1, 300000 do end task.wait(0) end print('long done') end) " +
+                    "task.spawn(function() print('pcall', (pcall(function() task.wait(0) end)), (pcall(task.wait, 0))) end)");
                 rig.Run(300);
                 Logged(rig, "zero");
                 Logged(rig, "long done");
@@ -276,10 +276,10 @@ namespace WobblyScript.GateTests
                 rig = new Rig();
                 pack = rig.Load12("case",
                     "modes.register{ id='m', on_start=function() " +
-                    "task.spawn(function() task.wait(3) log.info('late') end) " +
+                    "task.spawn(function() task.wait(3) print('late') end) " +
                     "task.spawn(function() while true do task.wait(0) end end) " +
                     "task.spawn(function() task.wait(1000) end) end, " +
-                    "on_stop=function() local ok = pcall(task.wait, 1) log.info('stop wait', ok) task.spawn(function() log.info('after stop') end) end }");
+                    "on_stop=function() local ok = pcall(task.wait, 1) print('stop wait', ok) task.spawn(function() print('after stop') end) end }");
                 int scopes = pack.Scopes.Count;
                 for (int i = 0; i < 100; i++)
                 {
@@ -311,16 +311,16 @@ namespace WobblyScript.GateTests
                 var m = rig.Module("t.act");
                 m.Function("check", c => asked.Add(c.Require("t.act.go")));
                 string main =
-                    "commands.register{ id='hostonly', help='for the\\nhost', run=function(p, a) log.info('hostonly', p.name) end }\n" +
-                    "commands.register{ id='echo', who='everyone', run=function(p, a) log.info('echo', p.name, #a, table.concat(a, '|')) " +
+                    "commands.register{ id='hostonly', help='for the\\nhost', run=function(p, a) print('hostonly', p.name) end }\n" +
+                    "commands.register{ id='echo', who='everyone', run=function(p, a) print('echo', p.name, #a, table.concat(a, '|')) " +
                     "pcall(use('t.act').check) end }\n" +
                     "commands.register{ id='boom', who='everyone', run=function() error('boom') end }\n" +
                     "commands.register{ id='spin', who='everyone', run=function() while true do end end }\n" +
                     "commands.register{ id='later', who='everyone', run=function() task.every(0, function() error('later') end) end }\n" +
-                    "commands.register{ id='go', who='everyone', mode='m', run=function() log.info('go') task.delay(1, function() log.info('mode timer') end) end }\n" +
+                    "commands.register{ id='go', who='everyone', mode='m', run=function() print('go') task.delay(1, function() print('mode timer') end) end }\n" +
                     "modes.register{ id='m', on_start=function() end }\n" +
                     "task.delay(0, function() local ok, e = pcall(commands.register, { id='x', run=function() end }) " +
-                    "log.info('late', ok, e) end)";
+                    "print('late', ok, e) end)";
                 var pack = rig.Load12("case", main, Uses(("t.act", 1)));
                 rig.Run(3);
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[case] late false") && l.Contains("at the top of main.lua")), Lines(rig));
@@ -365,7 +365,7 @@ namespace WobblyScript.GateTests
                     rig.Module("t.slow").Function("go", c => rig.Clock.Advance(60));
                     return rig.Load12("case", "local function f(n) if n == 0 then return 0 end return 1 + f(n - 1) end\n" +
                         "commands.register{ id='x', who='everyone', run=function() " + body + " end }\n" +
-                        "commands.register{ id='ok', who='everyone', run=function() log.info('ok ran') end }\n" +
+                        "commands.register{ id='ok', who='everyone', run=function() print('ok ran') end }\n" +
                         addOn, Uses(("t.slow", 1)));
                 }
                 // what joined players' commands leave waiting never takes the pack's own tasks and timers
@@ -388,8 +388,8 @@ namespace WobblyScript.GateTests
 
                 // two packs with one name; a full queue
                 rig = new Rig();
-                var a = rig.Load12("pa", "commands.register{ id='x', run=function() log.info('A') end }");
-                rig.Load12("pb", "commands.register{ id='x', run=function() log.info('B') end }");
+                var a = rig.Load12("pa", "commands.register{ id='x', run=function() print('A') end }");
+                rig.Load12("pb", "commands.register{ id='x', run=function() print('B') end }");
                 Check.Equal("error: more than one pack has x: pa:x, pb:x", Cmd(rig, 1, "x", isHost: true), "clash");
                 Check.Equal("sent to pb", Cmd(rig, 1, "pb:x", isHost: true), "by pack");
                 Check.That(rig.Host.Logged("[pb] B") && !rig.Host.Logged("[pa] A"), "the wrong one");

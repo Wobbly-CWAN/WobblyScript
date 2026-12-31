@@ -51,7 +51,7 @@ namespace WobblyScript.GateTests
             public void End(string pack = "a") => packs[pack].Pack.EndScope(packs[pack].Scope, "test", false);
 
             public void Drive(string where = "at(20)", string kind = "sports_car", string pack = "a") =>
-                Run("log.info('drive', p:drive('" + kind + "', " + where + "))", pack);
+                Run("print('drive', p:drive('" + kind + "', " + where + "))", pack);
 
             /// <summary>The vehicle calls since the last read.</summary>
             public string Calls()
@@ -65,7 +65,7 @@ namespace WobblyScript.GateTests
             public string Alive => string.Join(" ", H.Objects.Values.Where(o => o.Alive).Select(o => o.Key));
             public int Failures => Count("couldn't be put in");
 
-            public void Events() => Run("p.seated:connect(function() log.info('sat') end) p.unseated:connect(function() log.info('stood') end)");
+            public void Events() => Run("p.seated:connect(function() print('sat') end) p.unseated:connect(function() print('stood') end)");
 
             // Every vehicle that was held has been let go.
             public void EachPlaceLeftOnce()
@@ -172,7 +172,7 @@ namespace WobblyScript.GateTests
             {
                 var d = new Driver();
                 d.H.Airborne.Add(1);
-                d.Run("log.info('drive', p:drive('yellow_plane', at(0, 150))) log.info('anchor', p:anchor())");
+                d.Run("print('drive', p:drive('yellow_plane', at(0, 150))) print('anchor', p:anchor())");
                 Said(d.Rig, "anchor true");
                 d.For(0.7);
                 Check.Equal("prepare 1, let go 2, seat 2 1, hold vehicle 2, free 1", d.Calls(), "held before our own hold ends");
@@ -183,7 +183,7 @@ namespace WobblyScript.GateTests
 
                 var c = new Driver();
                 c.H.Sit(2, true);       // in a map car
-                c.Run("p:drive('sports_car', at(20)) log.info('anchor', p:anchor())");
+                c.Run("p:drive('sports_car', at(20)) print('anchor', p:anchor())");
                 Said(c.Rig, "anchor true");
                 c.For(0.7);
                 Check.Equal("prepare 1, let go 2, seat 2 1, hold vehicle 2, free 1", c.Calls(), "not the old car");
@@ -421,7 +421,7 @@ namespace WobblyScript.GateTests
             {
                 var d = new Driver();
                 d.Run("for name, x in pairs{ between = 50, there = 100 } do " +
-                    "areas.circle(at(x), 8).entered:connect(function() log.info('in', name) end) end");
+                    "areas.circle(at(x), 8).entered:connect(function() print('in', name) end) end");
                 d.For(0.3);
                 d.Drive("at(100)");
                 d.For(2);
@@ -448,15 +448,15 @@ namespace WobblyScript.GateTests
                     Says(d.Rig, d.Load(id, only), Why, "not allowed");
                 var ended = Open(pack, "ended");
                 ended.Ended = true;
-                In(d.Rig, pack, ended, "log.info('ended', select(2, players.all()[2]:drive('sports_car')))");
+                In(d.Rig, pack, ended, "print('ended', select(2, players.all()[2]:drive('sports_car')))");
                 Said(d.Rig, "ended the mode or script has ended");
                 d.Run("q = p d = q.drive");
                 d.Run("for i = 1, 32 do world.spawn('golf_cart', at(i * 10, 0, 500)) end");
-                d.Run("log.info('full', select(2, p:drive('sports_car')))");
+                d.Run("print('full', select(2, p:drive('sports_car')))");
                 Said(d.Rig, "full too many at once");
                 d.Run("modes = nil for _, o in ipairs(world.objects()) do o:remove() end");
                 d.H.RemovePlayer(2);
-                d.Run("log.info('gone', select(2, d(q, 'sports_car')))");
+                d.Run("print('gone', select(2, d(q, 'sports_car')))");
                 Said(d.Rig, "gone player left");
                 Check.Equal(32, d.H.Objects.Count, "a refused drive made a vehicle");
                 return "errors and reasons";
@@ -477,7 +477,7 @@ namespace WobblyScript.GateTests
             {
                 var d = new Driver();
                 d.H.Sit(2, true);
-                d.Run("log.info('anchor', p:anchor())");
+                d.Run("print('anchor', p:anchor())");
                 Said(d.Rig, "anchor true");
                 d.For(2);
                 Check.Equal("hold vehicle 2", d.Calls(), "held in the car");
@@ -761,7 +761,7 @@ for number = 1, 10 do
     if not racer or number ~= racer.goal then return end
     if number == 10 then
       racers[player.id] = nil
-      if not next(racers) then log.info('Everyone has finished') end
+      if not next(racers) then print('Everyone has finished') end
       return
     end
     racer.goal, racer.place = number + 1, position.new(number * 100, 0, 40, 90)
@@ -779,7 +779,7 @@ end end
 players.unseated:connect(function(player) if racers[player.id] then drive(player) end end)
 players.left:connect(function(player)
   racers[player.id] = nil
-  if not next(racers) then log.info('Everyone has finished') end
+  if not next(racers) then print('Everyone has finished') end
 end)
 task.spawn(function()
   task.wait(5)

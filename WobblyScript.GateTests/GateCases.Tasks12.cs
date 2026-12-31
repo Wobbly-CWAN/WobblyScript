@@ -79,24 +79,24 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/players.control");
                 var dir = Rig.Dir12("case",
                     "util = require('shared/util') " +
-                    "commands.register{ id = 'go', who = 'host', run = function() task.wait(0.1) log.info('in command') end } " +
-                    "modes.register{ id = 'm', on_start = function() task.wait(0.1) log.info('in on_start') end } " +
-                    "task.wait(0.1) log.info('in main')", Permits("players.control"));
+                    "commands.register{ id = 'go', who = 'host', run = function() task.wait(0.1) print('in command') end } " +
+                    "modes.register{ id = 'm', on_start = function() task.wait(0.1) print('in on_start') end } " +
+                    "task.wait(0.1) print('in main')", Permits("players.control"));
                 dir.Memory["shared/util.lua"] = System.Text.Encoding.UTF8.GetBytes(
-                    "return { go = function() task.wait(0.1) log.info('in required') end }");
+                    "return { go = function() task.wait(0.1) print('in required') end }");
                 rig.Host.TeleportsNow = true;
                 var pack = rig.Start(dir);
                 Play(rig, 1);
                 Check.Equal(PackState.Running, pack.Info.State, rig.LastErrors());
                 Keep(rig, pack,
-                    "task.spawn(function() task.wait(0.1) log.info('in spawn') end) " +
-                    "task.delay(0.1, function() task.wait(0.1) log.info('in delay') end) " +
-                    "local e e = task.every(0.1, function() e:cancel() task.wait(0.1) log.info('in every') end) " +
-                    "task.spawn(function() local ok, why = pcall(function() task.wait(0.1) error('after', 0) end) log.info('in pcall', ok, why) end) " +
+                    "task.spawn(function() task.wait(0.1) print('in spawn') end) " +
+                    "task.delay(0.1, function() task.wait(0.1) print('in delay') end) " +
+                    "local e e = task.every(0.1, function() e:cancel() task.wait(0.1) print('in every') end) " +
+                    "task.spawn(function() local ok, why = pcall(function() task.wait(0.1) error('after', 0) end) print('in pcall', ok, why) end) " +
                     "task.spawn(function() util.go() end) " +
-                    "task.spawn(function() local t = setmetatable({}, { __index = function(_, k) task.wait(0.1) return k end }) log.info('in index', t.abc) end) " +
-                    "task.spawn(function() table.sort({ 2, 1 }) task.wait(0.1) log.info('in after-sort') end) " +
-                    "task.spawn(function() players.find('1'):teleport(position.new(1, 2, 3), { done = function() task.wait(0.1) log.info('in done') end }) end)");
+                    "task.spawn(function() local t = setmetatable({}, { __index = function(_, k) task.wait(0.1) return k end }) print('in index', t.abc) end) " +
+                    "task.spawn(function() table.sort({ 2, 1 }) task.wait(0.1) print('in after-sort') end) " +
+                    "task.spawn(function() players.find('1'):teleport(position.new(1, 2, 3), { done = function() task.wait(0.1) print('in done') end }) end)");
                 Cmd(rig, 1, "go", isHost: true);
                 rig.S.RequestMode("case:m");
                 Play(rig, 2);
@@ -112,9 +112,9 @@ namespace WobblyScript.GateTests
                 const string top = "task.wait doesn't work at the top of a required file; put it in a function and call that from main.lua";
                 var rig = new Rig();
                 var dir = Rig.Dir12("case", "modes.register{ id = 'm', on_start = function() end, " +
-                    "on_stop = function() log.info('stop', pcall(function() task.wait() end)) end }");
+                    "on_stop = function() print('stop', pcall(function() task.wait() end)) end }");
                 dir.Memory["shared/top.lua"] = System.Text.Encoding.UTF8.GetBytes(
-                    "local ok, why = pcall(function() task.wait() end) log.info('top', ok, why) return 1");
+                    "local ok, why = pcall(function() task.wait() end) print('top', ok, why) return 1");
                 var pack = rig.Start(dir);
                 rig.Idle();
                 rig.S.RequestMode("case:m");
@@ -131,9 +131,9 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "string.gsub('a', '.', function() task.wait() end)", nested);
                 Refuses(rig, pack, "table.sort({ 2, 1 }, function(a, b) string.gsub('a', '.', function() return 'b' end) task.wait() return a < b end)",
                     nested);
-                Keep(rig, pack, "task.spawn(function() string.gsub('a', '.', function() end) task.wait(0.1) log.info('went on') end)");
+                Keep(rig, pack, "task.spawn(function() string.gsub('a', '.', function() end) task.wait(0.1) print('went on') end)");
                 // tostring hands __tostring back to MoonSharp as a tail call, so it isn't nested and can wait.
-                Keep(rig, pack, "task.spawn(function() log.info(tostring(setmetatable({}, { __tostring = function() task.wait(0.1) " +
+                Keep(rig, pack, "task.spawn(function() print(tostring(setmetatable({}, { __tostring = function() task.wait(0.1) " +
                     "return 'waited in __tostring' end }))) end)");
                 Play(rig, 0.3);
                 Once(rig, "[case] went on");
@@ -191,21 +191,21 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 // Before it ran; each has a twin that isn't cancelled.
-                Keep(rig, pack, "local t = task.spawn(function() log.info('spawned') end) task.spawn(function() log.info('spawned-twin') end) " +
+                Keep(rig, pack, "local t = task.spawn(function() print('spawned') end) task.spawn(function() print('spawned-twin') end) " +
                     "t:cancel() t:cancel() " +
-                    "local d = task.delay(0.1, function() log.info('delayed') end) task.delay(0.1, function() log.info('delayed-twin') end) d:cancel()");
+                    "local d = task.delay(0.1, function() print('delayed') end) task.delay(0.1, function() print('delayed-twin') end) d:cancel()");
                 // Queued: the two timers fire in the same frame, and the first cancels the second's run.
-                Keep(rig, pack, "local q task.delay(0.1, function() q:cancel() end) q = task.delay(0.1, function() log.info('queued') end) " +
-                    "task.delay(0.1, function() log.info('queued-twin') end)");
+                Keep(rig, pack, "local q task.delay(0.1, function() q:cancel() end) q = task.delay(0.1, function() print('queued') end) " +
+                    "task.delay(0.1, function() print('queued-twin') end)");
                 // Paused.
-                Keep(rig, pack, "paused = task.spawn(function() task.wait(1) log.info('paused') end) " +
-                    "task.spawn(function() task.wait(1) log.info('paused-twin') end)");
+                Keep(rig, pack, "paused = task.spawn(function() task.wait(1) print('paused') end) " +
+                    "task.spawn(function() task.wait(1) print('paused-twin') end)");
                 // Woken, not yet run: both wake in one frame, the first one's run cancels the second's.
-                Keep(rig, pack, "local w task.spawn(function() task.wait(1) w:cancel() end) w = task.spawn(function() task.wait(1) log.info('woken') end) " +
-                    "task.spawn(function() task.wait(1) log.info('woken-twin') end)");
+                Keep(rig, pack, "local w task.spawn(function() task.wait(1) w:cancel() end) w = task.spawn(function() task.wait(1) print('woken') end) " +
+                    "task.spawn(function() task.wait(1) print('woken-twin') end)");
                 // From inside its own run: that run goes on, waits included, and there is no other.
-                Keep(rig, pack, "local s s = task.every(0.1, function() log.info('self-start') s:cancel() task.wait(0.2) log.info('self-end') end) " +
-                    "local o o = task.spawn(function() o:cancel() task.wait(0.2) log.info('once-end') end)");
+                Keep(rig, pack, "local s s = task.every(0.1, function() print('self-start') s:cancel() task.wait(0.2) print('self-end') end) " +
+                    "local o o = task.spawn(function() o:cancel() task.wait(0.2) print('once-end') end)");
                 Keep(rig, pack, "paused:cancel()");
                 Play(rig, 2);
                 foreach (var name in new[] { "spawned", "delayed", "queued", "paused", "woken" })
@@ -232,16 +232,16 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/world.spawn");
                 rig.Module("test.lib").Function("end_mode", c => rig.S.SwitchMode("none"));
                 var pack = rig.Load12("case",
-                    "modes.register{ id = 'm', on_start = function() world.spawn('flag', position.new(0, 0, 0)) task.wait(1) log.info('mode went on') end } " +
+                    "modes.register{ id = 'm', on_start = function() world.spawn('flag', position.new(0, 0, 0)) task.wait(1) print('mode went on') end } " +
                     "modes.register{ id = 'n', on_start = function() " +
                     "task.spawn(function() task.wait(1) use('test.lib').end_mode() end) " +
-                    "task.spawn(function() task.wait(1) log.info('woken went on') end) end }", Permits("world.spawn") + Uses(("test.lib", 1)));
+                    "task.spawn(function() task.wait(1) print('woken went on') end) end }", Permits("world.spawn") + Uses(("test.lib", 1)));
                 rig.S.RequestMode("case:m");
                 rig.Idle();
                 Check.Equal(1, rig.Host.AliveObjects, "spawned; " + rig.LastErrors());
                 var scope = rig.S.ActiveMode.Scope;
                 Check.Equal(1, scope.Sleepers.Count, "asleep");
-                Keep(rig, pack, "task.spawn(function() task.wait(1) log.info('own went on') end)");
+                Keep(rig, pack, "task.spawn(function() task.wait(1) print('own went on') end)");
                 rig.S.RequestMode("none");
                 rig.Idle();
                 Check.Equal(0, scope.Sleepers.Count, "still held");
@@ -252,7 +252,7 @@ namespace WobblyScript.GateTests
 
                 rig.S.RequestMode("case:n");
                 rig.Idle();
-                Keep(rig, pack, "task.spawn(function() task.wait(1) log.info('other went on') end)");
+                Keep(rig, pack, "task.spawn(function() task.wait(1) print('other went on') end)");
                 Play(rig, 1.5);
                 Check.That(rig.S.ActiveMode == null, "the mode is still on: " + rig.LastErrors());
                 Once(rig, "[case] other went on");
@@ -274,7 +274,7 @@ namespace WobblyScript.GateTests
                     var pack = Loaded12(rig, "case");
                     var twinRig = new Rig();
                     var twin = Loaded12(twinRig, "case");
-                    const string code = "task.spawn(function() task.wait(1) log.info('went on') end)";
+                    const string code = "task.spawn(function() task.wait(1) print('went on') end)";
                     Keep(rig, pack, code);
                     Keep(twinRig, twin, code);
                     var scope = pack.Scopes.Last();
@@ -369,7 +369,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load12("case", "", Uses(("test.lib", 1)));
                 // Runs of a handler, not of a timer: the queue's cap leaves fired timers out anyway. The first to wake raises the
                 // event while the 255 others are still in the queue.
-                Keep(rig, pack, "players.died:connect(function() log.info('heard') end) " +
+                Keep(rig, pack, "players.died:connect(function() print('heard') end) " +
                     "players.unseated:connect(function() task.wait(5) if not raised then raised = true use('test.lib').raise() end " +
                     "woke = (woke or 0) + 1 end)");
                 for (int i = 0; i < 256; i++) rig.S.RaisePlayer("player_unseated", (uint)(1000 + i), new PlayerInfo { Name = "P" + i });
@@ -386,10 +386,10 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 var pack = Loaded12(rig, "case");
                 const string loop = "local s = 0 for i = 1, 120000 do s = s + i end ";
-                Keep(rig, pack, "task.spawn(function() " + loop + "task.wait() " + loop + "log.info('both') end)");
+                Keep(rig, pack, "task.spawn(function() " + loop + "task.wait() " + loop + "print('both') end)");
                 Play(rig, 3);
                 Once(rig, "[case] both");
-                Keep(rig, pack, "task.spawn(function() " + loop + loop + "log.info('unbroken') end)");
+                Keep(rig, pack, "task.spawn(function() " + loop + loop + "print('unbroken') end)");
                 Play(rig, 3);
                 rig.Expect("aborted: budget");
                 Check.Equal(0, Count(rig, "[case] unbroken"), "it ran to its end");
@@ -402,7 +402,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/players.control");
                 rig.Host.AddPlayer(2, "Bob", false);
                 var pack = rig.Load12("case", "commands.register{ id = 'go', who = 'everyone', run = function(p) task.wait(1) " +
-                    "local ok, why = p:teleport(position.new(1, 2, 3)) log.info('tp', ok, why, p.position) end }", Permits("players.control"));
+                    "local ok, why = p:teleport(position.new(1, 2, 3)) print('tp', ok, why, p.position) end }", Permits("players.control"));
                 Cmd(rig, 2, "go", true);
                 Check.Equal(1, Sleepers(pack), "asleep; " + rig.LastErrors());
                 rig.Host.RemovePlayer(2);
@@ -419,7 +419,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(256, pack.Paused, "asleep; " + rig.LastErrors());
                 // Kept, not Eval: the coroutines stay with their scope.
                 // Held: what nobody holds can be collected.
-                Keep(rig, pack, "held = {} for i = 1, 64 do held[i] = coroutine.create(function() end) end log.info('made')");
+                Keep(rig, pack, "held = {} for i = 1, 64 do held[i] = coroutine.create(function() end) end print('made')");
                 Once(rig, "[case] made");
                 Refuses(rig, pack, "coroutine.create(function() end)", "too many live coroutines (max 64)");
                 Refuses(rig, pack, "coroutine.wrap(function() end)", "too many live coroutines (max 64)");

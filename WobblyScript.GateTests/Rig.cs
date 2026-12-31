@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -46,6 +47,8 @@ namespace WobblyScript.GateTests
         public int Frames;
         /// <summary>Frames between two looks at the players; the plugin's is 15.</summary>
         public int PollEvery = 1;
+        /// <summary>Set by a case whose pack calls the names of the other version on purpose.</summary>
+        public bool OldNamesOnPurpose;
 
         public Rig(bool realClock = false, Options options = null)
         {
@@ -141,7 +144,25 @@ namespace WobblyScript.GateTests
         public PackRuntime Start(PackDir dir)
         {
             Last = Info(dir);
+            if (Last.Manifest != null) CheckLogCalls(Last.Manifest.Old, Sources(dir));
             return S.StartPack(Last, Side.Server, Host.Session);
+        }
+
+        private static IEnumerable<string> Sources(PackDir dir) => dir.Memory != null
+            ? dir.Memory.Where(f => f.Key.EndsWith(".lua", StringComparison.Ordinal)).Select(f => Encoding.UTF8.GetString(f.Value))
+            : LuaFiles(new DirectoryInfo(dir.Folder)).Select(f => File.ReadAllText(f.FullName));
+
+        // Links aren't followed: one case's pack links back to its own folder.
+        private static IEnumerable<FileInfo> LuaFiles(DirectoryInfo folder) => folder.GetFiles("*.lua")
+            .Concat(folder.GetDirectories().Where(d => (d.Attributes & FileAttributes.ReparsePoint) == 0).SelectMany(LuaFiles));
+
+        // 1.2 packs write print and warn, older ones log.*: the log line is the same, so only this keeps them apart.
+        private void CheckLogCalls(bool old, IEnumerable<string> sources)
+        {
+            if (OldNamesOnPurpose) return;
+            var other = old ? @"(?<![.:\w])(print|warn)\s*\(" : @"\blog\.(info|warn|error)\b";
+            if (sources.Any(text => Regex.IsMatch(text, other)))
+                throw new GateFailure(old ? "an old pack uses print" : "a 1.2 pack uses log.*");
         }
 
         /// <summary>Starts a pack and runs its main chunk and add-on starts.</summary>
@@ -212,6 +233,7 @@ namespace WobblyScript.GateTests
         public DynValue Eval(PackRuntime pack, string code)
         {
             Check.That(pack.Script != null, "the pack has no Script");
+            CheckLogCalls(pack.Old, new[] { code });
             DynValue result = null;
             var scope = pack.NewScope("addon:eval" + Frames);
             S.Enqueue(new WorkItem

@@ -37,7 +37,7 @@ namespace WobblyScript.GateTests
             Add(list, "CM1", () =>
             {
                 var m = Watchers();
-                m.Run("a", "log.info('a', " + Fixed + ")");
+                m.Run("a", "print('a', " + Fixed + ")");
                 Said(m.Rig, "a true");
                 Check.Equal(FixedCall, Views(m), "one call");
                 Check.Equal(1, m.Host.Signs.Count, "signs");
@@ -99,7 +99,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(back, Back("modes.stop()", (m, pack) => { }), "modes.stop");
 
                 var by = Watchers();
-                by.Run("a", Fixed + " log.info('a', p:set_camera('player'))");
+                by.Run("a", Fixed + " print('a', p:set_camera('player'))");
                 Said(by.Rig, "a true");
                 Check.Equal(FixedCall + ", view 2 own", Views(by), "by the call, in the frame");
                 For(by, 1.2);
@@ -137,7 +137,7 @@ namespace WobblyScript.GateTests
             Add(list, "CM6", () =>
             {
                 var m = Watchers();
-                m.Run("a", "log.info('a', p:set_camera('player', q))");
+                m.Run("a", "print('a', p:set_camera('player', q))");
                 Said(m.Rig, "a true");
                 Check.Equal("view 2 watches 3", Views(m), "watching");
                 m.Host.RemovePlayer(3);
@@ -194,7 +194,7 @@ namespace WobblyScript.GateTests
                 In(rig, pack, Open(pack, "keeps"), Fixed);
                 Views(m);
                 m.Host.ViewAnswer = "not available right now";
-                In(rig, pack, Open(pack, "other"), "log.info('a', p:set_camera('player', q))");
+                In(rig, pack, Open(pack, "other"), "print('a', p:set_camera('player', q))");
                 Said(rig, "a false not available right now");
                 Check.That(Views(m).StartsWith("view 2 watches 3, view 2 0 5 0"), "the one before is asked again");
 
@@ -215,7 +215,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "q:set_camera('player')", "false player left");
 
                 var ended = Open(pack, "ended");
-                In(rig, pack, ended, "go = function() log.info('e', " + Fixed + ") end");
+                In(rig, pack, ended, "go = function() print('e', " + Fixed + ") end");
                 Views(m);
                 pack.EndScope(ended, "over", false);
                 Views(m);

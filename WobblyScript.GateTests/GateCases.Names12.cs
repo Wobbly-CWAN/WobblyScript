@@ -20,8 +20,8 @@ namespace WobblyScript.GateTests
                 w.Module.Function("get", c => c.Return(ScriptValue.Of(thing, w.Items[c.Args.Text(0)])));
                 var item = w.Put("a", "A");
                 var pack = Holding(w, "a");
-                Keep(rig, pack, "a.area.entered:connect(function() log.info('say own') end) " +
-                    "lib.area.entered:connect(function(t) log.info('say all', t == a, t.is_valid) end)");
+                Keep(rig, pack, "a.area.entered:connect(function() print('say own') end) " +
+                    "lib.area.entered:connect(function(t) print('say all', t == a, t.is_valid) end)");
                 thing.Raise(item, "area.entered");
                 rig.Idle();
                 Check.Equal("own, all true true", Said(rig), "heard; " + rig.LastErrors());
@@ -307,7 +307,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = new Rig();
                     rig.Host.Map = map;
-                    var pack = rig.Load12("case", "log.warn('at load ' .. world.map)");
+                    var pack = rig.Load12("case", "warn('at load ' .. world.map)");
                     rig.Expect("at load " + name);
                     Says(rig, pack, "return world.map", name, name);
                 }
@@ -317,7 +317,7 @@ namespace WobblyScript.GateTests
             Add(list, "MP2", () =>
             {
                 var rig = new Rig();
-                const string main = "log.warn('on ' .. world.map)";
+                const string main = "warn('on ' .. world.map)";
                 rig.Load12("case", main);
                 rig.Expect("on island");
                 rig.S.StopAll("world unloading", true);
@@ -539,7 +539,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             rig.Approved.Add("case/world.spawn");
             var pack = rig.Load12("case", top + "modes.register{ on_start = function() " + onStart + " end, " +
-                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn") + Declares("hill"));
+                "on_stop = function() print('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn") + Declares("hill"));
             SwitchTo(rig, "case:hill");
             return (rig, pack);
         }

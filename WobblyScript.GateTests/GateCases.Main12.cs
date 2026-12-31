@@ -38,7 +38,7 @@ namespace WobblyScript.GateTests
                     "notify.banner(nil, 'hello') " +
                     "m.spawn() " +
                     "players.find('2'):teleport(position.new(1, 2, 3)) " +
-                    "log.info('made', thing.is_valid, area.is_valid)", Permits("world.spawn", "players.control"));
+                    "print('made', thing.is_valid, area.is_valid)", Permits("world.spawn", "players.control"));
                 Running(rig, pack);
                 Says(rig, "[case] made true true");
                 Play(rig, 3);
@@ -62,7 +62,7 @@ namespace WobblyScript.GateTests
                 var pack = Started12(rig, "case",
                     "world.spawn('flag', position.new(0, 0, 0)) local area = areas.circle(position.new(0, 0, 0), 5) " +
                     "commands.register{ id = 'go', who = 'host', run = function() end } " +
-                    "log.info('made', area.is_valid) error('bad')", Permits("world.spawn"));
+                    "print('made', area.is_valid) error('bad')", Permits("world.spawn"));
                 Says(rig, "[case] made true");
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                 Check.That(pack.Info.Reason.StartsWith("failed to load: ") && pack.Info.Reason.EndsWith("bad"), pack.Info.Reason);
@@ -76,8 +76,8 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Started12(rig, "case",
-                    "commands.register{ id = 'go', who = 'host', run = function() log.info('command ran') end } " +
-                    "task.every(1, function() ticks = (ticks or 0) + 1 end) task.wait(0.5) log.info('after') error('late')");
+                    "commands.register{ id = 'go', who = 'host', run = function() print('command ran') end } " +
+                    "task.every(1, function() ticks = (ticks or 0) + 1 end) task.wait(0.5) print('after') error('late')");
                 Running(rig, pack);
                 Play(rig, 3);
                 Says(rig, "[case] after");
@@ -95,7 +95,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.S.StartingMode = "case:m";
                 var pack = Started12(rig, "case",
-                    "modes.register{ id = 'm', on_start = function() log.info('mode on') end } " +
+                    "modes.register{ id = 'm', on_start = function() print('mode on') end } " +
                     "while true do task.wait(1) beats = (beats or 0) + 1 end");
                 Running(rig, pack);
                 Play(rig, 3);
@@ -126,13 +126,13 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = Started12(rig, "case",
-                    "commands.register{ id = 'go', mode = 'nope', run = function() end } task.wait(0.1) log.info('went on')");
+                    "commands.register{ id = 'go', mode = 'nope', run = function() end } task.wait(0.1) print('went on')");
                 Play(rig, 1);
                 Check.Equal(PackState.Faulted, pack.Info.State, rig.LastErrors());
                 Check.Equal("failed to load: command go: no mode nope", pack.Info.Reason, "reason");
                 Check.That(!rig.Host.Logged("went on"), "it went on");
                 // The twin without the command goes on.
-                Started12(rig, "twin", "task.wait(0.1) log.info('twin went on')");
+                Started12(rig, "twin", "task.wait(0.1) print('twin went on')");
                 Play(rig, 1);
                 Says(rig, "[twin] twin went on");
                 return "";
@@ -165,7 +165,7 @@ namespace WobblyScript.GateTests
                 // Of two teleports of 200 ms the longer one is the game's own time (Guard.Excuse), so each pair is 200 ms of the script's:
                 // fine while starting, too much after the first wait.
                 const string two = "players.find('1'):teleport(position.new(1, 2, 3)) players.find('2'):teleport(position.new(1, 2, 3)) ";
-                const string body = two + "log.info('first') task.wait(0.1) " + two + "log.info('second')";
+                const string body = two + "print('first') task.wait(0.1) " + two + "print('second')";
                 foreach (var code in new[] { body, "modes.register{ id = 'm', on_start = function() " + body + " end }" })
                 {
                     var rig = new Rig();
@@ -191,7 +191,7 @@ namespace WobblyScript.GateTests
                 var pack = Started12(rig, "case",
                     "local count = 0 " +
                     "local function make() task.every(1, function() end) world.spawn('flag', position.new(0, 0, 0)) end " +
-                    "modes.register{ id = 'm', on_start = function() count = count + 1 log.info('start', count) make() end }",
+                    "modes.register{ id = 'm', on_start = function() count = count + 1 print('start', count) make() end }",
                     Permits("world.spawn"));
                 for (int i = 1; i <= 2; i++)
                 {
@@ -213,8 +213,8 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Host.Place(1, 0, 0, 0);
                 var pack = Started12(rig, "case",
-                    "local a = areas.circle(position.new(0, 0, 0), 5) log.info('here') " +
-                    "log.info('holds', a:contains(position.new(1, 0, 1)), #a:players()) a:remove() log.info('left', a.is_valid)");
+                    "local a = areas.circle(position.new(0, 0, 0), 5) print('here') " +
+                    "print('holds', a:contains(position.new(1, 0, 1)), #a:players()) a:remove() print('left', a.is_valid)");
                 Play(rig, 1);
                 Says(rig, "[case] here");
                 Says(rig, "[case] holds true 1");
@@ -228,8 +228,8 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Approved.Add("case/world.spawn");
                 var pack = Started12(rig, "case",
-                    "local o = world.spawn('flag', position.new(0, 0, 0)) log.info('here') " +
-                    "log.info('moved', o:teleport(position.new(1, 2, 3)), o:distance_to(position.new(1, 2, 3)))", Permits("world.spawn"));
+                    "local o = world.spawn('flag', position.new(0, 0, 0)) print('here') " +
+                    "print('moved', o:teleport(position.new(1, 2, 3)), o:distance_to(position.new(1, 2, 3)))", Permits("world.spawn"));
                 Play(rig, 1);
                 Says(rig, "[case] here");
                 Says(rig, "[case] moved true 0");

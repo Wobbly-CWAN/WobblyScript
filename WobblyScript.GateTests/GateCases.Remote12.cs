@@ -7,7 +7,7 @@ namespace WobblyScript.GateTests
     // Joined players' commands that wait, in a pack of 1.2.
     internal static partial class GateCases
     {
-        private const string SlowCommand = "commands.register{ id = 'slow', who = 'everyone', run = function() task.wait(30) log.info('slow done') end } ";
+        private const string SlowCommand = "commands.register{ id = 'slow', who = 'everyone', run = function() task.wait(30) print('slow done') end } ";
 
         private static (Rig, PackRuntime) Commands12(string main, params uint[] players)
         {
@@ -38,7 +38,7 @@ namespace WobblyScript.GateTests
                     "turn = (turn or 0) + 1 local function f() task.wait(60) end " +
                     "for i = 1, 10 do local k = turn % 3 " +
                     "if k == 0 then task.spawn(f) elseif k == 1 then task.delay(0, f) else task.every(0.1, f) end end end } " +
-                    "commands.register{ id = 'fine', who = 'everyone', run = function() log.info('fine') end }", players);
+                    "commands.register{ id = 'fine', who = 'everyone', run = function() print('fine') end }", players);
                 foreach (var id in players) Check.Equal("sent to case", Cmd(rig, id, "many", true), "player " + id);
                 Play(rig, 1);
                 Check.Equal(128, pack.PausedRemote, "of joined players; " + rig.LastErrors());

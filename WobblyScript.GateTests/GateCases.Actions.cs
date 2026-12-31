@@ -35,7 +35,7 @@ namespace WobblyScript.GateTests
         {
             var scope = Open(pack, "says" + rig.Frames);
             int at = rig.Host.Logs.Count;
-            In(rig, pack, scope, "log.info('says', " + expression + ")");
+            In(rig, pack, scope, (pack.Old ? "log.info" : "print") + "('says', " + expression + ")");
             var line = rig.Host.Logs.Skip(at).FirstOrDefault(l => l.Contains("] says ")) ?? "";
             Check.Equal(expected, line.Substring(line.IndexOf("] says ", StringComparison.Ordinal) + 7), expression);
             pack.EndScope(scope, "said", false);
@@ -97,10 +97,10 @@ namespace WobblyScript.GateTests
                 string main =
                     "commands.register{ id='tp', who='everyone', run=function(p) p:teleport(position.new(1, 2, 3), { done=function() " +
                     "use('t.act').check() error('x') end }) end }\n" +
-                    "modes.register{ id='m', on_start=function() players.find('0'):teleport(position.new(1, 2, 3), { done=function() log.info('mode done') end }) end }";
+                    "modes.register{ id='m', on_start=function() players.find('0'):teleport(position.new(1, 2, 3), { done=function() print('mode done') end }) end }";
                 var pack = rig.Load12("case", main, Uses(("t.act", 1)) + Permits("players.control"));
                 var scope = Open(pack, "a");
-                In(rig, pack, scope, "z = players.find('0') function told(q, ok, why) log.info('done', q.name, q == z, ok, why) " +
+                In(rig, pack, scope, "z = players.find('0') function told(q, ok, why) print('done', q.name, q == z, ok, why) " +
                     "task.delay(60, function() end) end");
 
                 // what is refused, and nothing is asked of the game
@@ -117,7 +117,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, rig.Host.Teleports.Count, "asked for a refused one");
 
                 // once, later, in the caller's scope; id 0; the answer after the call returned
-                In(rig, pack, scope, "log.info('asked', z:teleport(position.new(1990, -1990, 3.5, 90), { done = told }))");
+                In(rig, pack, scope, "print('asked', z:teleport(position.new(1990, -1990, 3.5, 90), { done = told }))");
                 Logged(rig, "asked true");
                 var move = rig.Host.Teleports[0];
                 Check.Equal("0 1990 -1990 3.5 90", move.Id + " " + move.X + " " + move.Y + " " + move.Z + " " + move.Yaw, "what was asked");
@@ -133,7 +133,7 @@ namespace WobblyScript.GateTests
 
                 // an answer before Teleport returns is queued too
                 rig.Host.TeleportsNow = true;
-                In(rig, pack, scope, "z:teleport(position.new(1, 2, 3), { done = function(q, ok) log.info('sync', ok) end }) log.info('returned')");
+                In(rig, pack, scope, "z:teleport(position.new(1, 2, 3), { done = function(q, ok) print('sync', ok) end }) print('returned')");
                 var logs = rig.Host.Logs;
                 Check.That(logs.FindIndex(l => l.EndsWith("returned")) < logs.FindIndex(l => l.EndsWith("sync true")),
                     "called directly: " + Lines(rig));
@@ -146,7 +146,7 @@ namespace WobblyScript.GateTests
                     ("RespawnNotAllowed", "the game didn't do it"), ("SomethingNew", "the game didn't do it") })
                 {
                     rig.Host.TeleportStatus = status;
-                    In(rig, pack, scope, "z:teleport(position.new(1, 2, 3), { done = function(q, ok, why) log.info('" + status + "', ok, why) end })");
+                    In(rig, pack, scope, "z:teleport(position.new(1, 2, 3), { done = function(q, ok, why) print('" + status + "', ok, why) end })");
                     Logged(rig, status + " false " + why);
                 }
                 rig.Host.TeleportStatus = null;
@@ -173,7 +173,7 @@ namespace WobblyScript.GateTests
                 Says(rig, pack, "all[4]:teleport(position.new(1, 2, 3), { done = told })", "false not the host");
                 rig.Host.IsAuthority = true;
                 Check.Equal(before + " " + told, rig.Host.Teleports.Count + " " + rig.Host.LogCount("] done "), "asked, or told twice");
-                In(rig, pack, scope, "log.info('leaving', away:teleport(position.new(1, 2, 3), { done = told }))");
+                In(rig, pack, scope, "print('leaving', away:teleport(position.new(1, 2, 3), { done = told }))");
                 Logged(rig, "leaving true");
                 rig.Host.RemovePlayer(16);
                 rig.Host.Moves.Last()("TargetLeft");
@@ -1118,7 +1118,7 @@ namespace WobblyScript.GateTests
                     watch.Watch(new[] { id }, 100, true);
                     Check.That(!watch.Poll(101) && !watch.Poll(102), "a reload with nothing changed");
 
-                    WritePack(root, "scripts", id, "log.info('the player\\'s own')");
+                    WritePack(root, "scripts", id, "print('the player\\'s own')");
                     Write(root, "scripts", id, PackManifest.FileName, Rig.Manifest(id, runtime: "1.2"));
                     Check.That(!watch.Poll(103) && watch.Poll(104), "the player's copy doesn't reload");
                     registry.Scan(newWorld: true);
@@ -1132,7 +1132,7 @@ namespace WobblyScript.GateTests
                     Check.That(rig.Host.Logged("the player's own") && !rig.Host.Logged("hello from the bundle"), "which copy ran");
                     rig.S.UnloadAll("reload");
 
-                    WritePack(root, "scripts-dev", id, "log.info('dev')");
+                    WritePack(root, "scripts-dev", id, "print('dev')");
                     Write(root, "scripts-dev", id, PackManifest.FileName, Rig.Manifest(id, runtime: "1.2"));
                     registry.Scan(newWorld: true);
                     Check.That(registry.Get(id).Dir.Folder.Contains("scripts-dev"), "the dev copy doesn't win");

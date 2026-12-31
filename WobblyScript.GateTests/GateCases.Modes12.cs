@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
             var rig = new Rig();
             rig.Approved.Add("case/world.spawn");
             var pack = rig.Start(Rig.Dir12("case", "modes.register{ id = 'm', on_start = function() " + onStart + " end, " +
-                "on_stop = function() log.info('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn"), runtime));
+                "on_stop = function() " + (runtime == "1.2" ? "print" : "log.info") + "('stopped', thing ~= nil and thing.is_valid) end }", Permits("world.spawn"), runtime));
             Check.That(pack != null, "didn't start: " + rig.Last.Reason);
             rig.Idle();
             SwitchTo(rig, "case:m");
@@ -97,7 +97,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "MO4", () =>
             {
-                var (rig, pack) = Mode12(Makes + "task.wait(2) log.info('went on') modes.stop('x')");
+                var (rig, pack) = Mode12(Makes + "task.wait(2) print('went on') modes.stop('x')");
                 SwitchTo(rig, "none");
                 Play(rig, 3);
                 Check.Equal(1, Stops12(rig), "on_stop");

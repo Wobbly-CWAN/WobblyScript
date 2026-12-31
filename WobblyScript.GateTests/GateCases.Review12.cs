@@ -17,7 +17,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = old ? rig.Load("case", "") : rig.Load12("case", "");
-                Keep(rig, pack, code);
+                Keep(rig, pack, old ? code.Replace("print(", "log.info(") : code);
                 Play(rig, 0.5);
                 string api = old ? "1.1" : "1.2";
                 Running(rig, pack);
@@ -39,16 +39,16 @@ namespace WobblyScript.GateTests
         {
             Add(list, "XR1-700", () =>
             {
-                AsOld(Deep + "log.info(deep(700, function() local s = string.gsub('abc', '.', function(c) return string.upper(c) end) return s end))", "ABC");
-                AsOld(Deep + "log.info(deep(700, function() local t = {3,1,2} table.sort(t, function(a, b) return rawequal(a, 1) end) return #t end))", "3");
+                AsOld(Deep + "print(deep(700, function() local s = string.gsub('abc', '.', function(c) return string.upper(c) end) return s end))", "ABC");
+                AsOld(Deep + "print(deep(700, function() local t = {3,1,2} table.sort(t, function(a, b) return rawequal(a, 1) end) return #t end))", "3");
                 return "";
             });
 
             Add(list, "XR2-700", () =>
             {
-                AsOld(Deep + "local function less(a, b) error('bad', 0) end log.info(deep(700, function() local n = 0 " +
-                    "local ok, e = pcall(function() table.sort({3,1,2}, function(a, b) return less(a, b) end) end) n = n + 1 log.info('after', n, ok) " +
-                    "return 5 end)) log.info('end')", "after 1 false", "5", "end");
+                AsOld(Deep + "local function less(a, b) error('bad', 0) end print(deep(700, function() local n = 0 " +
+                    "local ok, e = pcall(function() table.sort({3,1,2}, function(a, b) return less(a, b) end) end) n = n + 1 print('after', n, ok) " +
+                    "return 5 end)) print('end')", "after 1 false", "5", "end");
                 return "";
             });
 
@@ -56,21 +56,21 @@ namespace WobblyScript.GateTests
 
             Add(list, "XR3", () =>
             {
-                AsOld(many + "log.info(coroutine.wrap(function(...) return select('#', ...) end)(table.unpack(t)))", "3000");
+                AsOld(many + "print(coroutine.wrap(function(...) return select('#', ...) end)(table.unpack(t)))", "3000");
                 return "";
             });
 
             Add(list, "XR3c", () =>
             {
                 AsOld(many + "local function f(...) local a = {...} table.sort(a, function(x, y) return rawequal(x, 1) end) return #a end " +
-                    "log.info(pcall(f, table.unpack(t)))", "true 3000");
+                    "print(pcall(f, table.unpack(t)))", "true 3000");
                 return "";
             });
 
             Add(list, "XR4", () =>
             {
-                var (rig, _) = Code12("local t t = task.every(0.1, function() t:cancel() log.info('self') task.wait(1) log.info('STILL WENT ON') end) " +
-                    "task.delay(0.5, function() log.info('outside') t:cancel() end)", 3);
+                var (rig, _) = Code12("local t t = task.every(0.1, function() t:cancel() print('self') task.wait(1) print('STILL WENT ON') end) " +
+                    "task.delay(0.5, function() print('outside') t:cancel() end)", 3);
                 Says(rig, "[case] self");
                 Says(rig, "[case] outside");
                 Check.That(!rig.Host.Logged("STILL WENT ON"), "a second cancel didn't end the run");
@@ -99,7 +99,7 @@ namespace WobblyScript.GateTests
             Add(list, "XR17", () =>
             {
                 var (rig, pack) = Code12("task.spawn(function() for k in setmetatable({}, {__iterator = function() " + nothing +
-                    "task.wait(0.1) return next, {b=1} end}) do end log.info('end') end)", 1);
+                    "task.wait(0.1) return next, {b=1} end}) do end print('end') end)", 1);
                 rig.Expect("task.wait doesn't work inside table.sort, string.gsub or __tostring");
                 Check.That(!rig.Host.Logged("raw exception"), rig.LastErrors());
                 Running(rig, pack);
@@ -109,7 +109,7 @@ namespace WobblyScript.GateTests
             Add(list, "XR18", () =>
             {
                 var (rig, pack) = Code12("task.spawn(function() xpcall(function() error('x') end, function(e) " + nothing +
-                    "task.wait(0.1) log.info('in h') return 'h' end) end)", 1);
+                    "task.wait(0.1) print('in h') return 'h' end) end)", 1);
                 rig.Expect("aborted: stack");
                 Check.That(!rig.Host.Logged("[case] in h") && !rig.Host.Logged("raw exception"), rig.LastErrors());
                 Running(rig, pack);
@@ -118,7 +118,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "XR-reload", () =>
             {
-                const string main = "task.wait(1) log.info('went on')";
+                const string main = "task.wait(1) print('went on')";
                 var rig = new Rig();
                 Started12(rig, "case", main);
                 rig.S.UnloadAll("reload");
@@ -230,13 +230,13 @@ namespace WobblyScript.GateTests
             Add(list, "XR-co-joined", () =>
             {
                 var (rig, pack) = Joined(leftover);
-                Keep(rig, pack, "log.info('own', (pcall(coroutine.create, function() end)))");
+                Keep(rig, pack, "print('own', (pcall(coroutine.create, function() end)))");
                 Says(rig, "[case] own true");
                 // Held ones can't be collected: they stop at the joined players' share, and the rest is the pack's.
                 var (held, other) = Joined("kept = kept or {} kept[#kept + 1] = coroutine.create(function() end)");
                 Check.Equal(32, other.OwnCoroutines(), "of joined players; " + held.LastErrors());
                 held.Expect("joined players' commands have too many live coroutines (max 32)");
-                Keep(held, other, "own = {} for i = 1, 32 do own[i] = coroutine.create(function() end) end log.info('made')");
+                Keep(held, other, "own = {} for i = 1, 32 do own[i] = coroutine.create(function() end) end print('made')");
                 Says(held, "[case] made");
                 Refuses(held, other, "coroutine.create(function() end)", "too many live coroutines (max 64)");
                 Running(held, other);
@@ -258,7 +258,7 @@ namespace WobblyScript.GateTests
                     GC.Collect();
                 };
                 Keep(rig, pack, "held = {} for i = 1, 100 do held[i] = coroutine.wrap(function() for n = 1, 9 do " +
-                    "coroutine.yield(n) end end) for x in held[i] do break end end log.info('looped', 100)");
+                    "coroutine.yield(n) end end) for x in held[i] do break end end print('looped', 100)");
                 Says(rig, "[case] looped 100");
                 Check.Equal(1, asked, "collections");
                 return pack.OwnCoroutines() + " left";

@@ -34,7 +34,7 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Start(Rig.Dir12("late", "", runtime: "1.3")) == null, "a pack stating 1.3 started");
                 Check.Equal(PackState.Refused, rig.Last.State, "state");
                 Check.Equal("needs WobblyScript 1.3 or newer", rig.Last.Reason, "reason");
-                var newer = rig.Load12("newer", "log.info('here')");
+                var newer = rig.Load12("newer", "print('here')");
                 var older = rig.Start(Rig.Dir12("older", "log.info('here')", runtime: "1.1"));
                 Check.That(older != null, "1.1 didn't load: " + rig.Last.Reason);
                 rig.Idle();

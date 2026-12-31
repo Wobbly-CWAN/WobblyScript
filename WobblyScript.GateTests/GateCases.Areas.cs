@@ -57,7 +57,7 @@ namespace WobblyScript.GateTests
             public void Make(string area)
             {
                 var on = pack.Old ? "events.on('area_entered', function() log.info('ev in') end) events.on('area_left', function() log.info('ev out') end)"
-                    : "a.entered:connect(function() log.info('ev in') end) a.left:connect(function() log.info('ev out') end)";
+                    : "a.entered:connect(function() print('ev in') end) a.left:connect(function() print('ev out') end)";
                 Keep(rig, pack, "local a = areas." + area + " " + on);
             }
 

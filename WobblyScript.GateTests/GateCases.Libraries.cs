@@ -117,6 +117,7 @@ namespace WobblyScript.GateTests
             Add(list, "LB5", () =>
             {
                 var (rig, pack) = Libraries();
+                rig.OldNamesOnPurpose = true; // reads every library name, log.* too
                 int functions = 0;
                 foreach (var def in CoreLibraries(rig).Where(d => !GoneIn12(d.Name)))
                     foreach (var name in In12(def).Select(f => f.Key))
@@ -134,7 +135,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(10L, charged, "charges for ten reads");
 
                 rig.Host.Logs.Clear();
-                Check.That(rig.Eval(pack, "log.info('here') while true do local _ = world.spawn end") == null, "the loop ended");
+                Check.That(rig.Eval(pack, "print('here') while true do local _ = world.spawn end") == null, "the loop ended");
                 Check.That(rig.Host.Logged("[strict] here"), "didn't get there: " + rig.LastErrors());
                 rig.Expect("eval aborted");
                 rig.NextCallWorks(pack);

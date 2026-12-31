@@ -26,7 +26,7 @@ namespace WobblyScript.GateTests
                     var pack = Rig.Start(Rig.Dir12(id, "", Permits("players.control"), runtime));
                     Check.That(pack != null, id + " didn't start: " + Rig.Last.Reason);
                     packs[id] = (pack, Open(pack, "moves"));
-                    Run(id, "p = players.all()[2] function told(x) return function(_, ok, why) log.info('done', x, ok, why) end end " +
+                    Run(id, "p = players.all()[2] function told(x) return function(_, ok, why) " + (runtime == "1.2" ? "print" : "log.info") + "('done', x, ok, why) end end " +
                         "function go(x) return p:teleport(position.new(x, 0, 0), { done = told(x) }) end");
                 }
             }
@@ -71,8 +71,8 @@ namespace WobblyScript.GateTests
             Add(list, "MQ1", () =>
             {
                 var m = new Movers(("a", "1.2"), ("b", "1.2"));
-                m.Run("a", "log.info('a', go(1))");
-                m.Run("b", "log.info('b', go(2))");
+                m.Run("a", "print('a', go(1))");
+                m.Run("b", "print('b', go(2))");
                 Said(m.Rig, "a true");
                 Said(m.Rig, "b true");
                 Check.Equal("1", m.Asked, "the second went out early");
@@ -135,7 +135,7 @@ namespace WobblyScript.GateTests
             Add(list, "MQ5", () =>
             {
                 var m = new Movers(("a", "1.2"));
-                m.Run("a", "local n = 0 for i = 1, 20 do if go(i) then n = n + 1 end end log.info('taken', n)");
+                m.Run("a", "local n = 0 for i = 1, 20 do if go(i) then n = n + 1 end end print('taken', n)");
                 Said(m.Rig, "taken 20");
                 m.Answer();
                 Check.Equal("1 20", m.Asked, "asked");
@@ -157,7 +157,7 @@ namespace WobblyScript.GateTests
             {
                 var m = new Movers();
                 var pack = m.Rig.Load12("case", "modes.register{ id='m', on_start=function() local p = players.all()[2] " +
-                    "for x = 1, 2 do p:teleport(position.new(x, 0, 0), { done = function() log.info('done', x) end }) end end }");
+                    "for x = 1, 2 do p:teleport(position.new(x, 0, 0), { done = function() print('done', x) end }) end end }");
                 foreach (var status in new[] { null, "Busy" })
                 {
                     m.Host.Teleports.Clear();
@@ -246,10 +246,10 @@ namespace WobblyScript.GateTests
             {
                 var m = new Movers(("a", "1.2"));
                 m.Host.TeleportThrows = true;
-                m.Run("a", "log.info('first', go(1))");
+                m.Run("a", "print('first', go(1))");
                 Said(m.Rig, "first false not available right now");
                 m.Host.TeleportThrows = false;
-                m.Run("a", "log.info('next', go(2))");
+                m.Run("a", "print('next', go(2))");
                 Said(m.Rig, "next true");
                 Check.Equal("2", m.Asked, "the next one");
 
@@ -265,8 +265,8 @@ namespace WobblyScript.GateTests
             Add(list, "MQ11", () =>
             {
                 var m = new Movers(("a", "1.2"), ("b", "1.2"));
-                foreach (var id in new[] { "a", "b", "a", "b", "a", "b", "a", "b" }) m.Run(id, "log.info('taken', go(1))");
-                m.Run("a", "log.info('ninth', go(9))");
+                foreach (var id in new[] { "a", "b", "a", "b", "a", "b", "a", "b" }) m.Run(id, "print('taken', go(1))");
+                m.Run("a", "print('ninth', go(9))");
                 Said(m.Rig, "ninth false too many at once");
                 Check.Equal(8, m.Rig.S.Moves.Waiting(m.Pack("a")) + m.Rig.S.Moves.Waiting(m.Pack("b")), "per player");
 
@@ -274,7 +274,7 @@ namespace WobblyScript.GateTests
                 for (uint id = 3; id <= 65; id++) m.Host.AddPlayer(id, "P" + id, false);
                 m.Rig.Run(20);
                 m.Run("a", "all = players.all() at = position.new(0, 0, 0) n = 0 for i = 1, 63 do if all[i]:teleport(at) then n = n + 1 end end " +
-                    "log.info('moved', n, all[1]:teleport(at)) log.info('full', all[64]:teleport(at)) log.info('replaced', all[1]:teleport(at))");
+                    "print('moved', n, all[1]:teleport(at)) print('full', all[64]:teleport(at)) print('replaced', all[1]:teleport(at))");
                 Said(m.Rig, "moved 63 true");
                 Said(m.Rig, "full false too many at once");
                 Said(m.Rig, "replaced true");
@@ -286,7 +286,7 @@ namespace WobblyScript.GateTests
             {
                 var m = new Movers(others);
                 m.Rig.Approved.Add("case/players.control");
-                var pack = m.Rig.Load12("case", "local function go(p, x) return p:teleport(position.new(x, 0, 0), { done = function() log.info('done', x) end }) end " +
+                var pack = m.Rig.Load12("case", "local function go(p, x) return p:teleport(position.new(x, 0, 0), { done = function() print('done', x) end }) end " +
                     "modes.register{ id='m', on_start=function() local p = players.all()[2] go(p, 1) " + (two ? "go(p, 2) " : "") + "end, " +
                     "on_stop=function() " + onStop + " end }", Permits("players.control"));
                 m.Rig.S.RequestMode("case:m");
@@ -302,7 +302,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "MQ12", () =>
             {
-                var (m, pack) = Ending(false, "for _, p in ipairs(players.all()) do log.info('home', go(p, 9)) end");
+                var (m, pack) = Ending(false, "for _, p in ipairs(players.all()) do print('home', go(p, 9)) end");
                 m.Host.AddPlayer(3, "Cat", false);
                 m.Rig.Run(20);
                 End(m);
@@ -334,7 +334,7 @@ namespace WobblyScript.GateTests
                 Check.That(!m.Rig.S.Moves.Busy(2), "still queued");
 
                 // also when on_stop says nothing about that player
-                (m, pack) = Ending(true, "log.info('stopped')");
+                (m, pack) = Ending(true, "print('stopped')");
                 End(m);
                 m.Answer();
                 m.Rig.Run(3);
@@ -344,7 +344,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "MQ14", () =>
             {
-                var (m, pack) = Ending(true, "local p = players.all()[2] go(p, 8) p:respawn() log.info('last', go(p, 9))", ("b", "1.2"));
+                var (m, pack) = Ending(true, "local p = players.all()[2] go(p, 8) p:respawn() print('last', go(p, 9))", ("b", "1.2"));
                 m.Run("b", "go(3)");
                 End(m);
                 Said(m.Rig, "last true");

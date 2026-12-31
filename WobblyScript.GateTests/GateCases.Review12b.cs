@@ -66,8 +66,8 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 foreach (var id in new[] { "a", "b" }) Sleep(rig, Loaded12(rig, id), 256, 1000);
-                var pack = Started12(rig, "case", "modes.register{ id = 'm', on_start = function() task.wait(0.1) log.info('mode on') task.wait(0.1) end } " +
-                    "task.spawn(function() task.wait(1) end) task.wait(0.1) log.info('went on')");
+                var pack = Started12(rig, "case", "modes.register{ id = 'm', on_start = function() task.wait(0.1) print('mode on') task.wait(0.1) end } " +
+                    "task.spawn(function() task.wait(1) end) task.wait(0.1) print('went on')");
                 Running(rig, pack);
                 rig.Expect("task.wait: 512 functions of all scripts are waiting already");      // the spawned one
                 Play(rig, 1);
@@ -88,7 +88,7 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "held = {} for i = 1, 64 do held[i] = coroutine.create(function() end) end");
                 Keep(rig, pack, "players.unseated:connect(function() for i = 1, 5000 do end local ok = pcall(coroutine.create, function() end) " +
-                    "for i = 1, 100 do end log.info('done', ok) end)");
+                    "for i = 1, 100 do end print('done', ok) end)");
                 for (int i = 0; i < 4; i++)
                 {
                     Raises(rig, 1);
@@ -108,11 +108,11 @@ namespace WobblyScript.GateTests
                 int collections = 0;
                 var rig = new Rig(options: new Options { Collect = () => { collections++; System.GC.Collect(); } });
                 var pack = Loaded12(rig, "case");
-                Keep(rig, pack, "held = {} for i = 1, 100 do held[i] = coroutine.create(function() end) coroutine.resume(held[i]) end log.info('held', #held)");
+                Keep(rig, pack, "held = {} for i = 1, 100 do held[i] = coroutine.create(function() end) coroutine.resume(held[i]) end print('held', #held)");
                 Says(rig, "[case] held 100");
                 Check.Equal(0, collections, "collections for finished ones");
                 // Unfinished ones left behind, more than one collection's worth at once: still only one in 10 s.
-                Keep(rig, pack, "for i = 1, 300 do pcall(function() for x in coroutine.wrap(function() coroutine.yield(1) end) do break end end) end log.info('looped')");
+                Keep(rig, pack, "for i = 1, 300 do pcall(function() for x in coroutine.wrap(function() coroutine.yield(1) end) do break end end) end print('looped')");
                 Says(rig, "[case] looped");
                 Check.Equal(1, collections, "collections in one frame");
                 return "";
@@ -124,7 +124,7 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Module("t.end").Function("leave", c => rig.S.StopAll("left", false));
                 var pack = Started12(rig, "case", "local e = use('t.end') modes.register{ id = 'm', on_start = function() task.wait(0.1) modes.stop('over') end, " +
-                    "on_stop = function() log.info('bye') e.leave() end }", Uses(("t.end", 1)));
+                    "on_stop = function() print('bye') e.leave() end }", Uses(("t.end", 1)));
                 SwitchTo(rig, "case:m");
                 Play(rig, 1);
                 Once(rig, "[case] bye");

@@ -143,9 +143,9 @@ namespace WobblyScript.GateTests
                     "modes.register{ id = 'm', on_start = function()\n" +
                     " lamp = things.find('Stage lamp') gate = things.find('Main gate', 'door')\n" +
                     " lamp.light.color = things.red gate.door:open()\n" +
-                    " log.info(tostring(lamp), lamp.light.color, gate.door.is_open, things.count, gate.position.x)\n" +
-                    " log.info('press', gate.button:press()) log.info('press', gate.button:press())\n" +
-                    " log.info('find', things.find('Main gate', 'light')) end }", ", \"uses\": { \"mapoverlay.things\": 1 }");
+                    " print(tostring(lamp), lamp.light.color, gate.door.is_open, things.count, gate.position.x)\n" +
+                    " print('press', gate.button:press()) print('press', gate.button:press())\n" +
+                    " print('find', things.find('Main gate', 'light')) end }", ", \"uses\": { \"mapoverlay.things\": 1 }");
                 rig.S.RequestMode("party:m");
                 rig.Idle();
                 var said = string.Join("|", rig.Host.Logs.Where(l => l.Contains("[party] ")));

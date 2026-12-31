@@ -29,15 +29,15 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/world.spawn");
                 var pack = Loaded12(rig, "case", Permits("world.spawn"));
                 // The library's first, so that the order of connecting isn't the order of running.
-                Keep(rig, pack, "local function say(t) return function(a) log.info(t, a and a.name or '-') end end " +
+                Keep(rig, pack, "local function say(t) return function(a) print(t, a and a.name or '-') end end " +
                     "b = players.find('2') for _, e in ipairs{'died', 'respawned', 'seated', 'unseated', 'left'} do " +
                     "players[e]:connect(say('all.' .. e)) " +
-                    "b[e]:connect(function(...) log.info('one.' .. e, tostring((...))) end) end " +
+                    "b[e]:connect(function(...) print('one.' .. e, tostring((...))) end) end " +
                     "a = " + Near + " " +
-                    "a.entered:connect(function(...) log.info('area.entered', select('#', ...), (...).name) end) " +
-                    "a.left:connect(function(...) log.info('area.left', select('#', ...), (...).name) end) " +
+                    "a.entered:connect(function(...) print('area.entered', select('#', ...), (...).name) end) " +
+                    "a.left:connect(function(...) print('area.left', select('#', ...), (...).name) end) " +
                     "o = world.spawn('flag', position.new(0, 0, 0)) " +
-                    "o.gone:connect(function(...) log.info('object.gone', select('#', ...), (...)) end)");
+                    "o.gone:connect(function(...) print('object.gone', select('#', ...), (...)) end)");
                 int from = rig.Host.Logs.Count;
                 void Step(string what, Action change, string said)
                 {
@@ -68,7 +68,7 @@ namespace WobblyScript.GateTests
             {
                 var rig = With(2, 3);
                 var pack = Loaded12(rig, "case");
-                Keep(rig, pack, "players.find('2').died:connect(function() log.info('ann') end)");
+                Keep(rig, pack, "players.find('2').died:connect(function() print('ann') end)");
                 Happens(rig, "player_died", 3);
                 rig.Idle();
                 Check.Equal("", Marks(rig), "Ben's death");
@@ -83,9 +83,9 @@ namespace WobblyScript.GateTests
                 var rig = With(2);
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "b = players.find('2') a = " + Near + " " +
-                    "players.left:connect(function() log.info('players.left') end) " +
-                    "b.left:connect(function() log.info('player.left') end) " +
-                    "a.left:connect(function() log.info('area.left') end)");
+                    "players.left:connect(function() print('players.left') end) " +
+                    "b.left:connect(function() print('player.left') end) " +
+                    "a.left:connect(function() print('area.left') end)");
                 rig.Host.Place(2, 100, 2, 3);
                 Play(rig, 1);
                 rig.Host.RemovePlayer(2);
@@ -123,7 +123,7 @@ namespace WobblyScript.GateTests
                 rig.Run(1);
                 rig.Approved.Add("case/world.spawn");
                 var pack = Loaded12(rig, "case", Permits("world.spawn"));
-                Keep(rig, pack, "local b = players.find('2') local function f() log.info('heard') end " +
+                Keep(rig, pack, "local b = players.find('2') local function f() print('heard') end " +
                     "task.delay(0, function() task.wait(1) " +
                     "for i = 1, 2 do c = b.died:connect(f) b.left:once(f) end c:disconnect() done = 1 end) " +
                     "local a = " + Near + " a:remove() for i = 1, 2 do a.entered:connect(f) a.left:connect(f) end " +
@@ -150,7 +150,7 @@ namespace WobblyScript.GateTests
                 {
                     var rig = With(2);
                     var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() a = " + Near + " " +
-                        "a.entered:connect(function(p) task.wait(2) log.info('on', p.name) end) end }");
+                        "a.entered:connect(function(p) task.wait(2) print('on', p.name) end) end }");
                     SwitchTo(rig, "case:m");
                     rig.Host.Place(2, 100, 2, 3);
                     Play(rig, 0.5);
@@ -171,7 +171,7 @@ namespace WobblyScript.GateTests
                 var rig = With(2);
                 var pack = Loaded12(rig, "case");
                 Keep(rig, pack, "starts = 0 local busy players.died:connect(function() starts = starts + 1 " +
-                    "if busy then return end busy = true log.info('body') task.wait(5) busy = false end)");
+                    "if busy then return end busy = true print('body') task.wait(5) busy = false end)");
                 Happens(rig, "player_died", 2);
                 Play(rig, 0.1);
                 Happens(rig, "player_died", 2);
@@ -209,9 +209,9 @@ namespace WobblyScript.GateTests
                 var pack = rig.Start(Rig.Dir12("case",
                     "task.every(0.1, function() if o and not watched then watched = true " +
                     "a.entered:connect(function() end) " +
-                    "o.gone:connect(function(why) log.info('pack', why) end) end end) " +
+                    "o.gone:connect(function(why) print('pack', why) end) end end) " +
                     "modes.register{ id = 'm', on_start = function() a = " + Near + " o = world.spawn('flag', position.new(0, 0, 0)) " +
-                    "o.gone:connect(function(why) log.info('mode', why) end) end }", Permits("world.spawn")));
+                    "o.gone:connect(function(why) print('mode', why) end) end }", Permits("world.spawn")));
                 rig.Idle();
                 SwitchTo(rig, "case:m");
                 Play(rig, 1);
@@ -248,8 +248,8 @@ namespace WobblyScript.GateTests
                 var pack = Loaded12(rig, "case", Permits("world.spawn"));
                 rig.Host.HoldSpawns = true;
                 rig.Host.SpawnAnswers.Enqueue("blocked");
-                Keep(rig, pack, "local o = world.spawn('flag', position.new(0, 0, 0), { done = function(o, ok, why) log.info('done', ok, why) end }) " +
-                    "o.gone:connect(function() log.info('gone') end)");
+                Keep(rig, pack, "local o = world.spawn('flag', position.new(0, 0, 0), { done = function(o, ok, why) print('done', ok, why) end }) " +
+                    "o.gone:connect(function() print('gone') end)");
                 Check.Equal(1, pack.Listeners.Count, "while it is on its way; " + rig.LastErrors());
                 rig.Host.AnswerSpawns();
                 Play(rig, 1);
@@ -265,10 +265,10 @@ namespace WobblyScript.GateTests
                 module.Event("hit");
                 module.Function("go", c => { });
                 module.Def.Events.Add("go");     // the facade refuses a function and an event of one name
-                var pack = rig.Load12("case", "local m = use('t.ev') m.hit:connect(function(n) log.info('hit', n) end) " +
-                    "log.info(tostring(m.hit), type(m.go), tostring(m.hit == m.hit))", Uses(("t.ev", 1)));
-                var other = rig.Load12("other", "local ok, why = pcall(use, 't.ev') log.info(tostring(ok), why) " +
-                    "log.info('core', (pcall(function() return events.player_died end)))");
+                var pack = rig.Load12("case", "local m = use('t.ev') m.hit:connect(function(n) print('hit', n) end) " +
+                    "print(tostring(m.hit), type(m.go), tostring(m.hit == m.hit))", Uses(("t.ev", 1)));
+                var other = rig.Load12("other", "local ok, why = pcall(use, 't.ev') print(tostring(ok), why) " +
+                    "print('core', (pcall(function() return events.player_died end)))");
                 rig.Host.Logs.RemoveAll(l => l.Contains("compiled"));
                 module.Raise("hit", ScriptValue.Of(3));
                 rig.Idle();
@@ -325,7 +325,7 @@ namespace WobblyScript.GateTests
                 scope = Open(pack, "full");
                 In(w.W.Rig, pack, scope, "for i = 0, 1023 do lib.nth(i).light:mark() end " +
                     "local ok, e = pcall(function() lib.nth(1024).light:mark() end) " +
-                    "log.info('full', ok, string.find(e, 'too many things to undo (max 1024)', 1, true) ~= nil)");
+                    "print('full', ok, string.find(e, 'too many things to undo (max 1024)', 1, true) ~= nil)");
                 Check.That(w.W.Rig.Host.Logged("full false true"), "without Forget: " + w.W.Rig.LastErrors());
                 return "";
             });

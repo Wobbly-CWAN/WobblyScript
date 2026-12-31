@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
         {
             int at = rig.Host.Logs.Count;
             Keep(rig, pack, "local out = {} for _, t in ipairs{ " + texts + " } do local ok, why = " + send +
-                " out[#out + 1] = why or tostring(ok) end log.info('answers', table.concat(out, ', '))");
+                " out[#out + 1] = why or tostring(ok) end " + (pack.Old ? "log.info" : "print") + "('answers', table.concat(out, ', '))");
             var line = rig.Host.Logs.Skip(at).FirstOrDefault(l => l.Contains("] answers ")) ?? "";
             return line.Substring(line.IndexOf("] answers ", StringComparison.Ordinal) + 10);
         }
@@ -167,7 +167,7 @@ namespace WobblyScript.GateTests
                 var rig = With();
                 var pack = rig.Load12("case", "modes.register{ id = 'm', on_start = function() local out = {} " +
                     "for _, t in ipairs{ " + Scores + " } do out[#out + 1] = tostring(players.banner(t)) end " +
-                    "log.info('answers', table.concat(out, ', ')) modes.stop() end }");
+                    "print('answers', table.concat(out, ', ')) modes.stop() end }");
                 SwitchTo(rig, "case:m");
                 Play(rig, 16);
                 Check.That(rig.Host.Logs.Contains("Info [case] answers " + AllTaken), string.Join(" | ", rig.Host.Logs));

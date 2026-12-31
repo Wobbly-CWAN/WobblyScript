@@ -19,7 +19,7 @@ namespace WobblyScript
             string problem = "the module isn't registered";
             if (Registered && OnMainThread())
             {
-                problem = isValid == null ? "no isValid function was given" : def.Things.Add(thing, Function(name));
+                problem = isValid == null ? "no isValid function was given" : def.Things.Add(thing, CallOrEvent(name));
                 if (problem != null) Complain(Name + "." + name, problem);
                 else
                 {
@@ -37,7 +37,7 @@ namespace WobblyScript
             string problem = "the module isn't registered";
             if (Registered && OnMainThread())
             {
-                problem = def.Things.Add(part, Function(name));
+                problem = def.Things.Add(part, CallOrEvent(name));
                 if (problem != null) Complain(Name + "." + name, problem);
             }
             return new ScriptPart<P>(this, name, problem == null ? part : null, problem);
@@ -47,7 +47,7 @@ namespace WobblyScript
         public ScriptMember Property(string name, Func<ScriptValue> get)
         {
             if (!Registered || !OnMainThread()) return new ScriptMember(this, null);
-            var held = def.Things.Holds(name) ?? Function(name);
+            var held = def.Things.Holds(name) ?? CallOrEvent(name);
             var problem = ThingTable.BadName(name) ?? (held != null ? ThingTable.Taken(name, held) : get == null ? NoFunction : null);
             if (problem != null)
             {
@@ -104,7 +104,7 @@ namespace WobblyScript
         private const string NoFunction = "no function was given";
 
         // What the module's functions and events make of a name.
-        private string Function(string name) =>
+        private string CallOrEvent(string name) =>
             name == null ? null : def.Functions.ContainsKey(name) ? "a function" : def.Events.Contains(name) ? "an event" : null;
 
         internal bool CanDeclare(MemberSet set, string what, bool given)

@@ -28,6 +28,31 @@ namespace WobblyScript
             public bool IsMethod { get; }
         }
 
+        public sealed class Need
+        {
+            internal Need(string path, string permission)
+            {
+                Path = path;
+                Permission = permission;
+            }
+
+            /// <summary><c>kick</c> for a function, <c>door.open</c> for a method or property of a thing or part.</summary>
+            public string Path { get; }
+            public string Permission { get; }
+        }
+
+        public sealed class Permission
+        {
+            internal Permission(string name, string label)
+            {
+                Name = name;
+                Label = label;
+            }
+
+            public string Name { get; }
+            public string Label { get; }
+        }
+
         public sealed class PartInfo
         {
             internal PartInfo(PartDef part)
@@ -71,6 +96,11 @@ namespace WobblyScript
             Facts = things.Facts.Select(f => new Member(f)).ToList();
             Things = things.Things.Select(t => new ThingInfo(t)).ToList();
             Parts = things.Parts.Select(p => new PartInfo(p)).ToList();
+            var functions = def?.Functions.Where(f => f.Value.Needs != null).Select(f => new Need(f.Key, f.Value.Needs))
+                ?? Enumerable.Empty<Need>();
+            Needs = functions.Concat(things.Things.Concat<MemberSet>(things.Parts).SelectMany(set => set.Members
+                .Where(m => m.Needs != null).Select(m => new Need(set.Name + "." + m.Name, m.Needs)))).ToList();
+            Permissions = def == null ? new List<Permission>() : def.Permissions.Select(p => new Permission(p.Name, p.Label)).ToList();
         }
 
         public string Name { get; }
@@ -81,6 +111,9 @@ namespace WobblyScript
         public IReadOnlyList<Member> Facts { get; }
         public IReadOnlyList<ThingInfo> Things { get; }
         public IReadOnlyList<PartInfo> Parts { get; }
+        /// <summary>What needs a permission of its own: functions first, then things, then parts.</summary>
+        public IReadOnlyList<Need> Needs { get; }
+        public IReadOnlyList<Permission> Permissions { get; }
 
         private static IReadOnlyList<Member> MembersOf(MemberSet set) =>
             set.Members.Where(m => !m.IsEvent).Select(m => new Member(m)).ToList();

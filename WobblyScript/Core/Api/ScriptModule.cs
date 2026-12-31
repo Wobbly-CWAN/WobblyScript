@@ -68,16 +68,24 @@ namespace WobblyScript
                     Limits.MaxModuleName + " characters";
             if (owner == ModuleRegistry.CoreOwner)      // it would count as core: no uses, no permission
                 return "a mod can't be called " + ModuleRegistry.CoreOwner;
-            if (grant != null && !PackManifest.GrantRule.IsMatch(grant))
-                return "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'";
-            // Packs are approved by the permission's name, so two mods must not share one by accident.
-            var prefix = name.Substring(0, name.IndexOf('.') + 1);
-            if (grant != null && !grant.StartsWith(prefix, StringComparison.Ordinal))
-                return "the permission's name must start with " + prefix + " like the module's";
-            if (grant != null && CorePermissions.IsCore(grant))
-                return "the permission " + grant + " is WobblyScript's own";
+            var problem = grant == null ? null : CheckPermission(name, grant);
+            if (problem != null) return problem;
             if (name.StartsWith(ModuleRegistry.CoreOwner + ".", StringComparison.Ordinal))
                 return "names starting with " + ModuleRegistry.CoreOwner + ". are WobblyScript's own";
+            return null;
+        }
+
+        // Why a module can't name this permission, or null.
+        private static string CheckPermission(string module, string permission)
+        {
+            if (!PackManifest.GrantRule.IsMatch(permission))
+                return "a permission name is 1 to 64 characters of a-z, 0-9, '_', '.' and '-'";
+            // Packs are approved by the permission's name, so two mods must not share one by accident.
+            var prefix = module.Substring(0, module.IndexOf('.') + 1);
+            if (!permission.StartsWith(prefix, StringComparison.Ordinal))
+                return "the permission's name must start with " + prefix + " like the module's";
+            if (CorePermissions.IsCore(permission))
+                return "the permission " + permission + " is WobblyScript's own";
             return null;
         }
 
@@ -115,6 +123,34 @@ namespace WobblyScript
                 return;
             }
             def.Functions[name] = new ModuleFn(c => Invoke(c, name, run));
+        }
+
+        /// <summary>
+        /// A function you declared before, to say more about it: <c>Function("kick").Needs("mymod.kick")</c>. Never null.
+        /// </summary>
+        public ScriptMember Function(string name)
+        {
+            if (!Registered || !OnMainThread()) return new ScriptMember(this, null);
+            if (name != null && def.Functions.TryGetValue(name, out var fn)) return new ScriptMember(this, name, fn);
+            Complain(Name + "." + name, "the module has no such function");
+            return new ScriptMember(this, null);
+        }
+
+        /// <summary>
+        /// A permission that single calls need: see <see cref="ScriptMember.Needs"/>. A pack lists it in its manifest, the host
+        /// is asked about it before the game, and the pack loads without the tick. For a permission without which a pack
+        /// mustn't use the module at all, give <c>grant</c> to <see cref="ScriptModules.Register"/> instead.
+        /// </summary>
+        /// <param name="name">Starts like the module's name, as <c>mymod.kick</c> for <c>mymod.admin</c>.</param>
+        /// <param name="label">What the host reads when asked; the name when null.</param>
+        public void Permission(string name, string label)
+        {
+            if (!Registered || !OnMainThread()) return;
+            var problem = name == null ? "no name was given"
+                : CheckPermission(Name, name) ?? (name == def.Grant ? "every call of the module needs it already"
+                : def.LabelOf(name) != null ? "it's declared already" : null);
+            if (problem != null) Complain(Name + " permission " + name, problem);
+            else def.Permissions.Add((name, label ?? name));
         }
 
         /// <summary>

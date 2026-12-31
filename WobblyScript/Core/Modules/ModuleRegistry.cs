@@ -15,6 +15,9 @@ namespace WobblyScript.Core
         /// <summary>The most arguments a pack of 1.2 may pass; Any for as many as it likes, ByReader when the function looks itself.</summary>
         public int Max;
 
+        /// <summary>The permission of its own that a call needs, or null.</summary>
+        public string Needs;
+
         public const int Any = -1, ByReader = -2, Unset = -3;
 
         public ModuleFn(Func<CallCtx, DynValue> fn, bool loadSafe = false, int max = Unset)
@@ -40,6 +43,8 @@ namespace WobblyScript.Core
         public SessionNeeds Needs = SessionNeeds.Any;
         public string Grant = null;
         public string Label = null;
+        /// <summary>What single calls can need, beside <see cref="Grant"/>.</summary>
+        public readonly List<(string Name, string Label)> Permissions = new List<(string, string)>();
         public string Owner;
         /// <summary>Logs under the owning mod, once per "what"; null for modules without one.</summary>
         public Action<string, Exception> Report = null;
@@ -49,6 +54,10 @@ namespace WobblyScript.Core
         public List<string> Events = new List<string>();
         public readonly ThingTable Things = new ThingTable();
         public Action<ScriptCtx> OnStart = null, OnStop = null;
+
+        /// <summary>What the host reads for this permission, or null when the module doesn't name it.</summary>
+        public string LabelOf(string permission) =>
+            permission == Grant ? Label : Permissions.Find(p => p.Name == permission).Label;
 
         public bool Fits(Side side, SessionKind session) =>
             (Side == Side.Both || Side == side) && (Needs == SessionNeeds.Any || session == SessionKind.CustomServers);

@@ -25,7 +25,10 @@ namespace WobblyScript
         /// <param name="minor">Raised when something is added.</param>
         /// <param name="side">Where the functions exist; only server packs run today.</param>
         /// <param name="needs">Whether only CustomServers sessions have it.</param>
-        /// <param name="grant">A permission the host has to approve before a pack may use the module, or null.</param>
+        /// <param name="grant">
+        /// A permission the host has to approve before a pack may use the module, or null. For single calls, see
+        /// <see cref="ScriptModule.Permission"/>.
+        /// </param>
         /// <param name="grantLabel">What the host reads when asked; the grant's name when null.</param>
         public static ScriptModule Register(BaseUnityPlugin mod, string name, int major, int minor = 0,
             ScriptSide side = ScriptSide.Server, ScriptSession needs = ScriptSession.Any, string grant = null, string grantLabel = null)

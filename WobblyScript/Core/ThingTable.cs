@@ -15,6 +15,8 @@ namespace WobblyScript.Core
         /// <summary>For an event of a thing or part: <c>&lt;module&gt;/&lt;owner&gt;.&lt;event&gt;</c>, what its connections listen to.</summary>
         public string EventKey;
         public string Hint;
+        /// <summary>The permission a method or a setter needs, or null.</summary>
+        public string Needs;
         public Func<object, ScriptValue> Get;
         public Action<object, ScriptSet> Set;
         public Action<object> Reset;

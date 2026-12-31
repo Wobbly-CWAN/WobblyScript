@@ -65,6 +65,7 @@ namespace WobblyScript.GateTests
             LibraryCases(list);
             ThingCases(list);
             ThingReviewCases(list);
+            ThingEvents(list);
             ModCases12(list);
             ThingSampleCases(list);
             VoteKick(list);

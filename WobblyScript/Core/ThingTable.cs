@@ -12,6 +12,8 @@ namespace WobblyScript.Core
         /// <summary>The thing or part it belongs to; null for a module's fact.</summary>
         public MemberSet Owner;
         public bool IsMethod, IsEvent, WhenGone;
+        /// <summary>For an event of a thing or part: <c>&lt;module&gt;/&lt;owner&gt;.&lt;event&gt;</c>, what its connections listen to.</summary>
+        public string EventKey;
         public string Hint;
         public Func<object, ScriptValue> Get;
         public Action<object, ScriptSet> Set;
@@ -59,6 +61,10 @@ namespace WobblyScript.Core
         public Func<object, string> Print;
         public Func<object, ScriptPosition?> Position;
         public readonly List<ThingPart> Parts = new List<ThingPart>();
+        /// <summary>The members found by their path, "moved" or "door.is_open".</summary>
+        public readonly Dictionary<string, ThingMember> Paths = new Dictionary<string, ThingMember>(StringComparer.Ordinal);
+        /// <summary>What <c>gone</c> listens to, and what the log calls a slow <c>isValid</c>.</summary>
+        public string GoneKey, ValidName;
 
         public ThingDef(string name) : base(name) { }
 

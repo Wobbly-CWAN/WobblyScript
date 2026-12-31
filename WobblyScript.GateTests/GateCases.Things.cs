@@ -62,6 +62,8 @@ namespace WobblyScript.GateTests
             public readonly Dictionary<string, Item> Items = new Dictionary<string, Item>(StringComparer.Ordinal);
             /// <summary>Every call of a method.</summary>
             public readonly List<string> Calls = new List<string>();
+            /// <summary>Calls of <c>isValid</c> and of the button's part function.</summary>
+            public int ValidChecks, ButtonAsks;
 
             public ThingWorld(string grant = null)
             {
@@ -77,7 +79,7 @@ namespace WobblyScript.GateTests
             /// <summary>The usual declarations.</summary>
             public ThingWorld Declare()
             {
-                Thing = Module.Thing<Item>("thing", i => i.Alive);
+                Thing = Module.Thing<Item>("thing", i => { ValidChecks++; return i.Alive; });
                 Cart = Module.Thing<Item>("cart", i => i.Alive);
                 Light = Module.Part<Lamp>("light");
                 Switch = Module.Part<Switch>("switch");
@@ -110,7 +112,7 @@ namespace WobblyScript.GateTests
                 Thing.Add(Light, i => i.Lamp);
                 Thing.Add(Door, i => i.Gate);
                 Thing.Add(Switch, i => i.Switch);
-                Thing.Add(Button, i => i.Button);
+                Thing.Add(Button, i => { ButtonAsks++; return i.Button; });
                 Cart.Add(Light, i => i.Lamp);
 
                 Module.Function("get", c => c.Return(ScriptValue.Of(Thing, Items[c.Args.Text(0)])));
@@ -393,9 +395,6 @@ namespace WobblyScript.GateTests
                 Refuses(rig, pack, "lamp.name = 'x'", "thing.name can't be set");
                 Refuses(rig, pack, "lamp.door.is_open = true", "door.is_open can't be set, use gate.door:open()");
                 Refuses(rig, pack, "lamp.door.open = 1", "door.open can't be set");
-                Refuses(rig, pack, "local x = lamp.button.pressed", "button.pressed can't be used yet");
-                Refuses(rig, pack, "local x = lamp.door.opened", "door.opened can't be used yet");
-                Refuses(rig, pack, "local x = lamp.gone", "thing.gone can't be used yet");
                 Check.Equal(0, w.Calls.Count, "methods run");
                 return "";
             });

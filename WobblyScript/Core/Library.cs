@@ -72,6 +72,13 @@ namespace WobblyScript.Core
                     var full = def.Name + "." + name;
                     lib.Facts.Add(name, () => EventDescriptor.Make(pack, full, full));
                 }
+            // Another mod's parts, for mod.part.event:connect(fn) on everything. ThingTable refuses a name used twice.
+            if (def.Owner != ModuleRegistry.CoreOwner)
+                foreach (var part in def.Things.Parts)
+                {
+                    var value = PartEventsRef.Make(pack, def, part);
+                    lib.Facts.Add(part.Name, () => value);
+                }
             lib.Names = lib.Functions.Keys.Concat(lib.Facts.Keys).OrderBy(n => n, StringComparer.Ordinal).ToArray();
             return UserData.Create(lib, LibraryDescriptor.Instance);
         }

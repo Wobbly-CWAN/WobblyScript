@@ -600,27 +600,73 @@ namespace WobblyScript.Core
             foreach (var pack in Packs)
             {
                 if (!Hears(pack) || !pack.Lists(def) || !pack.Allowed(def)) continue;
-                foreach (var h in pack.Listeners.For(new EventKey(full)))
-                {
-                    if (StoppedFor(h, about)) continue;
-                    if (QueueFull(pack, full)) break;
-                    DynValue[] converted;
-                    try { converted = Values.Queued(pack, full, args); }      // a copy of its own for each listener
-                    catch (Values.ForeignFunction) { break; }                  // only the function's own pack gets it
-                    catch (InvalidOperationException e)
-                    {
-                        def.Report?.Invoke(full, e);
-                        return;
-                    }
-                    catch (InterpreterException e)
-                    {
-                        Once.Log(LogLevel.Warning, pack.Info.Id + " " + full, e.Message,
-                            "[" + pack.Info.Id + "] event " + full + " dropped: " + e.Message);
-                        break;
-                    }
-                    Queue1(pack, h, converted, about);
-                }
+                if (!DeliverMod(pack, def, new EventKey(full), full, args, about)) return;
             }
+        }
+
+        /// <summary>Whether any pack has a connection to the event of this name. It allocates nothing.</summary>
+        public bool Heard(string name)
+        {
+            foreach (var pack in Packs)
+                if (Hears(pack) && pack.Listeners.Hears(name)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// An event of a mod's thing: first those connected to this one, with <c>args</c>, then for a part those connected to it
+        /// on everything, with the thing ahead of them.
+        /// </summary>
+        public void RaiseThing(ModuleDef def, ThingMember e, HandleValue item, ScriptValue[] args)
+        {
+            uint? about = null;
+            foreach (var a in args)
+            {
+                about = a.PlayerId;
+                if (about.HasValue) break;
+            }
+            about = about ?? Running?.About;
+            var shown = def.Name + "." + e.Owner.Name + "." + e.Name;
+            ScriptValue[] withThing = null;
+            foreach (var pack in Packs)
+            {
+                // The cheap question first.
+                if (!Hears(pack) || !pack.Listeners.Hears(e.EventKey) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                if (!DeliverMod(pack, def, new EventKey(e.EventKey, item), shown, args, about)) return;
+                if (!(e.Owner is PartDef)) continue;
+                if (withThing == null)
+                {
+                    withThing = new ScriptValue[args.Length + 1];
+                    withThing[0] = ScriptValue.OfHandle(item);
+                    args.CopyTo(withThing, 1);
+                }
+                if (!DeliverMod(pack, def, new EventKey(e.EventKey), shown, withThing, about)) return;
+            }
+        }
+
+        // One pack's connections to one key. False: the mod's value is bad, reported; nobody else gets it.
+        private bool DeliverMod(PackRuntime pack, ModuleDef def, EventKey key, string shown, ScriptValue[] args, uint? about)
+        {
+            foreach (var h in pack.Listeners.For(key))
+            {
+                if (StoppedFor(h, about)) continue;
+                if (QueueFull(pack, shown)) break;
+                DynValue[] converted;
+                try { converted = Values.Queued(pack, shown, args); }      // a copy of its own for each listener
+                catch (Values.ForeignFunction) { break; }                  // only the function's own pack gets it
+                catch (InvalidOperationException e)
+                {
+                    def.Report?.Invoke(shown, e);
+                    return false;
+                }
+                catch (InterpreterException e)
+                {
+                    Once.Log(LogLevel.Warning, pack.Info.Id + " " + shown, e.Message,
+                        "[" + pack.Info.Id + "] event " + shown + " dropped: " + e.Message);
+                    break;
+                }
+                Queue1(pack, h, converted, about);
+            }
+            return true;
         }
 
         // false when the item paused.

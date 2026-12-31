@@ -21,6 +21,11 @@ namespace WobblyScript
             {
                 problem = isValid == null ? "no isValid function was given" : def.Things.Add(thing, Function(name));
                 if (problem != null) Complain(Name + "." + name, problem);
+                else
+                {
+                    thing.GoneKey = Name + "/" + name + ".gone";
+                    thing.ValidName = name + ".isValid";
+                }
             }
             return new ScriptThing<T>(this, (what, e) => Report(what, e), name, isValid, problem == null ? thing : null, problem);
         }
@@ -110,7 +115,16 @@ namespace WobblyScript
         internal ScriptMember AddMethod(MemberSet set, string name, Action<object, ScriptCall> run) =>
             AddMember(set, new ThingMember { Name = name, IsMethod = true, Run = run }, run == null ? NoFunction : null);
 
-        internal ScriptMember AddEvent(MemberSet set, string name) => AddMember(set, new ThingMember { Name = name, IsEvent = true }, null);
+        internal ScriptMember AddEvent(MemberSet set, string name)
+        {
+            var member = new ThingMember { Name = name, IsEvent = true };
+            var added = AddMember(set, member, null);
+            // Only a member that was accepted has an owner.
+            if (member.Owner != null) member.EventKey = Name + "/" + member.Owner.Name + "." + name;
+            return added;
+        }
+
+        internal Scheduler Scheduler => scheduler;
 
         // A null set: the thing or part didn't register, and said why.
         private ScriptMember AddMember(MemberSet set, ThingMember member, string problem)

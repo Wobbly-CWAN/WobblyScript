@@ -29,8 +29,14 @@ namespace WobblyScript.Core
             bool valid = at.Valid();
             if (name == "position" && at.Thing.Position != null) return valid ? at.Position() : DynValue.Nil;
             if (name == "distance_to" && at.Thing.Position != null) return at.DistanceTo(h);
+            if (name == "gone")
+            {
+                if (!valid) throw at.Gone();
+                at.Permitted(at.Thing.Name + ".gone");
+                at.FirstText();
+                return EventDescriptor.Make(h.Pack, at.Thing.GoneKey, at.Thing.Name + ".gone", h.Value);
+            }
             var member = at.Thing.Find(name);
-            if (name == "gone") throw ThingAccess.NotYet(at.Thing, name);
             if (!valid)
             {
                 if (member == null || !member.WhenGone) throw at.Gone();
@@ -150,9 +156,6 @@ namespace WobblyScript.Core
 
         public ScriptRuntimeException Lost(PartDef part) => new ScriptRuntimeException(Text() + " has no " + part.Name + " any more");
 
-        public static ScriptRuntimeException NotYet(MemberSet set, string name) =>
-            new ScriptRuntimeException(set.Name + "." + name + " can't be used yet");
-
         // ---- setting
 
         /// <summary>A write to a member of the thing or of one of its parts; on: the thing's object, or the part's.</summary>
@@ -271,9 +274,9 @@ namespace WobblyScript.Core
         // self: what a method has to be called on; on: the thing's object, or the part's.
         public DynValue Read(ThingMember member, object self, object on)
         {
-            if (member.IsEvent) throw NotYet(member.Owner, member.Name);
             var name = member.Owner.Name + "." + member.Name;
             Permitted(name);
+            if (member.IsEvent) return EventDescriptor.Make(Pack, member.EventKey, name, Ref.Value);
             if (member.IsMethod) return Method(member, self, name);
             var pack = Pack;
             var get = member.Get;

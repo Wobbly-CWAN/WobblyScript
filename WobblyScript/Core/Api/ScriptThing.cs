@@ -81,12 +81,46 @@ namespace WobblyScript
         {
             if (def == null || item == null || !module.OnMainThread()) return;
             var what = module.Name + "." + def.Name + " Forget";
-            int dot = property?.IndexOf('.') ?? -1;
-            var set = dot < 0 ? def : (MemberSet)def.Part(property.Substring(0, dot))?.Part;
-            var member = set?.Find(dot < 0 ? property : property.Substring(dot + 1));
+            var member = Find(property);
             if (member == null) module.Complain(what, def.Name + " has no property '" + property + "'");
             else if (!member.CanSet) module.Complain(what, property + " can't be set by scripts");
             else module.Holds?.ByHand(new HandleValue(this, item), member);
+        }
+
+        /// <summary>
+        /// Tells the scripts that listen to this event of this one, and those that listen to it on everything. They run later,
+        /// never inside this method. Call it when the change has been made, whoever made it: a player, a script (give nil for the
+        /// player) or your own code, and only when something really changed. Pass the player who caused it: five errors in a row
+        /// in a handler then stop it for that player only. Nothing happens when the thing isn't valid or lacks the part. When
+        /// nobody listens it costs next to nothing.
+        /// </summary>
+        public void Raise(T item, string path, params ScriptValue[] args)
+        {
+            if (def == null || !module.OnMainThread()) return;
+            var member = Find(path);
+            if (member == null || !member.IsEvent)
+                module.Complain(module.Name + "." + def.Name + " Raise", def.Name + " has no event '" + path + "'");
+            else if (item == null) module.Complain(module.Name + "." + def.Name + " Raise", "no item was given");
+            else
+            {
+                var scheduler = module.Scheduler;
+                if (scheduler == null || !scheduler.Heard(member.EventKey)) return;
+                var part = member.Owner as PartDef;
+                if (part != null ? !Has(item, part.Name) : !((IHandleKind)this).IsValid(item)) return;
+                scheduler.RaiseThing(module.Def, member, new HandleValue(this, item), args ?? new ScriptValue[0]);
+            }
+        }
+
+        // "door.is_open", or "name" for one of the thing itself. Only what is found is kept.
+        private ThingMember Find(string path)
+        {
+            if (path == null) return null;
+            if (def.Paths.TryGetValue(path, out var member)) return member;
+            int dot = path.IndexOf('.');
+            var set = dot < 0 ? def : (MemberSet)def.Part(path.Substring(0, dot))?.Part;
+            member = set?.Find(dot < 0 ? path : path.Substring(dot + 1));
+            if (member != null) def.Paths[path] = member;
+            return member;
         }
 
         /// <summary>

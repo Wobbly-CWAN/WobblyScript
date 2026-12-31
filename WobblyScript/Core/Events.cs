@@ -52,6 +52,8 @@ namespace WobblyScript.Core
         // Lists are in the order of connecting. An empty one is taken out, or every player who joined would leave one behind.
         private readonly Dictionary<EventKey, List<ScriptHandler>> byKey = new Dictionary<EventKey, List<ScriptHandler>>();
         private readonly Dictionary<object, List<ScriptHandler>> byTarget = new Dictionary<object, List<ScriptHandler>>();
+        // Connections for each event's name, whatever the target: asked before anything is made for an event.
+        private readonly Dictionary<string, int> names = new Dictionary<string, int>(StringComparer.Ordinal);
 
         public int Count { get; private set; }
         /// <summary>How many events, and how many targets, have a connection: an empty list is taken out.</summary>
@@ -63,6 +65,8 @@ namespace WobblyScript.Core
             Put(byKey, h.Key, h);
             if (h.Key.Target != null) Put(byTarget, h.Key.Target, h);
             h.Scope.Handlers.Add(h);
+            names.TryGetValue(h.Key.Name, out int n);
+            names[h.Key.Name] = n + 1;
             Count++;
         }
 
@@ -74,9 +78,13 @@ namespace WobblyScript.Core
             if (!Take(byKey, h.Key, h)) return false;
             if (h.Key.Target != null) Take(byTarget, h.Key.Target, h);
             h.Scope.Handlers.Remove(h);
+            if (--names[h.Key.Name] == 0) names.Remove(h.Key.Name);
             Count--;
             return true;
         }
+
+        /// <summary>Whether anything is connected to the event of this name.</summary>
+        public bool Hears(string name) => names.Count > 0 && names.ContainsKey(name);
 
         /// <summary>A copy, in the order of connecting; not to be changed.</summary>
         public List<ScriptHandler> For(EventKey key) => byKey.TryGetValue(key, out var list) ? list.ToList() : None;
@@ -84,7 +92,8 @@ namespace WobblyScript.Core
         /// <summary>Ends every connection to this target. Runs already queued or paused stay.</summary>
         public void EndTarget(object target)
         {
-            if (!byTarget.TryGetValue(target, out var list)) return;
+            // Ahead of the look-up, which asks the target for its hash: a map can lose thousands of things at once.
+            if (byTarget.Count == 0 || !byTarget.TryGetValue(target, out var list)) return;
             foreach (var h in list.ToList()) Remove(h);
         }
 
@@ -98,6 +107,7 @@ namespace WobblyScript.Core
         {
             byKey.Clear();
             byTarget.Clear();
+            names.Clear();
             Count = 0;
         }
 

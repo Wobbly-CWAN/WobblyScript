@@ -204,10 +204,10 @@ namespace WobblyScript.GateTests
                 Check.Equal(many, Refusal(removed), "removed ones are walked too");
 
                 var big = Filled(70_000, one);
-                var long_ = Filled(60_000, DynValue.NewString(new string('x', 10_000)));      // 600 MB if it were all written
+                var longOnes = Filled(60_000, DynValue.NewString(new string('x', 10_000)));      // 600 MB if it were all written
                 var watch = Stopwatch.StartNew();
                 Check.Equal(many, Refusal(big), "70,000 entries");
-                Check.That(SavedValue.Write(long_, "storage.set", "k") == null, "long strings");
+                Check.That(SavedValue.Write(longOnes, "storage.set", "k") == null, "long strings");
                 Check.That(watch.ElapsedMilliseconds < 50, "took " + watch.ElapsedMilliseconds + " ms");
                 return "both limits, without building the rest";
             });

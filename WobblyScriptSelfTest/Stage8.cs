@@ -169,20 +169,20 @@ namespace WobblyScriptSelfTest
         {
             const string one = "[" + TestPacks.AdminOne + "] ", run = "ws run " + TestPacks.AdminOne + " ";
             var replies = new List<string>();
-            yield return Typed(run + "log.info(\"not yet\")", replies);
+            yield return Typed(run + "print(\"not yet\")", replies);
             Check("H4c ws run needs dev mode", replies.Any(r => r.StartsWith("ws run needs dev mode")), Joined(replies));
             DevEntry().Value = true;
             yield return Frames(3);
 
             int from = log.Count;
-            yield return Typed(run + "log.info(\"two  spaces\", 'and \"quotes\"')", replies);
+            yield return Typed(run + "print(\"two  spaces\", 'and \"quotes\"')", replies);
             Check("H4c ws run keeps double spaces and quotes", LoggedSince(from, one + "two  spaces and \"quotes\""), Joined(replies));
             from = log.Count;
-            yield return Typed(run + "log.info('unpaired \" here')", replies);
+            yield return Typed(run + "print('unpaired \" here')", replies);
             Check("H4c a quote without its partner is refused and nothing runs",
                 replies.Count == 1 && replies[0] == "A quote isn't closed." && !LoggedSince(from, "unpaired"), Joined(replies));
 
-            const string actor = "log.info(\"run actor\", use(\"test.admin\", 1).actor())";
+            const string actor = "print(\"run actor\", use(\"test.admin\").actor())";
             from = log.Count;
             yield return Typed(run + actor, replies);
             Check("H4c ws run acts for the player who typed it", log.Since(from).Any(l => l.TrimEnd().EndsWith(one + "run actor " + p1.NetworkId)),

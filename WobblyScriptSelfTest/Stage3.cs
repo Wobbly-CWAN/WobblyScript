@@ -712,10 +712,8 @@ namespace WobblyScriptSelfTest
                 Check("H8 " + id + "'s last line is 'stopped: world unloading'", last != null && last.Contains("stopped: world unloading"), last ?? "no line");
             }
             int round = after.FindIndex(l => l.Contains("round stopped"));
-            int unload = after.FindIndex(l => l.Contains("[" + TestPacks.Hello + "] unloading"));
             int stop = after.FindIndex(l => l.Contains("[" + TestPacks.Hello + "] stopped: "));
-            Check("H8 round stopped, then unloading, then the packs stop", round >= 0 && unload > round && stop > unload,
-                "round " + round + ", unloading " + unload + ", stopped " + stop);
+            Check("H8 round stopped, then the packs stop", round >= 0 && stop > round, "round " + round + ", stopped " + stop);
             var ended = log.Since(0).Where(l => l.Contains("the hosted game ended")).ToList();
             Check("H8 no 'the hosted game ended' line", ended.Count == 0, string.Join(" | ", ended));
             Check("H8 no pack is left", Ws.Scheduler.Packs.Count == 0 && Ws.Scheduler.ActiveMode == null, Ws.Scheduler.Packs.Count.ToString());

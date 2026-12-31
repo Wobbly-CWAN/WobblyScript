@@ -44,15 +44,22 @@ namespace WobblyScriptSelfTest
 
         // ---------------------------------------------------------------- hosting
 
+        // The test copy of Vote Kick, the bridge pack and the Vote Kick rows are 1.1: they wait for Host Tools 0.4.0.
+        private static readonly bool HostToolsBack = false;
+
         private void HostedPacks()
         {
             PackChecks();       // Tag's test copy among them
             TestPacks.WriteTier1(ScriptsRoot);
             strictMain = TestPacks.WriteStrict(ScriptsRoot);
-            TestPacks.WriteBridge(ScriptsRoot);
             TestPacks.WriteHold(ScriptsRoot);
-            var why = TestPacks.WriteVote(ScriptsRoot);
-            Check("W the Vote Kick test copy is written", why == null, why ?? "");
+            if (HostToolsBack)
+            {
+                TestPacks.WriteBridge(ScriptsRoot);
+                var why = TestPacks.WriteVote(ScriptsRoot);
+                Check("W the Vote Kick test copy is written", why == null, why ?? "");
+            }
+            else Info("skipped: Vote Kick and Host Tools' calls come back with Host Tools 0.4.0");
             TestPacks.WriteNew(ScriptsRoot);
             TestPacks.WriteGrant(ScriptsRoot);
             TestPacks.WriteSteps(ScriptsRoot);
@@ -74,7 +81,8 @@ namespace WobblyScriptSelfTest
         private string[] HostedIds =>
             new[] { TestPacks.TagTest, "votekick", TestPacks.Vote, TestPacks.Bridge, TestPacks.Tier1, TestPacks.Strict, TestPacks.Hold, TestPacks.New, TestPacks.Grant, TestPacks.Steps }
                 .Concat(loadWritten ? new[] { TestPacks.LoadPack } : new string[0])
-                .Concat(Asked("PO") ? new[] { "podium" } : new string[0]).ToArray();
+                .Concat(Asked("PO") ? new[] { "podium" } : new string[0])
+                .Where(id => HostToolsBack || id != TestPacks.Vote && id != TestPacks.Bridge).ToArray();
 
         private void Approve(string pack, params string[] grants)
         {
@@ -232,6 +240,8 @@ namespace WobblyScriptSelfTest
             var missing = wanted.Except(has).ToList();
             Info("W2 Host Tools' names beyond the contract: " + string.Join(", ", has.Except(wanted)));
             Check("W2 the real modules have every name of the contract", wanted.Count > 0 && missing.Count == 0, wanted.Count + " names, missing: " + string.Join(", ", missing));
+
+            if (!HostToolsBack) yield break;
 
             var p1 = P(0);
             var replies = new List<string>();

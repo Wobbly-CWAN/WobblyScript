@@ -1091,7 +1091,7 @@ namespace WobblyScriptSelfTest
             float took = Time.realtimeSinceStartup - off;
             Check("T7 both meshes show the default colour within 1.5 s", o.Ok && took <= 1.5f + 2f * slowFrame, Within(took, 1.5f) + "; " + Colours(p1) + "; " + Colours(p2));
             Check("T7 the mode's scope is ended and empty", scope != null && scope.Ended && scope.Items == 0 && scope.Timers.Count == 0
-                && scope.Handlers.Count == 0 && scope.Coroutines.Count == 0 && scope.QueuedBanners == 0, scope?.ToString() ?? "no scope");
+                && scope.Handlers.Count == 0 && scope.Coroutines.Count + scope.Own.Count == 0 && scope.QueuedBanners == 0, scope?.ToString() ?? "no scope");
             yield return OutfitsBack("T7");
         }
 
@@ -1314,7 +1314,7 @@ namespace WobblyScriptSelfTest
             DevEntry().Value = true;
             yield return Frames(3);
             var replies = new List<string>();
-            yield return Typed("ws run " + TestPacks.Hello + " for _, p in ipairs(players.all()) do p:tint(0.1, 1, 0.1) p:outfit(false) end", replies);
+            yield return Typed("ws run " + TestPacks.Hello + " for _, p in ipairs(players.all()) do p:tint(color.rgb(0.1, 1, 0.1)) p:hide_outfit() end", replies);
             var o = new Outcome();
             yield return Until(() => IsGreen(P(0)), 10f, o);
             Check("T13 player 1 is green as the game is left", o.Ok, Colours(P(0)) + " " + Joined(replies));

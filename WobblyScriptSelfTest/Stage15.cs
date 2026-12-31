@@ -177,7 +177,7 @@ namespace WobblyScriptSelfTest
             if (!double.IsNaN(cap))
             {
                 yield return Ask("areafill " + F(cap + 1), "areafill", a);
-                Check("T1-6 one area over the cap is refused", a[0] == F(cap) + " too many", a[0] ?? "(nothing)");
+                Check("T1-6 one area over the cap is refused", a[0] == F(cap) + " too many at once", a[0] ?? "(nothing)");
                 yield return T("unarea");
             }
 
@@ -390,7 +390,7 @@ namespace WobblyScriptSelfTest
             var replies = new List<string>();
             yield return Cmd(p1, "cmd tstrict " + N(Beside(-3f)), replies);
             yield return StrictError(from, "T1-11 a call with '.' says how to call it", LineOf(strictMain, "-- in command"),
-                "call it with ':' like thing:move(x, y, z)");
+                "call it with ':' like object:teleport(position)");
             Func<int> ticks = () => log.Since(from).Count(l => l.Contains("] strict tick"));
             int seen = ticks();
             yield return Wait(3f);

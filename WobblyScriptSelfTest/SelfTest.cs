@@ -372,7 +372,7 @@ namespace WobblyScriptSelfTest
                 needs.Reason == "needs a CustomServers session (test.cs)", State(TestPacks.Needs));
             var call = Ws.Registry.Get(TestPacks.LoadCall);
             Check("W1 ws-test-loadcall faulted at load", call != null && call.State == PackState.Faulted &&
-                call.Reason.Contains("failed to load") && call.Reason.Contains("timer.after"), State(TestPacks.LoadCall));
+                call.Reason.Contains("failed to load") && call.Reason.Contains("task.wait doesn't work at the top of a required file"), State(TestPacks.LoadCall));
             Check("W1 nothing that must not run ran", !Logged("must not run"));
             Num("pack_start_ms", Pack(TestPacks.Hello)?.StartMs ?? -1);
             Num("pack_start_ms_big", Pack(TestPacks.Big)?.StartMs ?? -1);
@@ -422,7 +422,7 @@ namespace WobblyScriptSelfTest
             yield return Until(() => Ws.Registry.Get(TestPacks.Spin).State == PackState.Faulted, 40f, o);
             var info = Ws.Registry.Get(TestPacks.Spin);
             Check("W4 the spinning pack is Faulted after its aborts", o.Ok && info.Reason.StartsWith("3 aborts"), State(TestPacks.Spin));
-            var full = Lines().Where(l => l.StartsWith("[" + TestPacks.Spin + "] timer.") && l.Contains(" aborted: ")).ToList();
+            var full = Lines().Where(l => l.StartsWith("[" + TestPacks.Spin + "] task.every") && l.Contains(" aborted: ")).ToList();
             Check("W4 one full abort message", full.Count == 1, full.Count + ": " + string.Join(" | ", full));
             int summaries = Lines().Count(l => l.StartsWith("same error ") && l.Contains(TestPacks.Spin));
             Check("W4 at most one repeat summary", summaries <= 1, summaries.ToString());
@@ -445,21 +445,21 @@ namespace WobblyScriptSelfTest
             Check("W5 it was started once", CountLines("crash pack fresh") == 1, CountLines("crash pack fresh").ToString());
         }
 
-        // The crash pack overflows MoonSharp's value stack, unless a busy PC runs into the 100 ms limit first, three times.
+        // The crash pack calls itself until the stack is full, unless a busy PC runs into the 100 ms limit first, three times.
         private void CrashReason(string at)
         {
             var info = Ws.Registry.Get(TestPacks.Crash);
             var reason = info.Reason ?? "";
             if (info.State == PackState.Faulted && (reason.Contains("aborts in") || reason.Contains("stalled calls in")) && reason.EndsWith("aborted: deadline"))
-                Skip(at + " Faulted by the raw exception", "this PC was too slow to overflow: " + reason + "; B14 covers it");
-            else Check(at + " Faulted by the raw exception",
-                info.State == PackState.Faulted && reason.Contains("internal error in the script engine"), State(TestPacks.Crash));
+                Skip(at + " Faulted by the stack overflow", "this PC was too slow to overflow: " + reason + "; B14 covers it");
+            else Check(at + " Faulted by the stack overflow",
+                info.State == PackState.Faulted && reason.Contains("stack overflow (a function that keeps calling itself?)"), State(TestPacks.Crash));
         }
 
-        private static Scope AddOnScope() => Pack(TestPacks.Hello)?.Scopes.FirstOrDefault(s => s.Id == "addon:greeter");
+        private static Scope AddOnScope() => Pack(TestPacks.Hello)?.Scopes.FirstOrDefault(s => s.Id == "pack");
 
         private static string Counts(Scope s) =>
-            s == null ? "no scope" : "timers=" + s.Timers.Count + " handlers=" + s.Handlers.Count + " coroutines=" + s.Coroutines.Count + " ended=" + s.Ended;
+            s == null ? "no scope" : "timers=" + s.Timers.Count + " handlers=" + s.Handlers.Count + " coroutines=" + (s.Coroutines.Count + s.Own.Count) + " ended=" + s.Ended;
 
         private readonly List<double> cycleMs = new List<double>();
 
@@ -526,7 +526,8 @@ namespace WobblyScriptSelfTest
 
                 yield return Switch("none", off);
                 if (Ws.Scheduler.ActiveMode != null) problems.Add(at + "the mode didn't stop");
-                if (!scope.Ended || scope.Timers.Count != 0 || scope.Handlers.Count != 0 || scope.Items != 0 || scope.Coroutines.Count != 0 || scope.QueuedBanners != 0)
+                // Not QueuedBanners: a 1.2 mode's waiting banners still go out after its end.
+                if (!scope.Ended || scope.Timers.Count != 0 || scope.Handlers.Count != 0 || scope.Items != 0 || scope.Coroutines.Count + scope.Own.Count != 0)
                     problems.Add(at + "left behind: " + scope);
                 if (AddOnScope() != addOn || addOn.Ended || Counts(addOn) != counts) problems.Add(at + "add-on scope changed: " + Counts(addOn));
                 done++;
@@ -587,8 +588,7 @@ namespace WobblyScriptSelfTest
 
             var after = Lines().Skip(from).ToList();
             int stop = after.FindIndex(l => l.Contains("round stopped"));
-            int unload = after.FindIndex(l => l.Contains("[" + TestPacks.Hello + "] unloading"));
-            Check("W8 the mode stops before hello hears world_unloading", stop >= 0 && unload > stop, "round stopped at " + stop + ", unloading at " + unload);
+            Check("W8 the mode's on_stop ran", stop >= 0, "round stopped at " + stop);
             foreach (var p in packs)
                 Check("W8 " + p.Info.Id + " is stopped", p.Info.State == PackState.Stopped || p.Info.State == PackState.Faulted || p.Info.State == PackState.NotLoaded,
                     p.Info.State.ToString());

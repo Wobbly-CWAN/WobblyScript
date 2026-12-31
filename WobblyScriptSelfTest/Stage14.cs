@@ -344,7 +344,7 @@ namespace WobblyScriptSelfTest
             foreach (var (words, wanted) in new[]
             {
                 ("fix ball", "true"), ("loosen ball", "true"), ("loosen flag", "true"), ("fix flag", "true"),
-                ("fix cart", "false not for vehicles"),
+                ("fix cart", "false vehicles can't be anchored"),
             })
             {
                 from = log.Count;
@@ -375,7 +375,7 @@ namespace WobblyScriptSelfTest
             yield return Wait(refill);
             from = log.Count;
             yield return T("many golf_cart " + F(vehicles + 1) + " " + N(Beside(-16f, 8f)));
-            yield return Expect(from, "many golf_cart", burst < vehicles ? F(burst) + " too fast" : F(vehicles) + " too many",
+            yield return Expect(from, "many golf_cart", burst < vehicles ? F(burst) + " too soon" : F(vehicles) + " too many at once",
                 "T1-3 one vehicle over the cap is refused");
             yield return Wait(10f);
             var carts = Kept();
@@ -384,7 +384,7 @@ namespace WobblyScriptSelfTest
             yield return Wait(refill);
             from = log.Count;
             yield return T("many beach_ball " + F(burst + 1) + " " + N(Beside(-16f, 4f)));
-            yield return Expect(from, "many beach_ball", F(burst) + " too fast", "T1-3 one spawn over the burst is refused");
+            yield return Expect(from, "many beach_ball", F(burst) + " too soon", "T1-3 one spawn over the burst is refused");
             yield return Wait(5f);
             var balls = Kept();
             from = log.Count;
@@ -400,7 +400,7 @@ namespace WobblyScriptSelfTest
             away = away.magnitude < 1f ? Vector3.right : away.normalized;
             int from = log.Count;
             yield return T("spawn nowhere beach_ball " + N(start + away * 600f));
-            yield return Expect(from, "done nowhere", "false failed", "T1-3b no loaded square: done says failed");
+            yield return Expect(from, "done nowhere", "false the game didn't do it", "T1-3b no loaded square: done says the game didn't do it");
 
             from = log.Count;
             yield return T("spawn onme golf_cart " + N(Feet(Net.LocalPlayers[0])));
@@ -555,9 +555,9 @@ namespace WobblyScriptSelfTest
             int day = Today();
             yield return Wait(pause);
             yield return Ask("hourtwice 11 12", "hourtwice", a);
-            Check("T1-8 a second change in the same call is too soon", a[0] == "true nil false too soon", a[0] ?? "(nothing)");
+            Check("T1-8 a second change in the same call is taken", a[0] == "true nil true nil", a[0] ?? "(nothing)");
             yield return Ask("hour", "hour", a);
-            Check("T1-8 the hour reads the first of the two", Near(Number(a[0]), 11), a[0] ?? "(nothing)");
+            Check("T1-8 the hour reads the second of the two", Near(Number(a[0]), 12), a[0] ?? "(nothing)");
             yield return SetHour("12", pause);
 
             // 2 to 5: back starts no day, past midnight exactly one, twice in a row too.
@@ -708,10 +708,15 @@ namespace WobblyScriptSelfTest
         {
             yield return TwoThings("f", "T1-5 before the fault");
             var kept = Kept();
+            int from = log.Count;
             yield return T("fault");
             var o = new Outcome();
+            yield return Until(() => log.Since(from).Any(l => l.Contains("[" + TestPacks.Tier1 + "]") && l.Contains("stopped after 5 errors in a row")), 15f, o);
+            Check("T1-5 five errors in a row stop the timer, the pack goes on",
+                o.Ok && Ws.Registry.Get(TestPacks.Tier1).State == PackState.Running, State(TestPacks.Tier1));
+            yield return T("spin");
             yield return Until(() => Ws.Registry.Get(TestPacks.Tier1).State == PackState.Faulted, 15f, o);
-            Check("T1-5 five errors fault the pack", o.Ok, State(TestPacks.Tier1));
+            Check("T1-5 three aborts fault the pack", o.Ok, State(TestPacks.Tier1));
             yield return NothingLeft("T1-5 a fault leaves nothing", kept);
         }
     }

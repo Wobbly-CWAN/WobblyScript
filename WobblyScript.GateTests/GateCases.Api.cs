@@ -424,6 +424,15 @@ end, on_stop = function() log.info('mode stopped') end }
                 Check.That(rig.Host.Logs.All(l => l.Length <= 1000), "a log line of " + rig.Host.Logs.Max(l => l.Length));
                 Check.That(rig.Host.Feeds.Count == 1 && rig.Host.Feeds[0].Length <= 400, "feed " + rig.Host.Feeds.Max(l => l.Length));
                 Check.That(pack.Reason.Length <= 300, "reason of " + pack.Reason.Length);
+                // The same from a handler, which has its own path to the log and the feed.
+                rig = new Rig();
+                var handler = rig.Load12("case", "task.every(0, function() " + boom + " end)");
+                rig.Run(20);
+                Check.Equal(PackState.Running, handler.Info.State, "handler: " + handler.Info.State);
+                Check.That(rig.Host.Logged("stopped after 5 errors in a row"), "not stopped");
+                Check.That(rig.Host.Logs.All(l => l.Length <= 1000), "handler: a log line of " + rig.Host.Logs.Max(l => l.Length));
+                Check.That(rig.Host.Feeds.Count == 1 && rig.Host.Feeds[0].Length <= 400,
+                    "handler: " + rig.Host.Feeds.Count + " feed lines, longest " + rig.Host.Feeds.Select(l => l.Length).DefaultIfEmpty().Max());
                 return "";
             });
         }

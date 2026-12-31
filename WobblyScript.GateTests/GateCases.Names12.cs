@@ -297,7 +297,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "MP1", () =>
+            Add(list, "MP3", () =>
             {
                 foreach (var (map, name) in new[]
                 {

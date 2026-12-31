@@ -88,6 +88,9 @@ namespace WobblyScript.Core
         /// <summary>Whether anything is connected to the event of this name.</summary>
         public bool Hears(string name) => names.Count > 0 && names.ContainsKey(name);
 
+        /// <summary>Whether anything is connected to this key.</summary>
+        public bool Any(EventKey key) => byKey.ContainsKey(key);
+
         /// <summary>A copy, in the order of connecting; not to be changed.</summary>
         public List<ScriptHandler> For(EventKey key) => byKey.TryGetValue(key, out var list) ? list.ToList() : None;
 

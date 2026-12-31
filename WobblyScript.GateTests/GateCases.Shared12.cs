@@ -276,6 +276,140 @@ namespace WobblyScript.GateTests
                 s.Says(s.B, count, "2 false true \"A\"");
                 return "";
             });
+
+            Add(list, "LI1", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var item = w.Put("a", "A");
+                var pack = Holding(w, "a");
+                var seen = new List<bool> { Listens(w, item) };
+                var scope = Open(pack, "mode");
+                In(w.Rig, pack, scope, "c = a.button.pressed:connect(function() log.info('say ran') end)");
+                seen.Add(Listens(w, item));
+                In(w.Rig, pack, scope, "c:disconnect()");
+                seen.Add(Listens(w, item));
+                In(w.Rig, pack, scope, "a.button.pressed:connect(function() log.info('say ran') end)");
+                pack.EndScope(scope, "end", false);
+                seen.Add(Listens(w, item));
+                Check.Equal("False True False False", string.Join(" ", seen), "before, connected, disconnected, after the end");
+                return "";
+            });
+
+            Add(list, "LI2", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                var other = w.Put("b", "B");
+                w.Thing.Event("moved");
+                var pack = Holding(w, "a", "b");
+                var scope = Open(pack, "one");
+                In(rig, pack, scope, "b.button.pressed:connect(function() end) b.moved:connect(function() end)");
+                Check.Equal("False True", Listens(w, item) + " " + Listens(w, other), "on another item");
+                Check.Equal("False True", w.Thing.Listens(item, "moved") + " " + w.Thing.Listens(other, "moved"), "the thing's own event");
+                In(rig, pack, scope, "lib.button.pressed:connect(function() end)");
+                Check.That(Listens(w, item), "connected on everything");
+                return "";
+            });
+
+            Add(list, "LI3", () =>
+            {
+                var w = new ThingWorld("test.things").Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                var door = rig.Module("test.other");
+                door.Function("thing", c => c.Return(ScriptValue.Of(w.Thing, item)));
+                rig.Approved.Add("none/test.things");
+                var none = Second(w, "none", "", ", \"uses\": { \"test.other\": 1 }" + Asks("test.things"));
+                Keep(rig, none, "use('test.other').thing().button.pressed:connect(function() end)");
+                Check.That(!Listens(w, item), "without the module in uses");
+                rig.Approved.Add("things/test.things");
+                var pack = Second(w, "things", "a = use('test.things').get('a')", UsesThings + Asks("test.things"));
+                Keep(rig, pack, "a.button.pressed:connect(function() end)");
+                Check.That(Listens(w, item), "connected; " + rig.LastErrors());
+                rig.Approved.Remove("things/test.things");
+                Check.That(!Listens(w, item), "without the permission");
+                rig.Approved.Add("things/test.things");
+                Check.That(Listens(w, item), "with it again");
+                pack.Stop("end", false);
+                Check.That(!Listens(w, item), "stopped");
+                return "";
+            });
+
+            Add(list, "LI4", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var bell = PutTwin(w, "a", "A");
+                var pack = Holding(w, "a");
+                Keep(w.Rig, pack, "a.button.pressed:connect(function() end)");
+                Check.That(w.Thing.Listens(Twin(bell), "button.pressed"), "an equal item made anew");
+                bell.Alive = false;
+                Check.That(w.Thing.Listens(bell, "button.pressed"), "an item that is away");
+                return "";
+            });
+
+            Add(list, "LI5", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                Check.That(!w.Thing.Listens(item, "button.nothing"), "unknown path");
+                Check.That(!w.Thing.Listens(item, "door.is_open"), "a property's path");
+                Check.That(!w.Thing.Listens(null, "button.pressed"), "no item");
+                Check.Equal("test.things.thing Listens: thing has no event 'button.nothing' | " +
+                    "test.things.thing Listens: thing has no event 'door.is_open' | test.things.thing Listens: no item was given",
+                    string.Join(" | ", rig.Reports.Select(r => r.What + ": " + r.Error.Message)), "complaints");
+                var offline = ScriptModules.Offline("test.offline", 1);
+                var thing = offline.Thing<Item>("thing", i => true);
+                thing.Event("moved");
+                Check.That(!thing.Listens(item, "moved"), "offline");
+                Check.Equal(0, offline.Problems.Count, "offline problems");
+                return "";
+            });
+
+            Add(list, "LI6", () =>
+            {
+                var w = new ThingWorld("test.things").Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                var other = w.Put("b", "B");
+                rig.Approved.Add("a/test.things");
+                var a = Second(w, "a", "lib = use('test.things') a = lib.get('a') b = lib.get('b')", UsesThings + Asks("test.things"));
+                var scope = Open(a, "one");
+                // Listens has to say what a raise without objects does.
+                void Same(bool wanted, string what)
+                {
+                    int at = rig.Host.Logs.Count;
+                    w.Thing.Raise(item, "button.pressed");
+                    rig.Idle();
+                    Check.Equal(wanted, Said(rig, at, "a") != "", what + ": raised; " + rig.LastErrors());
+                    Check.Equal(wanted, Listens(w, item), what + ": Listens");
+                }
+                const string say = ":connect(function() log.info('say ran') end)";
+                Same(false, "nothing");
+                In(rig, a, scope, "c = a.button.pressed" + say);
+                Same(true, "connected");
+                In(rig, a, scope, "c:disconnect() b.button.pressed" + say);
+                Same(false, "another item");
+                In(rig, a, scope, "lib.button.pressed" + say);
+                Same(true, "everything");
+                rig.Approved.Remove("a/test.things");
+                Same(false, "no permission");
+                rig.Approved.Add("a/test.things");
+                a.EndScope(scope, "end", false);
+                Same(false, "the mode ended");
+
+                rig.Approved.Add("b/test.things");
+                var second = Second(w, "b", "a = use('test.things').get('a')", UsesThings + Asks("test.things"));
+                Keep(rig, second, "a.button.pressed:connect(function() log.info('say ran') end)");
+                int before = rig.Host.Logs.Count;
+                w.Thing.Raise(item, "button.pressed", ScriptValue.OfObject(1));
+                rig.Idle();
+                Check.That(Listens(w, item) && Said(rig, before, "b") == "", "an object nobody has: " + Said(rig, before, "b"));
+                return "";
+            });
         }
+
+        private static bool Listens(ThingWorld w, Item item) => w.Thing.Listens(item, "button.pressed");
     }
 }

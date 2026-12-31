@@ -142,6 +142,23 @@ namespace WobblyScript
         }
 
         /// <summary>
+        /// Whether any script would hear this event of this one now. Ask at each look, don't keep the answer: scripts connect and
+        /// disconnect at any time. It doesn't know the values: an event with <c>ScriptValue.Of(gameObject)</c> can still reach
+        /// nobody. False is certain, true means it's worth looking. It is meant for work that only an event needs. When it turns
+        /// true, take what you see first as the state from before; don't raise for it.
+        /// </summary>
+        public bool Listens(T item, string path)
+        {
+            if (def == null || !module.OnMainThread()) return false;
+            var member = Find(path);
+            if (member == null || !member.IsEvent)
+                module.Complain(module.Name + "." + def.Name + " Listens", def.Name + " has no event '" + path + "'");
+            else if (item == null) module.Complain(module.Name + "." + def.Name + " Listens", "no item was given");
+            else return module.Scheduler?.Listens(module.Def, member, new HandleValue(this, item)) ?? false;
+            return false;
+        }
+
+        /// <summary>
         /// Call it once when the thing is gone for good or until an undo brings it back. Its <c>gone</c> handlers hear why, then
         /// every connection to it and its parts ends, and what scripts had set on it is forgotten: no setter, reset or keyed undo
         /// runs. Make isValid answer false first: core doesn't remember that a thing was gone, because an undo may bring back an

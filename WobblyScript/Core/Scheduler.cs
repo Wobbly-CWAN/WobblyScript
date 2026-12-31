@@ -675,6 +675,22 @@ namespace WobblyScript.Core
             return false;
         }
 
+        /// <summary>Whether RaiseThing would reach anybody: one connected to this item, or for a part to everything.</summary>
+        public bool Listens(ModuleDef def, ThingMember e, HandleValue item)
+        {
+            foreach (var pack in Packs)
+            {
+                if (!Reaches(pack, def, e)) continue;
+                if (pack.Listeners.Any(new EventKey(e.EventKey, item))) return true;
+                if (e.Owner is PartDef && pack.Listeners.Any(new EventKey(e.EventKey))) return true;
+            }
+            return false;
+        }
+
+        // The cheap question first.
+        private static bool Reaches(PackRuntime pack, ModuleDef def, ThingMember e) =>
+            Hears(pack) && pack.Listeners.Hears(e.EventKey) && pack.Lists(def) && pack.Allowed(def);
+
         /// <summary>
         /// An event of a mod's thing: first those connected to this one, with <c>args</c>, then for a part those connected to it
         /// on everything, with the thing ahead of them.
@@ -692,8 +708,7 @@ namespace WobblyScript.Core
             ScriptValue[] withThing = null;
             foreach (var pack in Packs)
             {
-                // The cheap question first.
-                if (!Hears(pack) || !pack.Listeners.Hears(e.EventKey) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                if (!Reaches(pack, def, e)) continue;
                 if (!args.All(a => Values.Reaches(pack, a))) continue;
                 if (!DeliverMod(pack, def, new EventKey(e.EventKey, item), shown, args, about)) return;
                 if (!(e.Owner is PartDef)) continue;

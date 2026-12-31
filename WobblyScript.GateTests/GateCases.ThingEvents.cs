@@ -126,6 +126,189 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "TE3", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var bell = PutTwin(w, "a", "A");
+                int sets = 0, resets = 0, undone = 0;
+                w.Light.Property("mode", l => ScriptValue.Of("was"), (l, set) => sets++, l => resets++);
+                w.Switch.Method("arm", (sw, call) => call.OnEnd("k", () => undone++));
+                var pack = Holding(w, "a");
+                var two = Second(w, "two", "lib = use('test.things', 1) a = lib.get('a')");
+                const string connect = "a.gone:connect(function(why) log.info('say gone', why) end) " +
+                    "a.button.pressed:connect(function() end) a.door.opened:connect(function() end) " +
+                    "a.switch.is_on = true a.light.mode = 'x' a.switch:arm()";
+                Keep(rig, pack, connect + " lib.button.pressed:connect(function() end)");
+                Keep(rig, two, connect);
+                Check.Equal(2, sets, "setters; " + rig.LastErrors());
+                var value = new HandleValue(w.Thing, bell);
+                var member = w.Light.Def.Find("mode");
+                Check.That(rig.S.Holds.Before(value, member, out _), "nothing held");
+                int at = rig.Host.Logs.Count;
+                // An equal item made anew, as a map's undo would.
+                w.Thing.Gone(Twin(bell), "broken");
+                rig.Idle();
+                Check.Equal("gone broken", Said(rig, at), "first pack; " + rig.LastErrors());
+                Check.Equal("gone broken", Said(rig, at, "two"), "second pack");
+                Check.Equal("0 0 1 0", pack.Listeners.Targets + " " + two.Listeners.Targets + " " + pack.HandlerCount + " " +
+                    two.HandlerCount, "targets and connections");
+                Check.That(!rig.S.Holds.Before(value, member, out _), "still held");
+                Check.Equal(0, pack.Scopes.Concat(two.Scopes).Sum(sc => sc.KeyedThings.Count + sc.Keyed.Count), "keyed undos");
+                at = rig.Host.Logs.Count;
+                w.Thing.Gone(Twin(bell), "broken");
+                rig.Idle();
+                Check.Equal("", Said(rig, at) + Said(rig, at, "two"), "a second time");
+                Keep(rig, pack, "a.gone:connect(function(why) log.info('say gone', why) end)");
+                w.Thing.Gone(bell, null);
+                rig.Idle();
+                Check.Equal("gone gone", Said(rig, at), "no reason");
+                pack.Stop("end", false);
+                two.Stop("end", false);
+                Check.Equal("2 0 0", sets + " " + resets + " " + undone, "setters, resets and undos");
+                return "";
+            });
+
+            Add(list, "TE3b", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                var pack = Holding(w, "a");
+                Keep(rig, pack, "a.button.pressed:connect(function() end) a.gone:connect(function() log.info('say gone') end)");
+                for (int i = 0; i < 300; i++) w.Thing.Raise(item, "button.pressed");
+                Check.Equal(Limits.MaxQueue, pack.Queue.Capped, "waiting");
+                int at = rig.Host.Logs.Count;
+                w.Thing.Gone(item, "x");
+                rig.Idle();
+                Check.Equal("gone", Said(rig, at), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE4", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var pack = Holding(w);
+                var key = ((IThingKind)w.Thing).Thing.GoneKey;
+                for (int from = 0; from < 3000; from += 500)
+                {
+                    var items = new List<Item>();
+                    for (int i = from; i < from + 500; i++) items.Add(w.Put("x" + i, "X" + i));
+                    Keep(rig, pack, "local f = function() end for i = " + from + ", " + (from + 499) + " do lib.get('x' .. i).gone:connect(f) end");
+                    Check.Equal(500, pack.HandlerCount, "connected; " + rig.LastErrors());
+                    foreach (var item in items) w.Thing.Gone(item, "x");
+                    rig.Idle();
+                    Check.Equal("0 0 0 False", pack.HandlerCount + " " + pack.Listeners.Keys + " " + pack.Listeners.Targets + " " +
+                        pack.Listeners.Hears(key), "left over");
+                }
+                Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error") || l.StartsWith("Warning")), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE7", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                var pack = Holding(w, "a");
+                Keep(rig, pack, "a.button.pressed:connect(function() task.wait(1) " +
+                    "local ok, e = pcall(function() return a.button end) log.info('say', ok, (tostring(e):gsub('.-: ', ''))) end)");
+                int at = rig.Host.Logs.Count;
+                w.Thing.Raise(item, "button.pressed");
+                rig.Idle();
+                item.Alive = false;
+                w.Thing.Gone(item, "x");
+                Play(rig, 2);
+                Check.Equal("false \"A\" is gone", Said(rig, at), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE12", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var a = w.Put("a", "A");
+                w.Put("b", "B");
+                int resets = 0, undone = 0, gone = 0;
+                w.Light.Property("mode", l => ScriptValue.Of("was"), (l, set) => { }, l => resets++);
+                w.Door.Property("mark", d => ScriptValue.Of("was"), (d, set) => { }, d => resets++);
+                w.Switch.Method("arm", (sw, call) =>
+                {
+                    call.OnEnd("k", () => undone++);
+                    call.OnEnd("l", () => undone++);
+                    call.OnEnd(() => undone++);
+                });
+                w.Switch.Method("atend", (sw, call) => call.OnEnd(() =>
+                {
+                    gone++;
+                    w.Thing.Gone(a, "end");
+                }));
+                var pack = Holding(w, "a", "b");
+                var mode = Open(pack, "mode");
+                In(rig, pack, mode, "b.light.mode = 'x' b.door.mark = 'x' b.switch:arm() " +
+                    "a.light.mode = 'x' a.door.mark = 'x' a.switch:arm() a.switch:atend()");
+                pack.EndScope(mode, "end", false);
+                // b's two resets and three undos, and the plain undo a's arm added.
+                Check.Equal("1 2 4", gone + " " + resets + " " + undone, "gone, resets and undos; " + rig.LastErrors());
+                Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error")), rig.LastErrors());
+                return "";
+            });
+
+            Add(list, "TE14", () =>
+            {
+                foreach (var how in new[] { "its own setter", "a deeper setter" })
+                    foreach (bool before in new[] { false, true })
+                    {
+                        var w = new ThingWorld().Declare();
+                        var rig = w.Rig;
+                        var item = w.Put("a", "A");
+                        var other = w.Put("b", "B");
+                        bool go = false;
+                        int sets = 0;
+                        var deeper = w.Light.Def.Find("color");
+                        w.Light.Property("mode", l => ScriptValue.Of("was"), (l, set) =>
+                        {
+                            sets++;
+                            if (!go) return;
+                            if (how == "its own setter") w.Thing.Gone(item, "x");
+                            else rig.S.Holds.Running(new HandleValue(w.Thing, other), deeper, () => w.Thing.Gone(item, "x"));
+                        });
+                        var pack = Holding(w, "a");
+                        var scope = Open(pack, "go");
+                        if (before) In(rig, pack, scope, "a.light.mode = 'first'");
+                        go = true;
+                        In(rig, pack, scope, "a.light.mode = 'x'");
+                        bool held = rig.S.Holds.Before(new HandleValue(w.Thing, item), w.Light.Def.Find("mode"), out _);
+                        pack.EndScope(scope, "end", false);
+                        Check.Equal("False " + (before ? 2 : 1), held + " " + sets, how + (before ? ", held before" : "") +
+                            ": held, setter calls; " + rig.LastErrors());
+                    }
+                return "";
+            });
+
+            Add(list, "TE15", () =>
+            {
+                var w = new ThingWorld().Declare();
+                var rig = w.Rig;
+                var item = w.Put("a", "A");
+                int keyed = 0, plain = 0;
+                ScriptUndo given = null;
+                w.Button.Method("remove", (b, call) =>
+                {
+                    w.Thing.Gone(item, "x");
+                    given = call.OnEnd("k", () => keyed++);
+                    call.OnEnd(() => plain++);
+                });
+                var pack = Holding(w, "a");
+                Keep(rig, pack, "a.button:remove()");
+                Check.That(ReferenceEquals(given, ScriptUndo.Nothing), "kept; " + rig.LastErrors());
+                Check.Equal(0, rig.S.Methods.Count, "running calls");
+                pack.Stop("end", false);
+                Check.Equal("0 1", keyed + " " + plain, "undos");
+                return "";
+            });
+
             Add(list, "TE5", () =>
             {
                 var w = new ThingWorld().Declare();
@@ -153,9 +336,18 @@ namespace WobblyScript.GateTests
                     thread.Start();
                     thread.Join();
                 });
+                Once("test.things.thing Gone: no item was given", () => w.Thing.Gone(null, "x"));
+                Once("script module test.things used from another thread: only the game's main thread may use it", () =>
+                {
+                    var thread = new Thread(() => w.Thing.Gone(item, "x"));
+                    thread.Start();
+                    thread.Join();
+                });
                 var bad = w.Module.Thing<Item>("Bad", i => true);
                 Check.That(!bad.Registered, "registered");
                 Once("", () => bad.Raise(item, "button.pressed"));
+                Once("", () => bad.Gone(item, "x"));
+                Check.Equal(1, pack.HandlerCount, "connections");
                 rig.Idle();
                 Check.Equal("", Said(rig, at), "something was raised");
 

@@ -24,20 +24,44 @@ namespace WobblyScript.Core
             public readonly List<Entry> Entries = new List<Entry>();      // the newest last
         }
 
+        /// <summary>A setter or a reset that runs now.</summary>
+        private sealed class Write
+        {
+            public HandleValue Item;
+            public ThingMember Member;
+            /// <summary>Its thing was gone while it ran.</summary>
+            public bool Forgotten;
+        }
+
         // A ThingMember belongs to one part or thing, so the part is in the key by itself.
         private readonly Dictionary<(HandleValue Item, ThingMember Member), Hold> holds =
             new Dictionary<(HandleValue, ThingMember), Hold>();
         private readonly Dictionary<PackRuntime, int> counts = new Dictionary<PackRuntime, int>();
 
         /// <summary>Whose setter or reset core is running now, the innermost last.</summary>
-        private readonly List<(HandleValue Item, ThingMember Member)> running = new List<(HandleValue, ThingMember)>();
+        private readonly List<Write> running = new List<Write>();
 
-        /// <summary>Runs a setter or a reset: what it does to its own property is no change by hand.</summary>
-        public void Running(HandleValue item, ThingMember member, Action run)
+        /// <summary>
+        /// Runs a setter or a reset: what it does to its own property is no change by hand. False when the thing was gone while
+        /// it ran.
+        /// </summary>
+        public bool Running(HandleValue item, ThingMember member, Action run)
         {
-            running.Add((item, member));
+            var write = new Write { Item = item, Member = member };
+            running.Add(write);
             try { run(); }
             finally { running.RemoveAt(running.Count - 1); }
+            return !write.Forgotten;
+        }
+
+        /// <summary>A script's write: the setter runs, and the value is held when the mod took it and the thing is still there.</summary>
+        public void Apply(Scope scope, HandleValue item, ThingMember member, object on, ScriptValue before, ScriptValue value,
+            ScriptSet set)
+        {
+            bool there;
+            try { there = Running(item, member, () => member.Set(on, set)); }
+            finally { set.Ended = true; }
+            if (set.Problem == null && there) Set(scope, item, member, on, before, value);
         }
 
         /// <summary>
@@ -47,7 +71,7 @@ namespace WobblyScript.Core
         public void ByHand(HandleValue item, ThingMember member)
         {
             var key = (item, member);
-            if (running.Contains(key) || !holds.TryGetValue(key, out var hold)) return;
+            if (running.Exists(w => w.Member == member && w.Item.Equals(item)) || !holds.TryGetValue(key, out var hold)) return;
             DropAll(key, hold);
         }
 
@@ -116,6 +140,9 @@ namespace WobblyScript.Core
         /// </summary>
         public void Forget(HandleValue item)
         {
+            // Ahead of the rest: what a setter of it is writing right now isn't held either.
+            foreach (var write in running)
+                if (write.Item.Equals(item)) write.Forgotten = true;
             if (holds.Count == 0 || !(item.Kind is IThingKind kind)) return;
             // By what is declared, not by going through all holds: a map can lose thousands of things at once.
             Forget(item, kind.Thing);

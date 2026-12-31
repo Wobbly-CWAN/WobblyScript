@@ -24,6 +24,9 @@ namespace WobblyScript
         /// <summary>Why the script gets <c>nil, why</c> and not what the function returned; the first one wins.</summary>
         internal string Refusal;
         internal bool Ended;
+        /// <summary>Its thing was gone while it ran: an undo by key would be for nothing.</summary>
+        internal bool ThingGone;
+        internal HandleValue Thing => thing;
 
         // shown: what errors call it; "module.fn" when null.
         internal ScriptCall(ScriptModule module, CallCtx c, string function, ScriptValue[] values, string shown = null,
@@ -104,7 +107,7 @@ namespace WobblyScript
         /// Runs <paramref name="undo"/> when the calling add-on or game mode ends, newest first; at once when it has ended.
         /// An add-on can run for hours and may hold 1,024 of these.
         /// When the thing is gone before that, <see cref="ScriptUndo.Cancel"/> or <see cref="ScriptUndo.Run"/> what this returned.
-        /// Never null.
+        /// Undos with a key are dropped by <c>ScriptThing.Gone</c>. Never null.
         /// </summary>
         public ScriptUndo OnEnd(Action undo)
         {
@@ -120,7 +123,7 @@ namespace WobblyScript
         /// <para>For what this method made or switched on. When two packs or modes can want the same state (a door that is open,
         /// a lamp that is on), declare a settable property instead: it keeps one value for each and shows the newest.</para>
         /// <para>When the thing is gone before that, <see cref="ScriptUndo.Cancel"/> or <see cref="ScriptUndo.Run"/> what this
-        /// returned.</para>
+        /// returned. Undos with a key are dropped by <c>ScriptThing.Gone</c>.</para>
         /// </summary>
         public ScriptUndo OnEnd(string key, Action undo)
         {
@@ -130,6 +133,7 @@ namespace WobblyScript
                 module.Complain(name + " OnEnd", undo == null ? "no undo was given" : "no key was given");
                 return ScriptUndo.Nothing;
             }
+            if (ThingGone) return ScriptUndo.Nothing;
             var id = (module.Name, module.Def.Major, thing, part, key);
             // On an ended scope each one runs at once and none is kept.
             if (!scope.Ended && scope.Keyed.TryGetValue(id, out var known)) return known;
@@ -157,7 +161,8 @@ namespace WobblyScript
 
         /// <summary>
         /// Counts one of <paramref name="name"/> for this pack, unless it already has <paramref name="max"/>. It is given back
-        /// when the calling add-on or game mode ends. False once that has ended.
+        /// when the calling add-on or game mode ends. False once that has ended. Undos with a key are dropped by
+        /// <c>ScriptThing.Gone</c>.
         /// </summary>
         public bool Quota(string name, int max) => Quota(name, max, out _);
 

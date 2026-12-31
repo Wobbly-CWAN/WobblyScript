@@ -185,6 +185,8 @@ namespace WobblyScript.Core
         public readonly ObjectTable Objects;
         public readonly WorldChanges World;
         public readonly PropertyHolds Holds = new PropertyHolds();
+        /// <summary>The methods of mods' things that run now.</summary>
+        public readonly List<ScriptCall> Methods = new List<ScriptCall>();
         public readonly LogOnce Once;
         public readonly PackCommands Commands;
         public readonly Func<long> Meter;
@@ -543,15 +545,43 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
+        /// A mod says its thing is gone: the handlers of its <c>gone</c> are queued with why, then <see cref="Forget"/>. Never
+        /// dropped on a full queue: the connections end right after, and there are at most <see cref="Limits.MaxConnections"/>.
+        /// </summary>
+        public void GoneThing(ModuleDef def, string key, HandleValue item, string why)
+        {
+            uint? about = Running?.About;
+            foreach (var pack in Packs)
+            {
+                if (!Hears(pack) || !pack.Listeners.Hears(key) || !pack.Lists(def) || !pack.Allowed(def)) continue;
+                foreach (var h in pack.Listeners.For(new EventKey(key, item)))
+                    if (!StoppedFor(h, about)) Queue1(pack, h, new[] { DynValue.NewString(why) }, about);
+            }
+            Forget(item);
+        }
+
+        /// <summary>
         /// A mod's thing is gone. In every pack: its connections end, what scripts had set on it is forgotten and the undos
         /// kept by key for it are cancelled. No setter, reset or undo runs.
         /// </summary>
         public void Forget(HandleValue item)
         {
-            var live = Packs.Where(p => p.Live).ToList();
-            foreach (var pack in live) pack.Listeners.EndTarget(item);
+            foreach (var call in Methods)
+                if (call.Thing.Equals(item)) call.ThingGone = true;
+            // A map can lose thousands of things in one frame, and mostly no script has anything to do with them.
+            bool connected = false, keyed = false;
+            foreach (var pack in Packs)
+            {
+                if (!pack.Live) continue;
+                connected |= pack.Listeners.Targets > 0;
+                foreach (var scope in pack.Scopes) keyed |= scope.KeyedThings.Count > 0;
+            }
+            if (connected)
+                foreach (var pack in Packs)
+                    if (pack.Live) pack.Listeners.EndTarget(item);
             Holds.Forget(item);
-            foreach (var pack in live)
+            if (!keyed) return;
+            foreach (var pack in Packs.Where(p => p.Live).ToList())
                 foreach (var scope in pack.Scopes.ToList()) scope.DropKeyed(item);
         }
 

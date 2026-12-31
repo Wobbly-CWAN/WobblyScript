@@ -111,6 +111,20 @@ namespace WobblyScript
             }
         }
 
+        /// <summary>
+        /// Call it once when the thing is gone for good or until an undo brings it back. Its <c>gone</c> handlers hear why, then
+        /// every connection to it and its parts ends, and what scripts had set on it is forgotten: no setter, reset or keyed undo
+        /// runs. Make isValid answer false first: core doesn't remember that a thing was gone, because an undo may bring back an
+        /// equal one, and a script could connect to it again. Not for a thing that is only not built or not loaded now.
+        /// </summary>
+        public void Gone(T item, string why)
+        {
+            if (def == null || !module.OnMainThread()) return;
+            if (item == null) module.Complain(module.Name + "." + def.Name + " Gone", "no item was given");
+            else module.Scheduler?.GoneThing(module.Def, def.GoneKey, new HandleValue(this, item),
+                Texts.Cut(why ?? "gone", Limits.ReasonChars));
+        }
+
         // "door.is_open", or "name" for one of the thing itself. Only what is found is kept.
         private ThingMember Find(string path)
         {

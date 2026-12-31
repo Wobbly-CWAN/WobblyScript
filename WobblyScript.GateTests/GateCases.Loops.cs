@@ -186,10 +186,10 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "B14", () => RawRecursion("local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000)", false));
+            Add(list, "B14", () => RawRecursion("local function f(n) if n==0 then return 0 end return 1+f(n-1) end f(200000)"));
 
             Add(list, "B15", () => RawRecursion(
-                "local function f(n) if n==0 then return 0 end return select(2, pcall(f, n-1)) end f(100000)", true));
+                "local function f(n) if n==0 then return 0 end return select(2, pcall(f, n-1)) end f(100000)"));
 
             Add(list, "B16", () =>
             {
@@ -297,40 +297,30 @@ namespace WobblyScript.GateTests
             return "";
         }
 
-        // Goes in 3c or moves then: the raw exception needs old packs, 1.2 gives a script error (Stacks12).
-        // A stack of Lua frames that fills the value stack: a raw exception, so the pack is dropped.
-        private static string RawRecursion(string code, bool budgetToo)
+        // A stack of Lua frames that fills the value stack: the script never gets out and the game keeps running.
+        // 1.2 drops the pack with a script error at the line (D164.3), not with an engine error.
+        private static string RawRecursion(string code)
         {
             var rig = new Rig();
-            var other = rig.Load("other", Rig.AddOn("timer.every(0, function() log.info('tick') end)"));
-            var dir = Rig.Dir("case", Rig.AddOn("if time.game() == 0 then " + code + " end log.info('ran')"));
+            var other = rig.Load12("other", "task.every(0, function() print('tick') end)");
+            var dir = Rig.Dir12("case", "\n" + Task12("if not world.is_cheats_on then " + code + " end print('ran')"));
             var pack = rig.Start(dir);
-            rig.Idle();
-            string outcome;
-            if (pack.Info.State == PackState.Faulted)
-            {
-                Check.That(pack.Info.Reason.StartsWith("internal error in the script engine"), pack.Info.Reason);
-                Check.That(pack.Script == null, "the Script is kept");
-                outcome = "faulted: " + pack.Info.Reason;
-            }
-            else
-            {
-                Check.That(budgetToo, "not faulted: " + rig.LastErrors());
-                rig.Expect("aborted: budget");
-                outcome = "aborted: budget";
-            }
+            rig.Run(10);
+            Check.Equal(PackState.Faulted, pack.Info.State, "state: " + rig.LastErrors());
+            Check.That(pack.Info.Reason.Contains("stack overflow (a function that keeps calling itself?)"), pack.Info.Reason);
+            Check.That(pack.Script == null, "the Script is kept");
+            Check.That(!rig.Host.Logged("raw exception") && !rig.Host.Logged("[case] ran"), rig.LastErrors());
             int ticks = rig.Host.LogCount("[other] tick");
             rig.Run(3);
             Check.That(rig.Host.LogCount("[other] tick") >= ticks + 3, "the other pack stopped ticking");
 
-            rig.Host.GameTime = 1;
-            var fresh = rig.S.Packs.FirstOrDefault(p => p.Info.Id == "case");
-            fresh?.Stop("world unloading", true);
+            rig.Host.CheatsOn = true;
+            rig.S.Packs.FirstOrDefault(p => p.Info.Id == "case")?.Stop("world unloading", true);
             rig.S.SessionFaults.Clear();      // the session ended: a faulted pack stays dropped until then
             var again = rig.Start(dir);
             rig.Idle();
             Check.That(again != null && again.Info.State == PackState.Running && rig.Host.Logged("[case] ran"), "a fresh load doesn't run");
-            return outcome;
+            return "faulted: " + pack.Info.Reason;
         }
     }
 }

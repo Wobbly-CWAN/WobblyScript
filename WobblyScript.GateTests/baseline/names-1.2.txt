@@ -112,6 +112,7 @@ method position.distance_to PO8
 method position.facing PO9
 method position.forward PD1
 method position.offset PO9
+method position.right PD10
 fact position.x PO1
 fact position.y PO1
 fact position.yaw PO1

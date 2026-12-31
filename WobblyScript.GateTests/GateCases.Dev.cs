@@ -19,7 +19,7 @@ namespace WobblyScript.GateTests
 
         private static void WritePack(string root, string source, string id, string main)
         {
-            Write(root, source, id, PackManifest.FileName, Rig.Manifest(id));
+            Write(root, source, id, PackManifest.FileName, Rig.Manifest(id, "", "1.2"));
             Write(root, source, id, "server/main.lua", main);
         }
 
@@ -41,10 +41,10 @@ namespace WobblyScript.GateTests
                 var root = Path.Combine(Path.GetTempPath(), "ws-gate-" + Guid.NewGuid().ToString("N"));
                 try
                 {
-                    WritePack(root, "scripts", "case", "log.info('installed')");
-                    WritePack(root, "scripts-dev", "case", "log.info('dev')");
+                    WritePack(root, "scripts", "case", "print('installed')");
+                    WritePack(root, "scripts-dev", "case", "print('dev')");
                     Write(root, "scripts", "broken", PackManifest.FileName, "{");
-                    Write(root, "scripts", "broken", "server/main.lua", "log.info('mended')");
+                    Write(root, "scripts", "broken", "server/main.lua", "print('mended')");
 
                     bool dev = true;
                     var sources = FolderSource.Installed(root, () => dev);
@@ -77,23 +77,23 @@ namespace WobblyScript.GateTests
                     Check.That(!look() && !look(), "a reload with nothing changed");
 
                     Action<string> save = text => Write(root, "scripts-dev", "case", "server/main.lua", text);
-                    save("log.info('half");
+                    save("print('half");
                     Check.That(!look(), "reloaded on the first look");
                     Check.That(!watch.Poll(now + 0.5), "looked twice in a second");
-                    save("log.info('half way");
+                    save("print('half way");
                     Check.That(!look(), "reloaded while it was still changing");
-                    save("log.info('second')");
+                    save("print('second')");
                     reloads("an edit");
                     Check.That(rig.Host.Logged("[case] second"), "the edit isn't running: " + Lines(rig));
 
                     save("oops(");
                     reloads("a syntax error");
                     Check.Equal(PackState.Refused, registry.Get("case").State, "with a syntax error");
-                    save("log.info('third')");
+                    save("print('third')");
                     reloads("the syntax error fixed");
                     Check.That(rig.Host.Logged("[case] third"), "not picked up again: " + Lines(rig));
 
-                    Write(root, "scripts", "broken", PackManifest.FileName, Rig.Manifest("broken"));
+                    Write(root, "scripts", "broken", PackManifest.FileName, Rig.Manifest("broken", "", "1.2"));
                     reloads("a refused manifest fixed");
                     Check.Equal(PackState.Running, registry.Get("broken").State, "broken, fixed");
 
@@ -103,7 +103,7 @@ namespace WobblyScript.GateTests
                     dev = false;
                     reloads("dev mode off");
                     Check.That(rig.Host.Logged("[case] installed"), "the dev copy still runs: " + Lines(rig));
-                    Write(root, "scripts-dev", "case", "server/main.lua", "log.info('ignored')");
+                    Write(root, "scripts-dev", "case", "server/main.lua", "print('ignored')");
                     Check.That(!look() && !look(), "a change in a folder that isn't read");
                     return "";
                 }
@@ -117,11 +117,10 @@ namespace WobblyScript.GateTests
                 rig.Module("t.adm", grant: "t.admin", label: "Ban").Function("ban", c => { });
                 rig.Module("t.kik", grant: "t.kick", label: "Kick").Function("kick", c => { });
                 const string main =
-                    "addons.register{ id='a', start=function() timer.every(1, function() log.info('tick') end) " +
-                    "events.on('world_unloading', function() log.info('unloading') end) end }\n" +
-                    "modes.register{ id='m', on_start=function() end, on_stop=function() log.info('mode stopped') end }";
-                var first = Rig.Dir("case", main, Uses(("t.adm", 1)) + ", \"grants\": [\"t.admin\"]");
-                var other = Rig.Dir("bad", "");
+                    "task.every(1, function() print('tick') end)\n" +
+                    "modes.register{ id='m', on_start=function() end, on_stop=function() print('mode stopped') end }";
+                var first = Rig.Dir12("case", main, Uses(("t.adm", 1)) + ", \"permissions\": [\"t.admin\"]");
+                var other = Rig.Dir12("bad", "");
                 var dir = first;
                 Func<PackRuntime> start = () =>
                 {
@@ -156,7 +155,7 @@ namespace WobblyScript.GateTests
                 rig.Run(3);
                 rig.Host.Logs.Clear();
                 rig.S.UnloadAll("reload");
-                Check.That(rig.Host.Logged("[case] mode stopped") && rig.Host.Logged("[case] unloading"), "the end hooks: " + Lines(rig));
+                Check.That(rig.Host.Logged("[case] mode stopped"), "the end hooks: " + Lines(rig));
 
                 // a permission taken back
                 Check.That(start() != null, "didn't start: " + rig.Last.Reason);
@@ -169,7 +168,7 @@ namespace WobblyScript.GateTests
                 // an update that asks for one more
                 rig.Approved.Add("case/t.admin");
                 Check.That(start() != null, "didn't start: " + rig.Last.Reason);
-                dir = Rig.Dir("case", main, Uses(("t.adm", 1), ("t.kik", 1)) + ", \"grants\": [\"t.admin\", \"t.kick\"]");
+                dir = Rig.Dir12("case", main, Uses(("t.adm", 1), ("t.kik", 1)) + ", \"permissions\": [\"t.admin\", \"t.kick\"]");
                 reload();
                 Check.That(start() == null && rig.Last.Reason.Contains("needs your OK: Kick"), "the new permission: " + rig.Last.Reason);
                 return "";
@@ -179,12 +178,12 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 rig.Module("t.adm", grant: "t.admin", label: "Ban");
-                var pack = rig.Load("case", "addons.register{ id='a', start=function() end }");
+                var pack = rig.Load12("case", "");
 
                 // dev mode off: neither runs nor reloads anything
                 int reloads = 0;
                 Func<bool> reload = () => { reloads++; return true; };
-                Check.That(Ws(rig, "ws run case log.info('no')", false).StartsWith("error: ws run needs dev mode"), "run with dev mode off");
+                Check.That(Ws(rig, "ws run case print('no')", false).StartsWith("error: ws run needs dev mode"), "run with dev mode off");
                 Check.That(Ws(rig, "ws reload", false, reload).StartsWith("error: ws reload needs dev mode"), "reload with dev mode off");
                 Check.That(reloads == 0 && !rig.Host.Logged("[case] no"), "it happened anyway");
                 Check.Equal("reloading the script packs", Ws(rig, "ws reload", true, reload), "reload");
@@ -192,12 +191,12 @@ namespace WobblyScript.GateTests
                 Check.Equal("error: no script packs run in this world", Ws(rig, "ws reload", true, () => false), "no packs");
 
                 // run: the line's Lua as typed, and what one run made ends with the next
-                Check.Equal("running in case", Ws(rig, "ws run case   log.info(\"a  b\", 'c')"), "run");
+                Check.Equal("running in case", Ws(rig, "ws run case   print(\"a  b\", 'c')"), "run");
                 Check.That(rig.Host.Logs.Any(l => l.EndsWith("[case] a  b c")), "the line: " + Lines(rig));
-                Ws(rig, "ws run case timer.every(0.1, function() log.info('dev tick') end)");
+                Ws(rig, "ws run case task.every(0.1, function() print('dev tick') end)");
                 rig.Run(30);
                 Check.That(rig.Host.LogCount("dev tick") >= 3, "no ticks");
-                Ws(rig, "ws run case log.info('next')");
+                Ws(rig, "ws run case print('next')");
                 int ticks = rig.Host.LogCount("dev tick");
                 rig.Run(30);
                 Check.Equal(ticks, rig.Host.LogCount("dev tick"), "the last run's timer");
@@ -236,7 +235,7 @@ namespace WobblyScript.GateTests
                 rig.Host.Time += 61;
                 Ws(rig, "ws run case while true do end");
                 Check.That(Ws(rig, "ws errors").Contains("aborted:"), "an abort isn't kept");
-                rig.Start(Rig.Dir("worse", "oops("));
+                rig.Start(Rig.Dir12("worse", "oops("));
                 Check.That(Ws(rig, "ws errors worse").Contains("refused: "), "a refused pack");
                 Check.Equal("no errors from nope", Ws(rig, "ws errors nope"), "no errors");
 

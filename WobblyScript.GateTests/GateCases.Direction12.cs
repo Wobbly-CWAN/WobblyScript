@@ -214,8 +214,9 @@ namespace WobblyScript.GateTests
                 var newer = rig.Load12("b", "");
                 Keep(rig, old, "for i = 0, 3 do notify.banner(nil, 'o' .. i) end");
                 Check.Equal("true", Banners(rig, newer, "'b1'"), "full");
+                Check.Equal("true", Banners(rig, newer, "'b2'"), "its own goes, though another has two");
                 Play(rig, 16);
-                Check.Equal("o0|o2|o3|b1", Shots(rig), "shown");
+                Check.Equal("o0|o2|o3|b2", Shots(rig), "shown");
                 return "";
             });
 

@@ -184,11 +184,8 @@ namespace WobblyScript.GateTests
                 m.Rig.Run(20);
                 Check.Equal("1 false player left; 2 false player left", m.Done, "answers");
                 Check.That(!m.Rig.S.Moves.Busy(2), "still queued");
-                late("TargetLeft");
-                m.Rig.Idle();
-                Check.Equal("1 false player left; 2 false player left", m.Done, "answered twice");
+                // the game's own answer comes after the player is back and moving again: it isn't the new move's
 
-                // the world is left
                 m.Host.AddPlayer(2, "Bob", false);
                 m.Rig.Run(20);
                 m.Run("a", "p = players.all()[2] go(3)");
@@ -196,6 +193,8 @@ namespace WobblyScript.GateTests
                 late("TargetLeft");
                 m.Rig.Idle();
                 Check.Equal("1 false player left; 2 false player left", m.Done, "an old answer ended a new move");
+
+                // the world is left
                 late = m.Host.Moves.Last();
                 m.Rig.S.StopAll("world unloading", false);
                 Check.That(!m.Rig.S.Moves.Busy(2), "kept after the world");

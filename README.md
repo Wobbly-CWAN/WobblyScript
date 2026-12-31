@@ -127,60 +127,46 @@ A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, ne
   "id": "party",
   "name": "Party Pack",
   "version": "0.1.0",
-  "wobblyscript": "1.0",
+  "wobblyscript": "1.2",
   "modes": [ { "id": "round", "name": "Round" } ]
 }
 ```
 
 The `id` has to be the folder's name. `modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mismatch is logged as a warning.
 
-### Add-ons and game modes
+### Scripts and game modes
 
-`main.lua` runs once when the pack loads. At that point you only register things; the work happens in an add-on's `start` or a mode's `on_start`.
+`main.lua` runs once when the pack loads. What you connect and start there lasts as long as the pack is on. A game mode registers itself there too, and does its work in `on_start`.
 
 ```lua
 -- server/main.lua
-addons.register{
-  id = "greeter",
-  name = "Greeter",
-  start = function()
-    for _, p in ipairs(players.all()) do log.info("here: " .. p.name) end
-    events.on("player_joined", function(p)
-      local name = string.gsub(p.name, "[<>%c]", "") -- banners read rich text
-      notify.banner(nil, "Hi " .. name .. "!")
-    end)
-    events.on("player_left", function(p) log.info(p.name .. " left") end)
-    events.on("world_unloading", function() log.info("bye") end)
-  end,
-}
+players.joined:connect(function(player)        -- also runs for everyone who is here already
+  players.banner("Hi " .. player.name .. "!")
+end)
+players.left:connect(function(player) print(player.name .. " left") end)
 
 modes.register{
-  id = "round",
-  name = "Round",
   on_start = function()
-    local seconds = 0
-    local ticker
-    ticker = timer.every(1, function()
+    local seconds, ticker = 0
+    ticker = task.every(1, function()
       seconds = seconds + 1
       if seconds == 3 then
-        notify.banner(nil, "Three seconds in")
-        timer.cancel(ticker)
+        players.banner("Three seconds in")
+        ticker:cancel()
       end
     end)
   end,
-  on_stop = function() log.info("round over") end,
+  on_stop = function() print("round over") end,
 }
 ```
 
-An add-on runs as long as its pack does. A mode runs while it's the active one, and the timers, event handlers and tasks it made end with it.
-
-What you can call while the pack loads: `log`, `time`, `addons.register`, `modes.register`, `commands.register`, `settings.get`, `use` and `require`. Everything else waits for `start` or `on_start`.
+A mode runs while it's the active one, and the timers, connections and tasks it made end with it. A pack with several modes says which one it registers with `id = "..."`. `modes.stop("Red wins")` ends the running mode.
 
 ### The core API
 
-Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md), each marked with who it works for. In short: `log`, `time`, `timer`, `events`, `players`, `settings`, `notify.banner`, `task.spawn` and `wait`, `require`, `commands`, `use`, and on a player `teleport`, `free_spots`, `tint` and `outfit`. New in 1.1.0: `world` (spawning, hour of day, weather), `areas`, handles for spawned things, `respawn` and `shake` on a player, and more [events](#new-events).
+Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md), each marked with who it works for. That page still describes 1.1.0. In short: `print` and `warn`, `time.now`, `task`, `players`, `settings`, `modes`, `commands`, `require`, `use`, `position`, `color`, `world` (spawning, hour of day, weather) and `areas`, and on a player `teleport`, `free_spots`, `tint`, `hide_outfit`, `respawn`, `shake` and more [events](#events).
 
-A banner shows for a few seconds, one at a time, at most one every 4 s to everyone and one every 4 s to each player. The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
+A banner shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
 
 The host's settings for your pack are declared in the manifest, at most 12:
 
@@ -191,12 +177,12 @@ The host's settings for your pack are declared in the manifest, at most 12:
 ]
 ```
 
-`settings.get` gives a boolean for a `toggle` and a string for a `choice`. Each PC stores what its host chose, so a `default` you change later doesn't reach PCs that already stored the old one; use a new `id` if it has to.
+`settings.gather` is a boolean for a `toggle`, `settings.minutes` a string for a `choice`. An id is a Lua name: letters, digits and `_`. Each PC stores what its host chose, so a `default` you change later doesn't reach PCs that already stored the old one; use a new `id` if it has to.
 
 Two things to watch for with players:
 
 - Key your own tables by `player.id`. Names can repeat and change hands.
-- `player_joined` can name someone you already have, for example from `players.all()` in `on_start`: a full queue can delay `on_start`. Adding a player twice should do no harm.
+- `players.joined` also runs for everyone who is there when you connect, so adding a player twice should do no harm.
 
 ### require
 
@@ -215,47 +201,43 @@ return {
 -- server/main.lua
 local scores = require("shared/scores")
 
-addons.register{ id = "scores", start = function()
-  for _, p in ipairs(players.all()) do
-    scores.add(p)
-    log.info(p.name .. " has " .. scores.of(p))
-  end
-end }
+players.joined:connect(function(player)
+  scores.add(player)
+  print(player.name .. " has " .. scores.of(player))
+end)
 ```
 
-A required file can't pause, so no `wait` at its top level, and it runs on the time and budget of whoever called it: keep it under the 100 ms a call gets. Files can require each other 8 deep, and a cycle is an error.
+A required file can't pause, so no `task.wait` at its top level, and it runs on the time and budget of whoever called it: keep it under the 100 ms a call gets. Files can require each other 8 deep, and a cycle is an error.
 
 ### Tasks
 
-`task.spawn(fn)` queues a function that may pause itself with `wait(seconds)`.
+`task.spawn(fn)` queues a function that may pause itself with `task.wait(seconds)`.
 
 ```lua
 -- server/main.lua
-addons.register{ id = "countdown", start = function()
-  task.spawn(function()
-    for i = 3, 1, -1 do
-      notify.banner(nil, tostring(i))
-      wait(1)
-    end
-    log.info("go")
-  end)
-end }
+task.spawn(function()
+  for i = 3, 1, -1 do
+    players.banner(tostring(i))
+    task.wait(1)
+  end
+  print("go")
+end)
 ```
 
 The three numbers show about 4 seconds apart, not 1: banners to everyone are at least 4 s apart, and the later ones wait their turn.
 
-`wait` only works in the task's own function, not in a timer, a required file or a coroutine the task made. Tasks count in the 16 coroutines a pack may have alive, sleeping ones too.
+`task.wait` doesn't work at the top of a required file or in a coroutine your script made. A pack can have 256 functions waiting at once.
 
 ### Commands
 
-`commands.register` adds a command players type in the console (F6) as `cmd <name> [words]`. `cmd` alone lists what you can run.
+`commands.register` adds a command players type in the console (F6) as `cmd <id> [words]`. `cmd` alone lists what you can run.
 
 ```json
 {
   "id": "games",
   "name": "Games",
   "version": "0.1.0",
-  "wobblyscript": "1.0",
+  "wobblyscript": "1.2",
   "modes": [ { "id": "race", "name": "Race" } ]
 }
 ```
@@ -263,100 +245,106 @@ The three numbers show about 4 seconds apart, not 1: banners to everyone are at 
 ```lua
 -- server/main.lua
 commands.register{
-  name = "say",
+  id = "say",
   help = "Shows your words to everyone",
   who = "everyone",
   run = function(player, args)
-    local name = string.gsub(player.name, "[<>%c]", "") -- banners read rich text
-    notify.banner(nil, name .. ": " .. table.concat(args, " "))
+    players.banner(player.name .. ": " .. table.concat(args, " "))
   end,
 }
 
 commands.register{
-  name = "flag",
+  id = "flag",
   help = "Drops the flag (host, during a race)",
   mode = "race",
-  run = function(player) log.info(player.name .. " dropped the flag") end,
+  run = function(player) return player.name .. " dropped the flag" end,
 }
 
-modes.register{ id = "race", name = "Race", on_start = function() log.info("race on") end }
+modes.register{ on_start = function() print("race on") end }
 ```
 
+- What `run` returns answers who typed the command: a text, or `false` and why it didn't work.
 - `who` is `"host"` (the default) or `"everyone"`. `"host"` means the host's first player.
 - With `mode`, the command only works while that mode of your pack is on.
 - `args` holds the words after the name, up to 16 of 200 characters. `"two words"` in quotes is one.
 - The console takes a trailing `p1` to `p4` (which split-screen player is typing) and `confirm` off the line. Quote them to pass them as words.
 - When two packs have the same name, it's `cmd <pack>:<name>`.
 - A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
-- Call `events.on` in `start` or `on_start`, not inside a command. A command that adds a handler each time uses up the pack's 64, whoever types it.
-- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three commands that run out of time, memory or stack, or ten slow module calls, in a minute that player is refused for a minute. A Lua error alone doesn't count, except in a pack whose manifest says a `wobblyscript` version before 1.2. A `timer.every` or event handler it started counts as usual. Joined players' commands together can have 8 tasks and 128 timers waiting.
+- Connect events at the top of `main.lua` or in `on_start`, not inside a command: a command that connects each time piles up connections, whoever types it.
+- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three commands that run out of time, memory or stack, or ten slow module calls, in a minute that player is refused for a minute. A Lua error alone doesn't count, except in a pack whose manifest says a `wobblyscript` version before 1.2. A `task.every` or connection it started counts as usual. Joined players' commands together can have 128 functions waiting and 128 timers.
 - Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
 ### Permissions
 
-A pack that spawns things, moves players about or changes the weather says so in its manifest's `grants`:
+A pack that spawns things, moves players about or changes the weather says so in its manifest's `permissions`:
 
 ```json
-"grants": [ "spawn", "players.control", "world.weather" ]
+"permissions": [ "world.spawn", "players.control", "world.weather" ]
 ```
 
 The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", in the Custom Multiplayer Game window and on the world's page under pause > Mods. The answer is remembered on that PC and can be taken back while the pack runs.
 
 | Permission | What the checkbox says | What it covers |
 |---|---|---|
-| `spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:move`, `object:fix`, `object:loosen` |
+| `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release` |
 | `players.control` | respawn players and shake their cameras | `player:respawn`, `player:shake` |
 | `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
 | `players.rename` | change players' name tags | nothing yet: the name is reserved |
 
 Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of these four names for its own permission.
 
-A pack that needs the new calls writes `"wobblyscript": "1.1"`. WobblyScript 1.0 then refuses it with "needs WobblyScript 1.1 or newer".
+A pack written like the ones here says `"wobblyscript": "1.2"`. Older versions of WobblyScript then refuse it with "needs WobblyScript 1.2 or newer".
 
 ### Spawning things
 
-`world.spawn(kind, x, y, z, options)` puts a prop or a vehicle into the world. This pack drops a beach ball beside the host:
+`world.spawn(kind, position, options)` puts a prop or a vehicle into the world. This pack drops a beach ball beside the host:
 
 ```json
 {
   "id": "party",
   "name": "Party Pack",
   "version": "0.1.0",
-  "wobblyscript": "1.1",
-  "grants": [ "spawn" ]
+  "wobblyscript": "1.2",
+  "permissions": [ "world.spawn" ],
+  "modes": [ { "id": "ball", "name": "Ball" } ]
 }
 ```
 
 ```lua
 -- server/main.lua
-addons.register{ id = "ball", start = function()
-  local x, y, z = players.all()[1]:position()
-  if not x then return end
-  local ball, why = world.spawn("beach_ball", x + 2, y + 1, z)
-  if not ball then log.info("no ball: " .. why) end
+modes.register{ on_start = function()
+  local position = players.all()[1].position
+  if not position then return false, "the host has no body" end
+  local ball, why = world.spawn("beach_ball", position:offset(2, 1, 0))
+  if not ball then print("no ball: " .. why) end
 end }
 ```
 
-The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode or add-on spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:move`, `object:fix`, `object:loosen` and `object:remove` act on the handle, and `object_gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
+The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on the handle, and `object.gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
 
-There are 212 kinds, 131 props and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
+There are 212 kinds, 131 props and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `world.kinds()` or `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
 
 ### Areas
 
-`areas.circle` and `areas.box` make a place on the map that only your pack knows about. `area_entered` and `area_left` tell you who came and went, and `area:players()` and `area:contains(thing)` ask at any moment. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 128.
+`areas.circle(position, radius)` and `areas.box` make a place on the map that only your pack knows about. `area.entered` and `area.left` tell you who came and went, and `area:players()` and `area:contains(thing)` ask at any moment. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 128.
 
-### New events
+### Events
+
+Every event is connected with `:connect(fn)` or `:once(fn)`.
 
 | Event | When |
 |---|---|
-| `player_died`, `player_respawned` | a player died, or has a new body |
-| `player_seated`, `player_unseated` | a player sat down or got up |
-| `area_entered`, `area_left` | a player came into or left one of your areas |
-| `object_gone` | something your pack spawned is gone: removed, stopped or lost |
+| `players.joined`, `players.left` | a player came or went |
+| `players.died`, `players.respawned` | a player died, or has a new body |
+| `players.seated`, `players.unseated` | a player sat down or got up |
+| `area.entered`, `area.left` | a player came into or left one of your areas |
+| `object.gone` | something your pack spawned is gone: removed, stopped or lost |
+
+A player has the same events for that player alone, like `player.died`.
 
 ### Time and weather
 
-`world.hour()` and `world.weather()` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change a second per pack). Both are kept in the world's save, like the game's own.
+`world.hour` and `world.weather` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change a second per pack). Both are kept in the world's save, like the game's own.
 
 A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 
@@ -364,38 +352,36 @@ Nothing is put back when a mode ends unless you ask with `{ restore = true }`.
 
 ### Modules from other mods
 
-A mod can offer a module. List it in the manifest's `uses` with the major version you were written for, and get it with `use(name, major)`. You get `nil` and a reason if the manifest doesn't list that name and version.
+A mod can offer a module. List it in the manifest's `uses` with the major version you were written for, and get it with `use(name)`. A name the manifest doesn't list is an error.
 
-**Modules you can do without.** List them under `optional` instead, in a manifest with `"wobblyscript": "1.1"` or newer. A name can't be in both lists. The pack loads either way, and `use` answers `nil` and why: the module isn't installed, the host didn't allow its permission, or the permission is missing from `grants`. WobblyScript 1.0 refuses a manifest that says 1.1, so a pack with optional modules needs WobblyScript 1.1.0 or newer. In a manifest that says 1.0 the key is ignored by every version, and `use` answers that the module isn't in the pack's uses.
+**Modules you can do without.** List them under `optional` instead. A name can't be in both lists. The pack loads either way, and `use` answers `nil` and why: the module isn't installed, the host didn't allow its permission, or the permission is missing from `permissions`.
 
-Some modules need the host's permission. Then your pack also lists the permission in `grants` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
+Some modules need the host's permission. Then your pack also lists the permission in `permissions` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
 
 ```json
 {
   "id": "moderator",
   "name": "Moderator",
   "version": "0.1.0",
-  "wobblyscript": "1.0",
+  "wobblyscript": "1.2",
   "uses": { "mymod.admin": 1 },
-  "grants": [ "mymod.admin.manage" ]
+  "permissions": [ "mymod.admin.manage" ]
 }
 ```
 
 ```lua
 -- server/main.lua
-local admin = use("mymod.admin", 1)
+local admin = use("mymod.admin")
 
-addons.register{ id = "moderator", start = function()
-  events.on("mymod.admin.frozen", function(who) log.info(who.name .. " is frozen") end)
-  for _, p in ipairs(players.all()) do
-    if not p.is_host then admin.freeze(p) end
-  end
-end }
+admin.frozen:connect(function(who) print(who.name .. " is frozen") end)
+for _, player in ipairs(players.all()) do
+  if not player.is_host then admin.freeze(player) end
+end
 ```
 
 `mymod.admin` is made up: the names, functions and events are whatever the other mod registers. `ws modules` lists the ones installed. A module can hand you handles to its own objects (they print as `vehicle#12`); all you can do is keep one, compare it and give it back.
 
-`player:has_perm("some.capability")` is true only when the player definitely has it. A pack can ask about 32 different names.
+`player:has_permission("some.capability")` is true only when the player definitely has it. A pack can ask about 32 different names.
 
 #### Offering a module (for mod authors)
 

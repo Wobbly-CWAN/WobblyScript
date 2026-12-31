@@ -43,7 +43,7 @@ namespace WobblyScript.GateTests
 
         private static void RunExample(Example example, int number)
         {
-            var manifest = example.Manifest ?? Rig.Manifest("example" + number);
+            var manifest = example.Manifest ?? Rig.Manifest("example" + number, runtime: "1.2");
             var id = Regex.Match(manifest, "\"id\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
             var memory = example.Files.ToDictionary(f => f.Key, f => Encoding.UTF8.GetBytes(f.Value), StringComparer.Ordinal);
             memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(manifest);

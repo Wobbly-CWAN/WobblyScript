@@ -4,7 +4,7 @@
 
 Only the host needs WobblyScript. A friend who joins with a plain game plays in your game modes, sees colours, banners and outfit changes, and gets moved around like everyone else. They can't type commands, and a pack can't show them windows, markers or sounds of its own.
 
-In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, they vote with the emote wheel: thumbs up is yes, thumbs down is no. That hasn't been played in a game yet.
+In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, they vote with the emote wheel: thumbs up is yes, thumbs down is no. A test program played those two emotes on a joined PC without our mods, and the votes were counted. Nobody has tried it with the emote wheel by hand yet.
 
 ## What the host needs
 
@@ -18,8 +18,8 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 - **Colours.** Every tinted body, their own too.
 - **Outfits.** Clothes coming off and going back on. Their saved outfit is never changed.
 - **Being moved.** A pack can teleport them. Their PC loads the new place a little slower than a PC with ModdingToolkit does.
-- **Spawned things, the time of day and the weather.** They are the game's own, so everyone has them. New in 1.1.0, read from the code and not yet shown in a game.
-- **Respawns and camera shakes.** A pack with the host's permission can do both to them. Also new and not yet shown in a game.
+- **Spawned things, the time of day and the weather.** They are the game's own, so everyone has them. New in 1.1.0.
+- **Respawns and camera shakes.** A pack with the host's permission can do both to them. Also new in 1.1.0.
 - **The game mode itself.** A mode the host switches on runs for them. In Tag they can be "it", get tagged in a seat, and keep the role through a respawn.
 
 ## What they can't do or see
@@ -42,35 +42,40 @@ Scripts run on the host's PC only, so every call works in a game with players wh
 
 ## Call by call
 
-What a player without mods notices of each call. Calls that aren't listed only do something on the host's PC, such as timers, logs and settings.
-
-| Calls | For a player without mods | How we know |
-|---|---|---|
-| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_local` were not used on them: read from code |
-| `event player_joined`, `event player_left` | fire for them | two-PC test |
-| `player.is_dead`, `player.is_seated` | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
-| `player.is_knocked_out`, `player.is_in_water` | read for them | read from code; tested for the host's own players only |
-| `player:teleport` | they are moved | two-PC test |
-| `event player_died`, `event player_respawned` | fire for them | read from the code; not yet shown in a game |
-| `event player_seated`, `event player_unseated` | fire for them | the seat read was tested on two PCs in 1.0.0; the events are not yet shown in a game |
-| `player:respawn` | they are respawned | read from the code; not yet shown in a game |
-| `player:shake` | their camera shakes | read from the code; not yet shown in a game |
-| `areas.circle`, `areas.box`, `area:contains`, `area:players` | areas find them by where they stand | read from the code; not yet shown in a game |
-| `event area_entered`, `event area_left` | fire for them | read from the code; not yet shown in a game |
-| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | the things are the game's own, so they see them | read from the code; not yet shown in a game |
-| `world.set_hour`, `world.set_weather` | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | read from the code; not yet shown in a game |
-| `player:tint` | they see every coloured body | two-PC test, pictures from the joined PC |
-| `player:outfit` | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
-| `notify.banner` | the game's banner | to everyone: two-PC test, picture from the joined PC. To one joined player: read from code |
-| `commands.register` | **modkit-only:** they have no console, so they can't type commands | a joined player with ModdingToolkit typed commands in a two-PC test |
+| Calls | Mark | For a player without mods | How we know |
+|---|---|---|---|
+| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | everyone | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_local` were not used on them: read from code |
+| `event player_joined`, `event player_left` | everyone | fire for them | two-PC test |
+| `player.is_dead`, `player.is_seated` | everyone | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
+| `player.is_knocked_out`, `player.is_in_water` | everyone | read for them | read from code; tested for the host's own players only |
+| `player:teleport` | everyone | they are moved | two-PC test |
+| `event player_died`, `event player_respawned` | everyone | fire for them | two-PC test |
+| `event player_seated`, `event player_unseated` | everyone | fire for them | two-PC test |
+| `player:respawn` | everyone | they are respawned | two-PC test |
+| `player:shake` | everyone | their camera shakes | two-PC test: the joined PC's camera moved |
+| `areas.circle`, `areas.box`, `area:contains`, `area:players` | everyone | areas find them by where they stand | two-PC test for `areas.circle` and `area:players`. `areas.box` and `area:contains` were not tested with a joined player: read from code |
+| `event area_entered`, `event area_left` | everyone | fire for them | two-PC test, with a round area |
+| `area:remove`, `area:valid` | host | nothing to see | offline tests |
+| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | everyone | the things are the game's own, so they see them | two-PC test: spawned things appeared, moved and went away, and things spawned with `fixed = true` stood in the right place. `object:fix` and `object:loosen` were not tested with a joined player, and neither was pushing a loose thing: read from code |
+| `world.spawnables`, `world.objects`, `object.kind`, `object.is_vehicle`, `object:valid`, `object:position`, `object:yaw`, `event object_gone` | host | nothing to see | one-PC tests and offline tests |
+| `world.set_hour`, `world.set_weather` | everyone | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | two-PC test. A new day with a joined player was not tested |
+| `world.hour`, `world.weather`, `world.weathers` | host | nothing to see | one-PC tests |
+| `player:tint` | everyone | they see every coloured body | two-PC test, pictures from the joined PC |
+| `player:outfit` | everyone | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
+| `notify.banner` | everyone | the game's banner | two-PC tests, to everyone (picture from the joined PC) and to one joined player |
+| `commands.register` | modded-only | nothing: they have no console | a joined player with ModdingToolkit typed commands in a two-PC test |
+| `addons.register`, `modes.register` | host | the mode runs for them; they can't switch it | two-PC test |
+| `player:has_perm` | host | answered on the host from the host's rules | read from code for a joined player |
+| `player:free_spots` | host | nothing to see | one-PC tests |
+| `log.info`, `log.warn`, `log.error`, `time.real`, `time.game`, `timer.after`, `timer.every`, `timer.cancel`, `events.on`, `events.off`, `settings.get`, `use`, `require`, `task.spawn`, `wait`, `event world_unloading` | host | nothing to see | one-PC tests |
 
 ## What was tested, and what wasn't
 
-The tests below ran with 1.0.0. **Nothing that is new in 1.1.0 has run in a game yet**, so its rows above say "not yet shown". "Offline tests" means automated checks outside the game.
+The tests for the 1.0.0 calls ran with 1.0.0, and those for the new calls ran with 1.1.0 before its release. "Offline tests" means automated checks outside the game.
 
-Everything that says "two-PC test" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with two small test helpers: one joins the host, one takes pictures. A test program moved the players; nobody sat at the controls.
+Everything that says "two-PC test" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with small test helpers that join the host and record what the screen shows. A test program moved the players; nobody sat at the controls.
 
-**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
+**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), a joined player pushing a spawned thing, or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
 "Read from code" means nobody has watched it happen for a joined player yet.
 

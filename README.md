@@ -18,11 +18,20 @@ Packs are off until you choose them.
 
 ### What was tested
 
-All of this ran on game version 1.2 with the 1.0.0 code. A test program moved the players; nobody sat at the controls.
+All of this ran on game version 1.2. Test programs moved the players; nobody sat at the controls.
+
+With the 1.0.0 code:
 
 - **Steam, one PC:** hosting with split-screen players, the pack menus and rounds of Tag.
 - **Steam, two PCs:** a second PC joined the host over a direct connection on the same network and played Tag. It had neither ModdingToolkit nor WobblyScript, only BepInEx with two small test helpers: one joins the host, the other takes pictures. It was tagged on foot and in a vehicle seat, kept the role through a respawn, and the role passed on when it left. Its screen showed the green, the messages, and the outfit going on and coming off.
 - **PC Game Pass, one PC:** hosting with a friends-only lobby and split-screen players, the pack menus and rounds of Tag.
+
+New in 1.1.0, run before the release:
+
+- **Steam, one PC:** all 209 kinds spawned; moving, fixing, loosening and removing spawned things; areas; the new events; respawn and camera shake; hour of day, new days and weather.
+- **Steam, a joined PC without our mods:** spawned things appeared, moved and went away, both for a player already there and for one who joined later. Fixed props stood in the right place. The player's clock and weather followed the host's. A round area noticed them coming and going, the death, respawn and seat events fired for them, and `player:respawn` and `player:shake` worked on them. Tag was played with them again.
+- **Vote Kick, with a joined PC without our mods:** they saw the banners, and their thumbs up and thumbs down were counted. A test program played the emote; nobody has tried it with the emote wheel by hand.
+- **PC Game Pass, one PC:** spawning, moving and removing things, hour of day and weather, and a hosted game with Vote Kick in the list. Areas, respawn, camera shake, the new events and an actual vote haven't run there.
 
 No test has covered these yet:
 
@@ -30,19 +39,13 @@ No test has covered these yet:
 - a second PC with no mod loader at all
 - playing over the internet
 - Game Pass to Game Pass, and the Crossplay exe
+- a joined player pushing a spawned ball or other loose thing, and how that looks on their screen
+- `object:fix` and `object:loosen` as a joined player sees them
+- `areas.box` with a joined player
+- a new day with a joined player
 - a joined player tagging someone (so far the host's players tagged the joined one)
 - a round steered by people
-- more than one joined PC, more than four players, and joining in the middle of a round. Only automated checks outside the game cover those.
-
-**New in 1.1.0.** The list above is from 1.0.0. These lines get filled in once the new calls have run in the game:
-
-- TODO(launch): spawning, moving, fixing and removing things, on one PC and with a joined player watching
-- TODO(launch): areas and the new events, with a joined player
-- TODO(launch): respawn and camera shake on a joined player
-- TODO(launch): hour of day, new days and weather, and what a joined player sees
-- TODO(launch): Vote Kick in a game, with its banners and the emote wheel
-- TODO(launch): PC Game Pass
-- TODO(launch): what is still not tested
+- more than one joined PC, more than four players, and joining in the middle of a Tag round. Only automated checks outside the game cover those.
 
 If one of them goes wrong for you, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
@@ -295,6 +298,8 @@ Without the tick the pack still loads. The call fails with `not allowed`, and th
 
 A pack written like the ones here says `"wobblyscript": "1.2"`. Older versions of WobblyScript then refuse it with "needs WobblyScript 1.2 or newer".
 
+Some calls will change once more in 1.2.0, and packs written for 1.0 or 1.1 will need changes then.
+
 ### Spawning things
 
 `world.spawn(kind, position, options)` puts a prop or a vehicle into the world. This pack drops a beach ball about 3 m from the host. A place where somebody stands is refused with `blocked`, so leave some room.
@@ -371,7 +376,7 @@ modes.register{
 
 A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 
-Nothing is put back when a mode ends unless you ask with `{ restore = true }`.
+Nothing is put back when a mode ends unless you ask with `{ restore = true }`. From 1.2.0, the hour and weather that a game mode sets go back by themselves when the mode ends.
 
 ### Modules from other mods
 

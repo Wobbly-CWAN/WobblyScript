@@ -9,6 +9,7 @@ the game's own asset names, the same in every language.
 - `taxi` lets its driver start the game's taxi job from the seat.
 - `garbage_truck` may be picked up by a running garbage job.
 - `ice_cream_truck` sells ice creams: a player who buys one pays for it.
+- `rocket_bike` is missing from the older game version 0.9.6.5, where `world.spawn` answers `not in this game version`.
 - What a spawned thing makes by itself isn't your pack's: spells from `spell_book` and ice creams from `ice_cream_truck` aren't counted and aren't removed with it.
 - Money, things that unlock something or write to a player's save, and things a mission or a job asks for are left out.
 

@@ -735,7 +735,7 @@ commands.register{ id = ""nw"", who = ""everyone"", run = function(player, args)
     for _, o in ipairs(things) do log.info(""removed"", o:remove()) end
     things = {}
   elseif what == ""box"" then
-    local b = areas.box(n(2), n(3), n(4), n(5), n(6), n(7))
+    local b = areas.box(at(2), n(5), n(6), n(7))
     b.object_entered:connect(function(o, by) log.info(""box in "" .. o.id .. "" "" .. tostring(by and by.id)) end)
     b.object_left:connect(function(o) log.info(""box out "" .. o.id) end)
     boxes[#boxes + 1] = b

@@ -299,6 +299,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator SpawnThing(string key, string kind, Vector3 at, bool fix, List<ModWorldObject> into)
         {
             var before = new HashSet<ModWorldObject>(Ws.Host.Objects.Arrivals());
+            yield return Wait(1.5f);    // the console refuses commands that come too fast
             yield return Put(key, kind, at, fix, "J a " + kind + " is spawned");
             var made = Ws.Host.Objects.Arrivals().LastOrDefault(x => !before.Contains(x));
             if (made != null && made.IsValid) into.Add(made);

@@ -158,7 +158,7 @@ namespace WobblyScriptSelfTest
             var o = new Outcome();
             yield return Settle(o);
             var at = Ground(Feet(c));
-            var way = Right;
+            var way = Vector3.right;   // the boxes are not turned, so their sides are x and z
             var things = new List<ModWorldObject>();
             int spawnMark = log.Count;
             yield return Nw("spawn beach_ball " + N(at + way * 1.5f + Vector3.up * 0.5f));
@@ -169,7 +169,7 @@ namespace WobblyScriptSelfTest
 
             // a: a box 3 m on from the ball; the joined player pushes it through.
             var centre = start + way * 5f;
-            yield return Nw("box " + N(centre) + " 6 4 4");
+            yield return Nw("box " + N(centre - Vector3.up * 2f) + " 4 8 6");
             yield return Wait(1f);
             int mark = log.Count;
             Step("J9", "a push from=" + Point(start) + " box=" + Point(centre));
@@ -191,7 +191,7 @@ namespace WobblyScriptSelfTest
             // d: moved over the box and back in.
             yield return Nw("unbox");
             var clear = at + way * 12f + Vector3.up * 1f;
-            yield return Nw("box " + N(clear) + " 4 3 4");
+            yield return Nw("box " + N(clear - Vector3.up * 2f) + " 4 4 4");
             yield return Nw("move " + N(clear - way * 6f));
             yield return Wait(1.5f);
             mark = log.Count;
@@ -206,7 +206,7 @@ namespace WobblyScriptSelfTest
             // b: 25 m/s through a box 0.5 m deep, ten times, well above the ground.
             yield return Nw("unbox");
             var high = at + way * 12f + Vector3.up * 30f;
-            yield return Nw("box " + N(high) + " 0.5 6 6");
+            yield return Nw("box " + N(high - Vector3.up * 3f) + " 0.5 6 6");
             yield return Wait(1f);
             mark = log.Count;
             var body = ball.GameObject.GetComponentInChildren<Rigidbody>();
@@ -244,6 +244,7 @@ namespace WobblyScriptSelfTest
             var asked = new Outcome();
             yield return Until(() => yes() != null || ModWorld.Kind == to, 10f, asked);
             var button = yes();
+            Info(name + " the game's question: " + (button != null ? "answered yes" : "none seen") + ", prompts " + UnityEngine.Object.FindObjectsOfType<UIPlayerBasedPromptBasicPrompt>().Length);
             if (button != null) button.onClick.Invoke();
             yield return Until(() => ModWorld.Kind == to && LocalPc(0) != null && LocalPc(0).GetPlayerCharacter() != null, 180f, o);
             Check(name + " the world loads", o.Ok, ModWorld.Kind.ToString());

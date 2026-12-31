@@ -138,6 +138,9 @@ namespace WobblyScript.GateTests
                 Play(rig, 0.3);
                 Once(rig, "[case] went on");
                 Once(rig, "[case] waited in __tostring");
+                Keep(rig, pack, "task.spawn(function() coroutine.yield() end)");
+                rig.Expect("attempt to yield out of a handler");
+                Check.Equal(0, Sleepers(pack), "a raw yield sleeps");
                 Check.Equal(PackState.Running, pack.Info.State, rig.LastErrors());
                 return "";
             });

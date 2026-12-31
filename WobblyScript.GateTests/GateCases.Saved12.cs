@@ -181,6 +181,10 @@ namespace WobblyScript.GateTests
                 string Text(int length) => SavedValue.Write(DynValue.NewString(new string('x', length)), "storage.set", "k");
                 Check.Equal(Limits.StoredValueChars, Text(Limits.StoredValueChars - 2).Length, "just fits");
                 Check.That(Text(Limits.StoredValueChars - 1) == null, "one over");
+                // Nothing after the limit is looked at, not even what couldn't be saved.
+                rig.Eval(pack, "long = string.rep('x', " + Limits.StoredValueChars + ")");
+                foreach (var code in new[] { "{long, print}", "{{long}, print}", "{[long] = 1, [2] = print}", "{[2] = long, [3] = print}" })
+                    Check.That(Saved(rig, pack, code) == null, "over, then a function: " + code);
 
                 DynValue Filled(int entries, DynValue with)
                 {

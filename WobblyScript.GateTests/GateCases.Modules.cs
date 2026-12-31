@@ -60,7 +60,7 @@ namespace WobblyScript.GateTests
                             }
                             break;
                         case "cycle": t["self"] = ScriptValue.Of(t); break;
-                        case "keys": for (int i = 1; i <= 513; i++) t[i] = ScriptValue.Of(true); break;
+                        case "keys": for (int i = 1; i <= Limits.MaxGivenValues + 1; i++) t[i] = ScriptValue.Of(true); break;
                         case "chars": t[1] = ScriptValue.Of(new string('x', 262_145)); break;
                         case "values":
                             c.Return(Enumerable.Repeat(ScriptValue.Of(1.0), 4_097).ToArray());

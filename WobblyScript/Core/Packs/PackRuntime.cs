@@ -223,6 +223,21 @@ namespace WobblyScript.Core
             return message;
         }
 
+        private readonly Dictionary<string, HashSet<string>> refusals = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Dev mode: a mod's function answered nil or false and why. Once per line of script and reason, and at most
+        /// <see cref="Limits.ErrorTexts"/> reasons a line: one with a number in it would else fill the log.
+        /// </summary>
+        public void Refused(string call, string why, string where)
+        {
+            if (!Scheduler.Options.DevMode()) return;
+            var at = call + where;
+            if (!refusals.TryGetValue(at, out var known)) refusals[at] = known = new HashSet<string>(StringComparer.Ordinal);
+            if (known.Count >= Limits.ErrorTexts || !known.Add(why)) return;
+            ScriptLog(LogLevel.Info, "[" + Info.Id + "] " + call + " " + Texts.Cut(why, Limits.ReasonChars) + where);
+        }
+
         /// <summary>Whether the feed may say that this place was stopped: not again for a minute.</summary>
         public bool FeedStopped(string what, double now)
         {

@@ -79,7 +79,12 @@ namespace WobblyScript
                 CoreApi.LogRefusal(c, call.Refusal);
                 return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(call.Refusal));
             }
-            return Values.Returns(c, call.Returns);
+            var given = Values.Returns(c, call.Returns);
+            // "nil, why" and "false, why" are how every call refuses, a mod's too.
+            if (call.Returns?.Length > 1 && call.Returns[1].Type == ScriptValueType.Text && !call.Returns[0].AsBool
+                && (call.Returns[0].Type == ScriptValueType.Nil || call.Returns[0].Type == ScriptValueType.Boolean))
+                c.Pack.Refused(c.Name + ":", call.Returns[1].AsText, CoreApi.Where(c));
+            return given;
         }
 
         private const string NoFunction = "no function was given";

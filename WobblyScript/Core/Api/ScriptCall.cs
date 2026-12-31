@@ -45,7 +45,10 @@ namespace WobblyScript
         public ScriptContext Script { get; }
         public ScriptArgs Args => args;
 
-        /// <summary>What the script gets back; the last call wins.</summary>
+        /// <summary>
+        /// What the script gets back; the last call wins. To refuse, give nil or false and the reason as text: with dev mode
+        /// on, the log then has it with the script's line.
+        /// </summary>
         public void Return(params ScriptValue[] v)
         {
             if (Usable()) Returns = v ?? new ScriptValue[0];

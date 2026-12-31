@@ -5,7 +5,7 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // What a mod's C# has beside the declarations: a value changed by hand, put-back, a reset.
+    // What a mod's C# has beside the declarations: a value changed by hand, refusals, lists.
     internal static partial class GateCases
     {
         private static void ModCases12(List<GateCase> list)
@@ -178,10 +178,103 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "RL1", () =>
+            {
+                // Dev mode logs a mod's refusal once per line of script and reason; without it nothing is logged.
+                foreach (bool dev in new[] { true, false })
+                {
+                    var rig = new Rig(options: new Options { DevMode = () => dev });
+                    var m = rig.Module("test.things");
+                    int n = 0;
+                    m.Function("none", c => c.Return(ScriptValue.Nil, ScriptValue.Of("no thing called x")));
+                    m.Function("no", c => c.Return(ScriptValue.Of(false), ScriptValue.Of("too soon")));
+                    m.Function("count", c => c.Return(ScriptValue.Nil, ScriptValue.Of("wait " + ++n)));
+                    m.Function("yes", c => c.Return(ScriptValue.Of(true), ScriptValue.Of("fine")));
+                    m.Function("zero", c => c.Return(ScriptValue.Of(0), ScriptValue.Of("text")));
+                    m.Function("alone", c => c.Return(ScriptValue.Nil));
+                    m.Function("code", c => c.Return(ScriptValue.Of(false), ScriptValue.Of(3)));
+                    var pack = rig.Load12("things", "local t = use('test.things', 1)\nfor i = 1, 3 do t.none() t.no() end\nt.none()\n" +
+                        "for i = 1, 50 do t.count() end\nt.yes() t.zero() t.alone() t.code()\nr = tostring(t.no())", UsesThings);
+                    var lines = rig.Host.Logs.Where(l => l.Contains("test.things.")).ToList();
+                    if (!dev)
+                    {
+                        Check.Equal("", string.Join("|", lines), "without dev mode");
+                        continue;
+                    }
+                    int Count(string part) => lines.Count(l => l.Contains(part));
+                    Check.Equal("2 2 10 14", Count("none: no thing called x ") + " " + Count("no: too soon ") + " " + Count("count: wait ") + " " + lines.Count,
+                        string.Join("|", lines));
+                    Check.That(lines[0].StartsWith("Info [things] test.things.none: no thing called x ") && lines[0].Contains("main.lua:2"), lines[0]);
+                }
+                return "";
+            });
+
             Add(list, "DC1", () =>
             {
                 var w = Settable(new ThingWorld());
                 Check.Equal("hue", string.Join(",", w.Module.Declared().Parts.SelectMany(p => p.Members).Where(x => x.HasReset).Select(x => x.Name)), "with a reset");
+                return "";
+            });
+
+            Add(list, "MW1", () =>
+            {
+                var (w, pack, chair, lamp) = ChairAndLamp();
+                Check.Equal("\"Chair 1\" has no light. It has: switch", w.Thing.Missing(chair, "light"), "a part it lacks");
+                Refuses(w.Rig, pack, "local x = chair.light.color", w.Thing.Missing(chair, "light"));
+                Check.Equal(null, w.Thing.Missing(lamp, "light"), "a part it has");
+                Check.Equal(null, w.Thing.Missing(chair, null), "no part asked for");
+                chair.Switch = null;
+                Check.Equal("\"Chair 1\" has no light. It has no parts", w.Thing.Missing(chair, "light"), "no parts");
+                chair.Alive = false;
+                Check.Equal("thing is gone", w.Thing.Missing(chair, "light"), "a gone one");
+                return "";
+            });
+
+            Add(list, "VA20", () =>
+            {
+                // A map's things in one list; what a script passes, and what an event carries, stay at the old limits.
+                var w = new ThingWorld().Declare();
+                w.Put("a", "Lamp");
+                int size = 0;
+                Func<ScriptValue> made = () =>
+                {
+                    var t = new ScriptTable();
+                    for (int i = 1; i <= size; i++) t[i] = ScriptValue.Of(w.Thing, w.Items["a"]);
+                    return ScriptValue.Of(t);
+                };
+                w.Module.Function("all", c => c.Return(made()));
+                w.Module.Function("take", c => { });
+                w.Module.Property("list", made);
+                w.Module.Event("many");
+                var pack = Holding(w);
+                size = 5000;
+                Says(w.Rig, pack, "return #lib.all() + #lib.list", "10000", "5,000 things");
+                size = Limits.MaxGivenValues;
+                Refuses(w.Rig, pack, "lib.all()", "test.things.all failed (see log)");
+                Check.That(Reported(w.Rig).Contains("too many values (max " + Limits.MaxGivenValues + ")"), Reported(w.Rig));
+                Refuses(w.Rig, pack, "local t = {} for i = 1, 513 do t[i] = 1 end lib.take(t)", "too many keys in a table (max 512)");
+                size = 513;
+                Refuses(w.Rig, pack, "lib.take(lib.all())", "too many keys in a table (max 512)");
+                return "";
+            });
+
+            Add(list, "VA21", () =>
+            {
+                // An event is no answer to a waiting script: its tables keep the old limit.
+                var w = new ThingWorld();
+                w.Module.Event("many");
+                var pack = Holding(w);
+                In(w.Rig, pack, Open(pack, "s"), "lib.many:connect(function(t) log.info('heard', #t) end)");
+                foreach (int size in new[] { Limits.MaxTableKeys, Limits.MaxTableKeys + 1 })
+                {
+                    var t = new ScriptTable();
+                    for (int i = 1; i <= size; i++) t[i] = ScriptValue.Of(true);
+                    w.Module.Raise("many", ScriptValue.Of(t));
+                    w.Rig.Idle();
+                }
+                Check.Equal(1, w.Rig.Host.LogCount("] heard "), "handler runs; " + w.Rig.LastErrors());
+                Check.That(w.Rig.Host.Logged("] heard 512"), "512 keys: " + w.Rig.LastErrors());
+                Check.That(Reported(w.Rig).Contains("too many keys in a table (max 512)"), Reported(w.Rig));
                 return "";
             });
         }

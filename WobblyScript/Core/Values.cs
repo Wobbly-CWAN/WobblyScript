@@ -22,9 +22,13 @@ namespace WobblyScript.Core
             private int values, chars;
 
             private readonly string gave;
+            private readonly int maxValues, maxKeys;
 
-            public Budget(string name, bool fromScript, string gave = " returned")
+            // answer: what a module gives back to a script that waits for it.
+            public Budget(string name, bool fromScript, string gave = " returned", bool answer = false)
             {
+                maxValues = answer ? Limits.MaxGivenValues : Limits.MaxValues;
+                maxKeys = answer ? Limits.MaxGivenValues : Limits.MaxTableKeys;
                 this.name = name;
                 this.fromScript = fromScript;
                 this.gave = gave;
@@ -38,7 +42,7 @@ namespace WobblyScript.Core
 
             public void Value()
             {
-                if (++values > Limits.MaxValues) throw Fail("too many values (max " + Limits.MaxValues + ")");
+                if (++values > maxValues) throw Fail("too many values (max " + maxValues + ")");
             }
 
             public void Text(string s)
@@ -54,7 +58,7 @@ namespace WobblyScript.Core
 
             public void Keys(int keys)
             {
-                if (keys > Limits.MaxTableKeys) throw Fail("too many keys in a table (max " + Limits.MaxTableKeys + ")");
+                if (keys > maxKeys) throw Fail("too many keys in a table (max " + maxKeys + ")");
             }
         }
 
@@ -124,13 +128,13 @@ namespace WobblyScript.Core
         public static DynValue Returns(CallCtx c, ScriptValue[] values)
         {
             if (values == null) return DynValue.Nil;
-            var list = List(c.Pack, c.Exec.GetScript(), values, new Budget(c.Name, false));
+            var list = List(c.Pack, c.Exec.GetScript(), values, new Budget(c.Name, false, answer: true));
             return list.Length == 1 ? list[0] : DynValue.NewTuple(list);
         }
 
         /// <summary>One value a mod's member gave.</summary>
         public static DynValue One(PackRuntime pack, string name, ScriptValue value) =>
-            List(pack, pack.Script, new[] { value }, new Budget(name, false))[0];
+            List(pack, pack.Script, new[] { value }, new Budget(name, false, answer: true))[0];
 
         /// <summary>A module's arguments for a call that is queued into a pack.</summary>
         public static DynValue[] Queued(PackRuntime pack, string what, ScriptValue[] values) =>
@@ -138,7 +142,9 @@ namespace WobblyScript.Core
 
         private static DynValue[] List(PackRuntime pack, Script script, ScriptValue[] values, Budget budget)
         {
-            var list = new DynValue[Math.Min(values.Length, Limits.MaxValues + 1)];
+            // Side by side they lie on Lua's stack: the bigger limit is for what is in a table.
+            if (values.Length > Limits.MaxValues) throw budget.Fail("too many values (max " + Limits.MaxValues + ")");
+            var list = new DynValue[values.Length];
             for (int i = 0; i < list.Length; i++)
             {
                 budget.Value();

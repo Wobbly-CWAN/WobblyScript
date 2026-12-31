@@ -134,11 +134,13 @@ namespace WobblyScript.Core
         public const int MaxSettingValue = 32;
         /// <summary>Different names one pack may ask <c>player:has_perm</c> about: the toolkit remembers every unknown one.</summary>
         public const int MaxPermNames = 32;
-        /// <summary>What one call of another mod's module may pass in, and get back.</summary>
+        /// <summary>What one call of another mod's module may pass in; see <see cref="MaxGivenValues"/> for what it gives back.</summary>
         public const int MaxValueDepth = 8;
         public const int MaxTableKeys = 512;
         public const int MaxValues = 4_096;
         public const int MaxValueChars = 262_144;
+        /// <summary>What a module's function or property may give back, in one table or all together: lists of a map's things.</summary>
+        public const int MaxGivenValues = 16_384;
         /// <summary>A module call over this is reported, and counts towards the pack's fault.</summary>
         public const int SlowCallMs = 50;
         /// <summary>At most this much of a resume's longest module call doesn't count against its time.</summary>

@@ -89,6 +89,22 @@ namespace WobblyScript
             else module.Holds?.ByHand(new HandleValue(this, item), member);
         }
 
+        /// <summary>
+        /// Why this one can't be used for the part, as scripts get it from core: <c>"Main gate" has no light. It has: door</c>.
+        /// Null when it has the part, or when <paramref name="part"/> is null.
+        /// </summary>
+        public string Missing(T item, string part)
+        {
+            if (def == null || item == null || part == null || Has(item, part)) return null;
+            if (!module.OnMainThread()) return null;
+            if (!((IHandleKind)this).IsValid(item)) return def.Name + " is gone";
+            string text = null;
+            try { text = def.Print?.Invoke(item); }
+            catch (Exception e) { module.Report(def.Name + ".print", e); }
+            text = text == null ? def.Name : Texts.Cut(text, Limits.MaxPrintChars);
+            return MissingParts.Sentence(text, part, def.Parts.Select(p => p.Part.Name).Where(p => p != part && Has(item, p)).ToList());
+        }
+
         /// <summary>Whether this one has the part now.</summary>
         public bool Has(T item, string part)
         {

@@ -30,7 +30,7 @@ namespace WobblyScriptPartner
         private const string P = "[selftest] ";
         private const string OrderStart = "WS2 ";
         private const int MostJoins = 8, MostPictures = 2000, MostNear = 30;
-        private const float HostGoneSeconds = 120f, NearMetres = 40f, CountMetres = 80f;
+        private const float HostGoneSeconds = 120f, NearMetres = 40f, CountMetres = 80f, OriginMetres = 5f;
 
         private ConfigEntry<bool> _auto, _quit;
         private ConfigEntry<int> _slot, _port, _idle;
@@ -453,6 +453,11 @@ namespace WobblyScriptPartner
             var props = FindObjectsOfType<WorldDynamicObject>().Where(w => w && !w.GetComponentInParent<PlayerVehicle>())
                 .Select(w => w.transform).ToList();
             Say($"COUNT props={props.Count(t => (t.position - from).magnitude <= CountMetres)} vehicles={vehicles.Count(t => (t.position - from).magnitude <= CountMetres)}");
+            // A thing whose position was never sent is made at (0, 0, 0): there must be none. The count says that this was
+            // looked at.
+            var origin = props.Where(t => t.position.magnitude <= OriginMetres).ToList();
+            Say($"ORIGIN n={origin.Count}");
+            foreach (var t in origin.Take(MostNear)) Say($"ORIGIN {t.name}@{At(t.position)}");
             var near = vehicles.Concat(props).Select(t => (t, d: (t.position - from).magnitude)).Where(x => x.d <= NearMetres)
                 .OrderBy(x => x.d).ToList();
             foreach (var x in near.Take(MostNear))

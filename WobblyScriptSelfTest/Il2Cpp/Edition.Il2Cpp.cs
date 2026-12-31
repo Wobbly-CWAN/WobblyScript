@@ -29,6 +29,17 @@ namespace WobblyScriptSelfTest
             for (int i = 0; i < l.Count; i++) yield return l[i];
         }
 
+        /// <summary>Calls read with each camera just before it draws; the returned action stops that.</summary>
+        internal static Action BeforeRender(Action<UnityEngine.Camera> read)
+        {
+            var call = DelegateSupport.ConvertDelegate<UnityEngine.Camera.CameraCallback>(read);
+            var before = UnityEngine.Camera.onPreRender;
+            UnityEngine.Camera.onPreRender = before == null ? call
+                : Il2CppSystem.Delegate.Combine(before, call).Cast<UnityEngine.Camera.CameraCallback>();
+            return () => UnityEngine.Camera.onPreRender =
+                Il2CppSystem.Delegate.Remove(UnityEngine.Camera.onPreRender, call)?.Cast<UnityEngine.Camera.CameraCallback>();
+        }
+
         internal static int GameCollections() => Il2CppSystem.GC.CollectionCount(0);
 
         /// <summary>The class name of a game script.</summary>

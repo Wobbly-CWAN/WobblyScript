@@ -244,6 +244,23 @@ namespace WobblyScript.GateTests
                 return "tried every second, one line";
             });
 
+            Add(list, "RW12", () =>
+            {
+                var rig = new Rig();
+                rig.Module("t.lib").Function("key", c => c.Args.ObjectKey(0));
+                rig.Approved.Add("case/world.spawn");
+                var pack = rig.Load("case", "", Uses(("t.lib", 1)) + Permits("world.spawn"));
+                var scope = Open(pack, "spawns");
+                In(rig, pack, scope, "lib = use('t.lib') o = world.spawn('flag', position.new(1, 0, 2), { respawn = true })");
+                rig.Idle();
+                rig.Host.Lose(rig.Host.Objects.Values.Single(o => o.Alive).Key);
+                rig.Run(12);
+                Errors(rig, pack, "lib.key(o)", "(object is away right now, it comes back (check is_valid first))");
+                In(rig, pack, scope, "o:remove()");
+                Errors(rig, pack, "lib.key(o)", "(object is gone)");
+                return "away and gone read differently";
+            });
+
             const string done = "{ done = function(q, ok, why) print('done', ok, why) end }";
             Func<Driver, string> answers = d => string.Join(", ", d.H.Logs.Where(l => l.Contains("] done ")).Select(l => l.Substring(l.IndexOf("] done ") + 7)));
             void Drive(Driver d, string kind = "sports_car", string where = "at(20)") =>

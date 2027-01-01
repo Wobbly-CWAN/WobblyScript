@@ -96,7 +96,7 @@ namespace WobblyScript.Core
                     if (v.UserData.Object is PartRef part) return ScriptValue.OfHandle(new HandleValue(part.Part.Kind, part));
                     if (v.UserData.Object is ColorRef color) return ScriptValue.Of(color.Color);
                     if (v.UserData.Object is PositionRef position) return ScriptValue.Of(position.At);
-                    if (v.UserData.Object is ObjectRef o) return ScriptValue.OfObject(o.Key);
+                    if (v.UserData.Object is ObjectRef o) return ScriptValue.OfObject(o.State == ObjectRef.Life.Away ? ScriptValue.AwayKey : o.Key);
                     if (v.UserData.Object is LibraryRef library) throw budget.Fail("the library " + library.Name + " can't be passed");
                     throw budget.Fail("a value of this kind can't be passed");
                 case DataType.Function:

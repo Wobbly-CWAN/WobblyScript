@@ -305,7 +305,7 @@ if not room then log.warn("no room: " .. why) end
 
 Puts a prop or a vehicle into the world and returns its handle at once, or nil and why.
 
-`kind` is one of the kinds on the Kinds you can spawn page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
+`kind` is one of the kinds on the Kinds you can spawn page of this manual, or from `world.spawnables()`; `yaw` turns the thing about the vertical, in degrees. The handle isn't valid until the game has put the thing down: `done(object, ok, why)` says when. With `respawn = true` in the options, a thing the game takes away comes back; until then `is_valid` is false, so check it before you pass the thing to a module's function. A prop is put down and let loose, so physics has it. With `fixed = true` it stays where it is and can't be pushed or dragged. A vehicle is always let settle.
 
 A place where somebody stands is refused with `blocked`, so leave some room around players. The examples spawn about 3 m away from one.
 

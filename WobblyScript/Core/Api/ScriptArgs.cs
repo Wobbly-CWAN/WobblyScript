@@ -134,7 +134,8 @@ namespace WobblyScript
             if (!call.Usable()) return 0;
             long key = Need(i, ScriptValueType.Object, "object").ObjectKey;
             var found = call.Spawned(key);
-            if (found == null) throw Bad(i, "object is gone");
+            if (found == null)
+                throw Bad(i, key == ScriptValue.AwayKey ? "object is away right now, it comes back (check is_valid first)" : "object is gone");
             // Not the author's mistake: the script gets nil and why, as for a position that is missing.
             if (found.State == Core.ObjectRef.Life.Pending) throw call.Refuse(Core.Reasons.Busy);
             return key;

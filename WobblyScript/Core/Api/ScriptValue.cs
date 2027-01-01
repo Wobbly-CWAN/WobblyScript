@@ -43,6 +43,9 @@ namespace WobblyScript
         internal static ScriptValue OfObject(long key, ScriptValue otherwise) =>
             key == 0 ? otherwise : new ScriptValue(ScriptValueType.Object, key, otherwise);
 
+        /// <summary>The key of a thing that comes back, while it is away. Nobody's, like 0, but not gone for good.</summary>
+        internal const long AwayKey = -1;
+
         public ScriptValueType Type => type;
         /// <summary>False unless the value is a boolean.</summary>
         public bool AsBool => type == ScriptValueType.Boolean && number != 0;

@@ -156,7 +156,7 @@ namespace WobblyScript.Core
         // ---------------------------------------------------------------- spawn
 
         /// <summary>The row of the kind a call names; null with why not, or a script error for a kind nobody has.</summary>
-        internal SpawnRow? Kind(CallCtx c, string id, out string why)
+        internal SpawnRow? Kind(string id, out string why)
         {
             why = null;
             var found = Find(id, out bool listed);
@@ -207,7 +207,7 @@ namespace WobblyScript.Core
             if (!Host.IsAuthority) return None(Reasons.NotHost);
             if (scope.Ended) return None(Reasons.Stopped);
             if (!Host.ObjectsAvailable) return None(Reasons.NotNow);
-            var found = Kind(c, id, out var unknown);
+            var found = Kind(id, out var unknown);
             if (!found.HasValue) return None(unknown);
             var row = found.Value;
             if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || double.IsNaN(at.Yaw) || double.IsInfinity(at.Yaw)) return None(Reasons.OutOfRange);

@@ -14,7 +14,6 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var name = c.ArgString(0);
             if (pack.Required.TryGetValue(name, out var cached)) return cached;
-            var manifest = pack.Info.Manifest;
             var path = name + ".lua";
             if (path == (pack.Side == Side.Client ? PackManifest.EntryClient : PackManifest.EntryServer))
                 throw new ScriptRuntimeException("the entry file can't be required");

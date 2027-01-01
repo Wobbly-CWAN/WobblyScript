@@ -63,7 +63,7 @@ namespace WobblyScript.Core
             if (Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
             if (c.Scope.Ended) return No(Reasons.Stopped);
             if (!Host.ObjectsAvailable) return No(Reasons.NotNow);
-            var row = scheduler.Objects.Kind(c, kind, out var why);
+            var row = scheduler.Objects.Kind(kind, out var why);
             if (!row.HasValue) return No(why);
             if (row.Value.Kind != SpawnRow.VehicleKind)
                 throw new ScriptRuntimeException(c.Name + ": \"" + kind + "\" can't be driven. These can: the kinds in world.kinds() with is_vehicle");

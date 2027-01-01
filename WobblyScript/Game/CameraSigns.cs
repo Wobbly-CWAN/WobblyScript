@@ -7,7 +7,6 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using WobblyScript.Core;
-using LogLevel = WobblyScript.Core.LogLevel;
 
 namespace WobblyScript
 {
@@ -82,7 +81,7 @@ namespace WobblyScript
             {
                 var controller = Controller(id);
                 if (controller == null) return true;
-                var focus = Focus(controller, p);
+                var focus = Focus(p);
                 return Shows(controller, focus);
             }, true);
         }
@@ -131,7 +130,7 @@ namespace WobblyScript
                 Forget(id, p);
                 return;
             }
-            var focus = Focus(controller, p);
+            var focus = Focus(p);
             if (!focus)
             {
                 // Somebody watched who has no body is waited for.
@@ -159,7 +158,7 @@ namespace WobblyScript
         }
 
         /// <summary>Where this view looks from now; null while there is nothing to show.</summary>
-        private CameraFocus Focus(object controller, Player p)
+        private CameraFocus Focus(Player p)
         {
             var other = p.View.Value.Other;
             if (!other.HasValue) return Point(p.Wanted.Thing);

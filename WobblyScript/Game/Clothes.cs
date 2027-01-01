@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using ModdingToolkit;
-using UnityEngine;
 using WobblyScript.Core;
 
 namespace WobblyScript

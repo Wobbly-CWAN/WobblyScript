@@ -29,7 +29,7 @@ namespace WobblyScript.Core
             c.NoMore(3, true);
             if (!placed)
             {
-                c.Pack.Scheduler.Objects.Kind(c, id, out _);      // throws for a kind nobody has: the typo comes first
+                c.Pack.Scheduler.Objects.Kind(id, out _);      // throws for a kind nobody has: the typo comes first
                 return None(refusal);
             }
             return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, respawns, done);

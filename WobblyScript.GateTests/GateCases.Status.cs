@@ -1,0 +1,240 @@
+using System.Collections.Generic;
+using System.Linq;
+using WobblyScript.Core;
+
+namespace WobblyScript.GateTests
+{
+    // players.status and player:status. Player 1 is the host, player 2 joined.
+    internal static partial class GateCases
+    {
+        private static (Rig, PackRuntime, Scope) Status2(bool toolkit = true)
+        {
+            var rig = With(2);
+            if (!toolkit) rig.Host.NoToolkit.Add(2);
+            var pack = rig.Load("case", "");
+            var scope = Open(pack, "status");
+            Play(rig, 6);      // past the wait for a first banner
+            return (rig, pack, scope);
+        }
+
+        // What the toolkit's lines got, as id and text.
+        private static string Drawn(Rig rig) =>
+            string.Join(" ", rig.Host.Statuses.Select(s => s.Id + ":" + (s.Text ?? "nil")));
+
+        private static void Status(List<GateCase> list)
+        {
+            Add(list, "SL1", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('Score 1')");
+                Play(rig, 5);
+                Check.Equal("1:Score 1 / 2:Score 1", Drawn(rig) + " / " + Sent(rig), "a line and a banner");
+                In(rig, pack, s, "players.status('Score 1')");
+                Play(rig, 5);
+                Check.Equal("1:Score 1 / 2:Score 1", Drawn(rig) + " / " + Sent(rig), "the same text again");
+                In(rig, pack, s, "players.status('a')");
+                In(rig, pack, s, "players.status('b')");
+                In(rig, pack, s, "players.status('a')");
+                Play(rig, 5);
+                Check.Equal("1:Score 1 1:a / 2:Score 1 2:a", Drawn(rig) + " / " + Sent(rig), "back before the gap ended");
+                return "";
+            });
+
+            Add(list, "SL2", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "players.status('all') p = players.find('2') p:status('you')");
+                Play(rig, 1);
+                In(rig, pack, s, "players.status('new')");
+                Play(rig, 1);
+                Check.Equal("1:all 2:you 1:new", Drawn(rig), "their own wins");
+                In(rig, pack, s, "p:status(nil)");
+                Play(rig, 1);
+                Check.Equal("1:all 2:you 1:new 2:new", Drawn(rig), "the common one is back");
+                return "";
+            });
+
+            Add(list, "SL3", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "task.spawn(function() for i = 1, 20 do players.status('s' .. i) task.wait(0.09) end end)");
+                Play(rig, 10);
+                var lines = rig.Host.Statuses;
+                Check.That(lines.Count <= 5 && lines.Last().Text == "s20", "lines: " + Drawn(rig));
+                Check.Equal("2:s1 2:s20", Sent(rig), "banners");
+                return lines.Count + " lines";
+            });
+
+            Add(list, "SL4", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "players.status('hi')");
+                Play(rig, 10);
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.AddPlayer(4, "P4", false);
+                rig.Host.NoToolkit.Add(4);
+                Play(rig, 4);
+                Check.Equal("1:hi 2:hi 3:hi / ", Drawn(rig) + " / " + Sent(rig), "the line at once, no banner yet");
+                Play(rig, 12);
+                Check.Equal("4:hi", Sent(rig), "one banner");
+                return "";
+            });
+
+            Add(list, "SL5", () =>
+            {
+                foreach (var older in new[] { true, false })
+                {
+                    var rig = With(2);
+                    rig.Host.NoToolkit.Add(2);
+                    var pack = rig.Load("case", (older ? "players.status('pack') " : "") +
+                        "modes.register{ id = 'm', on_start = function() players.status('mode') end }");
+                    Play(rig, 6);
+                    SwitchTo(rig, "case:m");
+                    Play(rig, 5);
+                    SwitchTo(rig, "none");
+                    Play(rig, 5);
+                    Check.Equal(older ? "1:pack 1:mode 1:pack" : "1:mode 1:nil", Drawn(rig), "lines");
+                    Check.Equal(older ? "2:pack 2:mode 2:pack" : "2:mode", Sent(rig), "banners");
+                }
+                return "";
+            });
+
+            Add(list, "SL6", () =>
+            {
+                var rig = With(2);
+                rig.Load("a", "players.status('A')");
+                Play(rig, 1);
+                var b = rig.Load("b", "players.status('B')");
+                Play(rig, 1);
+                b.Stop("test", false);
+                Play(rig, 1);
+                Check.Equal("1:A 2:A 1:B 2:B 1:A 2:A", Drawn(rig), "lines");
+                return "";
+            });
+
+            Add(list, "SL7", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "local p = players.find('2') for _, t in ipairs{ 'a', 'b', 'c', 'd' } do p:banner(t) end p:status('s')");
+                Play(rig, 25);
+                Check.Equal("2:a 2:b 2:c 2:d 2:s", Sent(rig), "the script's own first, none lost");
+                return "";
+            });
+
+            Add(list, "SL8", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.NotReady.Add(2);
+                In(rig, pack, s, "players.status('x')");
+                Play(rig, 2.5);
+                rig.Host.NotReady.Remove(2);
+                Play(rig, 8);
+                Check.Equal("1:x 2:x / ", Drawn(rig) + " / " + Sent(rig), "a line and no banner");
+                return "";
+            });
+
+            Add(list, "SL9", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "p = players.find('2') long = string.rep('x', 200) players.status(color.text(color.red, long))");
+                Play(rig, 5);
+                var x = new string('x', 200);
+                Check.Equal("1:" + x, Drawn(rig), "the line without its colour");
+                var banner = rig.Host.Banners.Single().Text;
+                Check.That(banner.StartsWith("<color=") && banner.EndsWith(">" + x + "</color>"), "the banner keeps it: " + banner);
+                Refuses(rig, pack, "players.status(long .. 'y')", "players.status: 201 characters, at most 200. Shorten it");
+                Refuses(rig, pack, "players.status(string.rep(color.text(color.red, 'a'), 60))",
+                    "bytes with its colour tags, at most 1,000. Shorten it or use fewer colours");
+                Refuses(rig, pack, "players.status('')", "players.status: the text is empty; players.status(nil) takes the line away");
+                Refuses(rig, pack, "p:status(color.text(color.red, ''))", "player.status: the text is empty; player:status(nil) takes the line away");
+                Refuses(rig, pack, "players.status(p, 'a')", "players.status(text) is for everyone, use player:status(text) for one");
+                rig.Host.Statuses.Clear();
+                In(rig, pack, s, "players.status('two\\r\\nlines')");
+                Play(rig, 1);
+                In(rig, pack, s, "players.status(7)");
+                Play(rig, 1);
+                In(rig, pack, s, "players.status(nil)");
+                Play(rig, 1);
+                Check.Equal("1:two lines 1:7 1:nil", Drawn(rig), "a line break, a number, nil");
+                return "";
+            });
+
+            Add(list, "SL10", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('x') players.find('2'):status('own')");
+                Play(rig, 5);
+                rig.Host.RemovePlayer(2);
+                Play(rig, 1);
+                Check.Equal(1, rig.S.Statuses.Count, "texts after they left");
+                rig.S.StopAll("test", true);
+                Check.Equal("1:x 1:nil", Drawn(rig), "the line is taken away");
+                Check.Equal(0, rig.S.Statuses.Count, "texts after the stop");
+
+                (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('x')");
+                Play(rig, 5);
+                rig.S.UnloadAll("test");
+                pack = rig.Load("case", "players.status('x')");
+                Play(rig, 6);
+                Check.Equal("2:x 2:x", Sent(rig), "nothing is remembered");
+                rig.Host.IsAuthority = false;
+                Says(rig, pack, "local ok, why = players.status('y') return tostring(ok) .. ' ' .. why", "false not the host", "answer");
+                return "";
+            });
+
+            Add(list, "SL11", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "p = players.find('2')");
+                rig.Host.RemovePlayer(2);
+                Says(rig, pack, "local ok, why = p:status('a') return tostring(ok) .. ' ' .. why", "false player left", "after they left");
+                return "";
+            });
+
+            Add(list, "SL12", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('one')");
+                Play(rig, 5);
+                rig.Host.NoToolkit.Remove(2);      // their hello arrives
+                In(rig, pack, s, "players.status('two')");
+                Play(rig, 5);
+                Check.Equal("1:one 1:two 2:two / 2:one", Drawn(rig) + " / " + Sent(rig), "a line from the next change on");
+                return "";
+            });
+
+            Add(list, "SL13", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.NotReady.Add(2);
+                In(rig, pack, s, "players.status('one')");
+                Play(rig, 10);
+                Check.Equal("", Sent(rig), "no banner while not ready");
+                rig.Host.NotReady.Remove(2);
+                rig.Host.NoToolkit.Add(2);         // the toolkit gave up waiting
+                Play(rig, 5);
+                In(rig, pack, s, "players.status('two')");
+                Play(rig, 5);
+                Check.Equal("1:one 1:two / 2:one 2:two", Drawn(rig) + " / " + Sent(rig), "banners");
+                return "";
+            });
+
+            Add(list, "SL14", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.NotReady.Add(2);
+                In(rig, pack, s, "players.status('all') players.find('2'):status('own')");
+                Play(rig, 2);
+                rig.Host.RemovePlayer(2);
+                Play(rig, 1);
+                rig.Host.NotReady.Remove(2);
+                In(rig, pack, s, "players.status('later')");
+                Play(rig, 10);
+                Check.Equal("1:all 1:later /  / 1", Drawn(rig) + " / " + Sent(rig) + " / " + rig.S.Statuses.Count,
+                    "nothing for them, their own text gone");
+                return "";
+            });
+        }
+    }
+}

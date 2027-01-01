@@ -194,6 +194,7 @@ namespace WobblyScript.Core
         public readonly ModuleRegistry Modules = new ModuleRegistry();
         public readonly BannerLimiter Banners;
         public readonly Tints Tints;
+        public readonly StatusLines Statuses;
         public readonly Outfits Outfits;
         public readonly MoveQueue Moves;
         public readonly Drives Drives;
@@ -281,6 +282,7 @@ namespace WobblyScript.Core
             Banners = new BannerLimiter(host);
             Once = new LogOnce(host);
             Tints = new Tints(host, Once);
+            Statuses = new StatusLines(host, Banners, Once);
             Outfits = new Outfits(host, Once);
             Moves = new MoveQueue(host);
             Areas = new AreaTable(this);
@@ -386,6 +388,7 @@ namespace WobblyScript.Core
             foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
             Banners.Clear();
             Tints.Clear();
+            Statuses.Clear();
             Outfits.Clear();
             Anchors.Clear();
             Cameras.Clear();
@@ -474,6 +477,7 @@ namespace WobblyScript.Core
 
             Banners.Tick();
             Tints.Tick();
+            Statuses.Tick();
             Outfits.Tick();
             Moves.Tick();
             Drives.Tick();
@@ -617,6 +621,7 @@ namespace WobblyScript.Core
             Moves.Left(id);
             Anchors.Left(id);
             Cameras.Left(id);
+            Statuses.Left(id);
         }
 
         /// <summary>

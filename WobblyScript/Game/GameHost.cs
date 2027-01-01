@@ -306,6 +306,14 @@ namespace WobblyScript
         public string Banner(uint? target, string text) =>
             (target.HasValue ? ModNotify.Banner(plugin, Net.PlayerById(target.Value), text) : ModNotify.BannerToAll(plugin, text)).ToString();
 
+        public string Status(uint id, string text)
+        {
+            var player = Net.PlayerById(id);
+            return (text == null
+                ? ModNotify.Clear(plugin, player, ModNotifyPlace.UpperCenter)
+                : ModNotify.Show(plugin, player, ModNotifyPlace.UpperCenter, text, new ModNotifyOptions { Seconds = 0 })).ToString();
+        }
+
         public void Feed(string text)
         {
             if (waiting.Count < MaxWaitingFeed) waiting.Enqueue(text);

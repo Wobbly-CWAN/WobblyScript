@@ -296,9 +296,8 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 | `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release` |
 | `players.control` | move, hold and respawn players, put them in vehicles, and change their view | `player:drive`, `player:respawn`, `player:shake` |
 | `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
-| `players.rename` | change players' name tags | nothing yet: the name is reserved |
 
-Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of these four names for its own permission.
+Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.
 
 A pack written like the ones here says `"wobblyscript": "1.2"`. Older versions of WobblyScript then refuse it with "needs WobblyScript 1.2 or newer".
 

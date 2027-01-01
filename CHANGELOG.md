@@ -4,6 +4,8 @@
 
 - Vote Kick needs Host Tools 0.4.0 or newer. Your settings and your tick for it stay.
 - Number boards: `world.spawn("number_board_blue", ...)`, also `_red`, `_green` and `_yellow`, and `board.number` shows a whole number on one. `position:forward(metres)` gives the place that far ahead. The new `podium` example shows both at the end of a game.
+- `players.status(text)` and `player:status(text)` keep a line of text on players' screens. Players without mods see each change as a banner.
+- The permission `players.rename` is gone: no call ever used it.
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.
 - `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
 - For mod authors: `LuaFunction` on a script module adds a function written in Lua. It runs inside the script that uses the module, with that script's permissions and limits.

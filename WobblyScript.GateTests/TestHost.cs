@@ -84,6 +84,17 @@ namespace WobblyScript.GateTests
             return "Queued";
         }
 
+        public readonly List<(double At, uint Id, string Text)> Statuses = new List<(double, uint, string)>();
+        public readonly HashSet<uint> NoToolkit = new HashSet<uint>(), NotReady = new HashSet<uint>();
+
+        public string Status(uint id, string text)
+        {
+            if (NoToolkit.Contains(id)) return "NoToolkit";
+            if (NotReady.Contains(id)) return "NotReadyYet";
+            Statuses.Add((Time, id, text));
+            return "Queued";
+        }
+
         public void Feed(string text) => Feeds.Add(text);
         public void ModeChanged(string key) => ModeKeys.Add(key);
         public readonly List<string> Answers = new List<string>();

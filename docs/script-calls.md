@@ -244,6 +244,22 @@ local sam = players.find("Sam")
 if sam then log.info(sam.name .. " has id " .. sam.id) end
 ```
 
+### players.status(text: string | nil) -> boolean, string?
+- since: 1.2.0
+- works for: everyone-less
+
+Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
+
+Players with ModdingToolkit see a line at the top of the screen that stays until you change it. The line is shown without colours. Players without mods see the new text as a banner for 3 seconds each time it changes, and nothing in between. If the text changes faster than banners can be shown, they see the newest one. Put things here that change now and then, such as the score. For a clock, change the text at a few moments ("1 minute left"), not every second.
+
+A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the newest shows. Your line goes away when your mode or pack ends. At most 200 characters, not counting colour tags; line breaks become spaces. Why it can fail: `not the host`.
+
+#### Example
+
+```lua
+players.status("Red 2, Blue 1")
+```
+
 ### areas.circle(x: number, z: number, radius: number, options?: {y?: number, height?: number}) -> area?, string?
 - since: 1.1.0
 - works for: everyone
@@ -1013,6 +1029,21 @@ Shakes the player's camera for a moment; returns true, or false and why.
 local p = players.all()[1]
 local ok, why = p:shake(1, 0.2)
 if not ok then log.warn("no shake: " .. why) end
+```
+
+### player:status(text: string | nil) -> boolean, string?
+- since: 1.2.0
+- works for: everyone-less
+
+Keeps a line of text on this player's screen; returns true, or false and why.
+
+It works like `players.status`: a line without colours for players with ModdingToolkit, a banner on each change for players without mods. It shows instead of the line for everyone until you set it to nil. Why it can fail: `not the host`, `player left`.
+
+#### Example
+
+```lua
+local sam = players.find("Sam")
+if sam then sam:status("You're it") end
 ```
 
 ### area:contains(target: player | object) -> boolean

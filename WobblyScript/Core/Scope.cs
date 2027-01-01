@@ -122,6 +122,8 @@ namespace WobblyScript.Core
         public readonly Dictionary<HandleValue, List<ScriptUndo>> KeyedThings = new Dictionary<HandleValue, List<ScriptUndo>>();
         /// <summary>One of <see cref="Ends"/> takes back this scope's tints.</summary>
         public bool TintUndo;
+        /// <summary>One of <see cref="Ends"/> takes back this scope's status texts.</summary>
+        public bool StatusUndo;
         /// <summary>One of <see cref="Ends"/> gives back the outfits this scope holds off.</summary>
         public bool OutfitUndo;
         /// <summary>One of <see cref="Ends"/> lets go of the players this scope holds.</summary>

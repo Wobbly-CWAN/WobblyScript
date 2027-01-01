@@ -686,7 +686,7 @@ namespace WobblyScript.Core
         {
             var known = Diff?.Known;
             if (known == null) return;
-            foreach (var p in CoreApi.Sorted(Host, known.Values))
+            foreach (var p in PlayerCalls.Sorted(Host, known.Values))
             {
                 Queue1(pack, h, new[] { pack.Handles.Get(p.Id, p) }, p.Id);
                 if (h.Once) break;
@@ -1217,7 +1217,7 @@ namespace WobblyScript.Core
         private void ModeEnded(string key, string name, string pack, string how, string why) =>
             RaiseCore("modes.ended", null, null, null, null, listener => new[]
             {
-                CoreApi.ModeEntry(listener.Script, key, name, pack, false),
+                ModeCalls.ModeEntry(listener.Script, key, name, pack, false),
                 DynValue.NewString(how),
                 why == null ? DynValue.Nil : DynValue.NewString(why),
             }, false);

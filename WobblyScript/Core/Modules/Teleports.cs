@@ -50,7 +50,7 @@ namespace WobblyScript.Core
         private static DynValue No(string why) => DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
 
         private static List<PlayerRef> Everybody(CallCtx c) =>
-            CoreApi.Sorted(c).Select(p => (PlayerRef)c.Pack.Handles.Get(p.Id, p).UserData.Object).ToList();
+            PlayerCalls.Sorted(c).Select(p => (PlayerRef)c.Pack.Handles.Get(p.Id, p).UserData.Object).ToList();
 
         // A player who is listed twice is moved once.
         private static List<PlayerRef> Listed(CallCtx c, Table who)

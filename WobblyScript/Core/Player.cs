@@ -51,8 +51,8 @@ namespace WobblyScript.Core
                     if (!seen.HasValue || !seen.Value.HasPosition) return DynValue.Nil;
                     var body = seen.Value;
                     return PositionRef.Make(p.Pack, new ScriptPosition(body.X, body.Y, body.Z), PositionRef.Body, false);
-                case "banner": return Method(p, "player.banner", "player:banner(text)", 2, (to, c) => CoreApi.Send(c, to.Id, 0));
-                case "status": return Method(p, "player.status", "player:status(text)", 1, (to, c) => CoreApi.Status(c, to.Id));
+                case "banner": return Method(p, "player.banner", "player:banner(text)", 2, (to, c) => BannerCalls.Send(c, to.Id, 0));
+                case "status": return Method(p, "player.status", "player:status(text)", 1, (to, c) => BannerCalls.Status(c, to.Id));
                 case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, Arguments.Teleport);
                 case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, Arguments.FreeSpots);
                 case "tint": return Method(p, "player.tint", "player:tint(color)", ModuleFn.ByReader, Arguments.Tint);

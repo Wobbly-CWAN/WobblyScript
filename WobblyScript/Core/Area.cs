@@ -72,7 +72,7 @@ namespace WobblyScript.Core
         internal static DynValue Players(AreaRef area, CallCtx c)
         {
             var list = new Table(c.Exec.GetScript());
-            foreach (var p in CoreApi.Sorted(c))
+            foreach (var p in PlayerCalls.Sorted(c))
                 if (c.Pack.Scheduler.Areas.Holds(area, p)) list.Append(c.Pack.Handles.Get(p.Id, p));
             return DynValue.NewTable(list);
         }

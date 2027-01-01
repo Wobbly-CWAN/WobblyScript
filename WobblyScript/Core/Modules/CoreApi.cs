@@ -45,18 +45,18 @@ namespace WobblyScript.Core
             time.Functions["now"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0);
 
             var modes = Def("modes");
-            modes.Functions["register"] = new ModuleFn(ModeDeclared, true, 1);
-            modes.Functions["all"] = new ModuleFn(ModesAll, max: 0);
-            modes.Functions["start"] = new ModuleFn(ModeStart, max: 1);
-            modes.Functions["stop"] = new ModuleFn(ModeStop, max: 1);
+            modes.Functions["register"] = new ModuleFn(ModeCalls.ModeDeclared, true, 1);
+            modes.Functions["all"] = new ModuleFn(ModeCalls.ModesAll, max: 0);
+            modes.Functions["start"] = new ModuleFn(ModeCalls.ModeStart, max: 1);
+            modes.Functions["stop"] = new ModuleFn(ModeCalls.ModeStop, max: 1);
             modes.Facts["ended"] = p => EventDescriptor.Make(p, "modes.ended");
 
             var players = Def("players");
-            players.Functions["all"] = new ModuleFn(PlayersAll, max: 0);
-            players.Functions["find"] = new ModuleFn(PlayersNamed, max: 1);
+            players.Functions["all"] = new ModuleFn(PlayerCalls.PlayersAll, max: 0);
+            players.Functions["find"] = new ModuleFn(PlayerCalls.PlayersNamed, max: 1);
             players.Functions["teleport"] = new ModuleFn(Teleports.Run, max: ModuleFn.ByReader);
-            players.Functions["banner"] = new ModuleFn(BannerToAll, max: 2);
-            players.Functions["status"] = new ModuleFn(StatusToAll, max: 2);
+            players.Functions["banner"] = new ModuleFn(BannerCalls.BannerToAll, max: 2);
+            players.Functions["status"] = new ModuleFn(BannerCalls.StatusToAll, max: 2);
             foreach (var name in new[] { "joined", "left", "died", "respawned", "seated", "unseated" })
             {
                 var full = "players." + name;
@@ -224,111 +224,9 @@ namespace WobblyScript.Core
             return DynValue.Nil;
         }
 
-        private static string Field(CallCtx c, Table t, string key, string fallback)
-        {
-            var v = t.Get(key);
-            if (v.IsNil() && fallback != null) return fallback;
-            if (v.Type != DataType.String) throw new ScriptRuntimeException(c.Name + ": " + key + " must be a string");
-            return v.String;
-        }
-
-        private static DynValue Function(CallCtx c, Table t, string key, bool required)
-        {
-            var v = c.Pack.LuaFunction(t.Get(key));
-            if (v.IsNil() && !required) return null;
-            if (v.Type != DataType.Function) throw new ScriptRuntimeException(c.Name + ": " + key + " must be a function");
-            return v;
-        }
-
         /// <summary>A register call after the pack has loaded.</summary>
         internal static ScriptRuntimeException Late(CallCtx c) => new ScriptRuntimeException(c.Name +
             ": register modes and commands at the top of main.lua, before the first task.wait");
-
-        // The manifest has the mode and its name; the script gives it its functions.
-        private static DynValue ModeDeclared(CallCtx c)
-        {
-            if (c.Pack.Phase != Phase.Loading) throw Late(c);
-            var t = c.ArgTable(0);
-            foreach (var pair in t.Pairs)
-            {
-                var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                if (key == "name") throw new ScriptRuntimeException("the name stands in wobblyscript.json, not here");
-                if (key != "id" && key != "on_start" && key != "on_stop")
-                    throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
-            }
-            var declared = c.Pack.Info.Manifest.Modes;
-            if (declared.Count == 0) throw new ScriptRuntimeException("wobblyscript.json lists no modes");
-            if (t.Get("id").IsNil() && declared.Count > 1)
-                throw new ScriptRuntimeException(c.Name + ": this pack has " + declared.Count + " modes, say which: " +
-                    string.Join(" or ", declared.Select(m => "id = \"" + m.Id + "\"")));
-            var id = Field(c, t, "id", declared[0].Id);
-            var mode = declared.Find(m => m.Id == id)
-                ?? throw new ScriptRuntimeException("wobblyscript.json has no mode '" + Texts.Cut(id, Limits.TraceNameChars) + "'" +
-                    Members.DidYouMean(id, declared.Select(m => m.Id)));
-            var start = Function(c, t, "on_start", true);
-            var stop = Function(c, t, "on_stop", false);
-            if (c.Pack.Modes.Any(m => m.Id == id)) throw new ScriptRuntimeException(c.Name + ": mode '" + id + "' is already registered");
-            c.Pack.Modes.Add(new ModeDef { Id = id, Name = mode.Name, OnStart = start, OnStop = stop });
-            return DynValue.Nil;
-        }
-
-        // Other packs may not be there yet.
-        private static void NotWhileLoading(CallCtx c)
-        {
-            if (c.Pack.Phase == Phase.Loading)
-                throw new ScriptRuntimeException(c.Name + ": not while the script loads; call it in a function that runs later");
-        }
-
-        /// <summary>A mode as <c>modes.all</c> and <c>modes.ended</c> give it: a new table each time.</summary>
-        internal static DynValue ModeEntry(Script script, string id, string name, string pack, bool running)
-        {
-            var entry = new Table(script);
-            entry["id"] = id;
-            entry["name"] = name;
-            entry["pack"] = pack;
-            entry["is_running"] = running;
-            return DynValue.NewTable(entry);
-        }
-
-        private static DynValue ModesAll(CallCtx c)
-        {
-            NotWhileLoading(c);
-            var scheduler = c.Pack.Scheduler;
-            var list = new Table(c.Pack.Script);
-            foreach (var (pack, mode) in scheduler.RunningModes()
-                    .OrderBy(m => m.Mode.Name, StringComparer.Ordinal).ThenBy(m => m.Pack.Info.Id, StringComparer.Ordinal))
-                list.Append(ModeEntry(c.Pack.Script, pack.Info.Id + ":" + mode.Id, mode.Name, pack.Info.Id,
-                    scheduler.ActiveMode?.Mode == mode));
-            return DynValue.NewTable(list);
-        }
-
-        private static DynValue ModeStart(CallCtx c)
-        {
-            var id = c.ArgString(0);
-            NotWhileLoading(c);
-            var why = CorePermissions.Check(c.Pack, CorePermissions.ModesStart, c.Name)
-                ?? (!c.Pack.Host.IsAuthority ? Reasons.NotHost
-                    : c.Scope.Ending || c.Pack.Stopping ? Reasons.Stopped
-                    : c.Pack.Scheduler.RequestStart(c.Pack, id));
-            return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
-        }
-
-        // Only notes the wish: the scheduler ends the mode once the calling function ends or waits.
-        private static DynValue ModeStop(CallCtx c)
-        {
-            var text = c.Args[0];
-            if (!text.IsNil() && text.Type != DataType.String)
-                throw new ScriptRuntimeException("bad argument #1 to '" + c.Name + "' (string expected)");
-            var active = c.Pack.Scheduler.ActiveMode;
-            if (active == null || active.Pack != c.Pack || active.Scope.Ending)
-                return DynValue.NewTuple(DynValue.False, DynValue.NewString(Reasons.NoMode));
-            if (active.StopText == null)
-            {
-                active.StopText = text.IsNil() ? "" : Texts.Cut(text.String, Limits.ReasonChars);
-                active.StopItem = c.Pack.CurrentItem;
-            }
-            return DynValue.True;
-        }
 
         internal static string Where(CallCtx c) =>
             c.Exec?.CallingLocation == null ? "" : " " + c.Exec.CallingLocation.FormatLocation(c.Exec.GetScript(), true);
@@ -394,37 +292,6 @@ namespace WobblyScript.Core
             return t;
         }
 
-        // The host's players first, then by id. 0 is an id like any other: the host's player 1 has it in the first world after the game starts.
-        internal static List<PlayerInfo> Sorted(CallCtx c) => Sorted(c.Pack.Host, c.Pack.Host.Players());
-
-        internal static List<PlayerInfo> Sorted(IHost host, IEnumerable<PlayerInfo> players)
-        {
-            bool authority = host.IsAuthority;
-            return players.OrderByDescending(p => authority && p.IsLocal).ThenBy(p => p.Id).ToList();
-        }
-
-        private static DynValue PlayersAll(CallCtx c)
-        {
-            var list = new Table(c.Exec.GetScript());
-            foreach (var p in Sorted(c)) list.Append(c.Pack.Handles.Get(p.Id, p));
-            return DynValue.NewTable(list);
-        }
-
-        // An id, or a name, both as a script reads it and as it is.
-        private static DynValue PlayersNamed(CallCtx c)
-        {
-            var key = c.ArgString(0);
-            var all = Sorted(c);
-            foreach (var p in all)
-                if (p.Id.ToString(CultureInfo.InvariantCulture) == key) return c.Pack.Handles.Get(p.Id, p);
-            var named = all.Where(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Texts.CleanName(p.Name), key, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (named.Count == 1) return c.Pack.Handles.Get(named[0].Id, named[0]);
-            var asked = Texts.Cut(Texts.CleanName(key), Limits.TraceNameChars);
-            return DynValue.NewTuple(DynValue.Nil, DynValue.NewString(named.Count == 0
-                ? "no player called " + asked : named.Count + " players are called " + asked));
-        }
-
         // The host's value of one of the manifest's settings.
         internal static DynValue SettingValue(PackRuntime pack, SettingDecl setting)
         {
@@ -432,81 +299,6 @@ namespace WobblyScript.Core
             if (setting.Number) return DynValue.NewNumber(setting.NumberOf(stored));
             var value = setting.Effective(stored);
             return setting.Toggle ? DynValue.NewBoolean(value == "true") : DynValue.NewString(value);
-        }
-
-        private static DynValue BannerToAll(CallCtx c)
-        {
-            if (c.Args[0].UserData?.Object is PlayerRef)
-                throw new ScriptRuntimeException(c.Name + "(text) is for everyone, use player:banner(text) for one");
-            return Send(c, null, 0);
-        }
-
-        private static DynValue StatusToAll(CallCtx c)
-        {
-            if (c.Args[0].UserData?.Object is PlayerRef)
-                throw new ScriptRuntimeException(c.Name + "(text) is for everyone, use player:status(text) for one");
-            c.NoMore(1);
-            return Status(c, null);
-        }
-
-        // Banners get the text with its colour tags, the toolkit's line draws none: the limit counts what is read.
-        internal static DynValue Status(CallCtx c, uint? target)
-        {
-            string text = null;
-            if (!c.Args[0].IsNil())
-            {
-                text = c.ArgString(0).Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
-                var plain = Texts.PlainText(text);
-                if (string.IsNullOrWhiteSpace(plain))
-                    throw new ScriptRuntimeException(c.Name + ": the text is empty; " +
-                        (target.HasValue ? "player:status(nil)" : "players.status(nil)") + " takes the line away");
-                if (plain.Length > Limits.BannerChars)
-                    throw new ScriptRuntimeException(c.Name + ": " + plain.Length.ToString("N0", CultureInfo.InvariantCulture) +
-                        " characters, at most " + Limits.BannerChars + ". Shorten it");
-                int bytes = Encoding.UTF8.GetByteCount(text);
-                if (bytes > Limits.BannerBytes)
-                    throw new ScriptRuntimeException(c.Name + ": the text is too long to send: " +
-                        bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
-                        Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
-            }
-            var why = c.Pack.Scheduler.Statuses.Set(c.Scope, target, text);
-            return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
-        }
-
-        /// <summary>The text and then the options, from argument <paramref name="first"/> on.</summary>
-        internal static DynValue Send(CallCtx c, uint? target, int first)
-        {
-            var words = c.ArgString(first);
-            // A banner may hold coloured text, whose tags must stay whole.
-            var text = Texts.CutRich(words, Limits.BannerChars, Limits.BannerBytes);
-            // CutRich gives null only for a text over the limit, whose own size is told then.
-            int bytes = Encoding.UTF8.GetByteCount(text ?? words);
-            if (bytes > Limits.BannerBytes)
-                throw new ScriptRuntimeException(c.Name + ": that banner is too long to send: " +
-                    bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
-                    Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
-            return Show(c, target, text, ReplaceKey(c, first + 1));
-        }
-
-        private static DynValue Show(CallCtx c, uint? target, string text, string replace)
-        {
-            var why = target.HasValue && c.Pack.Host.PlayerById(target.Value) == null ? Reasons.PlayerLeft
-                : c.Pack.Scheduler.Banners.Banner(c.Scope, target, text, replace);
-            return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
-        }
-
-        // The banner's options: { replace = "key" } and nothing else.
-        private static string ReplaceKey(CallCtx c, int at)
-        {
-            if (c.Args[at].IsNil()) return null;
-            var t = c.ArgTable(at);
-            foreach (var pair in t.Pairs)
-                if (pair.Key.Type != DataType.String || pair.Key.String != "replace")
-                    throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
-            var key = t.Get("replace");
-            if (key.Type != DataType.String || key.String.Length < 1 || key.String.Length > Limits.MaxReplaceKey)
-                throw new ScriptRuntimeException(c.Name + ": replace must be a string of 1 to " + Limits.MaxReplaceKey + " characters");
-            return key.String;
         }
 
         // The number is the manifest's.

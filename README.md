@@ -294,8 +294,9 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 | Permission | What the checkbox says | What it covers |
 |---|---|---|
 | `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release` |
-| `players.control` | move, hold and respawn players, put them in vehicles, and change their view | `player:drive`, `player:respawn`, `player:shake` |
+| `players.control` | move, hold and respawn players, put them in vehicles, and change their view | `player:drive`, `player:respawn`, `player:anchor`, `player:shake`, `player:set_camera` |
 | `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
+| `modes.start` | start and end game modes, also those of other packs | `modes.start` |
 
 Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.
 

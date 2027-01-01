@@ -377,26 +377,14 @@ end }
         /// <summary>The headings of docs/script-calls.md whose first Lua block T1-13 runs.</summary>
         public static readonly string[] ExampleHeadings =
         {
-            "world.spawn", "areas.circle", "object:move", "player:shake", "player:respawn", "world.set_hour", "world.set_weather",
+            "world.spawn", "areas.circle", "object:teleport", "player:shake", "player:respawn", "world.set_hour", "world.set_weather",
             "task.spawn",
         };
 
-        // What T1-13 reads from the log and the example doesn't say itself. It goes before the example, whose text stays.
+        // What T1-13 reads from the log and the example doesn't say itself. It goes after the example, whose text stays.
         private static readonly Dictionary<string, string> ExampleExtras = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["areas.circle"] = "events.on(\"area_entered\", function() log.info(\"ex entered\") end)\n",
-            // The countdown's numbers, whether the example shows them as banners or log lines, and its banners.
-            ["task.spawn"] = "local shipped_log, shipped_notify = log, notify\n"
-                + "local function beside(what) shipped_log.info(\"ex banner \" .. tostring(what)) end\n"
-                + "local log = { warn = shipped_log.warn, error = shipped_log.error, info = function(...)\n"
-                + "  local last = select(select(\"#\", ...), ...)\n"
-                + "  if type(last) == \"number\" then beside(last) end\n"
-                + "  return shipped_log.info(...)\n"
-                + "end }\n"
-                + "local notify = { banner = function(target, text, ...)\n"
-                + "  beside(text)\n"
-                + "  return shipped_notify.banner(target, text, ...)\n"
-                + "end }\n",
+            ["areas.circle"] = "if ring then ring.entered:connect(function() print(\"ex entered\") end) end\n",
         };
 
         /// <summary>The first Lua block under the call's heading in the manual built into this DLL, or null.</summary>
@@ -438,10 +426,10 @@ end }
                 else
                 {
                     ExampleExtras.TryGetValue(heading, out var extra);
-                    main = extra + code;
+                    main = code + extra;
                 }
             }
-            Pack(root, ExampleId, Manifest11(ExampleId, "Example", ", \"grants\": [\"" + string.Join("\", \"", Tier1Grants) + "\"]"),
+            Pack(root, ExampleId, Manifest(ExampleId, "Example", ", \"permissions\": [\"" + string.Join("\", \"", Tier1Grants) + "\"]"),
                 ("server/main.lua", main));
             return why;
         }

@@ -376,24 +376,26 @@ namespace WobblyScript.GateTests
                         var why = TestPacks.WriteExamplePack(root, heading);
                         Check.That(why == null, why);
                         var rig = new Rig();
+                        rig.Things.Clear();
+                        rig.Things.AddRange(RealThings());
                         var host = rig.Host;
                         host.BodyIds[1] = 1;
                         host.NewBody(1);
                         host.RespawnAnswers.Enqueue(null);
                         var pack = Started(rig, root, TestPacks.ExampleId);
-                        var at = host.PlayerList[0];
                         Advance(rig, 3);
                         if (heading == "areas.circle")
                         {
-                            host.Place(1, at.X + 500, at.Y, at.Z);
+                            // The example's ring: into it, from far off.
+                            host.Place(1, 800, 32, -11);
                             Advance(rig, 1);
-                            host.Place(1, at.X, at.Y, at.Z);
+                            host.Place(1, 300, 32, -11);
                             Advance(rig, 1);
                             Check.That(host.Logged("ex entered"), "no ex entered: " + rig.LastErrors());
                         }
                         Advance(rig, 2);
                         if (heading == "task.spawn")
-                            Check.That(new[] { 3, 2, 1 }.All(i => host.Logged("ex banner " + i)), "no countdown lines");
+                            Check.That(new[] { 3, 2, 1 }.All(i => host.Logged("starting in " + i)), "no countdown lines");
                         Check.Equal(PackState.Running, pack.Info.State, heading);
                         Quiet(rig, heading);
                     });

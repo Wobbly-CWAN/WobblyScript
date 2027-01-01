@@ -1619,6 +1619,30 @@ if world.map ~= "island" then
 end
 ```
 
+### world.set_traffic(on: boolean) -> boolean, string?
+- since: 1.3.0
+- works for: everyone
+
+Turns the game's own traffic off or back on; returns true, or false and why.
+
+With `false` no new cars come, and the ones driving around disappear. A car with a player in it drives on until they get out. Cars that players drive, parked cars and the vehicles your script spawned stay. So do trains.
+
+The traffic comes back by itself when your mode ends, or when your pack stops if you called this outside a mode. `world.set_traffic(true)` brings it back earlier. While another pack has the traffic off too, it stays off. Cars come back one by one, where nobody is looking.
+
+Players without mods: the cars disappear and come back for them too.
+
+Why it can fail: `not the host`, `the mode or script has ended`, `not available right now` (this map has no traffic).
+
+#### Example
+
+```lua
+-- the manifest lists one mode
+modes.register{ on_start = function()
+  local ok, why = world.set_traffic(false)
+  if not ok then print("the traffic stays: " .. why) end
+end }
+```
+
 ### class object
 - since: 1.1.0
 

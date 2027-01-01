@@ -311,6 +311,31 @@ namespace WobblyScript.GateTests
             KeptPlaces.Remove(place);
         }
 
+        // The traffic: the cars that drive, and who sits in each.
+        public sealed class TestCar { public uint? Player; }
+        public bool HasTraffic = true, TrafficOn = true;
+        public readonly List<TestCar> Cars = new List<TestCar>();
+        /// <summary>Every call of <see cref="SetTraffic"/>, "off" or "on".</summary>
+        public readonly List<string> TrafficCalls = new List<string>();
+
+        /// <summary>A car the game makes, which it does only while the traffic is on; else null.</summary>
+        public TestCar NewCar(uint? player = null)
+        {
+            if (!HasTraffic || !TrafficOn) return null;
+            var car = new TestCar { Player = player };
+            Cars.Add(car);
+            return car;
+        }
+
+        public bool SetTraffic(bool on)
+        {
+            TrafficCalls.Add(on ? "on" : "off");
+            if (!HasTraffic) return false;
+            TrafficOn = on;
+            if (!on) Cars.RemoveAll(c => c.Player == null);
+            return true;
+        }
+
         public float? GroundAt(float x, float y, float z) => Ground?.Invoke(x, y, z);
 
         public long? Drives(uint id) => Driving.TryGetValue(id, out var key) ? key : (long?)null;

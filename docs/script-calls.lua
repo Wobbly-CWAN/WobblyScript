@@ -376,6 +376,12 @@ function world.set_weather(id, options) end
 ---@return table
 function world.weathers() end
 
+--- Turns the game's own traffic off or back on; returns true, or false and why.
+---@param on boolean
+---@return boolean
+---@return string? why
+function world.set_traffic(on) end
+
 --- One thing that your pack spawned: a prop, a vehicle or a number board.
 ---@class object
 ---@field id string A text that stands for this one thing, such as a key in a table. (read-only)

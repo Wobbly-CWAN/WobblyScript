@@ -334,6 +334,7 @@ namespace WobblyScript
         public IReadOnlyList<string> Weathers() => Guarded("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
         public int Weather() => Guarded("reading the weather", WorldClock.Weather, -1);
         public bool SetWeather(int index) => Guarded("setting the weather", () => WorldClock.SetWeather(index), false);
+        public bool SetTraffic(bool on) => Guarded("setting the traffic", () => Traffic.Set(on), false);
         public event Action BeforeSave;
         public void SetSaved(double? hour, int? weather) =>
             Guarded("saving the hour and weather", () => WorldClock.SetSaved(hour, weather), false);

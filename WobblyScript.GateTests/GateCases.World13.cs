@@ -1,14 +1,261 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // The empty world's name (EW) and the spawn reason for a part of the map on its way (SA).
+    // world.set_traffic (TF), the empty world's name (EW) and the spawn reason for a part of the map on its way (SA).
     internal static partial class GateCases
     {
+        private const string TrafficOff = "print('traffic', world.set_traffic(false))";
+
+        private static int Looks(TestHost h) => h.TrafficCalls.Count;
+        private static string Puts(TestHost h) => string.Join(" ", h.TrafficCalls);
+
+        // A game with the one mode "case:m" that turns the traffic off, then does the rest.
+        private static (Rig, PackRuntime) RaceOff(string then = "", string stop = null, TestHost host = null)
+        {
+            var rig = new Rig();
+            var pack = rig.Start(Rig.Dir("case", "modes.register{ id = 'm', on_start = function() " + TrafficOff + " " + then + " end" +
+                (stop == null ? "" : ", on_stop = function() " + stop + " end") + " }", Declares("m")));
+            Check.That(pack != null, "didn't start: " + rig.Last.Reason);
+            rig.Idle();
+            return (rig, pack);
+        }
+
+        private static void Back(Rig rig, string what)
+        {
+            var h = rig.Host;
+            Check.That(h.TrafficOn, what + ": still off; " + rig.LastErrors());
+            int calls = Looks(h);
+            Play(rig, 2.5);
+            Check.Equal(calls, Looks(h), what + ": still looked at");
+        }
+
         private static void World13Cases(List<GateCase> list)
         {
+            Add(list, "TF1", () =>
+            {
+                var endings = new (string What, string Then, Action<Rig, PackRuntime> End)[]
+                {
+                    ("the pack stops", "", (r, p) => p.Stop("test", true)),
+                    ("none", "", (r, p) => SwitchTo(r, "none")),
+                    ("another mode", "", (r, p) => SwitchTo(r, "other:o")),
+                    ("refused at once", "return false", (r, p) => { }),
+                    ("stopped by itself later", "task.wait(0.5) modes.stop('race over')", (r, p) => Play(r, 1)),
+                    ("an error", "error('broken')", (r, p) => { }),
+                    ("a fault", "", (r, p) => p.Fault("test")),
+                };
+                foreach (var e in endings)
+                {
+                    var rig = new Rig();
+                    rig.Start(Rig.Dir("other", "modes.register{ id = 'o', on_start = function() end }", Declares("o")));
+                    var pack = rig.Start(Rig.Dir("case", "modes.register{ id = 'm', on_start = function() " + TrafficOff + " " + e.Then +
+                        " end }", Declares("m")));
+                    rig.Idle();
+                    var car = rig.Host.NewCar();
+                    SwitchTo(rig, "case:m");
+                    Check.Equal(1, Count(rig, "[case] traffic true"), e.What + ": the call; " + rig.LastErrors());
+                    Check.That(!rig.Host.Cars.Contains(car), e.What + ": the car is there");
+                    e.End(rig, pack);
+                    Check.That(rig.S.ActiveMode?.Pack != pack, e.What + ": the mode goes on");
+                    Check.Equal("off", rig.Host.TrafficCalls.First(), e.What + ": off");
+                    Back(rig, e.What);
+                    Check.That(rig.Host.NewCar() != null, e.What + ": no new cars");
+                }
+                return "";
+            });
+
+            Add(list, "TF2", () =>
+            {
+                var rig = new Rig();
+                var a = rig.Load("a", "");
+                var b = rig.Load("b", "");
+                var one = Open(a, "one");
+                var two = Open(b, "two");
+                In(rig, a, one, "world.set_traffic(false)");
+                In(rig, b, two, "world.set_traffic(false)");
+                a.EndScope(one, "test", false);
+                Check.That(!rig.Host.TrafficOn, "on with one pack holding it");
+                Check.That(!rig.Host.TrafficCalls.Contains("on"), "put back early: " + Puts(rig.Host));
+                b.EndScope(two, "test", false);
+                Back(rig, "both ended");
+                return "";
+            });
+
+            Add(list, "TF3", () =>
+            {
+                var rig = new Rig();
+                var a = rig.Load("a", "");
+                var b = rig.Load("b", "");
+                var one = Open(a, "one");
+                var two = Open(b, "two");
+                In(rig, b, two, "print('none', world.set_traffic(true))");
+                Check.Equal(1, rig.Host.LogCount("[b] none true"), "none; " + rig.LastErrors());
+                Check.Equal(0, Looks(rig.Host), "nothing to take back");
+                In(rig, a, one, "world.set_traffic(false)");
+                In(rig, b, two, "print('others', world.set_traffic(true))");
+                Check.Equal(1, rig.Host.LogCount("[b] others true"), "others; " + rig.LastErrors());
+                Check.Equal("off", Puts(rig.Host), "another's wish taken back");
+                In(rig, b, two, "world.set_traffic(false) print('own', world.set_traffic(true))");
+                Check.Equal(1, rig.Host.LogCount("[b] own true"), "own; " + rig.LastErrors());
+                Check.That(!rig.Host.TrafficOn, "on while a holds it");
+                In(rig, a, one, "world.set_traffic(true)");
+                Back(rig, "the last one");
+                return "";
+            });
+
+            Add(list, "TF4", () =>
+            {
+                var rig = new Rig();
+                var dir = Rig.Dir("case", TrafficOff);
+                var pack = rig.Start(dir);
+                rig.Idle();
+                Play(rig, 3);
+                Check.That(!rig.Host.TrafficOn, "on while the pack runs");
+                pack.Stop("test", true);
+                Back(rig, "the pack stopped");
+                rig.S.Packs.Clear();
+                rig.Start(dir);
+                rig.Idle();
+                Check.That(!rig.Host.TrafficOn, "not off again");
+                rig.S.UnloadAll("reload");
+                Back(rig, "reload");
+                return "";
+            });
+
+            Add(list, "TF5", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                rig.Host.HasTraffic = false;
+                var scope = Open(pack, "one");
+                In(rig, pack, scope, TrafficOff);
+                Logged(rig, "traffic false not available right now");
+                Play(rig, 3);
+                pack.EndScope(scope, "test", false);
+                Check.Equal("off", Puts(rig.Host), "held or looked at");
+                return "";
+            });
+
+            Add(list, "TF6", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var ridden = rig.Host.NewCar(player: 1);
+                var empty = rig.Host.NewCar();
+                In(rig, pack, Open(pack, "one"), TrafficOff);
+                Check.That(!rig.Host.Cars.Contains(empty), "the empty car stays");
+                Play(rig, 3);
+                Check.That(rig.Host.Cars.Contains(ridden), "gone with somebody in it");
+                ridden.Player = null;
+                Play(rig, Limits.TrafficLookSeconds + 0.05);
+                Check.That(!rig.Host.Cars.Contains(ridden), "still there after they're out");
+                return "";
+            });
+
+            Add(list, "TF7", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                In(rig, pack, Open(pack, "one"), TrafficOff);
+                Check.That(rig.Host.NewCar() == null, "a new car while off");
+                for (int i = 0; i < 2; i++)
+                {
+                    Play(rig, 0.3);
+                    rig.Host.Cars.Add(new TestHost.TestCar());     // was on its way
+                    Play(rig, Limits.TrafficLookSeconds + 0.05);
+                    Check.Equal(0, rig.Host.Cars.Count, "still there, time " + i);
+                }
+                // Once a second, not once a frame.
+                int calls = Looks(rig.Host);
+                Play(rig, 5);
+                Check.That(Looks(rig.Host) - calls >= 4 && Looks(rig.Host) - calls <= 5, "looks in 5 s: " + (Looks(rig.Host) - calls));
+                return "";
+            });
+
+            Add(list, "TF8", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                rig.Host.IsAuthority = false;
+                Says(rig, pack, "world.set_traffic(false)", "false not the host");
+                Says(rig, pack, "world.set_traffic(true)", "false not the host");
+                Check.Equal(0, Looks(rig.Host), "the game was asked");
+                // Not the host any more: nothing is written, also at the end.
+                rig.Host.IsAuthority = true;
+                var scope = Open(pack, "one");
+                In(rig, pack, scope, TrafficOff);
+                rig.Host.IsAuthority = false;
+                Play(rig, 3);
+                pack.EndScope(scope, "test", false);
+                Check.Equal("off", Puts(rig.Host), "written by a joined player");
+                return "";
+            });
+
+            Add(list, "TF9", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var ended = Open(pack, "ended");
+                ended.Ended = true;
+                In(rig, pack, ended, "print('after', world.set_traffic(false)) print('back', world.set_traffic(true))");
+                Logged(rig, "after false the mode or script has ended");
+                Logged(rig, "back false the mode or script has ended");
+                Check.Equal(0, Looks(rig.Host), "the game was asked");
+                return "";
+            });
+
+            Add(list, "TF10", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                foreach (var wrong in new[] { "nil", "0", "'off'", "" })
+                    Errors(rig, pack, "world.set_traffic(" + wrong + ")", "bad argument #1 to 'world.set_traffic' (boolean expected)");
+                Check.Equal(0, Looks(rig.Host), "the game was asked");
+                return "";
+            });
+
+            Add(list, "TF11", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var scope = Open(pack, "one");
+                In(rig, pack, scope, "world.set_traffic(false) world.set_traffic(true) world.set_traffic(false)");
+                Check.Equal("off on off", Puts(rig.Host), "the calls");
+                Check.Equal(1, scope.Ends.Count, "held once");
+                pack.EndScope(scope, "test", false);
+                Check.Equal("off on off on", Puts(rig.Host), "put back once");
+                Back(rig, "ended");
+                return "";
+            });
+
+            Add(list, "TF12", () =>
+            {
+                var (rig, _) = RaceOff(stop: "print('from on_stop', world.set_traffic(false))");
+                SwitchTo(rig, "case:m");
+                SwitchTo(rig, "none");
+                Logged(rig, "from on_stop true");
+                Back(rig, "on_stop");
+                return "";
+            });
+
+            // A wish whose scope never ended: the world going drops it all the same.
+            Add(list, "TF13", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var lost = Open(pack, "lost");
+                In(rig, pack, lost, TrafficOff);
+                pack.Scopes.Remove(lost);
+                rig.S.StopAll("world unloading", true);
+                int calls = Looks(rig.Host);
+                Play(rig, 3);
+                Check.Equal(calls, Looks(rig.Host), "looked at in the next world");
+                return "";
+            });
+
             Add(list, "EW1", () =>
             {
                 var rig = new Rig();

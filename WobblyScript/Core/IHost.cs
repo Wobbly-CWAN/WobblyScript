@@ -141,6 +141,9 @@ namespace WobblyScript.Core
         /// before this returns: null when it's put down (loose unless <paramref name="fixedInPlace"/>), else "blocked",
         /// "loading" (that part of the map is on its way) or "failed", and then the object is already gone.</summary>
         long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done);
+        /// <summary>The game's own traffic off (no new cars, and those without a player in them go) or back as it was.
+        /// False: this map has no traffic, or the game couldn't.</summary>
+        bool SetTraffic(bool on);
         /// <summary>Puts a number on a board. False while it can't take one yet.</summary>
         bool ShowNumber(long key, sbyte number);
         /// <returns>null when the object is gone.</returns>

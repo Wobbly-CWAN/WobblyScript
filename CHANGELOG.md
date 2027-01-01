@@ -32,7 +32,7 @@ Needs BepInEx and ModdingToolkit 0.7.2 or newer. **Packs written for 1.0 or 1.1 
 
 ### Changes to make in a 1.1 pack
 
-Set `"wobblyscript": "1.2"` in the manifest. A 1.2 pack that still uses an old name doesn't start, and the reason names the file, the line and what to write now. Old arguments, such as three numbers for a place, give an error when the call runs.
+Set `"wobblyscript": "1.2"` in the manifest. A pack that still uses an old library name, such as `timer.after`, doesn't start. The reason names the file, the line and what to write now. Old methods, such as `player:position()`, and old arguments give an error when the call runs.
 
 These changes give no error, so look for them yourself:
 

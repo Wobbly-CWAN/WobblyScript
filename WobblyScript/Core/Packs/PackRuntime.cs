@@ -15,6 +15,8 @@ namespace WobblyScript.Core
         public string Name;
         public DynValue OnStart;
         public DynValue OnStop;
+        /// <summary>What the manifest says about it.</summary>
+        public ModeDecl Decl;
     }
 
     /// <summary>One started pack on one side: its Script, guard, scopes and queue.</summary>

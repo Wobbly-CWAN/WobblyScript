@@ -148,7 +148,7 @@ namespace WobblyScript.Core
         /// <summary>The maps a pack brings along for one mode, and the characters of a map's id there.</summary>
         public const int MaxModeMaps = 16, MaxMapIdText = 32;
         /// <summary>The characters of the map that <c>modes.start</c> passes on.</summary>
-        public const int MaxMapText = 64;
+        public const int MaxMapText = 80;
         /// <summary>How often the traffic that a script turned off is looked at.</summary>
         public const double TrafficLookSeconds = 1;
         public const int MaxCommands = 32;

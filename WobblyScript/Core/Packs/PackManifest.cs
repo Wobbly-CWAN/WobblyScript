@@ -9,6 +9,39 @@ namespace WobblyScript.Core
     {
         public string Id;
         public string Name;
+        public string ShortName;
+        public int? From, To;
+        public bool WithoutMap;
+        /// <summary>Read and checked only: no effect yet.</summary>
+        public List<string> LeaveOn = new List<string>();
+        /// <summary>null: the manifest has none.</summary>
+        public List<NeedDecl> Needs;
+        /// <summary>The maps the pack brings along; null: the manifest has none.</summary>
+        public List<MapDecl> Maps;
+    }
+
+    /// <summary>What a mode's map has to have. One of <see cref="Tag"/> and <see cref="Name"/> is set.</summary>
+    internal sealed class NeedDecl
+    {
+        public string Tag, Name, Part, Kind, About;
+        public int Least = 1;
+        public List<ValueDecl> Values;
+    }
+
+    internal sealed class ValueDecl
+    {
+        public string Name, Type, About;
+        /// <summary>A string, a double or a bool, as <see cref="Type"/> says; null without one.</summary>
+        public object Default;
+    }
+
+    /// <summary>A map that a pack brings along for a mode.</summary>
+    internal sealed class MapDecl
+    {
+        public string Id, Name, ShortName, World;
+        public int? From, To;
+        /// <summary>Starts of the game versions it was checked on; null: any.</summary>
+        public List<string> Game;
     }
 
     /// <summary>
@@ -55,6 +88,10 @@ namespace WobblyScript.Core
         internal static readonly Regex GrantRule = new Regex("^[a-z0-9_.-]{1,64}\\z");
 
         private static readonly Regex LuaName = new Regex("^[a-z][a-z0-9_]{0,63}\\z");
+        private static readonly Regex FeatureRule = new Regex("^[A-Za-z0-9_.:-]{1," + Limits.MaxFeatureName + "}\\z");
+        private static readonly Regex KindRule = new Regex("^[a-z0-9_]{1," + Limits.MaxNeedText + "}\\z");
+        private static readonly Regex MapIdRule = new Regex("^[a-z0-9_]{1," + Limits.MaxMapIdText + "}\\z");
+        private const int MaxMapNameText = 32, MaxMapFitText = 64;
         internal static readonly HashSet<string> LuaKeywords = new HashSet<string>(StringComparer.Ordinal)
         {
             "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil", "not", "or",
@@ -70,6 +107,8 @@ namespace WobblyScript.Core
         public static readonly Version Break = new Version(1, 2);
         /// <summary>How the reason of a pack older than <see cref="Break"/> starts.</summary>
         public const string TooOld = "made for WobblyScript ";
+        /// <summary>From this version on, on_start can refuse also after a wait.</summary>
+        public static readonly Version LateRefusal = new Version(1, 3);
         /// <summary>Module name to major version.</summary>
         public readonly Dictionary<string, int> Uses = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Modules the pack can do without ("optional"), by name, like <see cref="Uses"/>.</summary>
@@ -134,13 +173,8 @@ namespace WobblyScript.Core
                 if (list.Count > Limits.MaxModes) return "too many modes (max " + Limits.MaxModes + ")";
                 foreach (var x in list)
                 {
-                    if (!(x is Dictionary<string, object> mode)) return "modes: each one needs an id and a name";
-                    var id = Str(mode, "id");
-                    if (id == null || !IdRule.IsMatch(id)) return "modes: id must match [a-z0-9][a-z0-9_.-]{0,63}";
-                    var name = Str(mode, "name");
-                    if (!Plain(name, 64)) return "modes: name must be 1 to 64 characters" + NoControl;
-                    if (Modes.Exists(m => m.Id == id)) return "modes: '" + id + "' is declared twice";
-                    Modes.Add(new ModeDecl { Id = id, Name = name });
+                    problem = ReadMode(x);
+                    if (problem != null) return problem;
                 }
             }
             if (o.TryGetValue("settings", out var settings))
@@ -172,6 +206,174 @@ namespace WobblyScript.Core
         /// <summary>Whether the pack names this module and major, under uses or optional.</summary>
         public bool Names(string module, int major) =>
             Uses.TryGetValue(module, out int used) && used == major || Optional.TryGetValue(module, out int optional) && optional == major;
+
+        private string ReadMode(object x)
+        {
+            if (!(x is Dictionary<string, object> o)) return "modes: each one needs an id and a name";
+            var id = Str(o, "id");
+            if (id == null || !IdRule.IsMatch(id)) return "modes: id must match [a-z0-9][a-z0-9_.-]{0,63}";
+            var name = Str(o, "name");
+            if (!Plain(name, 64)) return "modes: name must be 1 to 64 characters" + NoControl;
+            if (Modes.Exists(other => other.Id == id)) return "modes: '" + id + "' is declared twice";
+            var mode = new ModeDecl { Id = id, Name = name };
+            var problem = ReadModeFields(o, mode);
+            if (problem != null) return "modes: " + id + ": " + problem;
+            Modes.Add(mode);
+            return null;
+        }
+
+        // All optional.
+        private static string ReadModeFields(Dictionary<string, object> o, ModeDecl mode)
+        {
+            var problem = ReadText(o, "short_name", Limits.MaxShortName, out mode.ShortName)
+                ?? ReadPlayers(o, out mode.From, out mode.To);
+            if (problem != null) return problem;
+            if (o.TryGetValue("without_map", out var without))
+            {
+                if (!(without is bool on)) return "without_map must be true or false";
+                mode.WithoutMap = on;
+            }
+            if (o.TryGetValue("leave_on", out var leave))
+            {
+                if (!(leave is List<object> names) || names.Count > Limits.MaxLeaveOn
+                    || !names.TrueForAll(n => n is string s && FeatureRule.IsMatch(s)))
+                    return "leave_on must be a list of at most " + Limits.MaxLeaveOn + " names of 1 to " + Limits.MaxFeatureName +
+                        " characters (letters, digits and _ . : -)";
+                if (names.Contains("cheats")) return "leave_on can't have cheats: they are always off in a game mode";
+                mode.LeaveOn = names.ConvertAll(n => (string)n);
+            }
+            if (o.TryGetValue("needs", out var needs))
+            {
+                if (!(needs is List<object> list) || list.Count > Limits.MaxNeeds) return "needs must be a list of at most " + Limits.MaxNeeds;
+                mode.Needs = new List<NeedDecl>();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    problem = ReadNeed(list[i], out var need);
+                    if (problem != null) return "needs " + (i + 1) + ": " + problem;
+                    mode.Needs.Add(need);
+                }
+            }
+            if (o.TryGetValue("maps", out var maps))
+            {
+                if (!(maps is List<object> list) || list.Count > Limits.MaxModeMaps) return "maps must be a list of at most " + Limits.MaxModeMaps;
+                mode.Maps = new List<MapDecl>();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    problem = ReadMap(list[i], out var map);
+                    if (problem == null && mode.Maps.Exists(other => other.Id == map.Id)) problem = "'" + map.Id + "' is declared twice";
+                    if (problem != null) return "maps " + (i + 1) + ": " + problem;
+                    mode.Maps.Add(map);
+                }
+            }
+            return null;
+        }
+
+        private static string ReadNeed(object x, out NeedDecl need)
+        {
+            need = new NeedDecl();
+            if (!(x is Dictionary<string, object> o) || o.ContainsKey("tag") == o.ContainsKey("name"))
+                return "give a tag or a name, and not both";
+            var which = o.ContainsKey("tag") ? "tag" : "name";
+            var problem = ReadText(o, which, Limits.MaxNeedText, out var text);
+            if (which == "tag") need.Tag = text;
+            else need.Name = text;
+            problem = problem ?? ReadText(o, "part", Limits.MaxNeedPart, out need.Part);
+            if (problem != null) return problem;
+            if (o.ContainsKey("least"))
+            {
+                if (!Whole(o, "least", out need.Least) || need.Least < 0 || need.Least > Limits.MaxNeedLeast)
+                    return "least must be a whole number from 0 to " + Limits.MaxNeedLeast;
+            }
+            if (o.TryGetValue("kind", out var kind))
+            {
+                need.Kind = kind as string;
+                if (need.Kind == null || !KindRule.IsMatch(need.Kind))
+                    return "kind can only have a-z, 0-9 and _, 1 to " + Limits.MaxNeedText + " characters";
+            }
+            problem = ReadText(o, "about", Limits.MaxAbout, out need.About);
+            if (problem != null) return problem;
+            if (!o.TryGetValue("values", out var values)) return null;
+            if (!(values is List<object> list) || list.Count > Limits.MaxNeedValues) return "values must be a list of at most " + Limits.MaxNeedValues;
+            need.Values = new List<ValueDecl>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                problem = ReadValue(list[i], out var value);
+                if (problem == null && need.Values.Exists(other => other.Name == value.Name)) problem = "'" + value.Name + "' is declared twice";
+                if (problem != null) return "values " + (i + 1) + ": " + problem;
+                need.Values.Add(value);
+            }
+            return null;
+        }
+
+        private static string ReadValue(object x, out ValueDecl value)
+        {
+            value = new ValueDecl();
+            var o = x as Dictionary<string, object>;
+            value.Name = o == null ? null : Str(o, "name");
+            if (value.Name == null || !LuaName.IsMatch(value.Name) || LuaKeywords.Contains(value.Name))
+                return "name can only have letters, digits and _, like laps";
+            value.Type = Str(o, "type");
+            if (value.Type != "text" && value.Type != "number" && value.Type != "toggle") return "type must be text, number or toggle";
+            if (o.TryGetValue("default", out var fallback))
+            {
+                if (value.Type == "number" && !(fallback is double)) return "default must be a number";
+                if (value.Type == "toggle" && !(fallback is bool)) return "default must be true or false";
+                if (value.Type == "text" && !(fallback is string s && (s.Length == 0 || Plain(s, Limits.MaxNeedText))))
+                    return "default must be a text of at most " + Limits.MaxNeedText + " characters";
+                value.Default = fallback;
+            }
+            return ReadText(o, "about", Limits.MaxAbout, out value.About);
+        }
+
+        private static string ReadMap(object x, out MapDecl map)
+        {
+            map = new MapDecl();
+            var o = x as Dictionary<string, object>;
+            map.Id = o == null ? null : Str(o, "id");
+            if (map.Id == null || !MapIdRule.IsMatch(map.Id))
+                return "id can only have a-z, 0-9 and _, 1 to " + Limits.MaxMapIdText + " characters";
+            map.Name = Str(o, "name");
+            if (!Plain(map.Name, MaxMapNameText)) return "name must be 1 to " + MaxMapNameText + " characters" + NoControl;
+            var problem = ReadText(o, "short_name", Limits.MaxShortName, out map.ShortName)
+                ?? ReadPlayers(o, out map.From, out map.To)
+                ?? ReadText(o, "world", MaxMapFitText, out map.World);
+            if (problem != null) return problem;
+            if (o.TryGetValue("game", out var game))
+            {
+                if (!(game is List<object> list) || !list.TrueForAll(v => Plain(v as string, MaxMapFitText)))
+                    return "game must be a list of texts of 1 to " + MaxMapFitText + " characters" + NoControl;
+                map.Game = list.ConvertAll(v => (string)v);
+            }
+            return null;
+        }
+
+        // An optional text: null when the key isn't there.
+        private static string ReadText(Dictionary<string, object> o, string key, int max, out string text)
+        {
+            text = null;
+            if (!o.TryGetValue(key, out var v)) return null;
+            text = v as string;
+            return Plain(text, max) ? null : key + " must be 1 to " + max + " characters" + NoControl;
+        }
+
+        private static string ReadPlayers(Dictionary<string, object> o, out int? from, out int? to)
+        {
+            from = to = null;
+            if (!o.TryGetValue("players", out var v)) return null;
+            var wrong = "players must have from, to or both, whole numbers from 1 to " + Limits.MaxModePlayers;
+            if (!(v is Dictionary<string, object> players) || !players.ContainsKey("from") && !players.ContainsKey("to")) return wrong;
+            if (players.ContainsKey("from"))
+            {
+                if (!Whole(players, "from", out int low) || low < 1 || low > Limits.MaxModePlayers) return wrong;
+                from = low;
+            }
+            if (players.ContainsKey("to"))
+            {
+                if (!Whole(players, "to", out int high) || high < 1 || high > Limits.MaxModePlayers) return wrong;
+                to = high;
+            }
+            return from > to ? "players: from is more than to" : null;
+        }
 
         private string ReadSetting(object x)
         {
@@ -247,13 +449,13 @@ namespace WobblyScript.Core
             return whole;
         }
 
-        private const string NoControl = ", without line breaks or other control characters";
+        internal const string NoControl = ", without line breaks or other control characters";
 
         /// <summary>
         /// Text a player sees. No control characters: a setting's name goes into a comment in the config file, where a
         /// carriage return would start a new line, and with it the pack could approve its own permissions.
         /// </summary>
-        private static bool Plain(string s, int max)
+        internal static bool Plain(string s, int max)
         {
             if (s == null || s.Length < 1 || s.Length > max) return false;
             foreach (char c in s)

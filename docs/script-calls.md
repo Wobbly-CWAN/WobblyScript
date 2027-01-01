@@ -1300,12 +1300,15 @@ A player counts by the middle of their body, a thing by one point, its `object.p
 
 False for nil, for a dead player, one without a body or one who left, for a thing that isn't there, and after the area was removed.
 
+A player in a seat counts by their hips, so a box on a road holds the people in cars. A vehicle counts by its own position, which can be right at road level, so let a box for vehicles start a little below the road.
+
 Players without mods: it answers about them like about everyone else.
 
 #### Example
 
 ```lua
 local ring = areas.circle(position.new(300, 32, -11), 8)
+if not ring then return end
 for _, player in ipairs(players.all()) do
   if ring:contains(player) then player:banner("You're in the ring") end
 end
@@ -1325,6 +1328,7 @@ Players without mods: they are in the list like everyone else.
 
 ```lua
 local ring = areas.circle(position.new(300, 32, -11), 8)
+if not ring then return end
 task.every(5, function()
   players.banner("Players in the ring: " .. #ring:players())
 end)
@@ -1342,6 +1346,7 @@ Calling it again does nothing. An event that was already waiting when you remove
 
 ```lua
 local ring = areas.circle(position.new(300, 32, -11), 8)
+if not ring then return end
 task.delay(30, function() ring:remove() end)
 ```
 
@@ -1355,6 +1360,7 @@ False once the area was removed, or its mode or script ended.
 
 ```lua
 local ring = areas.circle(position.new(300, 32, -11), 8)
+if not ring then return end
 ring:remove()
 print("still there:", ring.is_valid)
 ```
@@ -1375,6 +1381,7 @@ Players without mods: it works the same for them.
 
 ```lua
 local ring = areas.circle(position.new(300, 32, -11), 10)
+if not ring then return end
 ring.entered:connect(function(player)
   player:banner("You're in the ring")
 end)
@@ -1394,6 +1401,7 @@ Players without mods: it works the same for them.
 
 ```lua
 local ring = areas.circle(position.new(300, 32, -11), 10)
+if not ring then return end
 ring.left:connect(function(player)
   players.banner(player.name .. " left the ring")
 end)
@@ -1417,6 +1425,7 @@ Players without mods: it works the same for what they throw, push or kick.
 
 ```lua
 local goal = areas.box(position.new(300, 32, -11), 7, 6, 6)
+if not goal then return end
 goal.object_entered:connect(function(object, by)
   players.banner((by and by.name or "Nobody") .. " scored!")
   task.wait(3)
@@ -1439,6 +1448,7 @@ Players without mods: it works the same for what they carry, push or kick out.
 
 ```lua
 local pen = areas.box(position.new(300, 32, -11), 7, 6, 6)
+if not pen then return end
 pen.object_left:connect(function(object)
   players.banner("The " .. object.kind .. " got out!")
 end)

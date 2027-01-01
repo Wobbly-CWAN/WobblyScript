@@ -2,7 +2,7 @@
 
 ## The short answer
 
-Only the host needs WobblyScript. A friend who joins with a plain game plays in your game modes, sees colours, banners and outfit changes, and gets moved around like everyone else. They can't type commands, and a pack can't show them windows, markers or sounds of its own.
+Only the host needs WobblyScript. A friend who joins with a plain game plays in your game modes, gets moved around like everyone else, and sees colours, banners, outfit changes and the things your pack spawns. They can't type commands, and a pack can't show them windows, map markers or sounds of its own.
 
 In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, they vote with the emote wheel: thumbs up is yes, thumbs down is no. A test program played those two emotes on a joined PC without our mods, and the votes were counted. Nobody has tried it with the emote wheel by hand yet.
 
@@ -14,67 +14,138 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 
 ## What a friend without mods sees
 
-- **Banners.** The game's own message at the top left, for about 3 seconds, one at a time.
+- **Banners.** The game's own message at the top left, for about 3 seconds, one at a time. A status line reaches them as a banner each time its text changes.
 - **Colours.** Every tinted body, their own too.
 - **Outfits.** Clothes coming off and going back on. Their saved outfit is never changed.
-- **Being moved.** A pack can teleport them. Their PC loads the new place a little slower than a PC with ModdingToolkit does.
-- **Spawned things, the time of day and the weather.** They are the game's own, so everyone has them. New in 1.1.0.
-- **Respawns and camera shakes.** A pack with the host's permission can do both to them. Also new in 1.1.0.
+- **Being moved.** A pack can teleport them, put them in a vehicle, hold them in place and move their camera. Their PC loads a new place a little slower than a PC with ModdingToolkit does.
+- **Spawned things, number boards, the time of day and the weather.** These are the game's own, so everyone has them.
+- **Respawns and camera shakes.**
 - **The game mode itself.** A mode the host switches on runs for them. In Tag they can be "it", get tagged in a seat, and keep the role through a respawn.
 
 ## What they can't do or see
 
 - **Type anything.** The console (F6) belongs to ModdingToolkit. No console means no `cmd`, so a pack's commands are out of reach for them.
 - **Open the mods menu**, switch game modes or change a pack's settings. Those are the host's.
-- **See a pack's own windows, map markers, areas or sounds.** An area is only numbers on the host, and WobblyScript has no calls for the others, because they would need a mod on every PC.
+- **Read what is meant for the host.** `print` and `warn` go to the log on the host's PC. The line that says a mode ended, and the text of `modes.stop`, appear on the host's screen only.
+- **See areas.** An area is only numbers on the host.
+- **See windows, map markers or sounds of a pack's own.** WobblyScript has no calls for them.
+- **Pay or receive real money.** `player:take_money` and `player:give_money` answer `false` and `needs mods` for them.
 - **Run packs.** A joined player's own packs stay off in your game, whether they have the mod or not.
+
+## Call by call
+
+What a player without mods notices of each call. The last column says how we know:
+
+- **tried, 1.2.0:** seen in a game with a second PC that had no mods, using builds of 1.2.0 before its release.
+- **tried, 1.1.0:** the same, with 1.0.0 or 1.1.0. The call may have had another name or form then.
+- **read from the code, not tried:** nobody has watched it for such a player yet.
+
+Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts themselves run on the host, so every other call works in a game with players who have no mods.
+
+### Text and looks
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `players.banner`, `player:banner` | they see the game's banner | tried, 1.1.0 |
+| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. Somebody who joins later gets it after loading | read from the code, not tried |
+| `object.number` | they see the number on the board | tried, 1.2.0 |
+| `player:tint` | they see every coloured body | tried, 1.1.0 |
+| `player:hide_outfit` | they see the clothes come off | tried, 1.1.0 |
+| `player:show_outfit` | they see the clothes go back on. The saved outfit coming back was seen on the host's screen only | tried, 1.1.0 |
+| `player:shake` | their camera shakes | tried, 1.2.0 |
+
+### Moving and holding players
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `player:teleport` | they are moved | tried, 1.1.0 |
+| `players.teleport` | they are moved, each to their own place | tried, 1.2.0 |
+| `player:drive` | they are put at the wheel, also of a vehicle far away, which can take some seconds | tried, 1.2.0 |
+| `player:anchor`, `player:release` | they are held on foot or in a vehicle and their own controls do nothing, until released | tried, 1.2.0 |
+| `player:set_camera` | their camera looks from the place you give, or follows another player, and comes back | tried, 1.2.0 |
+| `player:respawn` | they are respawned | tried, 1.2.0 |
+
+### Players and their events
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_host`, `player.is_valid`, `player.position` | they are listed and found like anyone | tried, 1.1.0 (Tag). `players.find`: read from the code, not tried |
+| `player.is_on_host_pc`, `player.body_position`, `player:distance_to`, `player:free_spots`, `player:has_permission` | they get an answer like anyone; nothing changes on their screen | read from the code, not tried |
+| `player.is_dead`, `player.is_seated` | read for them | tried, 1.1.0 |
+| `player.is_knocked_out`, `player.is_in_water` | read for them | read from the code, not tried (tried for the host's own players) |
+| `event players.joined`, `event players.left`, `event players.died`, `event players.respawned`, `event players.seated`, `event players.unseated` | they fire for them | tried, 1.1.0 |
+| `event player.left`, `event player.died`, `event player.respawned`, `event player.seated`, `event player.unseated` | the same events, connected on one player | read from the code, not tried |
+
+### Areas
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `areas.circle`, `area:players`, `event area.entered`, `event area.left` | they count like everyone else, by where they stand. They see nothing of the area | tried, 1.1.0, with a round area |
+| `areas.box`, `area:contains` | the same | read from the code, not tried |
+| `event area.object_entered`, `event area.object_left` | a thing they push or carry counts like any other | read from the code, not tried |
+
+### Things you spawn
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `world.spawn` | they see the thing, also when they join later. They can push a loose one; an anchored one stays put. Vehicles can't be anchored | tried, 1.2.0 |
+| `object:teleport`, `object:remove` | they see the thing move or disappear | tried, 1.2.0 |
+| `object:anchor`, `object:release` | an anchored thing stays put for them; a released one they can push again | read from the code, not tried (things spawned with `anchored = true` were tried) |
+
+### Time and weather
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `world.set_hour`, `world.set_weather` | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on their PC | tried, 1.2.0. A new day: read from the code, not tried |
+
+### Game modes
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `modes.register` | the mode runs for them; they can't switch it | tried, 1.2.0 |
+| `modes.start` | the new mode runs for them, as when the host switches one | read from the code, not tried |
+| `modes.stop` | the mode ends for them too. They don't see its text: tell them with `players.banner` | read from the code, not tried |
+
+### Saved values, money and commands
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `player.data` | they have their own values like everyone. A player who joined by IP address has them only while they stay: after they leave and join again, the values are gone | tried, 1.2.0 |
+| `player_data:get`, `player_data:set`, `player_data.is_saved` | `is_saved` says whether this player's values are kept for another visit. It is `false` after joining by IP address | tried, 1.2.0 |
+| `player_data:remove` | it removes that player's value, like anyone's | read from the code, not tried |
+
+Values can be kept for another visit only if the game tells the host the player's Steam or Epic account. That part is read from the code: nobody has tried it with a joined player yet. `storage` values belong to the world and live on the host's PC, so a joined player makes no difference to them.
+
+| Call | For a player without mods | How we know |
+|---|---|---|
+| `player:take_money`, `player:give_money` | **modkit-only:** they answer `false` and `needs mods`, and no money moves | read from the code, not tried |
+| `commands.register` | **modkit-only:** they have no console, so they can't type commands | tried, 1.1.0 (a joined player with ModdingToolkit typed commands) |
+| `print`, `warn` | they never see the text; it goes to the log on the host's PC | read from the code, not tried |
+
+Calls that aren't in these tables only do something on the host's PC, such as tasks, settings and `storage`.
+
+## Showing them text
+
+WobblyScript has no call that opens a window on a joined PC. These ways use only what the game has:
+
+- `players.banner` for one message, `players.status` for a line that changes, such as a score or a countdown. For a player without mods both are banners.
+- A number board: spawn one of the `number_board_...` kinds and set its `number`.
+- Words built out of spawned things. Anchor small things, such as `bowling_ball`, side by side in the shape of letters. In a 1.2.0 test, two words made of 89 bowling balls were all in their places on a joined PC without mods, also after it left and joined again. WobblyScript has no call that writes the letters for you: your script places each ball.
 
 ## If you write packs
 
 - Don't make the game depend on a command. Give players without mods another way, or let the host do it for them.
-- Say everything important in a banner. Keep it short: it stays for 3 seconds and they queue up.
-- Mark places with things that exist in the world. An area a pack made with `areas.circle` or `areas.box` is invisible to everybody.
-- Don't use a call marked **modkit-only** for anything the game needs: it doesn't work for players without mods.
-
-## Which calls work
-
-Scripts run on the host's PC only, so every call works in a game with players who have no mods, unless it is marked **modkit-only**. A modkit-only call reaches only the host and players who have ModdingToolkit on their own PC. In this version that is one call: `commands.register`.
-
-## Call by call
-
-What a player without mods notices of each call. Calls that aren't listed only do something on the host's PC, such as timers, logs and settings.
-
-| Calls | For a player without mods | How we know |
-|---|---|---|
-| `players.all`, `players.find`, `player.id`, `player.name`, `player.is_local`, `player.is_host`, `player:valid`, `player:position` | they are listed and found like anyone | two-PC test: Tag found, placed and tagged the joined player. `players.find` and `is_local` were not used on them: read from code |
-| `event player_joined`, `event player_left` | fire for them | two-PC test |
-| `player.is_dead`, `player.is_seated` | read for them | two-PC test: respawn as "it", tagged in a vehicle seat |
-| `player.is_knocked_out`, `player.is_in_water` | read for them | read from code; tested for the host's own players only |
-| `player:teleport` | they are moved | two-PC test |
-| `event player_died`, `event player_respawned` | fire for them | two-PC test |
-| `event player_seated`, `event player_unseated` | fire for them | two-PC test |
-| `player:respawn` | they are respawned | two-PC test |
-| `player:shake` | their camera shakes | two-PC test: the joined PC's camera moved |
-| `areas.circle`, `areas.box`, `area:contains`, `area:players` | areas find them by where they stand | two-PC test for `areas.circle` and `area:players`. `areas.box` and `area:contains` were not tested with a joined player: read from code |
-| `event area_entered`, `event area_left` | fire for them | two-PC test, with a round area |
-| `world.spawn`, `object:move`, `object:fix`, `object:loosen`, `object:remove` | the things are the game's own, so they see them | two-PC test: spawned things appeared, moved and went away, and things spawned with `anchored = true` stood in the right place. `object:fix` and `object:loosen` were not tested with a joined player, and neither was pushing a loose thing: read from code |
-| `world.set_hour`, `world.set_weather` | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on a joined PC | two-PC test. A new day with a joined player was not tested |
-| `player:tint` | they see every coloured body | two-PC test, pictures from the joined PC |
-| `player:outfit` | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
-| `players.status`, `player:status` | the game's banner each time the text changes; nothing stays on their screen | read from code, not tested in the game yet |
-| `notify.banner` | the game's banner | two-PC tests, to everyone (picture from the joined PC) and to one joined player |
-| `modes.start` | the new mode runs for them, as when the host switches one; no message of its own | read from code, not tested in the game yet |
-| `commands.register` | **modkit-only:** they have no console, so they can't type commands | a joined player with ModdingToolkit typed commands in a two-PC test |
+- Say everything important in a banner. Keep it short: it stays for about 3 seconds and they queue up.
+- Mark places with things that exist in the world, such as flags or foam blocks. An area is invisible to everybody.
+- Map Overlay is another mod. Some things a host places with its Build Mode, the walls of the game's houses among them, may exist only on the host's PC. What your pack spawns with `world.spawn` is the game's own, and everyone sees it.
+- The game can take away a thing that is far from every player. Spawn it with `respawn = true` if it has to come back.
+- Don't use a **modkit-only** call for anything the game needs: it doesn't work for players without mods.
 
 ## What was tested, and what wasn't
 
-The tests for the 1.0.0 calls ran with 1.0.0, and those for the new calls ran with 1.1.0 before its release. "Offline tests" means automated checks outside the game.
+Everything that says "tried" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with small test helpers that join the host and record what the screen shows. A test program moved the players; nobody sat at the controls.
 
-Everything that says "two-PC test" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with small test helpers that join the host and record what the screen shows. A test program moved the players; nobody sat at the controls.
-
-**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), a joined player pushing a spawned thing, or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
-
-"Read from code" means nobody has watched it happen for a joined player yet.
+**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
 ## Modules from other mods
 

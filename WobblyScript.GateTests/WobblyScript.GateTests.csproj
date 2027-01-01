@@ -63,8 +63,6 @@
     <EmbeddedResource Include="../docs/examples/king-of-the-hill/server/main.lua" LogicalName="examples/king-of-the-hill/server/main.lua" />
     <EmbeddedResource Include="../docs/examples/prop-storm/wobblyscript.json" LogicalName="examples/prop-storm/wobblyscript.json" />
     <EmbeddedResource Include="../docs/examples/prop-storm/server/main.lua" LogicalName="examples/prop-storm/server/main.lua" />
-    <EmbeddedResource Include="../docs/examples/podium/wobblyscript.json" LogicalName="examples/podium/wobblyscript.json" />
-    <EmbeddedResource Include="../docs/examples/podium/server/main.lua" LogicalName="examples/podium/server/main.lua" />
     <EmbeddedResource Include="packs/bundled-test/wobblyscript.json" LogicalName="packs/bundled-test/wobblyscript.json" />
     <EmbeddedResource Include="packs/bundled-test/server/main.lua" LogicalName="packs/bundled-test/server/main.lua" />
     <EmbeddedResource Include="packs/bundled-test/shared/words.lua" LogicalName="packs/bundled-test/shared/words.lua" />

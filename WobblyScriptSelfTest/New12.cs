@@ -19,7 +19,6 @@ namespace WobblyScriptSelfTest
             rows.Add(new JoinedRow { Id = "NS", Name = "NS hour and weather changed often", Body = () => WithClient("NS", NewSky, 90f), Limit = first + 300f });
             rows.Add(new JoinedRow { Id = "NT", Name = "NT a short Tag round", Body = () => WithClient("NT", NewTag, 240f), Limit = first + 440f });
             rows.Add(new JoinedRow { Id = "FA", Name = "FA vehicles far and many", Body = () => WithClient("FA", FarRows, 420f), Limit = first + 700f });
-            rows.Add(new JoinedRow { Id = "PO", Name = "PO the podium example", Body = () => OnFlatRow("PO", Podium), Limit = first + 400f });
             rows.Add(new JoinedRow { Id = "J9", Name = "J9 objects in areas", Body = () => OnFlatRow("J9", J9), Limit = first + 400f });
             rows.Add(new JoinedRow { Id = "TR", Name = "TR Space and back", Body = () => WithClient("TR", c => Travel(), 500f), Limit = first + 700f });
             rows.Add(new JoinedRow { Id = "CC", Name = "CC watching a car", Body = () => WithClient("CC", CarCamera, 120f), Limit = first + 340f });

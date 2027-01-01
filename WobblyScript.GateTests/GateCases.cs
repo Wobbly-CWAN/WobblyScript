@@ -67,7 +67,7 @@ namespace WobblyScript.GateTests
             Anchors12(list);
             Camera12(list);
             Drive12(list);
-            Podium12(list);
+            Boards12(list);
             LuaModules12(list);
             Respawn12(list);
             Builtins12(list);

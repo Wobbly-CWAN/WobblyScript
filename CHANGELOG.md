@@ -33,7 +33,13 @@ Needs BepInEx and ModdingToolkit 0.7.2 or newer. **Packs written for 1.0 or 1.1 
 
 ### Changes to make in a 1.1 pack
 
-Set `"wobblyscript": "1.2"` in the manifest. A 1.2 pack that still uses an old name doesn't start, and the reason names the file, the line and what to write now.
+Set `"wobblyscript": "1.2"` in the manifest. A 1.2 pack that still uses an old name doesn't start, and the reason names the file, the line and what to write now. Old arguments, such as three numbers for a place, give an error when the call runs.
+
+These changes give no error, so look for them yourself:
+
+- `players.joined` also runs for everyone who is there already. Take out a loop over `players.all()` that did this, or it happens twice.
+- The position of `areas.box` is the middle of its floor.
+- `players.find` gives nil when two players have the name.
 
 | 1.1 | 1.2 |
 |---|---|

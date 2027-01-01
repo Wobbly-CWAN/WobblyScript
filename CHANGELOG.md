@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### For players
+
+- Status lines can show a clock, and a second line with details, in packs that use it. Without ModdingToolkit you see the time left in banners: when the text changes, at 1 minute and at 10 seconds.
+
+### For script writers
+
+- `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string---boolean-string).
+- Setting the same status text again no longer moves it in front of another pack's text.
+
 ## 1.2.0 (2027-01-01)
 
 Needs BepInEx and ModdingToolkit 0.7.2 or newer. **Packs written for 1.0 or 1.1 don't run any more.** The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.

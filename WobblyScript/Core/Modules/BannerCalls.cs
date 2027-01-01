@@ -18,7 +18,7 @@ namespace WobblyScript.Core
         {
             if (c.Args[0].UserData?.Object is PlayerRef)
                 throw new ScriptRuntimeException(c.Name + "(text) is for everyone, use player:status(text) for one");
-            c.NoMore(1);
+            c.NoMore(2);
             return Status(c, null);
         }
 
@@ -42,8 +42,53 @@ namespace WobblyScript.Core
                         bytes.ToString("N0", CultureInfo.InvariantCulture) + " bytes with its colour tags, at most " +
                         Limits.BannerBytes.ToString("N0", CultureInfo.InvariantCulture) + ". Shorten it or use fewer colours");
             }
-            var why = c.Pack.Scheduler.Statuses.Set(c.Scope, target, text);
+            var with = default(StatusLines.Options);
+            if (!c.Args[1].IsNil())
+            {
+                if (text == null) throw new ScriptRuntimeException(c.Name + ": a text is missing, options need one");
+                with = StatusOptions(c);
+            }
+            var why = c.Pack.Scheduler.Statuses.Set(c.Scope, target, text, with);
             return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
+        }
+
+        // The status line's options: ends_at or started_at, and details.
+        private static StatusLines.Options StatusOptions(CallCtx c)
+        {
+            var with = default(StatusLines.Options);
+            foreach (var pair in c.ArgTable(1).Pairs)
+            {
+                var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                if (key == "ends_at") with.EndsAt = Moment(c, key, pair.Value);
+                else if (key == "started_at") with.StartedAt = Moment(c, key, pair.Value);
+                else if (key == "details") with.Details = Details(c, pair.Value);
+                else throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
+            }
+            if (with.EndsAt.HasValue && with.StartedAt.HasValue)
+                throw new ScriptRuntimeException(c.Name + ": ends_at and started_at can't both be set");
+            return with;
+        }
+
+        private static double Moment(CallCtx c, string key, DynValue value)
+        {
+            if (value.Type != DataType.Number || double.IsNaN(value.Number) || double.IsInfinity(value.Number))
+                throw new ScriptRuntimeException(c.Name + ": " + key + " must be a moment of time.now(), a finite number");
+            if (System.Math.Abs(value.Number - c.Pack.Host.RealTime) > Limits.StatusClockHours * 3600)
+                throw new ScriptRuntimeException(c.Name + ": " + key + " is more than " + Limits.StatusClockHours +
+                    " hours away; it is a moment, such as time.now() + 60");
+            return value.Number;
+        }
+
+        private static string Details(CallCtx c, DynValue value)
+        {
+            if (value.Type != DataType.String) throw new ScriptRuntimeException(c.Name + ": details must be a string");
+            var plain = Texts.PlainText(value.String.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' '));
+            if (string.IsNullOrWhiteSpace(plain))
+                throw new ScriptRuntimeException(c.Name + ": details is empty; leave it out for none");
+            if (plain.Length > Limits.StatusDetailsChars)
+                throw new ScriptRuntimeException(c.Name + ": details has " + plain.Length.ToString("N0", CultureInfo.InvariantCulture) +
+                    " characters, at most " + Limits.StatusDetailsChars + ". Shorten it");
+            return plain;
         }
 
         /// <summary>The text and then the options, from argument <paramref name="first"/> on.</summary>

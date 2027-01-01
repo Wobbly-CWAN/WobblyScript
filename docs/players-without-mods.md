@@ -14,7 +14,7 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 
 ## What a friend without mods sees
 
-- **Banners.** The game's own message at the top left, for about 3 seconds, one at a time. A status line reaches them as a banner each time its text changes.
+- **Banners.** The game's own message at the top left, for about 3 seconds, one at a time. A status line reaches them as a banner each time its text changes, and one with a countdown also at 1 minute and 10 seconds.
 - **Colours.** Every tinted body, their own too.
 - **Outfits.** Clothes coming off and going back on. Taking clothes off doesn't change their saved outfit. [Tag](../README.md#tag) names one exception, where the game itself saves what they wear at that moment.
 - **Being moved.** A pack can teleport them, put them in a vehicle, hold them in place and move their camera. Their PC loads a new place a little slower than a PC with ModdingToolkit does.
@@ -46,7 +46,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `players.banner`, `player:banner` | they see the game's banner | tried, 1.1.0 |
-| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. Somebody who joins later gets it after loading | tried, 1.2.0 |
+| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. With `ends_at` the banner has the time left, and two more come at 1 minute and 10 seconds. `details` and the clock itself stay away. Somebody who joins later gets it after loading | banners tried, 1.2.0. The time left: not tried in the game |
 | `object.number` | they see the number on the board | tried, 1.2.0 |
 | `player:tint` | they see every coloured body | tried, 1.1.0 |
 | `player:hide_outfit` | they see the clothes come off | tried, 1.1.0 |

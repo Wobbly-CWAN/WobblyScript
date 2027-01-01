@@ -240,6 +240,16 @@ namespace WobblyScript.Core
         /// <summary>Between two modes that scripts start, over all packs.</summary>
         public const double ModeStartSeconds = 2;
         public const double StatusGapSeconds = 0.5, StatusRetrySeconds = 1;
+        public const int StatusDetailsChars = 80;
+        /// <summary>How far from now a status clock's moment may be.</summary>
+        public const int StatusClockHours = 24;
+        /// <summary>A status clock's moment that moved less than this is the same one; an end that moved more than the other is
+        /// a new one, with its own warnings.</summary>
+        public const double StatusSameMomentSeconds = 0.05, StatusNewEndSeconds = 1;
+        /// <summary>The banners "1 minute left" and "10 seconds left": due at so many seconds, not sent below the second
+        /// number, and not at all when the clock was first seen with less than the third.</summary>
+        public const int MinuteBanner = 60, MinuteBannerLast = 50, MinuteBannerFrom = 75;
+        public const int TenBanner = 10, TenBannerLast = 3, TenBannerFrom = 15;
         public const int StatusTries = 5;
         /// <summary>A player's first status banner waits this long after they appeared: a moment to look.</summary>
         public const int StatusFirstBannerSeconds = 1;

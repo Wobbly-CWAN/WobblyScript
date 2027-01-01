@@ -83,9 +83,10 @@ function players.banner(text, options) end
 
 --- Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
 ---@param text string|nil
+---@param options? { ends_at?: number, started_at?: number, details?: string }
 ---@return boolean
 ---@return string? why
-function players.status(text) end
+function players.status(text, options) end
 
 --- Moves everyone, or the players in `who`, to the places; returns true, or false and why.
 ---@param places position[]
@@ -148,9 +149,10 @@ function player:banner(text, options) end
 
 --- Keeps a line of text on this player's screen, or takes it away with nil; returns true, or false and why.
 ---@param text string|nil
+---@param options? { ends_at?: number, started_at?: number, details?: string }
 ---@return boolean
 ---@return string? why
-function player:status(text) end
+function player:status(text, options) end
 
 --- Moves the player's feet to that position; returns true, or false and why.
 ---@param place position

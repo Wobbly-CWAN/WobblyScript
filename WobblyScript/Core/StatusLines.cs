@@ -1,20 +1,40 @@
+using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace WobblyScript.Core
 {
     /// <summary>
     /// The line of text a script keeps on a player's screen. A player's own text wins over the one for everyone, and of each
-    /// kind the newest shows. Players whose machine has no toolkit get a banner when the text changes.
+    /// kind the one changed last shows. Players whose machine has no toolkit get a banner when the text changes, and for a
+    /// countdown one more at a minute and one at 10 seconds.
     /// </summary>
     internal sealed class StatusLines
     {
-        private sealed class Entry { public Scope Scope; public uint? Id; public string Text; }
+        /// <summary>The options of a status call. The moments are on the clock of <c>time.now()</c>.</summary>
+        internal struct Options
+        {
+            public string Details;
+            public double? EndsAt, StartedAt;
+        }
+
+        private sealed class Entry { public Scope Scope; public uint? Id; public string Text; public Options With; }
+
+        /// <summary>Where a player's line goes: the toolkit's line, or banners.</summary>
+        private enum Route { None, Text, Banner }
 
         private sealed class Line
         {
             public double SeenAt;
-            /// <summary>What should show, as the last look found it; the one the toolkit's line shows now.</summary>
-            public string Text, Shown;
+            /// <summary>The text that should show, as the last look found it; what the toolkit's line shows now.</summary>
+            public string Text, Drawn;
+            public Options With;
+            public Route Route;
+            /// <summary>When the clock in the toolkit's line moves next.</summary>
+            public double NextStep = double.PositiveInfinity;
+            /// <summary>The end the two warnings belong to, and which of them are over.</summary>
+            public double? WarnFor;
+            public bool MinuteDone, TenDone;
             /// <summary>The toolkit's line, or else a banner, still has to take up <see cref="Text"/>.</summary>
             public bool Due, BannerDue;
             public string LastBanner;
@@ -53,7 +73,7 @@ namespace WobblyScript.Core
 
         /// <summary>A scope's text for one player, or for everyone without an id; null takes it back.</summary>
         /// <returns>null, or why not.</returns>
-        public string Set(Scope scope, uint? id, string text)
+        public string Set(Scope scope, uint? id, string text, Options with = default)
         {
             if (!host.IsAuthority) return Reasons.NotHost;
             if (id.HasValue)
@@ -61,9 +81,12 @@ namespace WobblyScript.Core
                 if (host.PlayerById(id.Value) == null) return Reasons.PlayerLeft;
                 See(id.Value);
             }
+            // Saying the same again isn't news: two packs that call in a loop would take turns otherwise.
+            if (text != null && entries.Exists(e => e.Scope == scope && e.Id == id && e.Text == text && Same(e.With, with)))
+                return null;
             entries.RemoveAll(e => e.Scope == scope && e.Id == id);
             if (text == null) return null;
-            entries.Add(new Entry { Scope = scope, Id = id, Text = text });
+            entries.Add(new Entry { Scope = scope, Id = id, Text = text, With = with });
             if (!scope.StatusUndo)
             {
                 scope.StatusUndo = true;
@@ -88,24 +111,55 @@ namespace WobblyScript.Core
             {
                 var line = pair.Value;
                 Look(pair.Key, line);
+                if (line.Route == Route.Text && now >= line.NextStep)
+                {
+                    line.NextStep = double.PositiveInfinity;
+                    line.Due = true;
+                }
                 if (line.Due && now >= line.NextLine) Send(pair.Key, line);
                 if (line.BannerDue && now >= line.NextBanner && now - line.SeenAt >= Limits.StatusFirstBannerSeconds
                     && banners.IsFree(pair.Key))
                     Banner(pair.Key, line);
+                if (line.Route == Route.Banner && line.With.EndsAt.HasValue && !line.BannerDue && now >= line.NextBanner
+                    && banners.IsFree(pair.Key))
+                    Warn(pair.Key, line);
             }
         }
 
         private Entry Wanted(uint id) => entries.FindLast(e => e.Id == id) ?? entries.FindLast(e => e.Id == null);
 
-        // Whether what should show has changed.
+        private static bool Same(double? a, double? b, double within) =>
+            a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) <= within);
+
+        private static bool Same(Options a, Options b) =>
+            a.Details == b.Details && Same(a.EndsAt, b.EndsAt, Limits.StatusSameMomentSeconds)
+            && Same(a.StartedAt, b.StartedAt, Limits.StatusSameMomentSeconds);
+
+        // Whether what should show has changed. Only a new text is news for a banner.
         private bool Look(uint id, Line line)
         {
-            var text = Wanted(id)?.Text;
-            if (text == line.Text) return false;
+            var wanted = Wanted(id);
+            var text = wanted?.Text;
+            var with = wanted?.With ?? default;
+            bool news = text != line.Text;
+            if (!news && Same(with, line.With)) return false;
             line.Text = text;
+            line.With = with;
             line.Due = true;
-            line.BannerDue = false;
             line.Failures = 0;
+            line.NextStep = double.PositiveInfinity;
+            if (news)
+            {
+                line.BannerDue = false;
+                line.NextBanner = double.NegativeInfinity;
+            }
+            if (with.EndsAt.HasValue && !Same(with.EndsAt, line.WarnFor, Limits.StatusNewEndSeconds))
+            {
+                line.WarnFor = with.EndsAt;
+                long left = StatusClock.Seconds(with.EndsAt.Value - host.RealTime, true);
+                line.MinuteDone = left < Limits.MinuteBannerFrom;
+                line.TenDone = left < Limits.TenBannerFrom;
+            }
             return true;
         }
 
@@ -114,31 +168,50 @@ namespace WobblyScript.Core
         {
             line.Due = false;
             if (line.Text == null) line.LastBanner = null;      // taken away: the same text is news again
-            if (line.Text == line.Shown) return;
-            line.NextLine = host.RealTime + Limits.StatusGapSeconds;
-            var result = host.Status(id, line.Text == null ? null : Texts.PlainText(line.Text));
+            double now = host.RealTime;
+            var with = line.With;
+            var drawn = line.Text == null ? null
+                : StatusClock.Line(Texts.PlainText(line.Text), with.Details, with.EndsAt, with.StartedAt, now);
+            line.NextStep = NextStep(with, now);
+            if (drawn == line.Drawn) return;
+            line.NextLine = now + Limits.StatusGapSeconds;
+            var result = host.Status(id, drawn);
             switch (result)
             {
                 case "RanHere":
                 case "Queued":
-                    line.Shown = line.Text;
+                    line.Drawn = drawn;
+                    line.Route = drawn == null ? Route.None : Route.Text;
+                    line.Failures = 0;
                     break;
                 case "NotReadyYet":
                     line.Due = true;
-                    line.NextLine = host.RealTime + Limits.StatusRetrySeconds;
+                    line.NextLine = now + Limits.StatusRetrySeconds;
                     break;
                 case "NoToolkit":
                 case "NoChannel":
                 case "PeerTooOld":
-                    line.Shown = null;
-                    line.NextBanner = double.NegativeInfinity;
+                    line.Drawn = null;
+                    line.Route = Route.Banner;
                     line.BannerDue = line.Text != null && line.Text != line.LastBanner;
                     break;
                 default:
-                    line.NextLine = host.RealTime + Limits.StatusRetrySeconds;
+                    line.NextLine = now + Limits.StatusRetrySeconds;
                     line.Due = Again(line, result);
                     break;
             }
+        }
+
+        private static double NextStep(Options with, double now)
+        {
+            if (with.EndsAt.HasValue)
+            {
+                var left = StatusClock.NextStep(with.EndsAt.Value - now, true);
+                return left.HasValue ? with.EndsAt.Value - left.Value : double.PositiveInfinity;
+            }
+            return with.StartedAt.HasValue
+                ? with.StartedAt.Value + StatusClock.NextStep(now - with.StartedAt.Value, false).Value
+                : double.PositiveInfinity;
         }
 
         private void Banner(uint id, Line line)
@@ -150,26 +223,72 @@ namespace WobblyScript.Core
                 line.LastBanner = line.Text;
                 return;
             }
-            var why = banners.Banner(wanted.Scope, id, wanted.Text, "status");
+            double now = host.RealTime;
+            var why = banners.Banner(wanted.Scope, id, BannerText(wanted, now, wanted.Text), "status");
             if (why == null)
             {
                 line.LastBanner = line.Text;
                 line.BannerDue = false;
+                // A banner that has just said the time stands for the warning of that range.
+                if (wanted.With.EndsAt.HasValue)
+                {
+                    long left = StatusClock.Seconds(wanted.With.EndsAt.Value - now, true);
+                    if (left < Limits.MinuteBannerFrom) line.MinuteDone = true;
+                    if (left < Limits.TenBannerFrom) line.TenDone = true;
+                }
             }
             else
             {
-                line.NextBanner = host.RealTime + Limits.StatusRetrySeconds;
+                line.NextBanner = now + Limits.StatusRetrySeconds;
                 line.BannerDue = Again(line, why);
             }
         }
 
-        // A banner is the whole PC's: split-screen players get the text for everyone once, through the first of them.
+        // The banners at a minute and at 10 seconds, for who has no clock to read.
+        private void Warn(uint id, Line line)
+        {
+            double now = host.RealTime;
+            long left = StatusClock.Seconds(line.With.EndsAt.Value - now, true);
+            bool ten = !line.TenDone && left <= Limits.TenBanner && left >= Limits.TenBannerLast;
+            if (!ten && (line.MinuteDone || left > Limits.MinuteBanner || left < Limits.MinuteBannerLast)) return;
+            var wanted = Wanted(id);
+            if (!OnSameScreen(id, wanted))
+            {
+                var why = banners.Banner(wanted.Scope, id, BannerText(wanted, now, null), "status");
+                if (why != null)
+                {
+                    line.NextBanner = now + Limits.StatusRetrySeconds;
+                    if (Again(line, why)) return;
+                }
+            }
+            line.MinuteDone = true;
+            if (ten) line.TenDone = true;
+        }
+
+        // The text with the time left below it. What doesn't fit a banner becomes alone, or the time by itself without one.
+        private static string BannerText(Entry wanted, double now, string alone)
+        {
+            if (!wanted.With.EndsAt.HasValue) return wanted.Text;
+            double left = wanted.With.EndsAt.Value - now;
+            if (StatusClock.Seconds(left, true) == 0) return wanted.Text;
+            var words = StatusClock.InWords(left);
+            var both = wanted.Text + "\n" + words;
+            return Texts.PlainText(both).Length <= Limits.BannerChars && Encoding.UTF8.GetByteCount(both) <= Limits.BannerBytes
+                ? both : alone ?? words;
+        }
+
+        // A banner is the whole PC's: split-screen players get the same text once, through the first of them.
         private bool OnSameScreen(uint id, Entry wanted)
         {
             var pc = host.PlayerById(id)?.Pc;
             if (pc == null) return false;
             foreach (var p in host.Players())
-                if (p.Pc == pc && p.Id < id && Wanted(p.Id) == wanted) return true;
+            {
+                if (p.Pc != pc || p.Id >= id) continue;
+                var other = Wanted(p.Id);
+                if (other == wanted || other != null && wanted != null && other.Text == wanted.Text
+                    && Same(other.With.EndsAt, wanted.With.EndsAt, Limits.StatusNewEndSeconds)) return true;
+            }
             return false;
         }
 

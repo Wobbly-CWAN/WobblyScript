@@ -54,7 +54,7 @@ namespace WobblyScript.Core
             players.Functions["find"] = new ModuleFn(PlayerCalls.PlayersNamed, max: 1);
             players.Functions["teleport"] = new ModuleFn(Teleports.Run, max: ModuleFn.ByReader);
             players.Functions["banner"] = new ModuleFn(BannerCalls.BannerToAll, max: 2);
-            players.Functions["status"] = new ModuleFn(BannerCalls.StatusToAll, max: 2);
+            players.Functions["status"] = new ModuleFn(BannerCalls.StatusToAll, max: 3);
             foreach (var name in new[] { "joined", "left", "died", "respawned", "seated", "unseated" })
             {
                 var full = "players." + name;

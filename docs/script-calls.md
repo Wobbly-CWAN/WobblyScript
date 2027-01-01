@@ -307,19 +307,38 @@ local ok, why = players.banner("The round starts soon", { replace = "round" })
 if not ok then print("no banner: " .. why) end
 ```
 
-### players.status(text: string | nil) -> boolean, string?
+### players.status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string}) -> boolean, string?
 - since: 1.2.0
 - works for: everyone-less
 
 Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
 
-Players with ModdingToolkit see a line at the top of the screen that stays until you change it. The line is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the newest shows. Another mod that writes in the same place, such as Map Overlay, replaces your line until you change it. Your line goes away when your mode or pack ends.
+Players with ModdingToolkit see a line at the top of the screen that stays until you change it. The line is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that writes in the same place, such as Map Overlay, replaces your line until it is sent again: when you change it, or when its clock next moves. Your line goes away when your mode or pack ends.
 
-Put things here that change now and then, such as the score. For a clock, change the text at a few moments ("1 minute left"), not every second.
+Put things here that change now and then, such as the score. For a clock, use the options, which came with WobblyScript 1.3.0:
 
-Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error.
+- `ends_at` is a moment of `time.now()`. A clock counts down to it and stays at 0:00. The clock at 0:00 does nothing by itself: your script ends the round.
+- `started_at` is a moment of `time.now()`. A clock counts up from it.
+- `details` is a second, smaller line. Put what a player needs into `text`: `details` is for what is nice to know, and players without mods don't see it.
 
-Players without mods: they see the new text as a banner for 3 seconds each time it changes, and nothing in between. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner about a second after they appear. With split screen, the players on that PC see it once.
+Give a moment, not a number of seconds. You can then make the same call again at any time, for example in a loop, without starting the clock again:
+
+```lua
+local ends_at = time.now() + 120
+while time.now() < ends_at do
+  players.status("Find the flag", { ends_at = ends_at })
+  task.wait(0.5)
+end
+players.status(nil)
+```
+
+An `ends_at` in the past shows 0:00, and so does a `started_at` that is still to come. The options belong to that one call. If the next call has no `ends_at`, the clock is gone. `players.status(nil)` takes away text, clock and details.
+
+With ModdingToolkit the clock stands in front of the text, such as "2:10 left   Find the flag", and moves in steps. A countdown moves every 10 seconds, every 5 seconds in the last minute and every second in the last 10. A clock that counts up moves every 10 seconds. A change of the text, the details or the moment shows at once, with the exact time. The clock, the text and the details together are cut at 200 characters, with "…".
+
+Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error. `details` has 80 characters, without colours. `ends_at` and `started_at` can't both be set, and neither can be more than 24 hours away. An option that isn't listed here is an error, and so are options without a text.
+
+Players without mods: they see the new text as a banner for 3 seconds each time it changes. With `ends_at`, a second line on that banner says the time left, such as "2 minutes left". They also get one banner at 1 minute and one at 10 seconds before the end. Neither comes if less than 75 or 15 seconds were left when the clock first appeared, and one that has to wait for other banners says the time left then, or is left out. Nothing else is sent when only `details` or the clock changes, so they never get a banner each second. They don't see `details` or a clock that counts up. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner about a second after they appear. With split screen, the players on that PC see the same text once.
 
 Why it can fail: `not the host`.
 
@@ -704,17 +723,17 @@ players.joined:connect(function(player)
 end)
 ```
 
-### player:status(text: string | nil) -> boolean, string?
+### player:status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string}) -> boolean, string?
 - since: 1.2.0
 - works for: everyone-less
 
 Keeps a line of text on this player's screen, or takes it away with nil; returns true, or false and why.
 
-It works like `players.status`, for one player. Their own line shows instead of the line for everyone until you set it to nil.
+It works like `players.status`, for one player, with the same options. Their own line shows instead of the line for everyone until you set it to nil.
 
-Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, and so is an empty one.
+Limits: 200 characters, not counting colour tags, and 1,000 bytes with them, and for the options as in `players.status`. Longer text is an error, and so is an empty one.
 
-Players without mods: they see a banner each time the text changes.
+Players without mods: as for `players.status`. They see a banner each time the text changes, and with `ends_at` the time left on it, at 1 minute and at 10 seconds.
 
 Why it can fail: `not the host`, `player left`.
 

@@ -339,6 +339,274 @@ namespace WobblyScript.GateTests
                 Check.Equal(5, rig.Host.Banners.Count, "and then no more");
                 return "";
             });
+            StatusClocks(list);
+        }
+
+        // The texts of one player's toolkit line, and their banners.
+        private static List<string> Lines(Rig rig, uint id) => rig.Host.Statuses.Where(s => s.Id == id).Select(s => s.Text ?? "nil").ToList();
+        private static List<string> Got(Rig rig, uint id) => rig.Host.Banners.Where(b => b.Target == id).Select(b => b.Text).ToList();
+        private static string Texts3(IEnumerable<string> texts) => string.Join(" | ", texts);
+
+        // The clock's texts on the way down from n seconds to 0, by the schedule, the first one included.
+        private static List<string> Down(int n, string text)
+        {
+            var at = new List<int> { n };
+            for (int t = n - 1; t >= 0; t--)
+                if (t < 10 || t <= 60 && t % 5 == 0 || t % 10 == 0) at.Add(t);
+            return at.Select(t => t / 60 + ":" + (t % 60).ToString("00") + " left   " + text).ToList();
+        }
+
+        // Options of players.status: the clock in steps for the toolkit, three banners at most without it.
+        private static void StatusClocks(List<GateCase> list)
+        {
+            Add(list, "CLK1", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 65 })");
+                Play(rig, 80);
+                Check.Equal(Texts3(Down(65, "Go")), Texts3(Lines(rig, 2)), "lines");
+                Check.Equal("", Sent(rig), "banners");
+                return Lines(rig, 2).Count + " lines";
+            });
+
+            Add(list, "CLK2", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                rig.Host.NoToolkit.Add(1);
+                rig.Host.StatusCalls = 0;
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 120, details = 'more' })");
+                Play(rig, 140);
+                Check.Equal("Go\n2 minutes left | Go\n1 minute left | Go\n10 seconds left", Texts3(Got(rig, 2)), "banners");
+                Check.Equal(2, rig.Host.StatusCalls, "calls for two players");
+                return "3 banners";
+            });
+
+            Add(list, "CLK3", () =>
+            {
+                var seen = new List<string>();
+                foreach (var loop in new[] { false, true })
+                {
+                    var (rig, pack, s) = Status2();
+                    rig.Host.NoToolkit.Add(2);
+                    var call = "players.status('Go', { ends_at = e, details = 'd' })";
+                    In(rig, pack, s, "e = time.now() + 100 " + (loop ? "task.every(0.05, function() " + call + " end)" : call));
+                    Play(rig, 8);
+                    seen.Add(Texts3(Lines(rig, 1)) + " / " + Texts3(Got(rig, 2)));
+                }
+                Check.Equal("1:40 left   Go\nd / Go\n2 minutes left", seen[0], "one call");
+                Check.Equal(seen[0], seen[1], "the same as with one call");
+                return "no more sends";
+            });
+
+            Add(list, "CLK4", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.NoToolkit.Add(2);
+                In(rig, pack, s, "e = time.now() + 200 players.status('Go', { ends_at = e, details = 'one' })");
+                Play(rig, 3);
+                In(rig, pack, s, "players.status('Go', { ends_at = e, details = 'two' })");
+                Play(rig, 1);
+                var lines = Lines(rig, 1);
+                Check.Equal("3:20 left   Go\none", lines.First(), "the first line");
+                Check.That(lines.Count == 2 && lines[1].EndsWith(" left   Go\ntwo"), "lines: " + Texts3(lines));
+                Check.Equal("Go\n3 minutes left", Texts3(Got(rig, 2)), "banners");
+                return "";
+            });
+
+            Add(list, "CLK5", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.NoToolkit.Add(2);
+                In(rig, pack, s, "e = time.now() + 140 players.status('one', { ends_at = e })");
+                Play(rig, 32);
+                In(rig, pack, s, "players.status('two', { ends_at = e })");
+                Play(rig, 1);
+                Check.Equal("2:20 left   one | 2:10 left   one | 2:00 left   one | 1:50 left   one | 1:48 left   two",
+                    Texts3(Lines(rig, 1)), "the clock goes on");
+                Check.Equal("one\n2 minutes left | two\n2 minutes left", Texts3(Got(rig, 2)), "banners");
+                return "";
+            });
+
+            Add(list, "CLK6", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.NoToolkit.Add(2);
+                In(rig, pack, s, "players.status('Lap', { started_at = time.now() })");
+                Play(rig, 75);
+                Check.Equal("0:00   Lap | 0:10   Lap | 0:20   Lap | 0:30   Lap | 0:40   Lap | 0:50   Lap | 1:00   Lap | 1:10   Lap",
+                    Texts3(Lines(rig, 1)), "counting up");
+                Check.Equal("Lap", Texts3(Got(rig, 2)), "no time and no warnings");
+                rig.Host.Statuses.Clear();
+                In(rig, pack, s, "players.status('Soon', { started_at = time.now() + 5 })");
+                Play(rig, 16);
+                Check.Equal("0:00   Soon | 0:10   Soon", Texts3(Lines(rig, 1)), "a start that is still to come");
+                return "";
+            });
+
+            Add(list, "CLK7", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 40 })");
+                Play(rig, 6);
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 5 })");
+                Play(rig, 10);
+                Check.Equal("Go\n40 seconds left", Texts3(Got(rig, 2)), "no warning for an end moved close");
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 120 })");
+                Play(rig, 130);
+                Check.Equal("Go\n40 seconds left | Go\n1 minute left | Go\n10 seconds left", Texts3(Got(rig, 2)), "both again");
+                return "";
+            });
+
+            Add(list, "CLK8", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 100 })");
+                Play(rig, 58);
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.AddPlayer(4, "P4", false);
+                rig.Host.NoToolkit.Add(4);
+                Play(rig, 0.8);
+                Check.Equal("0:42 left   Go", Texts3(Lines(rig, 3)), "the line at once");
+                Play(rig, 60);
+                var got = Got(rig, 4);
+                Check.That(got.Count == 2 && (got[0] == "Go\n41 seconds left" || got[0] == "Go\n40 seconds left")
+                    && got[1] == "Go\n10 seconds left", "banners: " + Texts3(got));
+                return got[0].Replace("\n", " / ");
+            });
+
+            Add(list, "CLK9", () =>
+            {
+                var rig = With(2);
+                rig.Host.NoToolkit.Add(2);
+                var a = rig.Load("a", "");
+                var b = rig.Load("b", "");
+                Play(rig, 2);
+                Scope sa = Open(a, "s"), sb = Open(b, "s");
+                In(rig, a, sa, "task.every(0.05, function() players.status('A') end)");
+                Play(rig, 2);
+                In(rig, b, sb, "task.every(0.05, function() players.status('B') end)");
+                Play(rig, 20);
+                Check.Equal("A | B", Texts3(Lines(rig, 1)), "lines");
+                Check.Equal("A | B", Texts3(Got(rig, 2)), "banners");
+                return "the one that changed last stays";
+            });
+
+            Add(list, "CLK10", () =>
+            {
+                var rig = With(2);
+                rig.Host.NoToolkit.Add(2);
+                var pack = rig.Load("case",
+                    "modes.register{ id = 'm', on_start = function() players.status('mode', { ends_at = time.now() + 70, details = 'd' }) end }");
+                Play(rig, 6);
+                SwitchTo(rig, "case:m");
+                Play(rig, 40);
+                SwitchTo(rig, "none");
+                int lines = Lines(rig, 1).Count;
+                Check.Equal("nil", Lines(rig, 1).Last(), "cleared at once");
+                Play(rig, 60);
+                Check.Equal(lines, Lines(rig, 1).Count, "lines afterwards");
+                Check.Equal("mode\n1 minute left", Texts3(Got(rig, 2)), "no later warning");
+                return "";
+            });
+
+            Add(list, "CLK11", () =>
+            {
+                foreach (var same in new[] { true, false })
+                {
+                    var (rig, pack, s) = Status2(false);
+                    rig.Host.AddPlayer(3, "P3", false);
+                    rig.Host.NoToolkit.Add(3);
+                    rig.Host.OnPc(2, 7);
+                    rig.Host.OnPc(3, 7);
+                    Play(rig, 6);
+                    In(rig, pack, s, "local e = time.now() + 90 players.find('2'):status('a', { ends_at = e }) " +
+                        "players.find('3'):status('" + (same ? "a" : "b") + "', { ends_at = e + 0.5 })");
+                    Play(rig, 100);
+                    Check.Equal(same ? "3 0" : "3 3", Got(rig, 2).Count + " " + Got(rig, 3).Count, "banners, same text " + same);
+                }
+                return "";
+            });
+
+            Add(list, "CLK12", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "p = players.find('2') function st(o) players.status('x', o) end");
+                void No(string options, string text)
+                {
+                    Refuses(rig, pack, "players.status('x', " + options + ")", "players.status: " + text);
+                    Refuses(rig, pack, "p:status('x', " + options + ")", "player.status: " + text);
+                }
+                No("{ countdown = 5 }", "unknown option countdown");
+                No("{ [1] = 5 }", "unknown option 1");
+                No("{ ends_at = 'soon' }", "ends_at must be a moment of time.now(), a finite number");
+                No("{ started_at = true }", "started_at must be a moment of time.now(), a finite number");
+                No("{ ends_at = 0/0 }", "ends_at must be a moment of time.now(), a finite number");
+                No("{ started_at = 1/0 }", "started_at must be a moment of time.now(), a finite number");
+                No("{ ends_at = time.now() + 25 * 3600 }", "ends_at is more than 24 hours away; it is a moment, such as time.now() + 60");
+                No("{ started_at = time.now() - 25 * 3600 }", "started_at is more than 24 hours away; it is a moment, such as time.now() + 60");
+                No("{ ends_at = math.huge }", "ends_at is more than 24 hours away; it is a moment, such as time.now() + 60");
+                No("{ ends_at = 1, started_at = 1 }", "ends_at and started_at can't both be set");
+                No("{ details = 5 }", "details must be a string");
+                No("{ details = '' }", "details is empty; leave it out for none");
+                No("{ details = string.rep('x', 81) }", "details has 81 characters, at most 80. Shorten it");
+                Refuses(rig, pack, "players.status(nil, { details = 'd' })", "players.status: a text is missing, options need one");
+                Refuses(rig, pack, "p:status(nil, {})", "player.status: a text is missing, options need one");
+                Refuses(rig, pack, "players.status('x', 5)", "(table expected, got number)");
+                Refuses(rig, pack, "players.status('x', {}, 3)", "players.status takes 2 arguments, got 3");
+                rig.Host.Statuses.Clear();
+                In(rig, pack, s, "players.status('x', { details = color.text(color.red, string.rep('y', 78)) .. '\\r\\nz' }) " +
+                    "players.status(nil, nil)");
+                In(rig, pack, s, "players.status('x', { details = color.text(color.red, 'y') .. '\\nz', ends_at = time.now() - 30 })");
+                Play(rig, 3);
+                Check.Equal("0:00 left   x\ny z", Texts3(Lines(rig, 1)), "no tags, no breaks, a past end");
+                return "";
+            });
+
+            Add(list, "CLK13", () =>
+            {
+                var said = new List<string>();
+                foreach (var banners in new[] { 1, 3 })
+                {
+                    var (rig, pack, s) = Status2(false);
+                    In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 30 })");
+                    Play(rig, 19);
+                    In(rig, pack, s, "local p = players.find('2') for i = 1, " + banners + " do p:banner('b' .. i) end");
+                    Play(rig, 20);
+                    said.Add(Texts3(Got(rig, 2).Where(t => !t.StartsWith("b"))));
+                }
+                Check.Equal("Go\n30 seconds left | Go\n7 seconds left", said[0], "late");
+                Check.Equal("Go\n30 seconds left", said[1], "too late");
+                return "";
+            });
+
+            Add(list, "CLK14", () =>
+            {
+                Check.Equal("0:00 0:01 0:00 1:00 1:00 0:59 1:00:00 1:00:00 0:00 0:00 1:01:01", string.Join(" ",
+                    StatusClock.Clock(0, true), StatusClock.Clock(0.4, true), StatusClock.Clock(0.4, false), StatusClock.Clock(59.6, true),
+                    StatusClock.Clock(60, true), StatusClock.Clock(59.6, false), StatusClock.Clock(3599.5, true),
+                    StatusClock.Clock(3600, false), StatusClock.Clock(-3, true), StatusClock.Clock(-3, false),
+                    StatusClock.Clock(3661, true)), "clock");
+                Check.Equal("1 minute left|2 minutes left|2 minutes left|3 minutes left|1 minute left|49 seconds left|1 second left",
+                    string.Join("|", new[] { 89, 90, 149, 150, 50, 49, 1 }.Select(n => StatusClock.InWords(n))), "words");
+                Check.Equal("170 60 55 10 9 0 - 10 20", string.Join(" ",
+                    new[] { 180.0, 65, 60, 15, 10, 1, 0 }.Select(n => StatusClock.NextStep(n, true)?.ToString() ?? "-")) + " " +
+                    StatusClock.NextStep(0, false) + " " + StatusClock.NextStep(10, false), "the schedule");
+                return "";
+            });
+
+            // Each message is a log line on both PCs.
+            Add(list, "CLK15", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.StatusCalls = 0;
+                In(rig, pack, s, "players.status('Tag', { ends_at = time.now() + 180 })");
+                Play(rig, 200);
+                var lines = Lines(rig, 2);
+                Check.Equal(Texts3(Down(180, "Tag")), Texts3(lines), "lines");
+                Check.Equal(33, lines.Count, "messages of a 3-minute round: 1 at the start, 12 to one minute, 10 to ten seconds, 10 more");
+                Check.Equal(66, rig.Host.StatusCalls, "calls for two players");
+                return lines.Count + " messages";
+            });
         }
     }
 }

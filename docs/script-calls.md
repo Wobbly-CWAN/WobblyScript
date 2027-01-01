@@ -292,6 +292,8 @@ A banner shows for about 3 seconds. One that comes too soon waits for its turn. 
 
 For one player, use `player:banner`.
 
+When 3 banners wait already, your pack's oldest waiting one is dropped to make room, and the call still returns true. So don't send many at once.
+
 Limits: 200 characters, not counting colour tags; longer text is cut. A banner that is over 200 characters with its colour tags is shown without colours. Over 1,000 bytes with the tags is an error. One banner every 4 seconds, and 3 can wait. The same text again within 10 seconds is refused. `replace` is 1 to 32 characters.
 
 Players without mods: they see the banner.
@@ -315,7 +317,7 @@ Players with ModdingToolkit see a line at the top of the screen that stays until
 
 Put things here that change now and then, such as the score. For a clock, change the text at a few moments ("1 minute left"), not every second.
 
-Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Line breaks become spaces. An empty text is an error.
+Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error.
 
 Players without mods: they see the new text as a banner for 3 seconds each time it changes, and nothing in between. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner after about 5 seconds. With split screen, the players on that PC see it once.
 
@@ -338,7 +340,7 @@ Moves everyone, or the players in `who`, to the places; returns true, or false a
 
 `places` is a list of positions or spawned things. Players take the places in turn. When there are more players than places, the next ones go beside a place. A place without a direction leaves a player facing the way they did. Players who have left are skipped. A player who is listed twice moves once. An empty list of places is an error.
 
-`true` means the moves were asked for; players arrive a moment later.
+`true` means the moves were asked for; players arrive a moment later. When one move is refused, you get false and why, and the other players are still moved. A place that can't be used is skipped as long as another one is left.
 
 Limits: 64 moves of your pack can wait at once.
 
@@ -704,7 +706,7 @@ Keeps a line of text on this player's screen, or takes it away with nil; returns
 
 It works like `players.status`, for one player. Their own line shows instead of the line for everyone until you set it to nil.
 
-Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. An empty text is an error.
+Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, and so is an empty one.
 
 Players without mods: they see a banner each time the text changes.
 
@@ -850,7 +852,7 @@ Changes where the player looks from; returns true, or false and why.
 
 `set_camera("fixed", from, at)` puts the camera at `from`, looking at `at`. Each can be a position or a spawned thing. `set_camera("player", other)` makes the camera follow another player. `set_camera("player")` without one gives the player their own view back.
 
-The view comes back after a respawn or a seat. It ends with your mode. When several packs set a view, the newest shows.
+After a respawn, or after getting in or out of a seat, your view is set again. It ends with your mode. When several packs set a view, the newest shows.
 
 Limits: `from` and `at` must be at least 0.1 metres apart. A pack can use 5 different places a second.
 
@@ -1156,7 +1158,7 @@ The values your pack keeps about one person, saved with the world on the host's 
 
 You get it from `player.data`. It belongs to the person, not to one visit: when they come back, their values are there. Each player on a split screen has their own. A value can be text, a number, true or false, a table, a position or a colour.
 
-The host's saved file for your pack doesn't hold names. It keeps a code made from the account, and the day the person was last there, so it does say who has played in the world. Players who joined by IP address have no account, and in the arcade nothing is saved. Their values last until the pack stops; `ws reload` clears them. Saving for a joined player who signed in with Steam or Epic hasn't been tried in a game yet.
+The host's saved file for your pack doesn't hold names. It keeps a code made from the account, and the day the person was last there, so it does say who has played in the world. For a joined player this works only when the game gives the host their Steam or Epic account. Anyone else, such as a player who joined by IP address, isn't recognised when they come back, and in the arcade nothing is saved. Those values last until the pack stops; `ws reload` clears them. `player_data.is_saved` tells you which it is. Saving for a joined player with such an account hasn't been tried in a game yet.
 
 ### player_data:get(name: string, default?: any) -> any
 - since: 1.2.0
@@ -1217,7 +1219,7 @@ end }
 
 True when this person's values are kept after the world is closed.
 
-It is false for players who joined by IP address and in the arcade.
+For a joined player it is true only when the game gives the host their Steam or Epic account, so it is false for a player who joined by IP address. In the arcade it is false for everybody.
 
 #### Example
 

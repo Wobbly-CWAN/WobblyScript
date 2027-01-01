@@ -1270,7 +1270,7 @@ players.banner("Players in the room: " .. #room:players())
 ```
 
 ### class area
-- since: 1.2.0
+- since: 1.1.0
 
 A circle or a box in the world, made by `areas.circle` or `areas.box`.
 
@@ -1621,7 +1621,7 @@ end
 ```
 
 ### class object
-- since: 1.2.0
+- since: 1.1.0
 
 One thing that your pack spawned: a prop, a vehicle or a number board.
 
@@ -1958,11 +1958,11 @@ end
 - since: 1.2.0
 - works for: host
 
-Makes a color from its red, green and blue parts, each from 0 to 1.
+Makes a colour from its red, green and blue parts, each from 0 to 1.
 
-A number outside 0 to 1 is an error. Divide a value up to 255 by 255. A color has the fields `.r`, `.g` and `.b`, also from 0 to 1. It can't be changed. `==` compares two colors, equal colors are the same table key, and `print` shows one as `#rrggbb`.
+A number outside 0 to 1 is an error. Divide a value up to 255 by 255. A colour has the fields `.r`, `.g` and `.b`, also from 0 to 1. It can't be changed. `==` compares two colours, equal colours are the same table key, and `print` shows one as `#rrggbb`.
 
-Twelve colors are ready to use: `color.red`, `color.orange`, `color.yellow`, `color.green`, `color.cyan`, `color.blue`, `color.purple`, `color.pink`, `color.brown`, `color.white`, `color.gray` and `color.black`.
+Twelve colours are ready to use: `color.red`, `color.orange`, `color.yellow`, `color.green`, `color.cyan`, `color.blue`, `color.purple`, `color.pink`, `color.brown`, `color.white`, `color.gray` and `color.black`.
 
 #### Example
 
@@ -1975,7 +1975,7 @@ print(violet, violet.r, violet.g, violet.b)
 - since: 1.2.0
 - works for: host
 
-Reads a color from a text that somebody typed, or returns nil and why.
+Reads a colour from a text that somebody typed, or returns nil and why.
 
 The text is one of the twelve names of `color.rgb` (`grey` works too) or six hex digits such as `#ff8800`, with or without `#`. Capital letters and spaces around the text don't matter. Anything that isn't a text is an error.
 
@@ -1992,7 +1992,7 @@ if chosen then print(chosen) else warn(why) end
 - since: 1.2.0
 - works for: host
 
-The text marked so that banners and status lines show it in that color.
+The text marked so that banners and status lines show it in that colour.
 
 The characters `<` and `>` are taken out of `text`. The result is a text, so you can join it with other texts.
 
@@ -2128,7 +2128,7 @@ print("rounds played:", rounds)
 
 Saves a value under a name; returns true, or false and why.
 
-A value is a boolean, a number, a text, a color, a position, or a table of these. Players, objects and functions are an error, and so is nil: use `storage.remove`. Changes are written to disk shortly after, and when the pack stops.
+A value is a boolean, a number, a text, a colour, a position, or a table of these. Players, objects and functions are an error, and so is nil: use `storage.remove`. Changes are written to disk shortly after, and when the pack stops.
 
 Limits: a name is 1 to 100 characters. One value is at most 256 KB as it is written. All that a pack saves in a world, players included, is at most 8 MB; the host is warned at 80 percent. Tables go at most 8 deep and hold at most 65,536 entries.
 

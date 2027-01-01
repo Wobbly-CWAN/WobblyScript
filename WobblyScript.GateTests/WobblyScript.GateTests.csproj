@@ -24,6 +24,9 @@
     <EmbeddedResource Include="../docs/lua-builtins.md" LogicalName="docs/lua-builtins.md" />
     <EmbeddedResource Include="../CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <EmbeddedResource Include="../WobblyScript/WobblyScript.csproj" LogicalName="WobblyScript.csproj" />
+    <!-- OLDN1 and ED1. -->
+    <EmbeddedResource Include="../docs/old-names.tsv" LogicalName="docs/old-names.tsv" />
+    <EmbeddedResource Include="../docs/script-calls.lua" LogicalName="docs/script-calls.lua" />
     <!-- REA1: the texts the code answers with. -->
     <EmbeddedResource Include="../WobblyScript/Core/**/*.cs" LogicalName="core/%(Filename).cs" />
     <!-- TXT1. -->

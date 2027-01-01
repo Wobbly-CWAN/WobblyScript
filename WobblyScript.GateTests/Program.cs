@@ -8,8 +8,9 @@ using WobblyScript.Core;
 namespace WobblyScript.GateTests
 {
     /// <summary>
-    /// --list, --case &lt;name&gt; (one line, exit 0 or 1), --release (fails while a case is parked), or all cases in one process.
-    /// The list and the full run leave parked cases out; --case still runs one.
+    /// --list, --case &lt;name&gt; (one line, exit 0 or 1), --release (fails while a case is parked), --write-docs (makes the
+    /// generated files in docs/ again), or all cases in one process. The list and the full run leave parked cases out;
+    /// --case still runs one.
     /// </summary>
     internal static class Program
     {
@@ -19,6 +20,11 @@ namespace WobblyScript.GateTests
             {
                 foreach (var (name, reason) in GateCases.Parked) Console.WriteLine("parked " + name + ": " + reason);
                 return GateCases.Parked.Length == 0 ? 0 : 1;
+            }
+            if (args.Length == 1 && args[0] == "--write-docs")
+            {
+                GateCases.WriteDocs();
+                return 0;
             }
             var cases = GateCases.All();
             var run = cases.Where(c => !GateCases.Parked.Any(p => p.Name == c.Name)).ToList();

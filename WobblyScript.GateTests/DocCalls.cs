@@ -180,16 +180,13 @@ namespace WobblyScript.GateTests
             Add(list, "OLD1", () =>
             {
                 var named = new HashSet<string>(NameList().Select(n => n.Name.Substring(n.Name.IndexOf(' ') + 1)), StringComparer.Ordinal);
-                var entries = Calls("baseline/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
+                var entries = BaselineEntries();
                 var wrong = new List<string>();
                 foreach (var entry in entries)
                 {
-                    bool isEvent = entry.Kind == CallKind.Event;
-                    var name = isEvent ? entry.Key.Substring("event ".Length) : entry.Key.Replace(':', '.');
-                    int dot = name.IndexOf('.');
-                    var (where, old) = isEvent ? ("events.on", name) : (name.Substring(0, Math.Max(0, dot)), name.Substring(dot + 1));
+                    var (where, old) = Spelling(entry);
                     var rows = OldNames.Rows.Where(r => r.Where == where && r.Old == old).ToList();
-                    bool there = !isEvent && named.Contains(name);
+                    bool there = entry.Kind != CallKind.Event && named.Contains(entry.Key.Replace(':', '.'));
                     if (!there && rows.Count == 0) wrong.Add(entry.Key + ": gone, and no row");
                     else if (there && rows.Any(r => r.Kind != OldNames.Kind.Form)) wrong.Add(entry.Key + ": still there, and its row says gone");
                 }
@@ -231,6 +228,7 @@ namespace WobblyScript.GateTests
             Add(list, "FMT1", Format);
             Add(list, "FMT2", Format2);
             PageTexts(list);
+            GeneratedFiles(list);
         }
 
         // "<kind> <name>" and the case that covers it.

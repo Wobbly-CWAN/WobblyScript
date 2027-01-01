@@ -1,0 +1,36 @@
+old	new
+log.info	print(...)
+log.warn	warn(...)
+log.error	warn(...)
+time.real	time.now()
+time.game	time.now()
+events.on	players.died:connect(fn)
+events.off	connection:disconnect()
+event player_joined	players.joined:connect(fn)
+event player_left	players.left:connect(fn)
+event player_died	players.died:connect(fn)
+event player_respawned	players.respawned:connect(fn)
+event player_seated	players.seated:connect(fn)
+event player_unseated	players.unseated:connect(fn)
+event area_entered	area.entered:connect(fn)
+event area_left	area.left:connect(fn)
+event object_gone	object.gone:connect(fn)
+event world_unloading	nothing: saving and cleaning up happen by themselves
+timer.after	task.delay(seconds, fn)
+timer.every	task.every(seconds, fn)
+timer.cancel	task:cancel()
+addons.register	put the code at the top of main.lua
+wait	task.wait(seconds)
+notify.banner	players.banner(text) or player:banner(text)
+settings.get	settings.<id>
+world.spawnables	world.kinds(filter)
+player.is_local	player.is_on_host_pc
+player:has_perm	player:has_permission(name)
+player:outfit	player:hide_outfit() or player:show_outfit()
+player:valid	player.is_valid
+area:valid	area.is_valid
+object:valid	object.is_valid
+object:fix	object:anchor()
+object:loosen	object:release()
+object:move	object:teleport(position)
+object:yaw	object.position.yaw

@@ -54,7 +54,9 @@ namespace WobblyScript.GateTests
                     "falsenil" + "true0");
                 r.For(5);
                 r.Says("tostring(o.is_valid and o.id == id) .. #world.objects()", "true1");
-                Check.Equal("1|4|0", r.Lines("done true true nil") + "|" + r.H.Objects.Count + "|" + r.Lines("gone o removed"), "done, tries, gone");
+                r.Lose();
+                r.For(2);
+                Check.Equal("1|5|0", r.Lines("done true true nil") + "|" + r.H.Objects.Count + "|" + r.Lines("gone o removed"), "done, tries, gone");
                 Check.Equal(1, r.H.Logs.Count(l => l.Contains("] done ")), "done calls");
                 return "there from the call, done once";
             });

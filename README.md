@@ -1,12 +1,12 @@
 # WobblyScript
 
-Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and add-ons that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
+Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and other additions that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
-The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. A pack that keeps failing is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
+The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. An error in a script ends the function that made it, and the pack goes on. A pack that keeps running over its limits is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
 
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.1.1.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.1.1.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.2.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.2.0.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 
@@ -16,37 +16,37 @@ Packs are off until you choose them.
 - **Hosting:** on the main menu, open **World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
+A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0. The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.
+
 ### What was tested
 
-All of this ran on game version 1.2. Test programs moved the players; nobody sat at the controls.
+1.2.0 was tested on game version 1.2, Steam. A desktop PC hosted, and a laptop joined over the local network without WobblyScript or ModdingToolkit (only BepInEx and a small test helper). Test programs moved the players; nobody sat at the controls. The runs used versions from before the release, so the newest parts have had the least testing.
 
-With the 1.0.0 code:
+These passed:
 
-- **Steam, one PC:** hosting with split-screen players, the pack menus and rounds of Tag.
-- **Steam, two PCs:** a second PC joined the host over a direct connection on the same network and played Tag. It had neither ModdingToolkit nor WobblyScript, only BepInEx with two small test helpers: one joins the host, the other takes pictures. It was tagged on foot and in a vehicle seat, kept the role through a respawn, and the role passed on when it left. Its screen showed the green, the messages, and the outfit going on and coming off.
-- **PC Game Pass, one PC:** hosting with a friends-only lobby and split-screen players, the pack menus and rounds of Tag.
-
-New in 1.1.0, run before the release:
-
-- **Steam, one PC:** all 209 kinds spawned; moving, fixing, loosening and removing spawned things; areas; the new events; respawn and camera shake; hour of day, new days and weather.
-- **Steam, one PC, the 1.0.0 checks:** hosting with split-screen players, the pack menus and rounds of Tag passed again.
-- **Steam, a joined PC without our mods:** spawned things appeared, moved and went away, both for a player already there and for one who joined later. Fixed props stood in the right place. The player's clock and weather followed the host's. A round area noticed them coming and going, the death, respawn and seat events fired for them, and `player:respawn` and `player:shake` worked on them. Tag was played with them again.
-- **Vote Kick, with a joined PC without our mods:** they saw the banners, and their thumbs up and thumbs down were counted. A test program played the emote; nobody has tried it with the emote wheel by hand.
-- **PC Game Pass, one PC:** spawning, moving and removing things, hour of day and weather, and a hosted game with Vote Kick in the list. Areas, respawn, camera shake, the new events and an actual vote haven't run there.
+- Tag with a joined player: tagging in both directions, and the winner's banner.
+- Moving players to places, holding them, and putting them into cars, boats and planes, also far away.
+- A camera view and a camera shake set by a script, on the joined PC.
+- Spawned things appeared, moved and went away, also for a player who joined later. The joined player could push a spawned ball.
+- Areas noticed players and balls.
+- The hour and weather that a game mode set went back when it ended.
+- Packs stopped and started again when the host changed from the island to Space and back.
+- What a pack saved for the world and the host was there after closing the world and hosting it again.
 
 If a pack takes more than 10 seconds to load, which no pack is known to do, it is refused, and the game can freeze once more right after: up to about 12 seconds in our tests.
 
-No test has covered these yet:
+No test in the game has covered these yet:
 
+- PC Game Pass with 1.2.0, and game versions older than 1.2
+- the Vote Kick of 1.2.0
+- status lines (`players.status`), a script starting a game mode, and spawning with `respawn = true`
+- saving for a joined player who signed in with Steam or Epic
 - joining through a Steam or Xbox lobby or invite, which is how friends join
 - a second PC with no mod loader at all
 - playing over the internet
 - Game Pass to Game Pass, and the Crossplay exe
-- a joined player pushing a spawned ball or other loose thing, and how that looks on their screen
-- `object:fix` and `object:loosen` as a joined player sees them
-- `areas.box` with a joined player
 - a new day with a joined player
-- a joined player tagging someone (so far the host's players tagged the joined one)
+- a joined player picking up a spawned thing
 - a round steered by people
 - more than one joined PC, more than four players, and joining in the middle of a Tag round. Only automated checks outside the game cover those.
 
@@ -79,7 +79,7 @@ One player turns green, loses their outfit for the time being and is "it". Touch
 
 A changed round length or play area counts from the next round; gathering and the outfit setting from the next time the mode starts.
 
-Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green, the outfit coming off and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place.
+Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green, the outfit coming off and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place, unless it was made for an older WobblyScript.
 
 ## Vote Kick
 
@@ -108,7 +108,7 @@ The pack is off until the host ticks it in the Custom Multiplayer Game window an
 
 On a PC Game Pass host a single split-screen guest can't be removed, and the pack says so.
 
-**What was tested:** the rules run offline against a stand-in for Host Tools. The pack hasn't run in the game yet. A script's banner and a joined player's thumbs reaching a script have been seen between two PCs; nobody has watched someone use the emote wheel itself for this, and a banner to one player (the pack's "why not" answers) is only read from the code.
+**What was tested:** the rules run offline against a stand-in for Host Tools. This version of the pack hasn't run in the game yet. A script's banner and a joined player's thumbs reaching a script were seen between two PCs with 1.1.0; nobody has watched someone use the emote wheel itself for this, and a banner to one player (the pack's "why not" answers) is only read from the code.
 
 What each Host Tools call does for players without mods is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
 
@@ -122,7 +122,7 @@ What each Host Tools call does for players without mods is on [its script calls 
 | [king-of-the-hill](docs/examples/king-of-the-hill/server/main.lua) | A point for every second you stand in the circle alone. The hill moves every minute, and 60 points win. | `world.spawn` |
 | [prop-storm](docs/examples/prop-storm/server/main.lua) | While the weather is a storm, beach balls fall around everyone and cameras shake. It doesn't start the storm itself. | `world.spawn`, `players.control` |
 
-The podium for the end of a game is `utilities.podium` in WobblyScript-Utilities, a separate mod.
+The podium for the end of a game is `utilities.podium` in [WobblyScript-Utilities](https://github.com/Wobbly-CWAN/WobblyScript-Utilities), a separate mod.
 
 To try one, copy its whole folder into `CWAN/scripts/` in the game folder, so you get `CWAN/scripts/checkpoint-dash/wobblyscript.json`. Then switch the pack on as in [Running packs](#running-packs) and tick what it asks for.
 
@@ -168,13 +168,24 @@ modes.register{
 }
 ```
 
-A mode runs while it's the active one, and the timers, connections and tasks it made end with it. A pack with several modes says which one it registers with `id = "..."`. `modes.stop("Red wins")` ends the running mode.
+A mode runs while it's the active one, and the timers, connections and tasks it made end with it. `on_start` can refuse by returning `false` and why. A pack with several modes says which one it registers with `id = "..."`. `modes.stop("Red wins")` ends the running mode.
+
+### Coming from 1.1
+
+A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and forms changed: [CHANGELOG.md](CHANGELOG.md) lists them, and [the page about the change](https://wobbly-cwan.github.io/mod-development/reference/wobblyscript/lua/from-1.1.html) goes through them. An old name gives an error that says what to write now.
 
 ### The core API
 
-Every call, event and player field is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where [Players without mods](docs/players-without-mods.md) says modkit-only. That page still describes 1.1.0. In short: `print` and `warn`, `time.now`, `task`, `players`, `settings`, `modes`, `commands`, `require`, `use`, `position`, `color`, `world` (spawning, hour of day, weather) and `areas`, and on a player `teleport`, `free_spots`, `tint`, `hide_outfit`, `respawn`, `shake` and more [events](#events).
+Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where it says modded-only. [Players without mods](docs/players-without-mods.md) says what such players see. In short:
 
-A banner shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat.
+- `print` and `warn`, `time.now`, `task`, `settings`, `commands`, `require` and `use`
+- `players` and each `player`: moving, holding, driving, the camera, looks, banners and money
+- `modes`, `world` (spawning, hour of day, weather, which map) and `areas`
+- the values `position` and `color`, and saving with `storage` and `player.data`
+
+A banner shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat. A banner you sent just before your mode ended still shows.
+
+`players.status(text)` and `player:status(text)` keep a line of text on screens until you change it. Players without mods see each change as a banner.
 
 The host's settings for your pack are declared in the manifest, at most 12:
 
@@ -185,7 +196,15 @@ The host's settings for your pack are declared in the manifest, at most 12:
 ]
 ```
 
-`settings.gather` is a boolean for a `toggle`, `settings.minutes` a string for a `choice`. An id is a Lua name: letters, digits and `_`. Each PC stores what its host chose, so a `default` you change later doesn't reach PCs that already stored the old one; use a new `id` if it has to.
+A `number` setting is a slider, with whole numbers for `min`, `max`, `default` and, if you like, `step`:
+
+```json
+"settings": [
+  { "id": "laps", "name": "Laps", "type": "number", "min": 1, "max": 10, "default": 3 }
+]
+```
+
+`settings.gather` is a boolean for a `toggle`, `settings.minutes` a string for a `choice`, and `settings.laps` a number. An id is a Lua name: letters, digits and `_`. Each PC stores what its host chose, so a `default` you change later doesn't reach PCs that already stored the old one; use a new `id` if it has to.
 
 Two things to watch for with players:
 
@@ -219,7 +238,7 @@ A required file can't pause, so no `task.wait` at its top level, and it runs on 
 
 ### Tasks
 
-`task.spawn(fn)` queues a function that may pause itself with `task.wait(seconds)`.
+`task.spawn(fn)` queues a function, `task.delay(seconds, fn)` runs one later, and `task.every(seconds, fn)` runs one again and again. Each gives you a task, and `task:cancel()` stops it. `task.wait(seconds)` pauses the function that calls it, also in an event's function or a command.
 
 ```lua
 -- server/main.lua
@@ -234,7 +253,7 @@ end)
 
 The three numbers show about 4 seconds apart, not 1: banners to everyone are at least 4 s apart, and the later ones wait their turn.
 
-`task.wait` doesn't work at the top of a required file or in a coroutine your script made. A pack can have 256 functions waiting at once.
+`task.wait` doesn't work at the top of a required file, in `on_stop` or in a coroutine your script made. A pack can have 256 functions waiting at once.
 
 ### Commands
 
@@ -279,7 +298,7 @@ modes.register{ on_start = function() print("race on") end }
 - When two packs have the same name, it's `cmd <pack>:<name>`.
 - A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
 - Connect events at the top of `main.lua` or in `on_start`, not inside a command: a command that connects each time piles up connections, whoever types it.
-- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task or `timer.after` it started, doesn't count against your pack; after three commands that run out of time, memory or stack, or ten slow module calls, in a minute that player is refused for a minute. A Lua error alone doesn't count, except in a pack whose manifest says a `wobblyscript` version before 1.2. A `task.every` or connection it started counts as usual. Joined players' commands together can have 128 functions waiting and 128 timers.
+- Each player has half a second between commands. What goes wrong in a joined player's command, or in a task it started, doesn't count against your pack; after three commands that run out of time, memory or stack, or ten slow module calls, in a minute that player is refused for a minute. A Lua error alone doesn't count. A `task.every` or connection it started counts as usual. Joined players' commands together can have 128 functions waiting and 128 timers.
 - Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
 ### Permissions
@@ -294,16 +313,13 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 
 | Permission | What the checkbox says | What it covers |
 |---|---|---|
-| `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release` |
+| `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release`, `player:drive` |
 | `players.control` | move, hold and respawn players, put them in vehicles, and change their view | `player:drive`, `player:respawn`, `player:anchor`, `player:shake`, `player:set_camera` |
 | `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
+| `players.money` | take and give players' real money | `player:take_money`, `player:give_money` |
 | `modes.start` | start and end game modes, also those of other packs | `modes.start` |
 
-Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.
-
-A pack written like the ones here says `"wobblyscript": "1.2"`. Older versions of WobblyScript then refuse it with "needs WobblyScript 1.2 or newer".
-
-Some calls will change once more in 1.2.0, and packs written for 1.0 or 1.1 will need changes then.
+`player:drive` needs both `players.control` and `world.spawn`. Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.
 
 ### Spawning things
 
@@ -330,17 +346,17 @@ modes.register{ on_start = function()
 end }
 ```
 
-The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on the handle, and `object.gone` tells you when the game took something. The [script calls](docs/script-calls.md) have the rest.
+The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on what you spawned, and `object.gone` tells you when it's gone. With `anchored = true` nobody can push a prop away. With `respawn = true` a thing comes back when the game takes it away, which it does far from every player. The [script calls](docs/script-calls.md) have the rest.
 
-There are 209 kinds, 128 props and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
+There are 213 kinds, 128 props, 4 number boards and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
 
 ### Areas
 
-`areas.circle(position, radius)` and `areas.box` make a place on the map that only your pack knows about. `area.entered` and `area.left` tell you who came and went, and `area:players()` and `area:contains(thing)` ask at any moment. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 128.
+`areas.circle(position, radius)` and `areas.box(position, width, height, depth)` make a place on the map that only your pack knows about. The position of a box is the middle of its floor. `area.entered` and `area.left` tell you which players came and went, and `area.object_entered` and `area.object_left` do it for props and number boards that your pack spawned. `area:players()` and `area:contains(target)` ask at any moment. A player counts by the middle of their body. Nobody sees an area, so mark it with something in the world, a spawned flag for instance. A pack can have 128.
 
 ### Events
 
-Every event is connected with `:connect(fn)` or `:once(fn)`.
+Every event is connected with `:connect(fn)` or `:once(fn)`. Both give you a connection, and `connection:disconnect()` ends it.
 
 | Event | When |
 |---|---|
@@ -348,9 +364,13 @@ Every event is connected with `:connect(fn)` or `:once(fn)`.
 | `players.died`, `players.respawned` | a player died, or has a new body |
 | `players.seated`, `players.unseated` | a player sat down or got up |
 | `area.entered`, `area.left` | a player came into or left one of your areas |
+| `area.object_entered`, `area.object_left` | something your pack spawned came into or left one of your areas |
 | `object.gone` | something your pack spawned is gone: removed, stopped, lost or replaced by `player:drive` |
+| `modes.ended` | a game mode ended or didn't start |
 
-A player has the same events for that player alone, like `player.died`.
+A player has the player events for that player alone, like `player.died`.
+
+A timer or connection that fails 5 times in a row is stopped. For an event about a player, that counts for each player by themselves, and it stops for everyone only when it fails for one player after another.
 
 ### Which map
 
@@ -377,11 +397,17 @@ modes.register{
 
 ### Time and weather
 
-`world.hour` and `world.weather` read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`, one change a second per pack). Both are kept in the world's save, like the game's own.
+`world.hour` and `world.weather` are values you read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`). Both are kept in the world's save, like the game's own.
 
-A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was earlier in the day, or when everybody sleeps, which the game allows from 18:00. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
+What a game mode sets goes back by itself when the mode ends, unless somebody else changed it since. With `{ keep = true }` it stays. While a mode holds a change, the game saves the value from before it.
 
-Nothing is put back when a mode ends unless you ask with `{ restore = true }`. From 1.2.0, the hour and weather that a game mode sets go back by themselves when the mode ends.
+A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
+
+### Saving
+
+`storage.get`, `storage.set` and `storage.remove` keep values with the world on the host's PC. `player.data` does the same for one person, so their values are there when they come back. A value can be text, a number, true or false, a table, a position or a colour.
+
+The saved file holds no names. It keeps a code made from the account and the day the person was last there, so it does show who has played in the world. A joined player is recognised when they signed in with Steam or Epic. Others, such as players who joined by IP address, are not, and in the arcade nothing is saved: those values last until the pack stops. One person's values can take 262,144 characters, and all of a pack's in one world 8,388,608. The host can look at and remove what was saved with `ws data`, see [Dev mode](#dev-mode).
 
 ### Modules from other mods
 
@@ -389,7 +415,9 @@ A mod can offer a module. List it in the manifest's `uses` with the major versio
 
 **Modules you can do without.** List them under `optional` instead. A name can't be in both lists. The pack loads either way, and `use` answers `nil` and why: the module isn't installed, the host didn't allow its permission, or the permission is missing from `permissions`.
 
-Some modules need the host's permission. Then your pack also lists the permission in `permissions` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
+Some modules ask for a permission only for single calls. Without it such a call answers `not allowed`, and the pack loads anyway.
+
+Other modules need the host's permission for all of their calls. Then your pack also lists the permission in `permissions` (the module's mod says its name), or it doesn't load. The host approves it once per PC, in the host window or on the world's page. The host can take it back while you run: calls then fail and events stop.
 
 ```json
 {
@@ -451,18 +479,23 @@ var tools = ScriptModules.Register(this, "mymod.tools", 1);
 tools.LuaFunction("countdown", "return function(seconds) for i = seconds, 1, -1 do players.banner(tostring(i)) task.wait(1) end end");
 ```
 
-It runs inside the script that uses the module, with that script's permissions, limits, settings and storage, and it can use `task.wait`. The files have globals of their own. An error in one starts with the script's line: `server/main.lua:12: in mymod.tools.countdown: mymod.tools/countdown.lua:1: ...`. One difference: `s:upper()` and other method calls on strings go through the script's own `string` table, so write `string.upper(s)` where that matters. A module with a `grant` can't have Lua functions, and a module has at most 16.
+It runs inside the script that uses the module, with that script's permissions, limits, settings and storage, and it can use `task.wait`. The files have globals of their own. An error in one starts with the script's line: `server/main.lua:12: in mymod.tools.countdown: mymod.tools/countdown.lua:1: ...`. One difference: `s:upper()` and other method calls on strings go through the script's own `string` table, so write `string.upper(s)` where that matters. A module that needs a permission for all calls can't have Lua functions, and a module has at most 16.
 
-`Register` never throws; check `Registered` and `Problem`. A function's arguments and results are copies, and it runs on the game's main thread: a call over 50 ms is reported, and ten in a minute fault the pack. `call.Require(capability)` is false, and the script gets "not allowed", when it acts for a player who doesn't have the capability: return then. Never offer file, network or process access, reflection, running code or granting permissions. The XML docs cover handles (`ScriptHandles.Kind`), script functions, undo (`OnEnd`, `Quota`) and per-pack state.
+`Register` never throws; check `Registered` and `Problem`. A function's arguments and results are copies, and it runs on the game's main thread: a call over 50 ms is reported, and ten in a minute fault the pack. `call.Require(capability)` is false, and the script gets "not allowed", when it acts for a player who doesn't have the capability: return then. Never offer file, network or process access, reflection, running code or giving permissions. The XML docs cover handles (`ScriptHandles.Kind`), things and parts, script functions, undo (`OnEnd`, `Quota`) and per-pack state. To run Lua against your module without the game, import `testing/WobblyScript.Testing.props` into a test project.
 
 ### Limits and faults
 
 - One call gets 2,000,000 instructions, 64 MB of allocations and 100 ms per frame (250 ms for a pack's main chunk and a mode's `on_start`), and recursion has a stack limit. Going over aborts it. The time is looked at before every instruction, so a call is cut at the first one after its time is up; a single instruction or built-in call that is slow by itself still runs to its end first. A long handler pauses every 50,000 instructions and goes on in the next frame.
-- Three aborts or five errors within a minute fault the pack. A call that runs out of time after fewer than 10,000 instructions counts as a stall of the PC, not as an abort: it's still cut off, and ten stalls within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
+- An error ends the function that made it, never the pack. `ws errors` lists them.
+- Three aborts within a minute fault the pack. A call that runs out of time after fewer than 10,000 instructions counts as a stall of the PC, not as an abort: it's still cut off, and ten stalls within a minute fault the pack. It stays off until you go back to the main menu, even if the world reloads.
 - Some steps work through everything they are given: comparing two long strings, using one as a table key, and `#t`, which is counted again after every new entry. So `t[#t + 1] = v` and `table.insert(t, v)` get slower as a list grows (building a list of 2,000 that way takes about half of a call's 100 ms, and at 3,000 the call can be cut). For long lists keep your own count: `n = n + 1; t[n] = v`.
 - A pack can write 100 log lines at once, then 20 a second. Lines over that are dropped, and the log says how many. A line is cut at 500 characters.
 - A pack is at most 64 files and 1 MB, a file at most 256 KB.
 - `load`, `dofile`, `io`, `os` and `package` aren't there. MoonSharp's own `string.startsWith`, `endsWith` and `contains` aren't either: calling one fails with "attempt to call a nil value". Use `s:sub(1, #p) == p`, `s:sub(-#p) == p` (for a `p` that isn't empty) and `s:find(p, 1, true) ~= nil`. See `docs/lua-builtins.md` for every builtin.
+
+### Completion in your editor
+
+[docs/script-calls.lua](docs/script-calls.lua) describes every call for editors that use the Lua language server, such as VS Code with the Lua extension. Each release has it as `WobblyScript.lua`. Put the file anywhere, add its path to `Lua.workspace.library`, and set `Lua.runtime.version` to `Lua 5.2`. Your editor then suggests names and marks typos. It doesn't cover the calls of other mods.
 
 ### Dev mode
 

@@ -104,7 +104,7 @@ namespace WobblyScript.GateTests
                     Check.That(row.Length == 4 && (row[1] == "accept" || row[1] == "reject") &&
                         (row[2] == "accept" || row[2] == "reject"), row[0] + ": gate and site are accept or reject");
                 Check.Equal(21, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
-                Check.Equal(34, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
+                Check.Equal(39, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
                 return rows.Count + " rows";
             });
             Add(list, "FX3", () =>

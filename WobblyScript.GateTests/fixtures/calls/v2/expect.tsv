@@ -54,3 +54,8 @@ bad-class-reserved-names.md	reject	reject
 bad-event-core-no-dot.md	reject	reject	
 bad-type-class-nil.md	reject	accept	
 good-needs-two.md	accept	accept	class=player,call=player:drive
+bad-needs-empty.md	reject	reject	
+bad-needs-twice.md	reject	reject	
+bad-needs-no-space.md	reject	reject	
+bad-needs-two-spaces.md	reject	reject	
+bad-needs-trailing.md	reject	reject	

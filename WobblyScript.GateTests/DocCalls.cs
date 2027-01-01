@@ -442,7 +442,7 @@ namespace WobblyScript.GateTests
                 ("format", "format"), ("class-heading", "heading"), ("class-parent", "heading"), ("class-twice", "duplicate"),
                 ("class-and", "member"), ("class", "class"), ("member", "member"), ("method", "member"), ("field", "member"),
                 ("call", "member"), ("property", "member"), ("event", "member"), ("set", "set"), ("cheats", "cheats"),
-                ("list-order", "list-order"), ("type", "type"),
+                ("list-order", "list-order"), ("needs", "needs"), ("type", "type"),
             };
             var rows = Embedded(Root + "expect.tsv").Split('\n').Skip(1).Where(l => l.Length > 0)
                 .Select(l => l.Split('\t')).ToList();

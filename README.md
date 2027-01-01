@@ -13,7 +13,7 @@ Other mods can add their own modules to the scripts; see [Modules from other mod
 Packs are off until you choose them.
 
 - **Offline:** switch packs on per world under pause > Mods. A change takes effect the next time the world loads.
-- **Hosting:** on the main menu, open **World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
+- **Hosting:** on the main menu, open **Play World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
 A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0. The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.

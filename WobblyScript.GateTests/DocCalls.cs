@@ -526,8 +526,9 @@ namespace WobblyScript.GateTests
             var earlier = CallsDoc.Parse(Embedded("baseline/script-calls.md"), new List<string>());
             Check.That(earlier.Sections.SelectMany(s => s.Entries).Any(e => e.WorksFor == "modkit-only"), "modded-only in 1.1.0's page");
             var named = new List<string>();
-            CallsDoc.Parse(Swap(Fixture2("good-set"), "- set: modkit-only", "- set: modded-only"), named, current: true);
-            Check.Equal("set", string.Join(",", named.Select(r => r.Split(':')[1].Trim())), "modded-only in format 2");
+            CallsDoc.Parse("# Script calls: Test Mod 1.2.0\n\nFormat: 2\n\n## core 1\n\n### go()\n- since: 1.2.0\n" +
+                "- works for: modded-only\n\nGoes.\n", named, current: true);
+            Check.Equal("mark", string.Join(",", named.Select(r => r.Split(':')[1].Trim())), "modded-only in format 2");
             return cases.Length;
         }
 

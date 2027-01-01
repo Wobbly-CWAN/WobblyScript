@@ -288,7 +288,9 @@ namespace ScriptCalls
             int open = table ? 1 : "function(".Length;
             var inside = text.Substring(open, text.Length - open - 1);
             var fields = Params(inside, out var wrong);
-            return wrong == null && fields.All(f => (function || f.Name != "...") && IsType(f.Type, classes));
+            // A table's keys have no order, so there an optional one may come first.
+            bool read = function ? wrong == null : inside.Trim().Length == 0 || fields.Count == Split(inside).Count;
+            return read && fields.All(f => (function || f.Name != "...") && IsType(f.Type, classes));
         }
 
         /// <summary>A mod's things say which parts they can have by a field that has the name of the part's class, with

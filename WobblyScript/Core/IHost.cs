@@ -96,7 +96,12 @@ namespace WobblyScript.Core
         bool CheatsOn { get; }
         SessionKind Session { get; }
         MapKind Map { get; }
+        /// <summary>Finds who has appeared in the world since the last look. <see cref="Players"/> and
+        /// <see cref="PlayerById"/> know a player only from the look that found them there.</summary>
+        void LookForArrivals();
+        /// <summary>Who is in the world: somebody still loading isn't.</summary>
         IReadOnlyList<PlayerInfo> Players();
+        /// <summary>Null also for somebody who is still loading.</summary>
         PlayerInfo? PlayerById(uint id);
         /// <summary>The middle of the player's feet and the way they face; null without a body. Throws when the game version can't be read.</summary>
         ScriptPosition? Feet(uint id);

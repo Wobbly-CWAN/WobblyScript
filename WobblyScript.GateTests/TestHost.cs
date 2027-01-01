@@ -65,12 +65,22 @@ namespace WobblyScript.GateTests
 
         public void Log(LogLevel l, string msg) => Logs.Add(l + " " + msg);
         public double RealTime => Time;
-        public IReadOnlyList<PlayerInfo> Players() => PlayerList.ToList();
+        /// <summary>Players who haven't appeared in the world yet; everyone else has.</summary>
+        public readonly HashSet<uint> Loading = new HashSet<uint>();
+        /// <summary>"look" and "players", in the order of the calls.</summary>
+        public readonly List<string> ArrivalCalls = new List<string>();
+        public void LookForArrivals() => ArrivalCalls.Add("look");
+
+        public IReadOnlyList<PlayerInfo> Players()
+        {
+            ArrivalCalls.Add("players");
+            return PlayerList.Where(p => !Loading.Contains(p.Id)).ToList();
+        }
 
         public PlayerInfo? PlayerById(uint id)
         {
             foreach (var p in PlayerList)
-                if (p.Id == id) return p;
+                if (p.Id == id && !Loading.Contains(id)) return p;
             return null;
         }
 

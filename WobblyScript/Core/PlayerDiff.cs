@@ -36,6 +36,7 @@ namespace WobblyScript.Core
 
         public void Poll(Scheduler scheduler, IHost host)
         {
+            host.LookForArrivals();
             var now = new Dictionary<uint, PlayerInfo>();
             foreach (var p in host.Players())
                 now[p.Id] = p;

@@ -283,6 +283,7 @@ namespace WobblyScript
             // A world load starts at mode "none"; only a hosted session's first world has a starting mode.
             SetModeSetting("none");
             diff.Reset();
+            Host.ForgetArrivals();
             nextPoll = 0;
             bool hosted = Flow.RunningAs == SessionKind.CustomGame;
             var picks = SessionPicks;

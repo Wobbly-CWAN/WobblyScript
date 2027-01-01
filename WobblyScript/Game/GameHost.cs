@@ -16,6 +16,7 @@ namespace WobblyScript
         private readonly Holding holding;
         private readonly OwnSeats seats;
         private readonly PlaceHolds places;
+        private readonly Arrivals arrivals = new Arrivals();
 
         public GameHost(WobblyScriptPlugin plugin)
         {
@@ -65,15 +66,54 @@ namespace WobblyScript
         {
             var list = new List<PlayerInfo>();
             foreach (var p in Net.Players)
-                if (p.IsValid) list.Add(Info(p));
+                if (p.IsValid && arrivals.Has(p.NetworkId)) list.Add(Info(p));
             return list;
         }
 
         public PlayerInfo? PlayerById(uint id)
         {
             var p = Net.PlayerById(id);
-            return p != null && p.IsValid ? Info(p) : (PlayerInfo?)null;
+            return p != null && p.IsValid && arrivals.Has(p.NetworkId) ? Info(p) : (PlayerInfo?)null;
         }
+
+        public void LookForArrivals()
+        {
+            var all = new List<ArrivalLook>();
+            var others = new HashSet<uint>();
+            foreach (var p in Net.Players)
+            {
+                if (!p.IsValid) continue;
+                var look = new ArrivalLook
+                {
+                    Id = p.NetworkId, IsPrimary = p.IsPrimary, IsLocal = p.IsLocal, HasBody = Look(p.NetworkId).HasValue,
+                };
+                ReadInput(p, ref look);
+                all.Add(look);
+                if (!p.IsPrimary) others.Add(look.Id);
+            }
+            foreach (var (id, after, by) in arrivals.Look(all, RealTime))
+                if (others.Contains(id))
+                    Log(LogLevel.Info, "player " + id + " appeared " + after.ToString("0.0", CultureInfo.InvariantCulture) +
+                        " s after joining (" + by + ")");
+        }
+
+        private bool inputWarned;
+
+        private void ReadInput(ModPlayer p, ref ArrivalLook look)
+        {
+            try { look.InputAt = Bodies.InputAt(p); }
+            catch (Exception e)
+            {
+                look.InputUnknown = true;
+                if (inputWarned) return;
+                inputWarned = true;
+                Log(LogLevel.Warning, "a player counts as there as soon as they have a body: reading their input failed: " +
+                    e.GetType().Name + ": " + e.Message);
+            }
+        }
+
+        /// <summary>For a new world: everyone is judged again.</summary>
+        public void ForgetArrivals() => arrivals.Clear();
 
         public ScriptPosition? Feet(uint id) => Bodies.Feet(Net.PlayerById(id));
 

@@ -24,6 +24,19 @@ namespace WobblyScript
         /// <summary>The point a teleport places, not the body's middle; null without a body.</summary>
         public static ScriptPosition? Feet(ModPlayer p) => p != null && p.IsValid ? ReadFeet(p) : null;
 
+        /// <summary>When the host last got walking input from their PC; 0 before the first, and without a body.</summary>
+        public static float InputAt(ModPlayer p) => p != null && p.IsValid ? ReadInputAt(p.GameController) : 0;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadInputAt(object controller)
+        {
+            var character = ((PlayerController)controller).GetPlayerCharacter();
+            if (!character) return 0;
+            var input = character.GetPlayerCharacterInput();
+            // Despite its name the game returns the time of the last input, not how long ago that was.
+            return input ? input.GetTimeSinceLatestInput() : 0;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ScriptPosition? ReadFeet(ModPlayer p)
         {

@@ -241,8 +241,13 @@ namespace WobblyScript.Core
         public const double ModeStartSeconds = 2;
         public const double StatusGapSeconds = 0.5, StatusRetrySeconds = 1;
         public const int StatusTries = 5;
-        /// <summary>A player's first status banner waits this long, so that it doesn't fall into their loading picture.</summary>
-        public const int StatusFirstBannerSeconds = 5;
+        /// <summary>A player's first status banner waits this long after they appeared: a moment to look.</summary>
+        public const int StatusFirstBannerSeconds = 1;
+        /// <summary>A joined player has appeared once their input was seen at this many different times. The game also
+        /// sets that time once when it resets their controls, so one change after the first isn't enough.</summary>
+        public const int ArrivedInputs = 3;
+        /// <summary>Whoever shows no sign counts after this long: three times the longest load measured.</summary>
+        public const int ArrivedAtLatestSeconds = 45;
         /// <summary>Moves of one pack that wait or are under way.</summary>
         public const int MaxPendingMoves = 64;
         /// <summary>The wire clamps positions at 2000 on each axis.</summary>

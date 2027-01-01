@@ -61,7 +61,7 @@ namespace WobblyScript.Core
                 case "show_outfit":
                     return Method(p, "player.show_outfit", "player:show_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, true));
                 case "anchor": return Method(p, "player.anchor", "player:anchor(position)", 1, NewArguments.Anchor);
-                case "drive": return Method(p, "player.drive", "player:drive(kind, place)", ModuleFn.ByReader, NewArguments.Drive);
+                case "drive": return Method(p, "player.drive", "player:drive(kind, place, options)", ModuleFn.ByReader, NewArguments.Drive);
                 case "release": return Method(p, "player.release", "player:release()", 0, PlayerActions.Release);
                 case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, NewArguments.Respawn);
                 case "set_camera":

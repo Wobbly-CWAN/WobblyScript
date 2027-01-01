@@ -33,7 +33,7 @@ namespace WobblyScript
             keys.AddRange(modes.Keys.Where(k => k != "none").OrderBy(k => modes[k], StringComparer.CurrentCultureIgnoreCase));
 
             page.Choice("Game mode", plugin.ModeSetting, keys, key => modes.TryGetValue(key, out var text) ? text : key);
-            page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Add-ons keep running whatever the mode.");
+            page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Scripts that run in any game mode keep running.");
 
             page.Header("Script packs");
             var reg = plugin.Scheduler.Modules;

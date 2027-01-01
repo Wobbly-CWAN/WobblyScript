@@ -53,7 +53,7 @@ namespace WobblyScript.Core
 
         // ---------------------------------------------------------------- the call
 
-        public DynValue Drive(PlayerRef p, CallCtx c, string kind, Spot? place, string refusal)
+        public DynValue Drive(PlayerRef p, CallCtx c, string kind, Spot? place, string refusal, DynValue done)
         {
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name)
@@ -70,11 +70,13 @@ namespace WobblyScript.Core
             if (refusal != null) return No(refusal);
             if (place.HasValue && !place.Value.At.InRange) return No(Reasons.OutOfRange);
             if (scheduler.Objects.Full(pack, true)) return No(Reasons.TooMany);
+            // As for a teleport: the answer may be queued before this returns.
+            if (done != null && pack.Queue.Capped >= Limits.MaxQueue) return No(Reasons.Busy);
             long began = pack.Clock.Ticks();
             why = scheduler.Moves.Add(p.Id, new MoveQueue.Move
             {
                 Pack = pack, Scope = c.Scope, Kind = MoveQueue.MoveKind.Drive, At = place, Row = row.Value, Remote = pack.CurrentRemote,
-                Name = c.Name, Done = _ => { },
+                Name = c.Name, Done = PlayerActions.Answer(c, p.Id, done),
             });
             PlayerActions.Excuse(pack, began);
             return why == null ? DynValue.True : No(why);
@@ -375,7 +377,7 @@ namespace WobblyScript.Core
             if (job.Phase == Phase.Seating && why == "failed" && job.Old != null) scheduler.Objects.Discard(job.Old);
             Host.Log(LogLevel.Warning, "[" + job.Move.Pack.Info.Id + "] player:drive: " + Texts.CleanName(Host.PlayerById(id)?.Name) +
                 " couldn't be put in " + job.Move.Row.Id + ": " + why);
-            job.Answer(why);
+            job.Answer(Reasons.FromGame(why));
         }
 
         private void End(uint id, Job job)

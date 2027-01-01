@@ -99,8 +99,9 @@ namespace WobblyScript.Core
                     if (v.UserData.Object is ObjectRef o) return ScriptValue.OfObject(o.Key);
                     if (v.UserData.Object is LibraryRef library) throw budget.Fail("the library " + library.Name + " can't be passed");
                     throw budget.Fail("a value of this kind can't be passed");
-                case DataType.Function:     // Lua functions only: a CLR one has a type of its own
-                    return ScriptValue.Of(new ScriptFunction(c, v));
+                case DataType.Function:
+                case DataType.ClrFunction:
+                    return ScriptValue.Of(new ScriptFunction(c, c.Pack.LuaFunction(v)));
                 default:
                     throw budget.Fail("a " + v.Type.ToLuaTypeString() + " can't be passed");
             }

@@ -9,7 +9,8 @@ namespace WobblyScript.Core
     /// <summary>A prop or vehicle a scope spawned, from the call until it's gone.</summary>
     internal sealed class ObjectRef
     {
-        public enum Life { Pending, Live, Gone }
+        /// <summary><see cref="Away"/>: between two tries of one that comes back.</summary>
+        public enum Life { Pending, Live, Away, Gone }
 
         /// <summary>The host's name for it; 0 until the host answered the spawn call.</summary>
         public long Key;
@@ -35,6 +36,20 @@ namespace WobblyScript.Core
         public bool Unshown;
         public double ShownAt = double.NegativeInfinity;
 
+        /// <summary>The name of the call that spawned it, for the log.</summary>
+        public string Name;
+        /// <summary>Told once: why it didn't come, or null. Null after that.</summary>
+        public Action<ObjectRef, string> Arrived;
+        public bool Anchored;
+
+        /// <summary>It comes back at <see cref="Home"/> when the game takes it, or wouldn't take it there.</summary>
+        public bool Respawns;
+        public ScriptPosition Home;
+        public double NextTry;
+        /// <summary>Since when it hasn't stood in the world; and whether the host was told about that.</summary>
+        public double? AwaySince;
+        public bool Told;
+
         public bool Vehicle => Row.Kind == SpawnRow.VehicleKind;
         public bool Board => Row.Kind == SpawnRow.BoardKind;
     }
@@ -48,6 +63,8 @@ namespace WobblyScript.Core
         private sealed class Leaving
         {
             public ObjectRef Ref;
+            /// <summary>Its own: a thing that comes back has another one by then.</summary>
+            public long Key;
             public double NextTry;
         }
 
@@ -59,12 +76,13 @@ namespace WobblyScript.Core
         // Each look's working lists, kept so that looking allocates nothing while nothing changes.
         private readonly List<ObjectRef> looked = new List<ObjectRef>();
         private readonly List<Leaving> due = new List<Leaving>();
+        private readonly List<ObjectRef> returning = new List<ObjectRef>();
 
         public ObjectTable(Scheduler scheduler) { this.scheduler = scheduler; }
 
         private IHost Host => scheduler.Host;
 
-        /// <summary>Spawned and not gone, pending ones included.</summary>
+        /// <summary>Spawned and not gone, pending and away ones included.</summary>
         public int Count => live.Count;
         /// <summary>Gone for their pack, still in the world.</summary>
         public int LeavingCount => leaving.Count;
@@ -167,11 +185,20 @@ namespace WobblyScript.Core
         internal void Discard(ObjectRef o)
         {
             if (o.State == ObjectRef.Life.Gone) return;
-            Take(o);
-            Raise(o, "replaced");
+            if (!o.Respawns)
+            {
+                Take(o);
+                Raise(o, "replaced");
+            }
+            // It only goes from the world, and comes back. One that isn't standing is not the one that was driven.
+            else if (o.State == ObjectRef.Life.Live)
+            {
+                RemoveFromWorld(o);
+                SetAway(o, null);
+            }
         }
 
-        internal DynValue Spawn(CallCtx c, string id, ScriptPosition at, bool anchored, DynValue done)
+        internal DynValue Spawn(CallCtx c, string id, ScriptPosition at, bool anchored, bool respawns, DynValue done)
         {
             var pack = c.Pack;
             var scope = c.Scope;
@@ -210,20 +237,22 @@ namespace WobblyScript.Core
                     },
                 });
             };
-            var made = Create(pack, scope, row, at, anchored, arrived, remote, c.Name);
+            var made = Create(pack, scope, row, at, anchored, arrived, remote, c.Name, respawns);
             return made == null ? None(Reasons.NotNow) : made.Handle;
         }
 
         /// <summary>
         /// Puts a thing in the world, without the checks of a call; null when the game failed. <paramref name="arrived"/> gets
-        /// the thing and why it didn't come, or null, maybe before this returns; nothing when the thing was removed first.
+        /// the thing and why it didn't come, or null, maybe before this returns; nothing when the thing was removed first. One
+        /// that <paramref name="respawns"/> is never refused: it is tried again, and only arrives.
         /// </summary>
         internal ObjectRef Create(PackRuntime pack, Scope scope, SpawnRow row, ScriptPosition at, bool anchored,
-            Action<ObjectRef, string> arrived, uint? remote, string name)
+            Action<ObjectRef, string> arrived, uint? remote, string name, bool respawns = false)
         {
             var o = new ObjectRef
             {
                 Number = ++pack.ObjectNumber, Id = (++ids).ToString(CultureInfo.InvariantCulture), Pack = pack, Scope = scope, Row = row, RemoteFrom = remote,
+                Name = name, Arrived = arrived, Anchored = anchored, Respawns = respawns, Home = at,
             };
             o.Handle = UserData.Create(o, ObjectDescriptor.Instance);
             live.Add(o);
@@ -232,36 +261,109 @@ namespace WobblyScript.Core
                 scope.ObjectUndo = true;        // one undo per scope, however many things it spawns
                 scope.OnEnd(() => Drop(scope));
             }
-            bool answered = false;
-            long began = pack.Clock.Ticks();
             try
             {
-                o.Key = Host.SpawnObject(row, (float)at.X, (float)at.Y, (float)at.Z, (float)at.Yaw, anchored, why =>
-                {
-                    if (answered) return;
-                    answered = true;
-                    if (o.State == ObjectRef.Life.Gone) return;     // removed, or its scope ended, before it arrived
-                    if (why == null) o.State = ObjectRef.Life.Live;
-                    else
-                    {
-                        // It never came, so nothing is raised: the caller's function hears why.
-                        o.State = ObjectRef.Life.Gone;
-                        live.Remove(o);
-                        pack.Listeners.EndTarget(o);
-                    }
-                    arrived(o, why);
-                });
+                Request(o);
             }
             catch (Exception e)
             {
-                answered = true;
                 o.State = ObjectRef.Life.Gone;
                 live.Remove(o);
                 Failed(pack, name, e);
                 return null;
             }
-            finally { PlayerActions.Excuse(pack, began); }
             return o;
+        }
+
+        // Asks the game for the thing; the answer may come before this returns. A call that throws leaves the thing pending.
+        private void Request(ObjectRef o)
+        {
+            var pack = o.Pack;
+            var at = o.Home;
+            bool answered = false;
+            long began = pack.Clock.Ticks();
+            o.State = ObjectRef.Life.Pending;
+            try
+            {
+                long key = Host.SpawnObject(o.Row, (float)at.X, (float)at.Y, (float)at.Z, (float)at.Yaw, o.Anchored, why =>
+                {
+                    if (answered) return;
+                    answered = true;
+                    Answered(o, why);
+                });
+                if (o.State != ObjectRef.Life.Away) o.Key = key;       // refused at once: an away thing has no key
+            }
+            catch
+            {
+                answered = true;
+                throw;
+            }
+            finally { PlayerActions.Excuse(pack, began); }
+        }
+
+        private void Answered(ObjectRef o, string why)
+        {
+            if (o.State != ObjectRef.Life.Pending) return;     // removed, or its scope ended, before it arrived
+            if (why != null && o.Respawns)
+            {
+                SetAway(o, why);
+                return;
+            }
+            if (why == null)
+            {
+                o.State = ObjectRef.Life.Live;
+                o.AwaySince = null;
+            }
+            else
+            {
+                // It never came, so nothing is raised: the caller's function hears why.
+                o.State = ObjectRef.Life.Gone;
+                live.Remove(o);
+                o.Pack.Listeners.EndTarget(o);
+            }
+            var arrived = o.Arrived;
+            o.Arrived = null;
+            arrived?.Invoke(o, why);
+        }
+
+        // ---------------------------------------------------------------- coming back
+
+        // Nothing of it is in the world until the next try. why is null when it was there and went.
+        private void SetAway(ObjectRef o, string why)
+        {
+            double now = Host.RealTime;
+            o.State = ObjectRef.Life.Away;
+            o.Key = 0;
+            o.Was = o.Now = null;
+            o.Held = false;
+            o.Holder = null;
+            o.HeldAt = double.NegativeInfinity;
+            o.Unshown = o.Board;
+            o.NextTry = now + Limits.RespawnRetrySeconds;
+            if (!o.AwaySince.HasValue) o.AwaySince = now;
+            if (why == null || o.Told || now - o.AwaySince.Value < Limits.RespawnTellSeconds) return;
+            o.Told = true;
+            Host.Log(LogLevel.Warning, "[" + o.Pack.Info.Id + "] " + o.Row.Id + " at " + o.Home + " can't appear yet: " +
+                Reasons.FromGame(why) + ". It's tried again every second");
+        }
+
+        // The ones that have waited longest, a few per look.
+        private void TryAway(double now)
+        {
+            returning.Clear();
+            foreach (var o in live)
+                if (o.State == ObjectRef.Life.Away && now >= o.NextTry) returning.Add(o);
+            returning.Sort((a, b) => a.NextTry.CompareTo(b.NextTry));
+            for (int i = 0; i < returning.Count && i < Limits.RespawnsPerLook; i++)
+            {
+                var o = returning[i];
+                try { Request(o); }
+                catch (Exception e)
+                {
+                    Failed(o.Pack, o.Name, e);
+                    SetAway(o, "failed");
+                }
+            }
         }
 
         // ---------------------------------------------------------------- the handle's calls
@@ -273,7 +375,7 @@ namespace WobblyScript.Core
             if (denied != null) return No(denied);
             if (c.Scope.Ended) return No(Reasons.Stopped);
             if (o.State == ObjectRef.Life.Gone) return No(Reasons.Gone);
-            if (o.State == ObjectRef.Life.Pending) return No(Reasons.Busy);
+            if (o.State != ObjectRef.Life.Live) return No(Reasons.Busy);
             if (!Fits(at.X) || !Fits(at.Y) || !Fits(at.Z) || yaw.HasValue && (double.IsNaN(yaw.Value) || double.IsInfinity(yaw.Value)))
                 return No(Reasons.OutOfRange);
             // A vehicle is made anew at the new place, so moving one counts as a spawn.
@@ -297,9 +399,15 @@ namespace WobblyScript.Core
             if (denied != null) return No(denied);
             if (o.State == ObjectRef.Life.Gone) return No(Reasons.Gone);
             if (o.Vehicle) return No(Reasons.NoVehicles);
+            if (o.State == ObjectRef.Life.Away) return No(Reasons.Busy);
             if (o.Board) return DynValue.True;     // it always stands where it is
             if (o.State == ObjectRef.Life.Pending) return No(Reasons.Busy);
-            return Ask(pack, c.Name, () => Host.FixObject(o.Key, fix));
+            return Ask(pack, c.Name, () =>
+            {
+                var why = Host.FixObject(o.Key, fix);
+                if (why == null) o.Anchored = fix;
+                return why;
+            });
         }
 
         // ---------------------------------------------------------------- number boards
@@ -414,14 +522,20 @@ namespace WobblyScript.Core
         // Gone for the pack; the world's part is asked for, again later if it can't go yet.
         private void Take(ObjectRef o)
         {
+            bool away = o.State == ObjectRef.Life.Away;
             o.State = ObjectRef.Life.Gone;
             live.Remove(o);
-            if (!TryRemove(o)) leaving.Add(new Leaving { Ref = o, NextTry = Host.RealTime + Limits.LeavingRetrySeconds });
+            if (!away) RemoveFromWorld(o);
         }
 
-        private bool TryRemove(ObjectRef o)
+        private void RemoveFromWorld(ObjectRef o)
         {
-            try { return Host.RemoveObject(o.Key); }
+            if (!TryRemove(o, o.Key)) leaving.Add(new Leaving { Ref = o, Key = o.Key, NextTry = Host.RealTime + Limits.LeavingRetrySeconds });
+        }
+
+        private bool TryRemove(ObjectRef o, long key)
+        {
+            try { return Host.RemoveObject(key); }
             catch (Exception e)
             {
                 Failed(o.Pack, "object.remove", e);
@@ -472,16 +586,22 @@ namespace WobblyScript.Core
                     Show(o, now);
                     continue;
                 }
+                if (o.Respawns)
+                {
+                    SetAway(o, null);
+                    continue;
+                }
                 o.State = ObjectRef.Life.Gone;
                 live.Remove(o);
                 Raise(o, "lost");
             }
             scheduler.Areas.LookAtObjects(looked, now);
+            TryAway(now);
             due.Clear();
             foreach (var l in leaving)
                 if (now >= l.NextTry) due.Add(l);
             foreach (var l in due)
-                if (TryRemove(l.Ref)) leaving.Remove(l);
+                if (TryRemove(l.Ref, l.Key)) leaving.Remove(l);
                 else l.NextTry = now + Limits.LeavingRetrySeconds;
         }
 

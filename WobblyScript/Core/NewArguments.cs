@@ -13,17 +13,14 @@ namespace WobblyScript.Core
         {
             var id = c.ArgString(0);
             bool placed = Places.Read(c, 1, out var spot, out var refusal);
-            bool anchored = false;
+            bool anchored = false, respawns = false;
             DynValue done = null;
             if (!c.Args[2].IsNil())
                 foreach (var pair in c.ArgTable(2).Pairs)
                 {
                     var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
-                    if (key == "anchored")
-                    {
-                        if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": anchored must be true or false");
-                        anchored = pair.Value.Boolean;
-                    }
+                    if (key == "anchored") anchored = Flag(c, key, pair.Value);
+                    else if (key == "respawn") respawns = Flag(c, key, pair.Value);
                     else if (key == "done") done = Done(c, pair.Value);
                     else if (key == "yaw") throw Yaw(c);
                     else if (key == "fixed") throw new ScriptRuntimeException("world.spawn: fixed is called anchored since 1.2");
@@ -35,8 +32,11 @@ namespace WobblyScript.Core
                 c.Pack.Scheduler.Objects.Kind(c, id, out _);      // throws for a kind nobody has: the typo comes first
                 return None(refusal);
             }
-            return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, done);
+            return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, respawns, done);
         }
+
+        private static bool Flag(CallCtx c, string key, DynValue value) =>
+            value.Type == DataType.Boolean ? value.Boolean : throw new ScriptRuntimeException(c.Name + ": " + key + " must be true or false");
 
         public static DynValue Move(ObjectTable objects, ObjectRef o, CallCtx c)
         {
@@ -148,7 +148,7 @@ namespace WobblyScript.Core
             return spot?.At ?? default;
         }
 
-        // drive(kind, place?)
+        // drive(kind, place?, options?)
         public static DynValue Drive(PlayerRef p, CallCtx c)
         {
             var kind = c.ArgString(0);
@@ -159,8 +159,17 @@ namespace WobblyScript.Core
                 place = Places.Spot(c, c.Args[1], "place");
                 if (!place.HasValue) refusal = Reasons.NoPosition;
             }
-            c.NoMore(2, true);
-            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal);
+            DynValue done = null;
+            if (!c.Args[2].IsNil())
+                foreach (var pair in c.ArgTable(2).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "done") done = Done(c, pair.Value);
+                    else if (key == "yaw") throw Yaw(c);
+                    else throw Unknown(c, pair.Key);
+                }
+            c.NoMore(3, true);
+            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal, done);
         }
 
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.
@@ -248,8 +257,11 @@ namespace WobblyScript.Core
                 c.Name, what, Limits.MinAreaSize, max, value));
         }
 
-        private static DynValue Done(CallCtx c, DynValue value) => value.Type == DataType.Function
-            ? value : throw new ScriptRuntimeException(c.Name + ": done must be a function");
+        private static DynValue Done(CallCtx c, DynValue value)
+        {
+            var fn = c.Pack.LuaFunction(value);
+            return fn.Type == DataType.Function ? fn : throw new ScriptRuntimeException(c.Name + ": done must be a function");
+        }
 
         private static double Number(CallCtx c, string key, DynValue value) => value.Type == DataType.Number
             ? value.Number : throw new ScriptRuntimeException(c.Name + ": " + key + " must be a number");

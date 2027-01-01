@@ -311,7 +311,7 @@ namespace WobblyScriptSelfTest
                 && under < rows.Count && rows[under].Label == "Grant test won't load without this. Your answer is remembered on this PC.", allow?.ToString() ?? all);
             var modeBox = Box(rows, TestPacks.Modes);
             var helloBox = Box(rows, TestPacks.Hello);
-            Check("H2 pack rows say what they are", modeBox?.Help == "Game modes: Round" && helloBox?.Help == "Add-on: runs the whole game",
+            Check("H2 pack rows say what they are", modeBox?.Help == "Game modes: Round" && helloBox?.Help == "Runs in any game mode",
                 modeBox?.Help + " | " + helloBox?.Help);
             yield return Shot("host-window");
 

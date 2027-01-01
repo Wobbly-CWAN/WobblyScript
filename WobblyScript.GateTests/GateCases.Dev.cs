@@ -240,7 +240,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("no errors from nope", Ws(rig, "ws errors nope"), "no errors");
 
                 var modules = Ws(rig, "ws modules").Split('\n');
-                Check.That(modules.Contains("t.adm 1.0, testmod, grant t.admin") && modules.Any(l => l.StartsWith("log 1.0, wobblyscript")),
+                Check.That(modules.Contains("t.adm 1.0, testmod, permission t.admin") && modules.Any(l => l.StartsWith("log 1.0, wobblyscript")),
                     string.Join(" | ", modules));
                 Check.Equal(PackState.Running, pack.Info.State, "state");
                 return "";

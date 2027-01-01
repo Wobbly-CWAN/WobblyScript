@@ -30,10 +30,11 @@ namespace WobblyScriptPartner
         private const string P = "[selftest] ";
         private const string OrderStart = "WS2 ";
         private const int MostJoins = 8, MostPictures = 2000, MostNear = 30;
-        private const float HostGoneSeconds = 120f, NearMetres = 40f, CountMetres = 80f, OriginMetres = 5f;
+        private const float HostGoneSeconds = 120f, LeastCountMetres = 80f, OriginMetres = 5f;
 
         private ConfigEntry<bool> _auto, _quit;
         private ConfigEntry<int> _slot, _port, _idle;
+        private ConfigEntry<float> _near;
         private ConfigEntry<string> _role, _ip;
         private bool _on, _started, _island, _menu;
         private string _liteWhy, _folder;
@@ -51,6 +52,7 @@ namespace WobblyScriptPartner
             _ip = Config.Bind("SelfTest", "NetHostIp", "", "The host's address. Empty: nothing is joined.");
             _port = Config.Bind("SelfTest", "NetPort", 27015, "UDP port the host listens on.");
             _idle = Config.Bind("SelfTest", "NetIdleSeconds", 3600, "The longest the whole run may take (seconds).");
+            _near = Config.Bind("SelfTest", "NearMetres", 40f, "How far from this PC's player a NEAR line lists things.");
             _on = _auto.Value && _role.Value.Trim().Equals("client", StringComparison.OrdinalIgnoreCase) && _ip.Value.Trim().Length > 0;
             if (_on) SwitchToLite();   // as early as possible: both network singletons read their type field when first touched
         }
@@ -449,16 +451,17 @@ namespace WobblyScriptPartner
 
         private void Things(Vector3 from)
         {
+            float nearest = _near.Value, counted = Mathf.Max(nearest, LeastCountMetres);
             var vehicles = FindObjectsOfType<PlayerVehicle>().Where(v => v).Select(v => v.transform).ToList();
             var props = FindObjectsOfType<WorldDynamicObject>().Where(w => w && !w.GetComponentInParent<PlayerVehicle>())
                 .Select(w => w.transform).ToList();
-            Say($"COUNT props={props.Count(t => (t.position - from).magnitude <= CountMetres)} vehicles={vehicles.Count(t => (t.position - from).magnitude <= CountMetres)}");
+            Say($"COUNT props={props.Count(t => (t.position - from).magnitude <= counted)} vehicles={vehicles.Count(t => (t.position - from).magnitude <= counted)}");
             // A thing whose position was never sent is made at (0, 0, 0): there must be none. The count says that this was
             // looked at.
             var origin = props.Where(t => t.position.magnitude <= OriginMetres).ToList();
             Say($"ORIGIN n={origin.Count}");
             foreach (var t in origin.Take(MostNear)) Say($"ORIGIN {t.name}@{At(t.position)}");
-            var near = vehicles.Concat(props).Select(t => (t, d: (t.position - from).magnitude)).Where(x => x.d <= NearMetres)
+            var near = vehicles.Concat(props).Select(t => (t, d: (t.position - from).magnitude)).Where(x => x.d <= nearest)
                 .OrderBy(x => x.d).ToList();
             foreach (var x in near.Take(MostNear))
             {

@@ -56,6 +56,22 @@ namespace WobblyScript.GateTests
                 return "four directions, back, no direction";
             });
 
+            Add(list, "PD10", () =>
+            {
+                var (rig, pack, _) = Boards();
+                Keep(rig, pack, "function at(p) return string.format('%.3f %.3f %.3f %g', p.x, p.y, p.z, p.yaw) end a = position.new(1, 2, 3, 0)");
+                foreach (var yaw in new[] { 0, 37, 90, 270 })
+                    foreach (var metres in new[] { 2, -2 })
+                        Says(rig, pack, "tostring(at(a:facing(" + yaw + "):right(" + metres + ")) == at(a:facing(" + (yaw + 90) + "):forward(" +
+                            metres + "):facing(" + yaw + ")))", "true");
+                Says(rig, pack, "at(a:right(2))", "3.000 2.000 3.000 0");
+                Errors(rig, pack, "position.new(1, 2, 3):right(1)",
+                    "position:right: this position has no direction; use :facing(degrees) first");
+                Errors(rig, pack, "a:right('2')", "position:right: a number of metres, got string");
+                Errors(rig, pack, "a.right(1)", "pos:right(metres)");
+                return "a quarter turn from forward, both ways";
+            });
+
             Add(list, "PD2", () =>
             {
                 var (rig, pack, _) = Boards(false);

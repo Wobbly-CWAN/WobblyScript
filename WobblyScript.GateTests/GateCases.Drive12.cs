@@ -435,7 +435,7 @@ namespace WobblyScript.GateTests
                 var pack = d.Pack();
                 Errors(d.Rig, pack, "players.all()[2]:drive('sports_cat')", "no kind 'sports_cat', did you mean 'sports_car'?");
                 Errors(d.Rig, pack, "players.all()[2]:drive('beach_ball')", "can't be driven");
-                Errors(d.Rig, pack, "players.all()[2]:drive('sports_car', position.new(20, 0, 0), 1)", "takes 2 arguments, got 3");
+                Errors(d.Rig, pack, "players.all()[2]:drive('sports_car', position.new(20, 0, 0), {}, 1)", "takes 3 arguments, got 4");
                 const string Why = "select(2, players.all()[2]:drive('sports_car'))";
                 Says(d.Rig, pack, "select(2, players.all()[2]:drive('sports_car', position.new(3000, 0, 0)))", "position out of range");
                 d.H.Available = false;

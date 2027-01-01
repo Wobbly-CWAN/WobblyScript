@@ -4,14 +4,15 @@
 import sys
 rows = [l.rstrip('\n').split('\t') for l in open(sys.argv[1], encoding='utf-8') if l.strip() and not l.startswith('#')]
 out = ['# Kinds you can spawn', '',
-       'The kinds `world.spawn` takes. `world.spawnables()` lists those your game version has. The names in the Label column are',
-       "the game's own asset names, the same in every language.", '',
+       'The kinds `world.spawn` takes. `world.kinds()` lists those your game version has, and the host can type `ws spawnables` in the',
+       "console for the same list. The names in the Label column are the game's own asset names, the same in every language.", '',
        '## Good to know', '',
        '- The five potions (`potion_speed` and the rest) and the two wands (`blue_wand`, `green_wand`) act on players.',
        "- `taxi` lets its driver start the game's taxi job from the seat.",
-       '- The `number_board_...` kinds show a number: set `board.number` to a whole number.',
+       "- The `number_board_...` kinds show a number: set the spawned board's `number` to a whole number.",
        '- `garbage_truck` may be picked up by a running garbage job.',
        '- `ice_cream_truck` sells ice creams: a player who buys one pays for it.',
+       '- Vehicles can\'t be anchored.',
        '- `rocket_bike` is missing from the older game version 0.9.6.5, where `world.spawn` answers `not in this game version`.',
        '- What a spawned thing makes by itself isn\'t your pack\'s: spells from `spell_book` and ice creams from `ice_cream_truck` aren\'t counted and aren\'t removed with it.',
        '- Money, things that unlock something or write to a player\'s save, and things a mission or a job asks for are left out.']

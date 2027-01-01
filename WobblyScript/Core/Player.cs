@@ -53,19 +53,19 @@ namespace WobblyScript.Core
                     return PositionRef.Make(p.Pack, new ScriptPosition(body.X, body.Y, body.Z), PositionRef.Body, false);
                 case "banner": return Method(p, "player.banner", "player:banner(text)", 2, (to, c) => CoreApi.Send(c, to.Id, 0));
                 case "status": return Method(p, "player.status", "player:status(text)", 1, (to, c) => CoreApi.Status(c, to.Id));
-                case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, NewArguments.Teleport);
-                case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, NewArguments.FreeSpots);
-                case "tint": return Method(p, "player.tint", "player:tint(color)", ModuleFn.ByReader, NewArguments.Tint);
+                case "teleport": return Method(p, "player.teleport", "player:teleport(...)", ModuleFn.ByReader, Arguments.Teleport);
+                case "free_spots": return Method(p, "player.free_spots", "player:free_spots(n)", 1, Arguments.FreeSpots);
+                case "tint": return Method(p, "player.tint", "player:tint(color)", ModuleFn.ByReader, Arguments.Tint);
                 case "hide_outfit":
                     return Method(p, "player.hide_outfit", "player:hide_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, false));
                 case "show_outfit":
                     return Method(p, "player.show_outfit", "player:show_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, true));
-                case "anchor": return Method(p, "player.anchor", "player:anchor(position)", 1, NewArguments.Anchor);
-                case "drive": return Method(p, "player.drive", "player:drive(kind, place, options)", ModuleFn.ByReader, NewArguments.Drive);
+                case "anchor": return Method(p, "player.anchor", "player:anchor(position)", 1, Arguments.Anchor);
+                case "drive": return Method(p, "player.drive", "player:drive(kind, place, options)", ModuleFn.ByReader, Arguments.Drive);
                 case "release": return Method(p, "player.release", "player:release()", 0, PlayerActions.Release);
-                case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, NewArguments.Respawn);
+                case "respawn": return Method(p, "player.respawn", "player:respawn()", ModuleFn.ByReader, Arguments.Respawn);
                 case "set_camera":
-                    return Method(p, "player.set_camera", "player:set_camera(mode)", ModuleFn.ByReader, NewArguments.SetCamera);
+                    return Method(p, "player.set_camera", "player:set_camera(mode)", ModuleFn.ByReader, Arguments.SetCamera);
                 case "shake": return Method(p, "player.shake", "player:shake(seconds, strength)", 2, PlayerActions.Shake);
                 case "has_permission": return Method(p, "player.has_permission", "player:has_permission(name)", 1, HasPerm);
                 case "distance_to":

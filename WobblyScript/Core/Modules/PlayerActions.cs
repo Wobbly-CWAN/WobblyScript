@@ -30,12 +30,6 @@ namespace WobblyScript.Core
             pack.Scheduler.Once.Log(LogLevel.Warning, "player " + name, e.GetType().Name,
                 "[" + pack.Info.Id + "] " + name + " failed: " + e);
 
-        internal static DynValue TeleportTo(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
-        {
-            var why = Move(p, c, at, yaw, done);
-            return why == null ? DynValue.True : No(why);
-        }
-
         /// <summary>Gives the move to the <see cref="MoveQueue"/>. Null, or why it was refused.</summary>
         internal static string Move(PlayerRef p, CallCtx c, ScriptPosition at, float? yaw, DynValue done)
         {
@@ -53,8 +47,7 @@ namespace WobblyScript.Core
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.PlayersControl, c.Name);
             if (denied != null) return No(denied);
-            if (at.HasValue && (!Fits(at.Value.X) || !Fits(at.Value.Y) || !Fits(at.Value.Z))) return No(Reasons.OutOfRange);
-            if (yaw.HasValue && (float.IsNaN(yaw.Value) || float.IsInfinity(yaw.Value))) return No(Reasons.OutOfRange);
+            if (at.HasValue && !Fits(at.Value, yaw)) return No(Reasons.OutOfRange);      // a yaw comes only with a position
 
             if (!p.Host.IsAuthority) return No(Reasons.NotHost);
             if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);

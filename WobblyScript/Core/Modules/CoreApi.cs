@@ -64,11 +64,11 @@ namespace WobblyScript.Core
             }
 
             var areas = Def("areas");
-            areas.Functions["circle"] = new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader);
-            areas.Functions["box"] = new ModuleFn(NewArguments.Box, max: ModuleFn.ByReader);
+            areas.Functions["circle"] = new ModuleFn(Arguments.Circle, max: ModuleFn.ByReader);
+            areas.Functions["box"] = new ModuleFn(Arguments.Box, max: ModuleFn.ByReader);
 
             var world = Def("world");
-            world.Functions["spawn"] = new ModuleFn(NewArguments.Spawn, max: ModuleFn.ByReader);
+            world.Functions["spawn"] = new ModuleFn(Arguments.Spawn, max: ModuleFn.ByReader);
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
             world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);

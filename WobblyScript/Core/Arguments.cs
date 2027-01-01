@@ -7,7 +7,7 @@ namespace WobblyScript.Core
     /// <summary>
     /// Reads the arguments of the calls that take a place, a colour or a camera, and hands over to the part that does it.
     /// </summary>
-    internal static class NewArguments
+    internal static class Arguments
     {
         public static DynValue Spawn(CallCtx c)
         {
@@ -94,7 +94,8 @@ namespace WobblyScript.Core
                 }
             c.NoMore(2, true);
             if (!placed) return No(refusal);
-            return PlayerActions.TeleportTo(p, c, spot.At, spot.Yaw, done);
+            var why = PlayerActions.Move(p, c, spot.At, spot.Yaw, done);
+            return why == null ? DynValue.True : No(why);
         }
 
         public static DynValue Anchor(PlayerRef p, CallCtx c)

@@ -85,7 +85,7 @@ namespace WobblyScript.Core
             while (given > max && Args[given - 1].IsNil()) given--;
             if (given <= max) return;
             var extra = Args[max];
-            if (place && extra.Type == DataType.Table && !extra.Table.Get("yaw").IsNil()) throw NewArguments.Yaw(this);
+            if (place && extra.Type == DataType.Table && !extra.Table.Get("yaw").IsNil()) throw Arguments.Yaw(this);
             throw new ScriptRuntimeException(Name + " takes " + (max == 0 ? "no arguments" : max == 1 ? "1 argument" : max + " arguments") +
                 ", got " + given + (extra.Type == DataType.String ? "; the extra one is \"" + Texts.Cut(extra.String, Limits.TraceNameChars) + "\"" : ""));
         }

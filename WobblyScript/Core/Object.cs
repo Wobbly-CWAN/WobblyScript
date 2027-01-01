@@ -34,7 +34,7 @@ namespace WobblyScript.Core
                 case "position":
                     var at = o.Pack.Scheduler.Objects.Place(o);
                     return at.HasValue ? PositionRef.Make(o.Pack, at.Value, "object") : DynValue.Nil;
-                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", ModuleFn.ByReader, NewArguments.Move);
+                case "teleport": return Method(o, "object.teleport", "object:teleport(position)", ModuleFn.ByReader, Arguments.Move);
                 case "anchor": return Method(o, "object.anchor", "object:anchor()", 0, (t, a, c) => t.Fix(a, c, true));
                 case "release": return Method(o, "object.release", "object:release()", 0, (t, a, c) => t.Fix(a, c, false));
                 case "remove": return Method(o, "object.remove", "object:remove()", 0, (t, a, c) =>

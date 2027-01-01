@@ -123,6 +123,20 @@ namespace WobblyScript.GateTests
                 Check.That(pack.Live && pack.Info.State == PackState.Running, "the pack stopped");
                 return "task.wait waits, and its errors are a script's";
             });
+
+            // The same in a module's file, whose globals are its own.
+            Add(list, "BI9", () =>
+            {
+                var rig = new Rig();
+                Lua(rig, "t.util", ("hand", Returning("players.joined:connect(f) task.spawn(f) task.delay(0.1, f)", "f")));
+                var pack = rig.Load("case", "use('t.util').hand(print)", Uses(("t.util", 1)));
+                rig.Run(20);
+                rig.Host.AddPlayer(2, "Bo", false);
+                rig.Run(5);
+                Ran(rig, pack, "a module's Lua function", "nil", "player#2");
+                Check.Equal(2, rig.Host.Logs.Count(l => l.EndsWith("[case] nil")), "spawn and delay");
+                return "print handed over by a module's Lua function";
+            });
         }
     }
 }

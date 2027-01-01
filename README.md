@@ -32,6 +32,13 @@ These passed:
 - The hour and weather that a game mode set went back when it ended.
 - Packs stopped and started again when the host changed from the island to Space and back.
 - What a pack saved for the world and the host was there after closing the world and hosting it again.
+- `ws data <pack> reset` removed one player's saved values, and `reset world` the world's.
+- A status line for one player (`player:status`). The joined player, without mods, saw it as banners.
+- A joined player carried a spawned ball into a goal.
+- A spawned ball and number board that a script removed came back (`respawn = true`).
+- A race in karts: held at the start, laps counted, the winner's banner, a camera view and back, and the mode ending. The test put the joined player's kart at each checkpoint.
+
+<!-- The joint game run's results go here. Nothing is claimed for it yet. -->
 
 If a pack takes more than 10 seconds to load, which no pack is known to do, it is refused, and the game can freeze once more right after: up to about 12 seconds in our tests.
 
@@ -39,14 +46,13 @@ No test in the game has covered these yet:
 
 - PC Game Pass with 1.2.0, and game versions older than 1.2
 - the Vote Kick of 1.2.0
-- status lines (`players.status`), a script starting a game mode, and spawning with `respawn = true`
+- status lines for everyone (`players.status`), and a script starting a game mode
 - saving for a joined player who signed in with Steam or Epic
 - joining through a Steam or Xbox lobby or invite, which is how friends join
 - a second PC with no mod loader at all
 - playing over the internet
 - Game Pass to Game Pass, and the Crossplay exe
 - a new day with a joined player
-- a joined player picking up a spawned thing
 - a round steered by people
 - more than one joined PC, more than four players, and joining in the middle of a Tag round. Only automated checks outside the game cover those.
 
@@ -172,7 +178,7 @@ A mode runs while it's the active one, and the timers, connections and tasks it 
 
 ### Coming from 1.1
 
-A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and forms changed: [CHANGELOG.md](CHANGELOG.md) lists them, and [the page about the change](https://wobbly-cwan.github.io/mod-development/reference/wobblyscript/lua/from-1.1.html) goes through them. A pack that uses an old name doesn't start, and the reason names the file, the line and what to write now. Old arguments give an error when the call runs.
+A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and forms changed: [CHANGELOG.md](CHANGELOG.md) lists them, and [the page about the change](https://wobbly-cwan.github.io/mod-development/reference/wobblyscript/lua/from-1.1.html) goes through them. A pack that still uses an old library name, such as `timer.after`, doesn't start. The reason names the file, the line and what to write now. Old methods, such as `player:position()`, and old arguments give an error when the call runs.
 
 ### The core API
 

@@ -177,7 +177,6 @@ namespace WobblyScript.Core
             var active = new ActiveMode { Pack = pack, Mode = mode, Scope = scope };
             ActiveMode = active;
             ModeNotes.Remove(active.Key);
-            pack.Money.Reset();
             scope.StartItem = new WorkItem
             {
                 Pack = pack, Scope = scope, Fn = mode.OnStart, What = "mode:" + mode.Id + " on_start", IsStart = true,

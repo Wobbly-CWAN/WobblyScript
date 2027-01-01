@@ -232,9 +232,6 @@ namespace WobblyScript.Core
         Account AccountOf(uint id);
         /// <summary>What marks this PC, Windows user and install. Never logged, never given to a script.</summary>
         string PcKey { get; }
-
-        /// <summary>null where real money can't be moved.</summary>
-        IMoney Money { get; }
     }
 
     internal interface IHostScope

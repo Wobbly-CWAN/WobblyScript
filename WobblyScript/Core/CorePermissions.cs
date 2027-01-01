@@ -8,14 +8,13 @@ namespace WobblyScript.Core
     internal static class CorePermissions
     {
         public const string Spawn = "world.spawn", PlayersControl = "players.control", WorldWeather = "world.weather",
-            PlayersMoney = "players.money", ModesStart = "modes.start";
+            ModesStart = "modes.start";
 
         public static readonly (string Name, string Label)[] All =
         {
             (Spawn, "spawn props and vehicles (some, like potions, affect players)"),
             (PlayersControl, "move, hold and respawn players, put them in vehicles, and change their view"),
             (WorldWeather, "change the time of day and the weather, and start new days"),
-            (PlayersMoney, "take and give players' real money"),
             (ModesStart, "start and end game modes, also those of other packs"),
         };
 

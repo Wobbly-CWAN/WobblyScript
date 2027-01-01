@@ -1021,56 +1021,6 @@ for _, player in ipairs(players.all()) do
 end
 ```
 
-### player:take_money(amount: number) -> boolean, string?
-- since: 1.2.0
-- works for: modkit-only
-- needs: players.money
-- cheats: on
-
-Takes money from a player; in this version it moves none and returns false and why.
-
-This call is made for taking real money, but WobblyScript 1.2.0 can't do that yet. With the permission and cheats on, it answers `not available right now` for every player. `amount` is a whole number from 1.
-
-It pauses your function until there is an answer, so use it where `task.wait` works.
-
-Players without mods: nothing happens to their money.
-
-Why it can fail: `not the host`, `not allowed`, `cheats off`, `player left`, `not available right now`.
-
-#### Example
-
-```lua
-commands.register{ id = "buy", who = "everyone", run = function(player)
-  local paid, why = player:take_money(10)
-  if not paid then return false, why end
-end }
-```
-
-### player:give_money(amount: number) -> boolean, string?
-- since: 1.2.0
-- works for: modkit-only
-- needs: players.money
-- cheats: on
-
-Gives money to a player; in this version it moves none and returns false and why.
-
-This call is made for giving real money, but WobblyScript 1.2.0 can't do that yet. With the permission and cheats on, it answers `not available right now` for every player. `amount` is a whole number from 1.
-
-It pauses your function until there is an answer, so use it where `task.wait` works.
-
-Players without mods: nothing happens to their money.
-
-Why it can fail: `not the host`, `not allowed`, `cheats off`, `player left`, `not available right now`.
-
-#### Example
-
-```lua
-commands.register{ id = "prize", run = function(player)
-  local paid, why = player:give_money(10)
-  if not paid then return false, why end
-end }
-```
-
 ### event player.died()
 - since: 1.2.0
 - works for: everyone
@@ -1618,13 +1568,11 @@ end
 
 Whether cheats are on in the game right now.
 
-Calls that change real money only work with cheats on.
-
 #### Example
 
 ```lua
 if not world.is_cheats_on then
-  print("cheats are off, so this game pays no real money")
+  print("cheats are off")
 end
 ```
 

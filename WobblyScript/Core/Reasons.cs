@@ -28,12 +28,6 @@ namespace WobblyScript.Core
 
         public const string TooFast = "too fast";
         public const string TooMuchData = "too much data";
-        public const string CheatsOff = "cheats off";
-        public const string NeedsMods = "needs mods";
-        public const string SaidNo = "said no";
-        public const string NoAnswer = "no answer";
-        public const string NotEnoughMoney = "not enough money";
-        public const string StillAsked = "still being asked";
 
         /// <summary>A word of the game's side as a script is told it; one that isn't listed is passed on.</summary>
         public static string FromGame(string why)

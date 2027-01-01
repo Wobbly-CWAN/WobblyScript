@@ -111,21 +111,14 @@ namespace WobblyScript.GateTests
                 host.BodyIds[id] = (int)id;
                 host.NewBody(id);
                 host.Dress(id);
-                host.Wallet.Purse[id] = 1_000_000;
             }
             host.TeleportsNow = true;
             for (int i = 0; i < 4; i++) host.RespawnAnswers.Enqueue(null);
             host.FreeSpots.Add(new Vec3 { X = 1, Y = 2, Z = 3 });
 
-            // Everyone who is asked about money says yes.
-            int answered = 0;
             void Run(int frames)
             {
-                for (int i = 0; i < frames; i++)
-                {
-                    rig.Frame();
-                    while (answered < host.Wallet.Asked.Count) host.Wallet.Asked[answered++].Answer(MoneyAnswer.Yes);
-                }
+                for (int i = 0; i < frames; i++) rig.Frame();
             }
 
             Run(2);
@@ -256,8 +249,6 @@ namespace WobblyScript.GateTests
                 ["player:hide_outfit"] = Player + ":hide_outfit()",
                 ["player:show_outfit"] = Player + ":show_outfit()",
                 ["player:shake"] = Player + ":shake(1, 0.2)",
-                ["player:take_money"] = Player + ":take_money(1)",
-                ["player:give_money"] = Player + ":give_money(1)",
                 ["player_data:set"] = Player + ".data:set('x', 1)",
                 ["world.spawn"] = "world.spawn('flag', " + Here + ")",
                 ["world.set_hour"] = "world.set_hour(9)",

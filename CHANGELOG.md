@@ -27,7 +27,6 @@ Needs BepInEx and ModdingToolkit 0.7.2 or newer. **Packs written for 1.0 or 1.1 
 - Areas: `object_entered` and `object_left` for the props and number boards your pack spawned.
 - World: `world.map`, `world.is_cheats_on`, number boards (`number_board_blue`, `_red`, `_green`, `_yellow`) with `object.number`, `object.id`, and `respawn = true` for things that come back.
 - Number settings in the manifest (`"type": "number"`).
-- Real money: `player:take_money(amount)` and `player:give_money(amount)`. They need the permission `players.money` and cheats on. Joined players are asked first, and players without mods can't be asked, so their money stays as it is.
 - A module of another mod can ask for a permission for single calls.
 - `docs/script-calls.lua` gives editors with the Lua language server completion for every call.
 

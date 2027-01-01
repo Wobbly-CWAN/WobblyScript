@@ -99,7 +99,6 @@ namespace WobblyScript.GateTests
             Saved12(list);
             Storage12(list);
             Data12(list);
-            Money12(list);
             LaunchPacks(list);
             OldPacks(list);
             return list;

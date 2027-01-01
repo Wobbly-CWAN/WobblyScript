@@ -179,7 +179,7 @@ A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and fo
 Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where it says modkit-only. [Players without mods](docs/players-without-mods.md) says what such players see. In short:
 
 - `print` and `warn`, `time.now`, `task`, `settings`, `commands`, `require` and `use`
-- `players` and each `player`: moving, holding, driving, the camera, looks, banners and money
+- `players` and each `player`: moving, holding, driving, the camera, looks and banners
 - `modes`, `world` (spawning, hour of day, weather, which map) and `areas`
 - the values `position` and `color`, and saving with `storage` and `player.data`
 
@@ -316,7 +316,6 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 | `world.spawn` | spawn props and vehicles (some, like potions, affect players) | `world.spawn`, `object:teleport`, `object:anchor`, `object:release`, `player:drive` |
 | `players.control` | move, hold and respawn players, put them in vehicles, and change their view | `player:drive`, `player:respawn`, `player:anchor`, `player:shake`, `player:set_camera` |
 | `world.weather` | change the time of day and the weather, and start new days | `world.set_hour`, `world.set_weather` |
-| `players.money` | take and give players' real money | `player:take_money`, `player:give_money` |
 | `modes.start` | start and end game modes, also those of other packs | `modes.start` |
 
 `player:drive` needs both `players.control` and `world.spawn`. `player:teleport` and `players.teleport` need no permission. Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.

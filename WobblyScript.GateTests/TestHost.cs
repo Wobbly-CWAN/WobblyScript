@@ -664,76 +664,8 @@ namespace WobblyScript.GateTests
             return file;
         }
 
-        public readonly TestMoney Wallet = new TestMoney();
-        public bool NoMoney;
-        public IMoney Money
-        {
-            get
-            {
-                if (NoMoney) return null;
-                Wallet.Here = id => PlayerById(id).HasValue;
-                return Wallet;
-            }
-        }
-
         public bool Logged(string part) => Logs.Any(l => l.Contains(part));
         public int LogCount(string part) => Logs.Count(l => l.Contains(part));
-    }
-
-    /// <summary>Real money in memory: the questions wait for the case to answer them, the moves too when told to.</summary>
-    internal sealed class TestMoney : IMoney
-    {
-        public sealed class Question
-        {
-            public uint Id;
-            public string Title, Text;
-            public Action<MoneyAnswer> Answer;
-            public bool Closed;
-        }
-
-        public Func<uint, bool> Here;
-        public readonly Dictionary<uint, int> Purse = new Dictionary<uint, int>();
-        public readonly HashSet<uint> Unmodded = new HashSet<uint>();
-        public readonly List<Question> Asked = new List<Question>();
-        /// <summary>Takes and gifts that worked, as "take 2 5".</summary>
-        public readonly List<string> Moved = new List<string>();
-        /// <summary>Takes and gifts wait in <see cref="Held"/>; running one finishes it.</summary>
-        public bool Hold;
-        public readonly List<Action> Held = new List<Action>();
-
-        public string Ready(uint id) => !Here(id) ? Reasons.PlayerLeft : Unmodded.Contains(id) ? Reasons.NeedsMods : null;
-
-        public Action Ask(uint id, string title, string text, Action<MoneyAnswer> done)
-        {
-            var question = new Question { Id = id, Title = title, Text = text, Answer = done };
-            Asked.Add(question);
-            return () =>
-            {
-                question.Closed = true;
-                done(MoneyAnswer.Failed);     // the toolkit calls back from a close too
-            };
-        }
-
-        public void Take(uint id, int amount, Action<string> done) => Move("take", id, -amount, done);
-        public void Give(uint id, int amount, Action<string> done) => Move("give", id, amount, done);
-
-        private void Move(string what, uint id, int by, Action<string> done)
-        {
-            Action run = () =>
-            {
-                Purse.TryGetValue(id, out var has);
-                if (!Here(id)) done(Reasons.PlayerLeft);
-                else if (has + (long)by < 0) done(Reasons.NotEnoughMoney);
-                else
-                {
-                    Purse[id] = has + by;
-                    Moved.Add(what + " " + id + " " + Math.Abs(by));
-                    done(null);
-                }
-            };
-            if (Hold) Held.Add(run);
-            else run();
-        }
     }
 
     /// <summary>A world's file in memory.</summary>

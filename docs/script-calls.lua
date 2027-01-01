@@ -232,18 +232,6 @@ function player:has_permission(name) end
 ---@return number
 function player:distance_to(target) end
 
---- Takes money from a player; in this version it moves none and returns false and why.
----@param amount number
----@return boolean
----@return string? why
-function player:take_money(amount) end
-
---- Gives money to a player; in this version it moves none and returns false and why.
----@param amount number
----@return boolean
----@return string? why
-function player:give_money(amount) end
-
 ---@class event.player.died: event
 ---@field connect fun(self: event.player.died, fn: (fun(): any?, any?)): connection
 ---@field once fun(self: event.player.died, fn: (fun(): any?, any?)): connection

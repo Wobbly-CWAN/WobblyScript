@@ -29,7 +29,6 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 - **Read what is meant for the host.** `print` and `warn` go to the log on the host's PC. The line that says a mode ended, and the text of `modes.stop`, appear on the host's screen only.
 - **See areas.** An area is only numbers on the host.
 - **See windows, map markers or sounds of a pack's own.** WobblyScript has no calls for them.
-- **Pay or receive real money.** `player:take_money` and `player:give_money` move no money in this version, for anybody.
 - **Run packs.** A joined player's own packs stay off in your game, whether they have the mod or not.
 
 ## Call by call
@@ -106,7 +105,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | `modes.start` | the new mode runs for them, as when the host switches one | read from the code, not tried |
 | `modes.stop` | the mode ends for them too. They don't see its text: tell them with `players.banner` | read from the code, not tried |
 
-### Saved values, money and commands
+### Saved values and commands
 
 | Call | For a player without mods | How we know |
 |---|---|---|
@@ -118,7 +117,6 @@ Values can be kept for another visit only if the game tells the host the player'
 
 | Call | For a player without mods | How we know |
 |---|---|---|
-| `player:take_money`, `player:give_money` | **modkit-only:** they answer `false` and `not available right now`, as for everybody in this version, and no money moves | read from the code, not tried |
 | `commands.register` | **modkit-only:** they have no console, so they can't type commands | tried, 1.1.0 (a joined player with ModdingToolkit typed commands) |
 | `print`, `warn` | they never see the text; it goes to the log on the host's PC | read from the code, not tried |
 

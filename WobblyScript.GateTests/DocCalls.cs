@@ -486,6 +486,7 @@ namespace WobblyScript.GateTests
                 ("good-class-core", "Format: 2", "Format: 02", ""),
                 ("good-class-core", "Format: 2\n\n", "\nFormat: 2\n", "format"),
                 ("good-class-core", "### class player", "### class color", "class,member"),
+                ("good-class-core-event", "### class player", "### class my.player", "class"),
                 ("good-types", Find, "-> string?[], string?", "type"),
                 ("good-types", Find, "-> test.thing.item[]?, string?", "type"),
                 ("good-types", Find, "-> test.thing.item[][], string?", ""),
@@ -543,8 +544,10 @@ namespace WobblyScript.GateTests
                 .Select(d => d.Kind + " " + d.What));
             foreach (var (from, to, want) in cases) Check.Equal(want, Said(good, Swap(good, from, to)), to);
             Check.Equal("Added it can be set; Changed needs cheats", Said(Swap(good, Color, "- needs: test.paint\n"), good), "made settable");
+            string Asking(string permissions) => Swap(good, Color, "- set: modded-only\n- needs: " + permissions + "\n- cheats: on\n");
+            Check.Equal("Added needs test.thing", Said(Asking("test.paint, test.thing"), Asking("test.thing")), "one permission fewer");
             Check.That(problems.Count == 0, string.Join(" | ", problems));
-            return cases.Length + 1;
+            return cases.Length + 2;
         }
 
         private static string Swap(string text, string from, string to)

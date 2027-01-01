@@ -287,7 +287,6 @@ namespace ScriptCalls
             if (!table && !function) return false;
             int open = table ? 1 : "function(".Length;
             var inside = text.Substring(open, text.Length - open - 1);
-            if (!Balanced(inside)) return false;
             var fields = Params(inside, out var wrong);
             return wrong == null && fields.All(f => (function || f.Name != "...") && IsType(f.Type, classes));
         }
@@ -296,7 +295,6 @@ namespace ScriptCalls
         /// "?": test.thing.item.light -> test.thing.light? Any other field is an ordinary one. Core has no parts.</summary>
         public static List<string> Parts(CallsSection section)
         {
-            if (section.Module == CoreModule) return new List<string>();
             var classes = new HashSet<string>(section.Entries.Where(e => e.Kind == CallKind.Class).Select(e => e.Key),
                 StringComparer.Ordinal);
             return section.Entries.Where(e =>

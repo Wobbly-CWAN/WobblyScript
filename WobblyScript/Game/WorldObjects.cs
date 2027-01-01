@@ -23,6 +23,8 @@ namespace WobblyScript
             public Vector3 Position;
             public Quaternion Rotation;
             public bool Vehicle, Board, WantFixed, Cancelled;
+            /// <summary>The map there was on its way when the spawn was asked for.</summary>
+            public bool Loading;
             public Action<string> Done;
         }
 
@@ -57,6 +59,7 @@ namespace WobblyScript
                 Vehicle = row.Kind == SpawnRow.VehicleKind, Board = row.Kind == SpawnRow.BoardKind, WantFixed = fixedInPlace, Done = done,
             };
             entries[key] = entry;
+            entry.Loading = OnItsWay(entry.Position);
             try
             {
                 Action<ModRespawnResult, ModWorldObject> arrived = (r, o) => Arrived(key, r, o);
@@ -93,7 +96,7 @@ namespace WobblyScript
             }
             if (result != ModRespawnResult.Done || o == null)
             {
-                Give(key, o, "failed");
+                Give(key, o, WhyFailed(entry));
                 return;
             }
             entry.Obj = o;
@@ -114,7 +117,7 @@ namespace WobblyScript
             }
             if (result != ModRespawnResult.Done)
             {
-                Give(key, o, result == ModRespawnResult.Blocked ? "blocked" : "failed");
+                Give(key, o, result == ModRespawnResult.Blocked ? "blocked" : WhyFailed(entry));
                 return;
             }
             // A prop goes loose; a vehicle is let settle.
@@ -126,6 +129,30 @@ namespace WobblyScript
             var done = entry.Done;
             entry.Done = null;
             done?.Invoke(null);
+        }
+
+        // Both moments: the answer comes at least a frame later, and the area may have arrived by then.
+        private string WhyFailed(Entry entry) => entry.Loading || OnItsWay(entry.Position) ? "loading" : "failed";
+
+        // The game counts that part of the map as loaded, but its scene isn't ready.
+        private bool OnItsWay(Vector3 at)
+        {
+            try { return Coming(at); }
+            catch (Exception e)
+            {
+                Failed("area", e);
+                return false;
+            }
+        }
+
+        // The game's question is the one ModWorld.LoadedSquares asks, for one square.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Coming(Vector3 at)
+        {
+            if (ModWorld.AreaAt(at) != null || !UnitySingleton<WorldManager>.InstanceExists) return false;
+            var world = UnitySingleton<WorldManager>.Instance;
+            var square = WorldManager.WorldToChunkSpace(at);
+            return world.IsChunkValid(square) && world.IsChunkLoaded(square);
         }
 
         // It didn't work: forgotten, removed, and the answer given.

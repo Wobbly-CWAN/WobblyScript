@@ -28,6 +28,7 @@ call world.objects PL1
 call world.set_hour WH1
 call world.weathers WW1
 call world.set_weather WW1
+call world.set_traffic TF1
 call world.kinds WO2
 fact world.hour WO1
 fact world.weather WO1

@@ -19,6 +19,7 @@ namespace WobblyScript.Core
         public const string ModeRunning = "that game mode is running already";
         public const string BannerRepeat = "that banner was just shown";
         public const string GameRefused = "the game didn't do it";
+        public const string AreaLoading = "the area isn't there yet";
         public const string Stopped = "the mode or script has ended";
         public const string TooMany = "too many at once";
         public const string BannerFull = "too many banners are waiting";
@@ -38,6 +39,7 @@ namespace WobblyScript.Core
                 case "gone": return Gone;
                 case "failed": return GameRefused;
                 case "unavailable": return NotNow;
+                case "loading": return AreaLoading;
                 default: return why;
             }
         }

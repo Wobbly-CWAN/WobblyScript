@@ -189,6 +189,7 @@ namespace WobblyScript.Core
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
         public readonly WorldChanges World;
+        internal readonly TrafficHolds Traffic;
         public readonly PropertyHolds Holds;
         /// <summary>The methods of mods' things that run now.</summary>
         public readonly List<ScriptCall> Methods = new List<ScriptCall>();
@@ -290,6 +291,7 @@ namespace WobblyScript.Core
             Objects = new ObjectTable(this);
             World = new WorldChanges(this);
             host.BeforeSave += World.Saving;
+            Traffic = new TrafficHolds(this);
             Commands = new PackCommands(this);
             CoreApi.Register(Modules);
 
@@ -385,6 +387,7 @@ namespace WobblyScript.Core
             Drives.Clear();
             Objects.Clear();
             World.Clear();
+            Traffic.Clear();
             Holds.Clear();
 
             Storages.Clear();
@@ -477,6 +480,7 @@ namespace WobblyScript.Core
             Objects.Tick();
             Areas.Tick();
             World.Tick();
+            Traffic.Tick();
             Storages.Tick();
             Once.Tick(Host.RealTime);
             CheckHeap();

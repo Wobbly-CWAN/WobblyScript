@@ -12,6 +12,7 @@ namespace WobblyScript.Core
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
             world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);
             world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c), max: 2);
+            world.Functions["set_traffic"] = new ModuleFn(c => c.Pack.Scheduler.Traffic.Set(c), max: 1);
             world.Functions["kinds"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
             world.Facts["hour"] = p => p.Scheduler.World.Hour();
             world.Facts["weather"] = p => p.Scheduler.World.Weather();
@@ -27,6 +28,7 @@ namespace WobblyScript.Core
                 case MapKind.Space: return "space";
                 case MapKind.ArcadeLobby: return "arcade_lobby";
                 case MapKind.Arcade: return "arcade";
+                case MapKind.Empty: return "empty";
                 default: return "other";
             }
         }

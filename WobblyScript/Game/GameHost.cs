@@ -48,6 +48,9 @@ namespace WobblyScript
         public bool CheatsOn => ModCheats.On;
         public SessionKind Session => plugin.Flow.Kind ?? SessionKind.Vanilla;
 
+        // ModdingToolkit 0.9.0's WorldKind.Empty; 0.7.2, which this builds against, has no name for it.
+        private const WorldKind EmptyWorld = (WorldKind)7;
+
         public MapKind Map
         {
             get
@@ -58,6 +61,7 @@ namespace WobblyScript
                     case WorldKind.Space: return MapKind.Space;
                     case WorldKind.ArcadeLobby: return MapKind.ArcadeLobby;
                     case WorldKind.Arcade: return MapKind.Arcade;
+                    case EmptyWorld: return MapKind.Empty;
                     default: return MapKind.Other;
                 }
             }
@@ -330,6 +334,7 @@ namespace WobblyScript
         public IReadOnlyList<string> Weathers() => Guarded("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
         public int Weather() => Guarded("reading the weather", WorldClock.Weather, -1);
         public bool SetWeather(int index) => Guarded("setting the weather", () => WorldClock.SetWeather(index), false);
+        public bool SetTraffic(bool on) => Guarded("setting the traffic", () => Traffic.Set(on), false);
         public event Action BeforeSave;
         public void SetSaved(double? hour, int? weather) =>
             Guarded("saving the hour and weather", () => WorldClock.SetSaved(hour, weather), false);

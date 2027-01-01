@@ -294,9 +294,12 @@ namespace WobblyScript.GateTests
         public Func<float, float, float, float?> Ground;
         private long places;
 
+        /// <summary>The places kept loaded and not left yet.</summary>
+        public readonly Dictionary<long, Vec3> KeptPlaces = new Dictionary<long, Vec3>();
         public long KeepPlace(float x, float y, float z)
         {
             PlaceCalls.Add("keep " + ++places);
+            KeptPlaces[places] = new Vec3 { X = x, Y = y, Z = z };
             return places;
         }
 
@@ -305,6 +308,32 @@ namespace WobblyScript.GateTests
         public void LeavePlace(long place)
         {
             if (place != 0) PlaceCalls.Add("leave " + place);
+            KeptPlaces.Remove(place);
+        }
+
+        // The traffic: the cars that drive, and who sits in each.
+        public sealed class TestCar { public uint? Player; }
+        public bool HasTraffic = true, TrafficOn = true;
+        public readonly List<TestCar> Cars = new List<TestCar>();
+        /// <summary>Every call of <see cref="SetTraffic"/>, "off" or "on".</summary>
+        public readonly List<string> TrafficCalls = new List<string>();
+
+        /// <summary>A car the game makes, which it does only while the traffic is on; else null.</summary>
+        public TestCar NewCar(uint? player = null)
+        {
+            if (!HasTraffic || !TrafficOn) return null;
+            var car = new TestCar { Player = player };
+            Cars.Add(car);
+            return car;
+        }
+
+        public bool SetTraffic(bool on)
+        {
+            TrafficCalls.Add(on ? "on" : "off");
+            if (!HasTraffic) return false;
+            TrafficOn = on;
+            if (!on) Cars.RemoveAll(c => c.Player == null);
+            return true;
         }
 
         public float? GroundAt(float x, float y, float z) => Ground?.Invoke(x, y, z);
@@ -442,6 +471,9 @@ namespace WobblyScript.GateTests
         public readonly Queue<string> SpawnAnswers = new Queue<string>();
         /// <summary>Spawns are answered by <see cref="AnswerSpawns"/>, not before SpawnObject returns.</summary>
         public bool HoldSpawns;
+        /// <summary>Asked for each spawn: why the thing can't appear at x, y, z, such as "failed" where that part of the map isn't
+        /// loaded, or null.</summary>
+        public Func<SpawnRow, float, float, float, string> SpawnRule;
         /// <summary>Null: every prefab is known.</summary>
         public HashSet<string> KnownPrefabs;
         public bool Available = true, BlockMoves, SpawnThrows;
@@ -467,6 +499,7 @@ namespace WobblyScript.GateTests
             };
             Objects[o.Key] = o;
             var why = SpawnAnswers.Count > 0 ? SpawnAnswers.Dequeue() : null;
+            why = SpawnRule?.Invoke(row, x, y, z) ?? why;
             Action answer = () =>
             {
                 o.Pending = false;

@@ -119,7 +119,7 @@ namespace WobblyScript.Core
     {
         public const string CoreOwner = "wobblyscript";
 
-        /// <summary>Core's names, reserved now, slice 2's included: other owners add modules, never change core calls.</summary>
+        /// <summary>Core's names, some not used yet: other owners add modules, never change core calls.</summary>
         public static readonly string[] Reserved =
         {
             "log", "events", "timer", "players", "notify", "time", "use", "addons", "modes", "commands", "settings",

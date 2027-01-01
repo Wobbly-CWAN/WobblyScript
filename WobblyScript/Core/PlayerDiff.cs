@@ -5,8 +5,8 @@ using MoonSharp.Interpreter;
 namespace WobblyScript.Core
 {
     /// <summary>
-    /// Raises the player events by comparing each look at the players with the last one: player_joined and player_left, then
-    /// for each player player_died, player_respawned, player_seated and player_unseated.
+    /// Raises the player events by comparing each look at the players with the last one: players.joined and players.left, then
+    /// for each player players.died, respawned, seated and unseated.
     /// </summary>
     internal sealed class PlayerDiff
     {
@@ -41,7 +41,7 @@ namespace WobblyScript.Core
                 now[p.Id] = p;
             var before = known;
             known = now;
-            // Ahead of player_joined, which may ask for their saved data.
+            // Ahead of players.joined, which may ask for their saved data.
             foreach (var id in now.Keys) scheduler.People.See(id);
             foreach (var id in now.Keys) scheduler.Statuses.See(id);
             // The game never hands a number out twice (handles rest on that), so say so if it ever does.

@@ -182,10 +182,10 @@ namespace WobblyScript.Core
         /// <summary>The player was moved, not on their own way: no path from where they were.</summary>
         internal void Moved(uint id) => last.Remove(id);
 
-        /// <summary>PlayerDiff's look. Areas see nobody else, so area_entered never comes before player_joined.</summary>
+        /// <summary>PlayerDiff's look. Areas see nobody else, so area.entered never comes before players.joined.</summary>
         public void See(IEnumerable<uint> ids) => announced = new HashSet<uint>(ids);
 
-        /// <summary>A player left the game: area_left for every area that held them. PlayerDiff calls it before player_left.</summary>
+        /// <summary>A player left the game: area.left for every area that held them. PlayerDiff calls it before players.left.</summary>
         public void Left(uint id, PlayerInfo info)
         {
             Moved(id);

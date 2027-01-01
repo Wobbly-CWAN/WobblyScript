@@ -53,7 +53,7 @@ namespace WobblyScript.Core
         public double? WakeAt;
         /// <summary>
         /// The joined player whose <c>cmd</c> it comes from, or 0: what goes wrong in it doesn't count against the pack. Kept by the
-        /// tasks and <c>timer.after</c> calls it makes, which end with their first error; not by <c>timer.every</c> or a handler.
+        /// tasks and <c>task.delay</c> calls it makes, which end with their first error; not by <c>task.every</c> or a handler.
         /// </summary>
         public uint? RemoteFrom;
         /// <summary>
@@ -91,7 +91,7 @@ namespace WobblyScript.Core
         /// <summary>The woken functions, and those of them from a joined player's cmd: still paused until they resume.</summary>
         public int Woken { get; private set; }
         public int WokenRemote { get; private set; }
-        /// <summary>Fired <c>timer.after</c> callbacks: no longer among the scopes' timers, so the backstop adds them.</summary>
+        /// <summary>Fired <c>task.delay</c> callbacks: no longer among the scopes' timers, so the backstop adds them.</summary>
         public int Fired { get; private set; }
         /// <summary>Queued runs of a "once": no longer among the connections, so their limit adds them.</summary>
         public int Onces { get; private set; }
@@ -557,11 +557,11 @@ namespace WobblyScript.Core
         }
 
         /// <summary>
-        /// <c>player_joined</c> and <c>player_left</c>: never dropped, however much is waiting.
+        /// <c>players.joined</c> and <c>players.left</c>: never dropped, however much is waiting.
         /// </summary>
         public void RaisePlayer(string name, uint id, PlayerInfo info)
         {
-            // Nobody joins "a player": player_joined has the library's form only.
+            // Nobody joins "a player": players.joined has the library's form only.
             object target = name == "players.joined" ? null : (object)id;
             RaiseCore(name, target, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, false);
         }

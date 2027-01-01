@@ -49,8 +49,10 @@ namespace WobblyScript.Core
         /// <summary>Logs under the owning mod, once per "what"; null for modules without one.</summary>
         public Action<string, Exception> Report = null;
         public Dictionary<string, ModuleFn> Functions = new Dictionary<string, ModuleFn>(StringComparer.Ordinal);
-        /// <summary>Values read on every access; only core's libraries have them.</summary>
+        /// <summary>Values read on every access; only core's libraries have them. Setting one says that it can't be set.</summary>
         public Dictionary<string, Func<PackRuntime, DynValue>> Facts = new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal);
+        /// <summary>Values that never change, made anew on every access: color.red and the others.</summary>
+        public readonly Dictionary<string, Func<PackRuntime, DynValue>> Constants = new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal);
         public List<string> Events = new List<string>();
         /// <summary>Functions written in Lua: each source is a file that returns one.</summary>
         public readonly List<(string Name, string Source)> Lua = new List<(string, string)>();

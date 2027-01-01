@@ -12,7 +12,8 @@ namespace WobblyScript.Core
     /// </summary>
     internal sealed class LibraryRef
     {
-        public readonly string Name;
+        public readonly ModuleDef Def;
+        public string Name => Def.Name;
         public readonly PackRuntime Pack;
         /// <summary>Made once, so that world.spawn == world.spawn.</summary>
         public readonly Dictionary<string, DynValue> Functions = new Dictionary<string, DynValue>(StringComparer.Ordinal);
@@ -21,20 +22,16 @@ namespace WobblyScript.Core
         /// <summary>Every member, for suggestions, sorted.</summary>
         public string[] Names;
 
-        public LibraryRef(string name, PackRuntime pack)
+        public LibraryRef(ModuleDef def, PackRuntime pack)
         {
-            Name = name;
+            Def = def;
             Pack = pack;
         }
 
         public static DynValue Make(PackRuntime pack, ModuleDef def)
         {
-            var lib = new LibraryRef(def.Name, pack);
-            var functions = new Dictionary<string, ModuleFn>(def.Functions, StringComparer.Ordinal);
-            if (def.Owner == ModuleRegistry.CoreOwner)
-                foreach (var pair in CoreApi.New.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
-                    functions[pair.Key.Substring(def.Name.Length + 1)] = pair.Value;
-            foreach (var pair in functions)
+            var lib = new LibraryRef(def, pack);
+            foreach (var pair in def.Functions)
             {
                 var function = CoreApi.Boundary(pack, def, pair.Key, pair.Value, lib);
                 pack.Charged.Add(function.Callback);
@@ -49,16 +46,10 @@ namespace WobblyScript.Core
                     if (function.Type != DataType.Function) throw new ScriptRuntimeException(file + " must return a function");
                     lib.Functions.Add(name, function);
                 }
-            if (def.Owner == ModuleRegistry.CoreOwner)
-                foreach (var pair in CoreApi.NewFacts.Where(p => p.Key.StartsWith(def.Name + ".", StringComparison.Ordinal)))
-                {
-                    var make = pair.Value;
-                    lib.Facts.Add(pair.Key.Substring(def.Name.Length + 1), () => make(pack));
-                }
-            foreach (var pair in def.Facts)
+            foreach (var pair in def.Facts.Concat(def.Constants))
             {
-                var fact = pair.Value;
-                lib.Facts.Add(pair.Key, () => fact(pack));
+                var make = pair.Value;
+                lib.Facts.Add(pair.Key, () => make(pack));
             }
             foreach (var fact in def.Things.Facts)
             {
@@ -130,7 +121,7 @@ namespace WobblyScript.Core
         {
             var lib = (LibraryRef)obj;
             lib.Pack.Charge();
-            if (index.Type == DataType.String && CoreApi.NewFacts.ContainsKey(lib.Name + "." + index.String))
+            if (index.Type == DataType.String && lib.Def.Owner == ModuleRegistry.CoreOwner && lib.Def.Facts.ContainsKey(index.String))
                 throw new ScriptRuntimeException(lib.Name + "." + index.String + " can't be set");
             throw new ScriptRuntimeException(lib.Name + " can't be changed");
         }

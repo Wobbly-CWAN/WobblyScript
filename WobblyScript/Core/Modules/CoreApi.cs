@@ -14,18 +14,6 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class CoreApi
     {
-        /// <summary>More of core's functions, by "module.function".</summary>
-        internal static readonly Dictionary<string, ModuleFn> New = new Dictionary<string, ModuleFn>(StringComparer.Ordinal)
-        {
-            { "world.kinds", new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1) },
-            { "players.teleport", new ModuleFn(Teleports.Run, max: ModuleFn.ByReader) },
-            { "players.banner", new ModuleFn(BannerToAll, max: 2) },
-            { "players.status", new ModuleFn(StatusToAll, max: 2) },
-            { "modes.all", new ModuleFn(ModesAll, max: 0) },
-            { "modes.start", new ModuleFn(ModeStart, max: 1) },
-            { "modes.stop", new ModuleFn(ModeStop, max: 1) },
-        };
-
         private static string MapName(MapKind map)
         {
             switch (map)
@@ -41,26 +29,7 @@ namespace WobblyScript.Core
         /// <summary>
         /// Core's libraries that aren't in the registry.
         /// </summary>
-        internal static readonly List<ModuleDef> NewLibraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make(), StoredCalls.Library() };
-
-        /// <summary>Core's values, by "library.name": not in the registry either.</summary>
-        internal static readonly Dictionary<string, Func<PackRuntime, DynValue>> NewFacts =
-            new Dictionary<string, Func<PackRuntime, DynValue>>(StringComparer.Ordinal)
-            {
-                { "storage.is_saved", p => DynValue.NewBoolean(p.Storage.Saved(p.Storage.World)) },
-
-                { "world.hour", p => p.Scheduler.World.Hour() },
-                { "world.weather", p => p.Scheduler.World.Weather() },
-                { "world.map", p => DynValue.NewString(MapName(p.Host.Map)) },
-                { "world.is_cheats_on", p => DynValue.NewBoolean(p.Host.CheatsOn) },
-                { "modes.ended", p => EventDescriptor.Make(p, "modes.ended") },
-                { "players.joined", p => EventDescriptor.Make(p, "players.joined") },
-                { "players.left", p => EventDescriptor.Make(p, "players.left") },
-                { "players.died", p => EventDescriptor.Make(p, "players.died") },
-                { "players.respawned", p => EventDescriptor.Make(p, "players.respawned") },
-                { "players.seated", p => EventDescriptor.Make(p, "players.seated") },
-                { "players.unseated", p => EventDescriptor.Make(p, "players.unseated") },
-            };
+        internal static readonly List<ModuleDef> Libraries = new List<ModuleDef> { PositionLibrary.Make(), ColorLibrary.Make(), StoredCalls.Library() };
 
         public static void Register(ModuleRegistry reg)
         {
@@ -77,10 +46,22 @@ namespace WobblyScript.Core
 
             var modes = Def("modes");
             modes.Functions["register"] = new ModuleFn(ModeDeclared, true, 1);
+            modes.Functions["all"] = new ModuleFn(ModesAll, max: 0);
+            modes.Functions["start"] = new ModuleFn(ModeStart, max: 1);
+            modes.Functions["stop"] = new ModuleFn(ModeStop, max: 1);
+            modes.Facts["ended"] = p => EventDescriptor.Make(p, "modes.ended");
 
             var players = Def("players");
             players.Functions["all"] = new ModuleFn(PlayersAll, max: 0);
             players.Functions["find"] = new ModuleFn(PlayersNamed, max: 1);
+            players.Functions["teleport"] = new ModuleFn(Teleports.Run, max: ModuleFn.ByReader);
+            players.Functions["banner"] = new ModuleFn(BannerToAll, max: 2);
+            players.Functions["status"] = new ModuleFn(StatusToAll, max: 2);
+            foreach (var name in new[] { "joined", "left", "died", "respawned", "seated", "unseated" })
+            {
+                var full = "players." + name;
+                players.Facts[name] = p => EventDescriptor.Make(p, full);
+            }
 
             var areas = Def("areas");
             areas.Functions["circle"] = new ModuleFn(NewArguments.Circle, max: ModuleFn.ByReader);
@@ -92,6 +73,11 @@ namespace WobblyScript.Core
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
             world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);
             world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c), max: 2);
+            world.Functions["kinds"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
+            world.Facts["hour"] = p => p.Scheduler.World.Hour();
+            world.Facts["weather"] = p => p.Scheduler.World.Weather();
+            world.Facts["map"] = p => DynValue.NewString(MapName(p.Host.Map));
+            world.Facts["is_cheats_on"] = p => DynValue.NewBoolean(p.Host.CheatsOn);
 
             var settings = Def("settings");
 
@@ -103,9 +89,9 @@ namespace WobblyScript.Core
 
             var task = Def("task");
             task.Functions["spawn"] = new ModuleFn(TaskLibrary.Spawn, max: 1);
-            New["task.delay"] = new ModuleFn(TaskLibrary.Delay, max: 2);
-            New["task.every"] = new ModuleFn(TaskLibrary.Every, max: 2);
-            New["task.wait"] = new ModuleFn(TaskLibrary.Wait, true, 1);
+            task.Functions["delay"] = new ModuleFn(TaskLibrary.Delay, max: 2);
+            task.Functions["every"] = new ModuleFn(TaskLibrary.Every, max: 2);
+            task.Functions["wait"] = new ModuleFn(TaskLibrary.Wait, true, 1);
 
             // Install puts the word about task.wait in its place.
             var wait = Def("wait");
@@ -129,7 +115,7 @@ namespace WobblyScript.Core
                     s.Globals.Set(def.Name, Boundary(pack, def, def.Name, global));
                 else s.Globals.Set(def.Name, pack.ModuleTable(def));
             }
-            foreach (var def in NewLibraries) s.Globals.Set(def.Name, pack.ModuleTable(def));
+            foreach (var def in Libraries) s.Globals.Set(def.Name, pack.ModuleTable(def));
             Global(s, pack, "print", c => Log(c, LogLevel.Info));
             Global(s, pack, "warn", c => Log(c, LogLevel.Warning));
         }
@@ -528,7 +514,7 @@ namespace WobblyScript.Core
         {
             var name = c.ArgString(0);
             if (c.Args.Count > 1) throw new ScriptRuntimeException("use takes only the name: the number stands in wobblyscript.json");
-            if (IsCoreModule(c, name) || NewLibraries.Any(d => d.Name == name))
+            if (IsCoreModule(c, name) || Libraries.Any(d => d.Name == name))
                 throw new ScriptRuntimeException(name + " is there already, use(...) is for other mods");
             var manifest = c.Pack.Info.Manifest;
             if (!manifest.Uses.TryGetValue(name, out int major) && !manifest.Optional.TryGetValue(name, out major))

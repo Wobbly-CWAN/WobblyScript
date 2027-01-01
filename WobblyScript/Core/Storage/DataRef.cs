@@ -42,6 +42,7 @@ namespace WobblyScript.Core
         public static ModuleDef Library()
         {
             var def = new ModuleDef { Name = "storage", Major = 1, Owner = ModuleRegistry.CoreOwner };
+            def.Facts["is_saved"] = p => DynValue.NewBoolean(p.Storage.Saved(p.Storage.World));
             def.Functions["get"] = new ModuleFn(c =>
             {
                 var key = Key(c.Args, c.Name);

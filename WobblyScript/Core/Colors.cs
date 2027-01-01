@@ -112,7 +112,7 @@ namespace WobblyScript.Core
             foreach (var (name, rgb) in Named)
             {
                 var color = Of(rgb);
-                def.Facts[name] = pack => ColorRef.Make(pack, color);
+                def.Constants[name] = pack => ColorRef.Make(pack, color);
             }
             def.Functions["rgb"] = new ModuleFn(Rgb, true, 3);
             def.Functions["from_string"] = new ModuleFn(FromString, true, 1);

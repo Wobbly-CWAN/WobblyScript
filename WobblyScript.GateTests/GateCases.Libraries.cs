@@ -30,7 +30,7 @@ namespace WobblyScript.GateTests
 
         private static List<ModuleDef> CoreLibraries(Rig rig) => rig.S.Modules.All
             .Where(d => d.Owner == ModuleRegistry.CoreOwner && !d.Functions.ContainsKey(d.Name) && d.Name != "wait" && d.Fits(Side.Server, rig.Host.Session))
-            .Concat(CoreApi.NewLibraries)
+            .Concat(CoreApi.Libraries)
             .ToList();
 
         // Core's libraries whose names are gone: they are there to say what took their place.

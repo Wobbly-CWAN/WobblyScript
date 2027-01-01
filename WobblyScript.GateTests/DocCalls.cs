@@ -30,7 +30,8 @@ namespace WobblyScript.GateTests
             }
         }
 
-        // The page of the release being made is in docs/; the last release's, in baseline/, is in the older format.
+        // The page of the release being made is in docs/, the last release's in baseline/. 1.1.0's, in the older format, is
+        // there too, for the names that 1.2 changed.
         private static CallsDoc Calls(string resource)
         {
             var problems = new List<string>();
@@ -47,14 +48,14 @@ namespace WobblyScript.GateTests
 
         private static List<CallsEntry> Page() => Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
 
-        // The type a member line of names-1.2.txt stands on, and the member: "player.data.get" is player.data's get.
+        // The type a member line of names-1.3.txt stands on, and the member: "player.data.get" is player.data's get.
         private static (string Type, string Member) Split(string name)
         {
             int dot = name.LastIndexOf('.');
             return (name.Substring(0, Math.Max(0, dot)), name.Substring(dot + 1));
         }
 
-        /// <summary>The entry a line of names-1.2.txt is written in, as "&lt;kind&gt; &lt;key&gt;"; null for a library, which has none.</summary>
+        /// <summary>The entry a line of names-1.3.txt is written in, as "&lt;kind&gt; &lt;key&gt;"; null for a library, which has none.</summary>
         private static string PageEntry(string line)
         {
             var (kind, name) = (line.Substring(0, line.IndexOf(' ')), line.Substring(line.IndexOf(' ') + 1));
@@ -86,7 +87,7 @@ namespace WobblyScript.GateTests
 
         static partial void CallsDocs(List<GateCase> list)
         {
-            // The page and names-1.2.txt, which NM1 holds to a running pack, both ways.
+            // The page and names-1.3.txt, which NM1 holds to a running pack, both ways.
             Add(list, "CALLS1", () =>
             {
                 var doc = Calls("docs/script-calls.md");
@@ -213,7 +214,7 @@ namespace WobblyScript.GateTests
                 var absent = found.Except(named).ToList();
                 var extra = named.Except(found).ToList();
                 Check.That(absent.Count == 0 && extra.Count == 0,
-                    "not in names-1.2.txt: " + string.Join(", ", absent) + "; not in a 1.2 pack: " + string.Join(", ", extra));
+                    "not in names-1.3.txt: " + string.Join(", ", absent) + "; not in a 1.2 pack: " + string.Join(", ", extra));
                 return found.Count + " names";
             });
 
@@ -233,7 +234,7 @@ namespace WobblyScript.GateTests
 
         // "<kind> <name>" and the case that covers it.
         private static IEnumerable<(string Name, string Case)> NameList() =>
-            Embedded("baseline/names-1.2.txt").Replace("\r", "").Split('\n').Where(l => l.Length > 0 && l[0] != '#')
+            Embedded("baseline/names-1.3.txt").Replace("\r", "").Split('\n').Where(l => l.Length > 0 && l[0] != '#')
                 .Select(l => (l.Substring(0, l.LastIndexOf(' ')), l.Substring(l.LastIndexOf(' ') + 1)));
 
         // What a running pack can name, as "<kind> <name>". The stubs of gone names are left out.
@@ -523,7 +524,7 @@ namespace WobblyScript.GateTests
             Check.Equal("-,task,-,position", string.Join(",", doc.Sections[0].Entries.Select(e => e.Class ?? "-")), "what each stands on");
 
             // The mark's earlier name is read on a page of the older format only.
-            var earlier = CallsDoc.Parse(Embedded("baseline/script-calls.md"), new List<string>());
+            var earlier = CallsDoc.Parse(Embedded("baseline/script-calls-1.1.0.md"), new List<string>());
             Check.That(earlier.Sections.SelectMany(s => s.Entries).Any(e => e.WorksFor == "modkit-only"), "modded-only in 1.1.0's page");
             var named = new List<string>();
             CallsDoc.Parse("# Script calls: Test Mod 1.2.0\n\nFormat: 2\n\n## core 1\n\n### go()\n- since: 1.2.0\n" +

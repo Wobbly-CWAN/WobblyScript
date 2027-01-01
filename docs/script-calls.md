@@ -1,4 +1,4 @@
-# Script calls: WobblyScript 1.2.0
+# Script calls: WobblyScript 1.3.0
 
 Format: 2
 
@@ -308,7 +308,7 @@ if not ok then print("no banner: " .. why) end
 ```
 
 ### players.status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string}) -> boolean, string?
-- since: 1.2.0
+- since: 1.3.0
 - works for: everyone-less
 
 Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
@@ -724,7 +724,7 @@ end)
 ```
 
 ### player:status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string}) -> boolean, string?
-- since: 1.2.0
+- since: 1.3.0
 - works for: everyone-less
 
 Keeps a line of text on this player's screen, or takes it away with nil; returns true, or false and why.

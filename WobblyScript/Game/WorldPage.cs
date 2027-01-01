@@ -38,7 +38,7 @@ namespace WobblyScript
             page.Header("Script packs");
             var reg = plugin.Scheduler.Modules;
             var hidden = plugin.Registry.Packs.Select(p => UsesCheck.HiddenNote(p, reg)).Where(n => n != null).ToList();
-            var packs = plugin.Registry.Packs.Where(p => UsesCheck.HiddenNote(p, reg) == null)
+            var packs = plugin.Registry.Packs.Where(p => UsesCheck.HiddenNote(p, reg) == null && !p.Replaced)
                 .OrderBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase).ToList();
             if (plugin.Flow.Kind == SessionKind.CustomGame)
             {

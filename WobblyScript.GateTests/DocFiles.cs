@@ -14,7 +14,7 @@ namespace WobblyScript.GateTests
         private const string OldNamesPath = "docs/old-names.tsv", EditorPath = "docs/script-calls.lua";
 
         private static List<CallsEntry> BaselineEntries() =>
-            Calls("baseline/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
+            Calls("baseline/script-calls-1.1.0.md").Sections.SelectMany(s => s.Entries).ToList();
 
         /// <summary>A key of the last release's page the way OldNames.Rows has it: an event is a name of events.on.</summary>
         private static (string Where, string Old) Spelling(CallsEntry entry)

@@ -21,6 +21,7 @@ bowling_ball	prop	sports	69991e08243e93f47be0016526d08882	Bowling Ball
 bowling_pin	prop	sports	6a7edf2d8c92a5d42a73a709c353c97a	Bowling Pin
 breakable_crate	prop	jungle	a6384f8447cbfc142a51e5f9000410e7	Breakable crate
 brick_stack	prop	construction	60368c8419e50b442a24695d6d5491a7	Brick Stack
+building_fence_with_sign	prop	construction	556a6030a6d609d4fa8b40d7b38642c9	Building Fence with Sign
 bumper_boat_1	vehicle	sea vehicles	e9d628db5edcb5e42b2807c58491a3d1	BumberBoat1
 bumper_boat_2	vehicle	sea vehicles	e17c936158f5534408f997dc480dc595	BumberBoat2
 bumper_boat_3	vehicle	sea vehicles	f240b65675e9dff4bb30e305c114ae07	BumberBoat3
@@ -109,6 +110,7 @@ green_piece	prop	board games	18cedca74298ca246a14deb51613e9a4	Green Piece
 green_wand	prop	wizard	34fad834b9705264ba1b2c753ebd4df1	Green Wand
 ham	prop	food	b925b1b4506ebc14bad9148d437f7c0f	Ham
 hamster_ball	vehicle	land vehicles	50d5c6293948c5340ba5c22d10a48824	Hamster Ball
+hard_hat_fence	prop	construction	9b7c58e99dd111a4d8e6eccbfee11934	Hard Hat Fence
 hatch_back	vehicle	land vehicles	bc198c83894aae641944afcfa1591689	HatchBack
 helicopter	vehicle	air vehicles	5e01106df3769934ba715415e8810470	Helicopter
 helicopter_big	vehicle	air vehicles	ae8a7b6e72b63c748b8e68156665bfb8	Helicopter Big

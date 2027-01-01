@@ -93,7 +93,7 @@ namespace WobblyScript.Core
         }
 
         // Version counts a missing part as less than 0, so "1.2.0.0" would be newer than 1.2.0.
-        private static Version Full(Version v) => new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+        internal static Version Full(Version v) => new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 
         private string Read(string json, string folder)
         {

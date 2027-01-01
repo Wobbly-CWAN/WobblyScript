@@ -78,7 +78,9 @@ console for the same list. The names in the Label column are the game's own asse
 | Kind | Prop, vehicle or board | Group | Label |
 |---|---|---|---|
 | `brick_stack` | prop | construction | Brick Stack |
+| `building_fence_with_sign` | prop | construction | Building Fence with Sign |
 | `claw_hammer` | prop | construction | Claw Hammer |
+| `hard_hat_fence` | prop | construction | Hard Hat Fence |
 | `lump_hammer` | prop | construction | Lump Hammer |
 | `wood_stack` | prop | construction | Wood Stack |
 

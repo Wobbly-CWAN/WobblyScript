@@ -146,6 +146,10 @@ moon_rover	prop	tv studio	bd136593fb7b8a84aa763262ef3626c2	Moon Rover Prop
 motor_boat	vehicle	sea vehicles	9d3f45f1f8b9aec43a575d90f1eb7603	MotorBoat
 motor_chopper	vehicle	land vehicles	317cb4724d32f0640a0c95bbbaa759c3	MotorChopper
 muscle_car	vehicle	land vehicles	839ef1a56acd82e4f90dd744a484d5da	Muscle Car
+number_board_blue	board	number boards	849370c6112e3f74ea4abdbf0fc92c41	Number board blue
+number_board_green	board	number boards	9f9dd798dadfe4042a6ddf74a3612fb3	Number board green
+number_board_red	board	number boards	607113aeacdba7f41899470718bdb1b4	Number board red
+number_board_yellow	board	number boards	fc57b4136d6afdb479587ecb25c853ad	Number board yellow
 old_car	vehicle	land vehicles	4d7ec393f4f50364aa424536c758a8f9	Old Car
 pick_axe	prop	tools	8ad7950f6fc33e745a4b4078df15ed09	PickAxe
 pickup	vehicle	land vehicles	cc786c5dc515a1a4e84722ab89573617	Pickup
@@ -218,6 +222,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: boot	a25eb06e236874f40b50b5f89d7d6f16	money bag
 # left out: bottled_water	f8d2e5a6eb787674fac568e9c0718281	a mission takes it as its delivery item
 # left out: bouncy_ball_with_face	6867e64fb8a8fd44c9acd7494ae800bf	a mission takes it as its delivery item
+# left out: bowling_pin_set	e138cded6df459c4fbf9f90b2c0c18bc	only its pins have a body, not the set: the toolkit answers Failed
 # left out: bread	ddadf63de2146f4449f01b135f7b935a	a mission takes it as its delivery item
 # left out: breakable_vase_1	63914810dcaee0f4cb951a0aade4a144	can drop a money bag museum artifact when broken
 # left out: breakable_vase_2	8798c2ed5a383f34bab3ef56ef8a79e4	can drop a money bag museum artifact when broken
@@ -226,6 +231,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: cat_fish	8fec6b8a86f4d5a4c89455b1d5a4c94f	money bag
 # left out: cat_food	2ade65f406f5a3c4aa3224ce9771dc30	a mission takes it as its delivery item
 # left out: char	fd67279d92af2c541995534fcf441470	money bag
+# left out: chess_board	9dc99e502b589cc489909b30029d01a8	no prefab on Steam or Game Pass
 # left out: clown_fish	46ff1b4231d9c2f4cb1d1c33fbc8b8b3	money bag
 # left out: cockle	02df7bfd8105a6442a18349933f3166b	money bag
 # left out: cod	385814bea1092f747b7599f029e7f874	money bag
@@ -251,6 +257,7 @@ yellow_plane	vehicle	air vehicles	401b180b1fd5d2244816f8c7f9c14c78	Yellow Plane
 # left out: icecream_tub	25e80ad8526924d4dbaaa6ee81c90690	a mission takes it as its delivery item
 # left out: jelly_fish	e392628cbe102b042ad3fd7dd49520a9	money bag
 # left out: jungle_cog	1656faabe03805d46a0b6f13a2b86356	the same prefab as cog
+# left out: king_of_the_jungle	89ba6265aaf34454e950d0f141a218ec	no prefab on Steam or Game Pass
 # left out: large_cake	7b65398db8a8f0f41a481f3800d0b065	a mission takes it as its delivery item
 # left out: lion_fish	2b529b70f1bbe1246aa14b3b98820c48	money bag
 # left out: lobster	622f60fd697646f4ca1d2e98cb5a0bc6	money bag

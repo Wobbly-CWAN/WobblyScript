@@ -1,4 +1,4 @@
-# What a 1.2 pack can name, as "<kind> <name> <case that covers it>" (NM1 and NM2).
+# What a 1.3 pack can name, as "<kind> <name> <case that covers it>" (NM1 and NM2).
 library time TI1
 call time.now TI1
 library modes MR1

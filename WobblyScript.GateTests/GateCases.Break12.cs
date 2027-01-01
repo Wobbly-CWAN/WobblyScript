@@ -24,13 +24,13 @@ namespace WobblyScript.GateTests
             Add(list, "BR2", () =>
             {
                 var rig = new Rig();
-                Check.That(rig.Start(Rig.Dir("late", "", runtime: "1.3")) == null, "a pack stating 1.3 started");
+                Check.That(rig.Start(Rig.Dir("late", "", runtime: "1.4")) == null, "a pack stating 1.4 started");
                 Check.Equal(PackState.Refused, rig.Last.State, "state");
-                Check.Equal("needs WobblyScript 1.3 or newer", rig.Last.Reason, "reason");
+                Check.Equal("needs WobblyScript 1.4 or newer", rig.Last.Reason, "reason");
                 var newer = rig.Load("newer", "print('here')");
                 rig.Idle();
                 Check.Equal(1, rig.Host.Logs.FindAll(l => l.Contains("] here")).Count, "packs that ran");
-                return "1.3 refused; 1.2 loads";
+                return "1.4 refused; 1.2 loads";
             });
         }
     }

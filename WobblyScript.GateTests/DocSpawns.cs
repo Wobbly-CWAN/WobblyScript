@@ -21,6 +21,10 @@ namespace WobblyScript.GateTests
             "FishingRod", "Wardrobe",
         };
 
+        // Rows that the Sandbox catalogue lacks and that aren't number boards. ST1 passes over their scripts; they were read
+        // from the game's files by hand.
+        private static readonly string[] OutsideCatalog = { "building_fence_with_sign", "hard_hat_fence" };
+
         /// <summary>The table's rows as id, kind, group, prefab, label, and its "left out" lines as id, prefab, why.</summary>
         private static (List<string[]> Rows, List<string[]> Left) SpawnTsv(string resource)
         {
@@ -36,8 +40,8 @@ namespace WobblyScript.GateTests
             Add(list, "ST1", () =>
             {
                 var (rows, left) = SpawnTsv("spawnables.tsv");
-                Check.Equal(213, rows.Count, "rows");
-                Check.Equal(128, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
+                Check.Equal(215, rows.Count, "rows");
+                Check.Equal(130, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
                 Check.Equal(81, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
                 Check.Equal(4, rows.Count(r => r[1] == SpawnRow.BoardKind), "number boards");
                 Check.Equal(90, left.Count, "left out");
@@ -58,7 +62,10 @@ namespace WobblyScript.GateTests
                 var unread = new List<string>();
                 var rewards = new List<string>();
                 // The number boards are no Sandbox things, so the catalog lacks them.
-                foreach (var row in rows.Where(r => r[1] != SpawnRow.BoardKind))
+                var needless = OutsideCatalog.Where(i => rows.All(r => r[0] != i || r[1] == SpawnRow.BoardKind ||
+                    catalog.Values.Any(c => (string)c["guid"] == r[3]))).ToList();
+                Check.That(needless.Count == 0, "listed as outside the catalog, and not: " + string.Join(", ", needless));
+                foreach (var row in rows.Where(r => r[1] != SpawnRow.BoardKind && !OutsideCatalog.Contains(r[0])))
                 {
                     var found = catalog.Values.Where(r => (string)r["guid"] == row[3]).ToList();
                     Check.That(found.Count > 0, row[0] + " isn't in the catalog");
@@ -81,6 +88,19 @@ namespace WobblyScript.GateTests
                 var moved = before.Where(b => !rows.Any(r => r[3] == b[3] && r[0] == b[0])).Select(b => b[0]).ToList();
                 Check.That(moved.Count == 0, "the prefab no longer has its id: " + string.Join(", ", moved));
                 return before.Count + " ids of the baseline, all as they were";
+            });
+
+            // Map Overlay has the two fences under the same ids and prefabs.
+            Add(list, "ST4", () =>
+            {
+                var rows = SpawnTsv("spawnables.tsv").Rows;
+                foreach (var want in new[]
+                {
+                    "hard_hat_fence|prop|construction|9b7c58e99dd111a4d8e6eccbfee11934|Hard Hat Fence",
+                    "building_fence_with_sign|prop|construction|556a6030a6d609d4fa8b40d7b38642c9|Building Fence with Sign",
+                })
+                    Check.Equal(want, string.Join("|", rows.Single(r => r[0] == want.Substring(0, want.IndexOf('|')))), "the row");
+                return "both fences";
             });
         }
     }

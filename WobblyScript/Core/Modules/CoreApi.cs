@@ -12,18 +12,6 @@ namespace WobblyScript.Core
     /// </summary>
     internal static class CoreApi
     {
-        private static string MapName(MapKind map)
-        {
-            switch (map)
-            {
-                case MapKind.Island: return "island";
-                case MapKind.Space: return "space";
-                case MapKind.ArcadeLobby: return "arcade_lobby";
-                case MapKind.Arcade: return "arcade";
-                default: return "other";
-            }
-        }
-
         /// <summary>
         /// Core's libraries that aren't in the registry.
         /// </summary>
@@ -43,11 +31,7 @@ namespace WobblyScript.Core
             time.Functions["now"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0);
 
             var modes = Def("modes");
-            modes.Functions["register"] = new ModuleFn(ModeCalls.ModeDeclared, max: 1);
-            modes.Functions["all"] = new ModuleFn(ModeCalls.ModesAll, max: 0);
-            modes.Functions["start"] = new ModuleFn(ModeCalls.ModeStart, max: 1);
-            modes.Functions["stop"] = new ModuleFn(ModeCalls.ModeStop, max: 1);
-            modes.Facts["ended"] = p => EventDescriptor.Make(p, "modes.ended");
+            ModeCalls.Define(modes);
 
             var players = Def("players");
             players.Functions["all"] = new ModuleFn(PlayerCalls.PlayersAll, max: 0);
@@ -66,16 +50,7 @@ namespace WobblyScript.Core
             areas.Functions["box"] = new ModuleFn(Arguments.Box, max: ModuleFn.ByReader);
 
             var world = Def("world");
-            world.Functions["spawn"] = new ModuleFn(Arguments.Spawn, max: ModuleFn.ByReader);
-            world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
-            world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
-            world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);
-            world.Functions["set_weather"] = new ModuleFn(c => c.Pack.Scheduler.World.SetWeather(c), max: 2);
-            world.Functions["kinds"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
-            world.Facts["hour"] = p => p.Scheduler.World.Hour();
-            world.Facts["weather"] = p => p.Scheduler.World.Weather();
-            world.Facts["map"] = p => DynValue.NewString(MapName(p.Host.Map));
-            world.Facts["is_cheats_on"] = p => DynValue.NewBoolean(p.Host.CheatsOn);
+            WorldCalls.Define(world);
 
             var settings = Def("settings");
 

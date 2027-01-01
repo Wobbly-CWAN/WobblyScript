@@ -1,5 +1,5 @@
 ---@meta
--- WobblyScript 1.2.0, made from docs/script-calls.md.
+-- WobblyScript 1.3.0, made from docs/script-calls.md.
 
 --- Writes a line to the game's log file on the host's PC.
 ---@param ... any

@@ -172,6 +172,88 @@ namespace WobblyScript.GateTests
                 Check.Equal(null, draft.LostMode(new[] { "none" }), "the mode went with the tick");
                 return "";
             });
+
+            Replacing(list);
+        }
+
+        // HB: the row of a bundled pack that a newer copy of the player's replaces is left out of the windows.
+        private static void Replacing(List<GateCase> list)
+        {
+            PackDir Copy(string version, bool bundled = false)
+            {
+                var dir = Rig.Dir("tag", "");
+                dir.Bundled = bundled;
+                dir.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(
+                    Rig.Manifest("tag").Replace("\"0.1.0\"", "\"" + version + "\""));
+                return dir;
+            }
+            // The sources in the game's order; a null copy is a folder without the pack. Returns the rows as the windows have them.
+            string Rows(Rig rig, PackDir dev, PackDir scripts, string bundled = "1.0.0")
+            {
+                PackDir[] Of(PackDir d) => d == null ? new PackDir[0] : new[] { d };
+                var registry = new PackRegistry(rig.Host, new MemorySource("scripts-dev", Of(dev)),
+                    new MemorySource("scripts", Of(scripts)), new MemorySource("bundled", Copy(bundled, true)));
+                registry.Scan();
+                registry.Scan();
+                return string.Join(" + ", registry.Packs.Where(p => !p.Replaced).Select(p =>
+                    (p.Dir.Bundled ? "bundled " : "own ") + p.Manifest?.Version + (p.State == PackState.Off ? "" : " " + p.State)));
+            }
+
+            Add(list, "HB1", () =>
+            {
+                var rig = new Rig();
+                Check.Equal("own 1.1.0", Rows(rig, null, Copy("1.1.0")), "the rows");
+                Check.Equal(1, rig.Host.LogCount("Info pack 'tag' 1.1.0 in CWAN/scripts is used instead of the 1.0.0 that comes with WobblyScript"),
+                    "the line, once; " + string.Join("\n", rig.Host.Logs));
+                Check.Equal(0, rig.Host.LogCount("the second copy is skipped"), "the warning");
+                return "";
+            });
+
+            Add(list, "HB2", () =>
+            {
+                var rig = new Rig();
+                var registry = new PackRegistry(rig.Host, new MemorySource("scripts", Copy("1.0.0")),
+                    new MemorySource("bundled", Copy("1.0.0", true)));
+                registry.Scan();
+                Check.Equal("own 1.0.0 + bundled 1.0.0 Duplicate", Rows(rig, null, Copy("1.0.0")), "the rows");
+                Check.Equal("Also installed at scripts/tag; this copy is skipped",
+                    registry.Packs.Single(p => p.State == PackState.Duplicate).Reason, "the grey row's reason");
+                return "";
+            });
+
+            Add(list, "HB3", () =>
+            {
+                Check.Equal("own 0.9.0 + bundled 1.0.0 Duplicate", Rows(new Rig(), null, Copy("0.9.0")), "the rows");
+                return "";
+            });
+
+            Add(list, "HB4", () =>
+            {
+                var broken = Copy("1.1.0");
+                broken.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes("{");
+                Check.Equal("own  Refused + bundled 1.0.0 Duplicate", Rows(new Rig(), null, broken), "a manifest that can't be read");
+                var newer = Copy("1.1.0");
+                newer.Memory[PackManifest.FileName] = Encoding.UTF8.GetBytes(Rig.Manifest("tag", runtime: "9.0"));
+                Check.Equal("own  Refused + bundled 1.0.0 Duplicate", Rows(new Rig(), null, newer), "a refused one");
+                return "";
+            });
+
+            Add(list, "HB5", () =>
+            {
+                var rig = new Rig();
+                Check.Equal("own 1.1.0", Rows(rig, Copy("1.1.0"), null), "newer in scripts-dev");
+                Check.That(rig.Host.Logged("pack 'tag' 1.1.0 in CWAN/scripts-dev is used instead of"), string.Join("\n", rig.Host.Logs));
+                // Between two of the player's own copies nothing is hidden.
+                Check.Equal("own 1.2.0 + own 1.1.0 Duplicate", Rows(new Rig(), Copy("1.2.0"), Copy("1.1.0")), "with one in scripts too");
+                return "";
+            });
+
+            Add(list, "HB6", () =>
+            {
+                Check.Equal("own 1.1.0 + bundled 1.1.0.0 Duplicate", Rows(new Rig(), null, Copy("1.1.0"), "1.1.0.0"), "1.1.0 against 1.1.0.0");
+                Check.Equal("own 1.1.0.0 + bundled 1.1.0 Duplicate", Rows(new Rig(), null, Copy("1.1.0.0"), "1.1.0"), "1.1.0.0 against 1.1.0");
+                return "";
+            });
         }
     }
 }

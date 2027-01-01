@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace WobblyScript.Core
@@ -14,6 +15,8 @@ namespace WobblyScript.Core
         public PackState State;
         public string Reason;
         public bool Enabled;
+        /// <summary>The copy that comes with WobblyScript, where a newer one counts. The windows leave its row out.</summary>
+        public bool Replaced;
 
         /// <summary>The feed line for a picked pack that didn't load, or null. Offline only an old pack gets one: it ran before the update.</summary>
         public string FeedLine(bool hosted)
@@ -43,15 +46,26 @@ namespace WobblyScript.Core
         /// <summary>The copy of a pack that counts.</summary>
         public PackInfo Get(string id) => packs.FirstOrDefault(p => p.Id == id && p.State != PackState.Duplicate);
 
-        private PackInfo Skip(PackDir skipped, PackDir kept, string reason)
+        /// <summary><paramref name="own"/> is the manifest of the player's copy that counts over a bundled one, else null.</summary>
+        private PackInfo Skip(PackDir skipped, PackDir kept, string reason, PackManifest own = null)
         {
-            if (duplicatesLogged.Add(skipped.Id + "|" + skipped.Where))
-                host.Log(LogLevel.Warning, "pack '" + skipped.Id + "' is in " + kept.Where + " and in " + skipped.Where + "; the second copy is skipped");
-            return new PackInfo
+            var info = new PackInfo
             {
                 Id = skipped.Id, Dir = skipped, Manifest = PackSource.ReadManifest(skipped, out _), State = PackState.Duplicate,
                 Reason = reason,
             };
+            info.Replaced = own != null && info.Manifest != null &&
+                PackManifest.Full(own.Version) > PackManifest.Full(info.Manifest.Version);
+            if (duplicatesLogged.Add(skipped.Id + "|" + skipped.Where))
+            {
+                if (info.Replaced)
+                    // "scripts" or "scripts-dev": the folder that holds the pack's own.
+                    host.Log(LogLevel.Info, "pack '" + skipped.Id + "' " + own.Version + " in CWAN/" + Path.GetFileName(Path.GetDirectoryName(kept.Where)) +
+                        " is used instead of the " + info.Manifest.Version + " that comes with WobblyScript");
+                else
+                    host.Log(LogLevel.Warning, "pack '" + skipped.Id + "' is in " + kept.Where + " and in " + skipped.Where + "; the second copy is skipped");
+            }
+            return info;
         }
 
         /// <summary>
@@ -87,7 +101,8 @@ namespace WobblyScript.Core
                                 continue;
                             }
                         }
-                        duplicates.Add(Skip(dir, first.Dir, "Also installed at " + first.Dir.Where + "; this copy is skipped"));
+                        duplicates.Add(Skip(dir, first.Dir, "Also installed at " + first.Dir.Where + "; this copy is skipped",
+                            dir.Bundled && !first.Dir.Bundled ? first.Manifest : null));
                         continue;
                     }
                     var info = new PackInfo { Id = dir.Id, Dir = dir, State = PackState.Off };

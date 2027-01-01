@@ -7,6 +7,15 @@ namespace WobblyScript.Core
     /// <summary><c>modes</c>: a pack says what its modes do, and lists, starts and stops them.</summary>
     internal static class ModeCalls
     {
+        internal static void Define(ModuleDef modes)
+        {
+            modes.Functions["register"] = new ModuleFn(ModeDeclared, max: 1);
+            modes.Functions["all"] = new ModuleFn(ModesAll, max: 0);
+            modes.Functions["start"] = new ModuleFn(ModeStart, max: 1);
+            modes.Functions["stop"] = new ModuleFn(ModeStop, max: 1);
+            modes.Facts["ended"] = p => EventDescriptor.Make(p, "modes.ended");
+        }
+
         private static string Field(CallCtx c, Table t, string key, string fallback)
         {
             var v = t.Get(key);

@@ -103,6 +103,10 @@ namespace WobblyScript.GateTests
             Data12(list);
             LaunchPacks(list);
             OldPacks(list);
+            Manifest13Cases(list);
+            Modes13Cases(list);
+            World13Cases(list);
+            Cheats13Cases(list);
             return list;
         }
 

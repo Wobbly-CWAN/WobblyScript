@@ -32,7 +32,7 @@ namespace WobblyScript
             var reg = plugin.Scheduler.Modules;
             var hidden = plugin.Registry.Packs.Select(p => UsesCheck.HiddenNote(p, reg)).Where(n => n != null).ToList();
             var packs = plugin.Registry.Packs
-                .Where(p => UsesCheck.HiddenNote(p, reg) == null)
+                .Where(p => UsesCheck.HiddenNote(p, reg) == null && !p.Replaced)
                 .OrderByDescending(p => p.Manifest?.Modes.Count > 0)
                 .ThenBy(p => p.Manifest?.Name ?? p.Id, StringComparer.CurrentCultureIgnoreCase)
                 .Select(info => (Info: info, Blocked: Blocked(plugin, info)))

@@ -46,7 +46,7 @@ namespace WobblyScript.GateTests
 
         private static void RunCallExample(CallsEntry entry, string code, List<CallsEntry> entries, string at)
         {
-            var needs = entries.Where(e => e.Needs != null && Uses(code, e)).Select(e => e.Needs).Distinct().ToList();
+            var needs = entries.Where(e => Uses(code, e)).SelectMany(e => e.Needs).Distinct().ToList();
             var extra = "";
             if (needs.Count > 0) extra += ", \"grants\": [" + string.Join(",", needs.Select(n => "\"" + n + "\"")) + "]";
             if (code.Contains("modes.register{")) extra += ", \"modes\": [ { \"id\": \"round\", \"name\": \"Round\" } ]";
@@ -168,11 +168,11 @@ namespace WobblyScript.GateTests
                 };
                 var entries = Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
                 Check.Equal(string.Join(" ", calls.Select(c => c.Key).OrderBy(k => k, StringComparer.Ordinal)),
-                    string.Join(" ", entries.Where(e => e.Needs != null).Select(e => e.Key).OrderBy(k => k, StringComparer.Ordinal)),
+                    string.Join(" ", entries.Where(e => e.Needs.Count > 0).Select(e => e.Key).OrderBy(k => k, StringComparer.Ordinal)),
                     "the entries with a needs line");
                 foreach (var call in calls)
                 {
-                    var needs = entries.First(e => e.Key == call.Key).Needs;
+                    var needs = entries.First(e => e.Key == call.Key).Needs.Single();
                     var rig = new Rig();
                     rig.Approved.Add("case/world.spawn");
                     var pack = rig.Load("case", "", ", \"grants\": [\"spawn\"]");

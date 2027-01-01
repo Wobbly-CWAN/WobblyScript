@@ -1,4 +1,4 @@
-// From WobblyScript 1.0.1 (WobblyScript.GateTests/ScriptCallsDoc.cs). A mod that offers modules to packs copies this file
+// From WobblyScript 1.2.0 (WobblyScript.GateTests/ScriptCallsDoc.cs). A mod that offers modules to packs copies this file
 // into its own offline test project: copy, don't edit. It reads docs/script-calls.md, compares it with the last release
 // and checks it against a module's registered names. It needs nothing but System.
 using System;
@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace ScriptCalls
 {
-    internal enum CallKind { Call, Event, Field }
+    internal enum CallKind { Call, Event, Field, Class }
 
     internal sealed class CallsParam
     {
@@ -19,15 +19,23 @@ namespace ScriptCalls
 
     internal sealed class CallsEntry
     {
-        /// <summary>The name as a script writes it; "event &lt;name&gt;" for an event.</summary>
+        /// <summary>The name as a script writes it; "event &lt;name&gt;" for an event, the bare key for a class.</summary>
         public string Key;
         public CallKind Kind;
         public List<CallsParam> Args = new List<CallsParam>();
         /// <summary>Each a type, with "?" at the end when it may be nil. A field has exactly one.</summary>
         public List<string> Returns = new List<string>();
         public string Since;
+        /// <summary>null for a class.</summary>
         public string WorksFor;
-        public string Needs;
+        /// <summary>Who setting a field works for, null when it is read-only.</summary>
+        public string Set;
+        /// <summary>The permissions it asks for, in alphabetical order.</summary>
+        public List<string> Needs = new List<string>();
+        public bool Cheats;
+        /// <summary>The class, or in core the value's type (task, position, color), that a member stands on.</summary>
+        public string Class;
+        public int Line;
         public string Description;
         /// <summary>The description and everything after it.</summary>
         public string Text = "";
@@ -46,8 +54,15 @@ namespace ScriptCalls
         public const int MaxDescription = 120;
         public static readonly string[] Marks = { "host", "modded-only", "everyone-less", "everyone" };      // lowest first
 
+        public static readonly string[] TypeWords =
+            { "nil", "boolean", "number", "string", "table", "any", "function", "position", "color", "task", "part", "names" };
+        /// <summary>Classes a file may name without declaring them: core's. Refreshed when a mod copies this file.</summary>
+        private static readonly string[] OutsideClasses = { "player", "area", "object", "player_data", "event", "connection" };
+
         public string ModName;
         public Version Version;
+        /// <summary>2 for a file with the line "Format: 2", 1 for one without.</summary>
+        public int Format = 1;
         public List<CallsSection> Sections = new List<CallsSection>();
 
         private const string Name = @"[a-z_][a-z0-9_]*([.:][a-z_][a-z0-9_]*)*";
@@ -55,12 +70,19 @@ namespace ScriptCalls
         private static readonly Regex Section = new Regex(@"^## ([a-z0-9_]+(\.[a-z0-9_]+)*) ([0-9]{1,6})\s*$");
         private static readonly Regex Title = new Regex(@"^# Script calls: (.*\S) (\S+)\s*$");
         private static readonly Regex Fence = new Regex(@"^ {0,3}(`{3,}|~{3,})");
+        private static readonly Regex ClassKey = new Regex(@"^class ([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)$");
+        private static readonly Regex LikeFormat = new Regex(@"^\s*format\b", RegexOptions.IgnoreCase);
+        private static readonly Regex FormatLine = new Regex(@"^Format: ([0-9]{1,6})\s*$");
+        private static readonly Regex Permission = new Regex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$");
         private static readonly Regex Param = new Regex(@"^(\.\.\.|[a-z_][a-z0-9_]*)(\?)?: (.+)$");
 
         /// <summary>Reads the file. Every rule broken adds "line N: rule: detail" to problems.</summary>
-        public static CallsDoc Parse(string text, List<string> problems)
+        /// <param name="current">The file of the release being made, which must be in format 2. Only the last release's
+        /// may be without the "Format: 2" line.</param>
+        public static CallsDoc Parse(string text, List<string> problems, bool current = false)
         {
-            var doc = new CallsDoc();
+            var doc = new CallsDoc { Format = current ? 2 : 1 };
+            bool stated = false;        // a line that starts with the word Format
             var lines = text.TrimStart('\uFEFF').Replace("\r", "").Split('\n');
             void Problem(int index, string rule, string detail) => problems.Add("line " + (index + 1) + ": " + rule + ": " + detail);
 
@@ -101,6 +123,14 @@ namespace ScriptCalls
                     fence = opening.Groups[1].Value;
                     body.Add(line);
                 }
+                else if (doc.Sections.Count == 0 && !skipping && LikeFormat.IsMatch(line))
+                {
+                    var m = FormatLine.Match(line);
+                    if (i != 2 || !m.Success || int.Parse(m.Groups[1].Value) != 2)
+                        Problem(i, "format", "not \"Format: 2\" on line 3; a file of the older format has no such line");
+                    stated = true;
+                    doc.Format = 2;
+                }
                 else if (line.StartsWith("# ", StringComparison.Ordinal)) Problem(i, "second-title", "only line 1 starts with \"# \"");
                 else if (line.StartsWith("## ", StringComparison.Ordinal))
                 {
@@ -127,40 +157,174 @@ namespace ScriptCalls
                         Problem(i, "section-heading", "an entry before any section");
                         continue;
                     }
-                    entry = Heading(line.Substring(4).Trim(), i, Problem);
+                    var shown = line.Substring(4).Trim();
+                    bool isClass = doc.Format == 2 && shown.StartsWith("class ", StringComparison.Ordinal);
+                    entry = isClass ? ClassHeading(shown, i, Problem) : Heading(shown, i, Problem);
                     if (entry != null)
                     {
+                        entry.Line = i;
                         var bare = entry.Kind == CallKind.Event ? entry.Key.Substring("event ".Length) : entry.Key;
                         if (section.Module != CoreModule && !bare.StartsWith(section.Module + ".", StringComparison.Ordinal))
                             Problem(i, "prefix", entry.Key + " doesn't start with " + section.Module + ".");
-                        if (section.Entries.Any(e => e.Key == entry.Key)) Problem(i, "duplicate", entry.Key + " is there twice");
-                        section.Entries.Add(entry);
+                        if (section.Entries.Any(e => e.Key == entry.Key && (e.Kind == CallKind.Class) == isClass))
+                            Problem(i, "duplicate", entry.Key + " is there twice");
+                        else section.Entries.Add(entry);
                     }
-                    var kept = entry ?? new CallsEntry();
-                    i = Head(lines, i, kept, Problem);
+                    var kept = entry ?? new CallsEntry { Kind = isClass ? CallKind.Class : CallKind.Call };
+                    i = Head(lines, i, kept, doc.Format, Problem);
                     if (kept.Description != null) body.Add(kept.Description);
                 }
                 else body.Add(line);
             }
             Close();
+            if (current && !stated) Problem(2, "format", "the line \"Format: 2\" is missing");
+            if (doc.Format == 2)
+            {
+                Members(doc, Problem);
+                Types(doc, Problem);
+            }
             return doc;
+        }
+
+        private static CallsEntry ClassHeading(string heading, int line, Action<int, string, string> problem)
+        {
+            var m = ClassKey.Match(heading);
+            if (m.Success) return new CallsEntry { Kind = CallKind.Class, Key = m.Groups[1].Value };
+            problem(line, "heading", "not \"class <key>\", with nothing after the key");
+            return null;
+        }
+
+        // The rules on classes and what stands on them. Core's libraries aren't listed in its file.
+        private static void Members(CallsDoc doc, Action<int, string, string> problem)
+        {
+            foreach (var section in doc.Sections)
+            {
+                bool core = section.Module == CoreModule;
+                var classes = section.Entries.Where(e => e.Kind == CallKind.Class).ToDictionary(e => e.Key);
+                var taken = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var e in section.Entries)
+                {
+                    var bare = e.Kind == CallKind.Event ? e.Key.Substring("event ".Length) : e.Key;
+                    int at = bare.LastIndexOfAny(new[] { '.', ':' });
+                    string belongs = at < 0 ? "" : bare.Substring(0, at), name = bare.Substring(at + 1);
+                    bool method = at >= 0 && bare[at] == ':';
+                    bool onClass = classes.ContainsKey(belongs), onValue = core && method && TypeWords.Contains(belongs);
+                    string rule = "member", wrong = null;
+                    if (e.Kind == CallKind.Class)
+                    {
+                        rule = "class";
+                        if (belongs != (core ? "" : section.Module))
+                            wrong = e.Key + ": a class is " + (core ? "one name" : "the module and one name");
+                        else if (TypeWords.Contains(name)) wrong = name + " is a type's name";
+                        else if (e.Key != CoreModule && doc.Sections.Any(s => s.Module == e.Key)) wrong = e.Key + " is a module too";
+                    }
+                    else if (e.Kind == CallKind.Call && method && !onClass && !onValue) wrong = "no class " + belongs + " for " + e.Key;
+                    else if (e.Kind == CallKind.Call && !method && onClass) wrong = e.Key + ": a class's call is written with a colon";
+                    else if (core && e.Kind == CallKind.Event && at < 0) wrong = e.Key + ": an event of core has a dot in its name";
+                    else if (!core && belongs != section.Module && !onClass) wrong = belongs + " is no module and no class of this section";
+                    else if (onClass || onValue) e.Class = belongs;
+                    if (wrong != null) problem(e.Line, rule, wrong);
+                    // One name once on a class and once in a mod's module. Core's libraries and values may share one.
+                    else if ((onClass || belongs == section.Module) && !taken.Add(belongs + " " + name))
+                        problem(e.Line, "member", belongs + " has " + name + " twice");
+                }
+                foreach (var c in classes.Values)
+                {
+                    var first = section.Entries.Where(e => e.Class == c.Key).Select(e => Release(e.Since)).Where(v => v != null).Min();
+                    if (first != null && Release(c.Since) > first)
+                        problem(c.Line, "since", "class " + c.Key + " is " + c.Since + ", and has a member of " + first);
+                }
+            }
+        }
+
+        private static Version Release(string since) =>
+            since != null && ThreePart(since) ? System.Version.Parse(since) : null;
+
+        private static void Types(CallsDoc doc, Action<int, string, string> problem)
+        {
+            var entries = doc.Sections.SelectMany(s => s.Entries).ToList();
+            var classes = new HashSet<string>(entries.Where(e => e.Kind == CallKind.Class).Select(e => e.Key).Concat(OutsideClasses),
+                StringComparer.Ordinal);
+            foreach (var e in entries)
+                foreach (var type in e.Args.Select(a => a.Type).Concat(e.Returns))
+                    if (!IsType(type, classes)) problem(e.Line, "type", "\"" + type + "\" isn't a type");
+        }
+
+        // item (" | " item)*, and "<class> | nil" has one spelling: "<class>?".
+        private static bool IsType(string text, HashSet<string> classes)
+        {
+            var items = new List<string>();
+            int depth = 0, start = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '(' || text[i] == '{') depth++;
+                else if (text[i] == ')' || text[i] == '}') depth--;
+                else if (depth == 0 && string.CompareOrdinal(text, i, " | ", 0, 3) == 0)
+                {
+                    items.Add(text.Substring(start, i - start));
+                    start = i + 3;
+                }
+            }
+            items.Add(text.Substring(start));
+            if (items.Count == 2 && items.Contains("nil") && items.Any(classes.Contains)) return false;
+            return items.All(item =>
+            {
+                if (item.EndsWith("?", StringComparison.Ordinal)) item = item.Substring(0, item.Length - 1);
+                else while (item.EndsWith("[]", StringComparison.Ordinal)) item = item.Substring(0, item.Length - 2);
+                return IsBase(item, classes);
+            });
+        }
+
+        private static bool IsBase(string text, HashSet<string> classes)
+        {
+            if (classes.Contains(text) || (text != "part" && text != "names" && TypeWords.Contains(text))) return true;
+            if (Regex.IsMatch(text, "^\"[A-Za-z0-9 _-]+\"$")) return true;
+            var generic = Regex.Match(text, "^(part|names)<(.+)>$");
+            if (generic.Success)
+                return generic.Groups[1].Value == "part" ? classes.Contains(generic.Groups[2].Value) : Key.IsMatch(generic.Groups[2].Value);
+            bool table = text.StartsWith("{", StringComparison.Ordinal) && text.EndsWith("}", StringComparison.Ordinal);
+            bool function = text.StartsWith("function(", StringComparison.Ordinal) && text.EndsWith(")", StringComparison.Ordinal);
+            if (!table && !function) return false;
+            int open = table ? 1 : "function(".Length;
+            var inside = text.Substring(open, text.Length - open - 1);
+            if (!Balanced(inside)) return false;
+            var fields = Params(inside, out var wrong);
+            return wrong == null && fields.All(f => (function || f.Name != "...") && IsType(f.Type, classes));
+        }
+
+        /// <summary>A mod's things say which parts they can have by a field that has the name of the part's class, with
+        /// "?": test.thing.item.light -> test.thing.light? Any other field is an ordinary one. Core has no parts.</summary>
+        public static List<string> Parts(CallsSection section)
+        {
+            if (section.Module == CoreModule) return new List<string>();
+            var classes = new HashSet<string>(section.Entries.Where(e => e.Kind == CallKind.Class).Select(e => e.Key),
+                StringComparer.Ordinal);
+            return section.Entries.Where(e =>
+            {
+                if (e.Kind != CallKind.Field || e.Class == null) return false;
+                var part = section.Module + e.Key.Substring(e.Class.Length);
+                return classes.Contains(part) && e.Returns.SequenceEqual(new[] { part + "?" });
+            }).Select(e => e.Key).ToList();
         }
 
         private static bool ThreePart(string version) => Regex.IsMatch(version, @"^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$");
 
         // The list and the description under a heading. Returns the last line it took.
-        private static int Head(string[] lines, int heading, CallsEntry entry, Action<int, string, string> problem)
+        private static int Head(string[] lines, int heading, CallsEntry entry, int format, Action<int, string, string> problem)
         {
-            string[] known = { "since", "works for", "needs" };
+            string[] known = format == 2
+                ? new[] { "since", "works for", "set", "needs", "cheats" }
+                : new[] { "since", "works for", "needs" };
             var seen = new List<string>();
             bool unknown = false;
+            string needs = null, cheats = null;
             int i = heading + 1;
             for (; i < lines.Length && lines[i].StartsWith("- ", StringComparison.Ordinal); i++)
             {
-                var m = Regex.Match(lines[i], @"^- (since|works for|needs): (.*\S)\s*$");
+                var m = Regex.Match(lines[i], "^- (" + string.Join("|", known) + @"): (.*\S)\s*$");
                 if (!m.Success)
                 {
-                    problem(i, "list-line", "only \"since\", \"works for\" and \"needs\" lines go here");
+                    problem(i, "list-line", "only these lines go here: " + string.Join(", ", known));
                     unknown = true;
                     continue;
                 }
@@ -169,15 +333,31 @@ namespace ScriptCalls
                 seen.Add(name);
                 if (name == "since") entry.Since = value;
                 else if (name == "works for") entry.WorksFor = value;
-                else entry.Needs = value;
+                else if (name == "set") entry.Set = value;
+                else if (name == "needs") needs = value;
+                else cheats = value;
             }
+            if (needs != null) entry.Needs = format == 2 ? needs.Split(new[] { ", " }, StringSplitOptions.None).ToList()
+                : new List<string> { needs };
+            entry.Cheats = cheats != null;
             if (!unknown)
             {
                 if (entry.Since == null || !ThreePart(entry.Since)) problem(heading, "since", "\"- since: <major.minor.patch>\" is required");
+                else if (entry.Kind == CallKind.Class)
+                {
+                    if (seen.Count != 1) problem(heading, "class", "a class has one \"since\" line and no other");
+                }
                 else if (entry.WorksFor == null || !Marks.Contains(entry.WorksFor))
                     problem(heading, "mark", "\"- works for:\" is one of " + string.Join(", ", Marks));
                 else if (!seen.SequenceEqual(known.Where(seen.Contains)))
-                    problem(heading, "list-order", "the order is since, works for, needs, each once");
+                    problem(heading, "list-order", "the order is " + string.Join(", ", known) + ", each once");
+                else if (entry.Set != null && (entry.Kind != CallKind.Field || !Marks.Contains(entry.Set)))
+                    problem(heading, "set", "\"- set:\" goes on a field and is one of " + string.Join(", ", Marks));
+                else if (cheats != null && (cheats != "on" || (entry.Kind == CallKind.Field && entry.Set == null)))
+                    problem(heading, "cheats", "\"- cheats:\" is on, and on a field it needs a \"- set:\" line");
+                else if (format == 2 && (!entry.Needs.All(Permission.IsMatch) ||
+                        entry.Needs.Zip(entry.Needs.Skip(1), string.CompareOrdinal).Any(order => order >= 0)))
+                    problem(heading, "needs", "permissions in alphabetical order, each once, with a comma and one space between");
             }
 
             var description = i + 1 < lines.Length && lines[i].Trim().Length == 0 ? lines[i + 1].Trim() : "";
@@ -399,11 +579,23 @@ namespace ScriptCalls
                     Type(a.TrimEnd('?'), b.TrimEnd('?'), at, add);
                 }
             }
-            int before = Array.IndexOf(CallsDoc.Marks, was.WorksFor), after = Array.IndexOf(CallsDoc.Marks, now.WorksFor);
-            if (after < before) add(DiffKind.Changed, "works for " + was.WorksFor + " became " + now.WorksFor);
-            else if (after > before) add(DiffKind.Added, "works for " + now.WorksFor);
-            if (was.Needs != now.Needs)
-                add(now.Needs == null ? DiffKind.Added : DiffKind.Changed, "needs " + (now.Needs ?? "nothing any more"));
+            Mark("works for", was.WorksFor, now.WorksFor, add);
+            if (was.Set == null && now.Set != null) add(DiffKind.Added, "it can be set");
+            else if (was.Set != null && now.Set == null) add(DiffKind.Changed, "it can't be set any more");
+            else Mark("set", was.Set, now.Set, add);
+            if (was.Cheats != now.Cheats)
+                add(now.Cheats ? DiffKind.Changed : DiffKind.Added, now.Cheats ? "needs cheats" : "works without cheats");
+            if (!was.Needs.SequenceEqual(now.Needs))
+                add(now.Needs.All(was.Needs.Contains) ? DiffKind.Added : DiffKind.Changed,
+                    "needs " + (now.Needs.Count == 0 ? "nothing any more" : string.Join(", ", now.Needs)));
+        }
+
+        // A lower mark reaches fewer players.
+        private static void Mark(string what, string was, string now, Action<DiffKind, string> add)
+        {
+            int before = Array.IndexOf(CallsDoc.Marks, was), after = Array.IndexOf(CallsDoc.Marks, now);
+            if (after < before) add(DiffKind.Changed, what + " " + was + " became " + now);
+            else if (after > before) add(DiffKind.Added, what + " " + now);
         }
 
         // A call's arguments, a callback's arguments or a table's fields, by position.
@@ -554,7 +746,8 @@ namespace ScriptCalls
             foreach (var entry in section.Entries)
             {
                 if (entry.Kind == CallKind.Field) wrong.Add("a module has no fields: " + entry.Key);
-                if (entry.Needs != grantOrNull) wrong.Add(entry.Key + ": needs is " + (entry.Needs ?? "absent") + ", the module's is " + (grantOrNull ?? "none"));
+                var needs = entry.Needs.Count == 0 ? null : string.Join(", ", entry.Needs);
+                if (needs != grantOrNull) wrong.Add(entry.Key + ": needs is " + (needs ?? "absent") + ", the module's is " + (grantOrNull ?? "none"));
             }
             return wrong;
         }

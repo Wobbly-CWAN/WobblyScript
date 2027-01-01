@@ -138,15 +138,16 @@ namespace WobblyScript.GateTests
                 var doc = Calls("docs/script-calls.md");
                 Check.Equal("WobblyScript", doc.ModName, "the title's name");
                 Check.Equal(ProductVersion(), doc.Version, "the title's version");
-                var unknown = doc.Sections.SelectMany(s => s.Entries).Where(e => e.Needs != null && !CorePermissions.IsCore(Renamed(e.Needs)))
-                    .Select(e => e.Key + " needs " + e.Needs).ToList();
+                var unknown = doc.Sections.SelectMany(s => s.Entries)
+                    .SelectMany(e => e.Needs.Where(n => !CorePermissions.IsCore(Renamed(n))).Select(n => e.Key + " needs " + n)).ToList();
                 Check.That(unknown.Count == 0, "not one of core's permissions: " + string.Join(", ", unknown));
                 return doc.Sections.Sum(s => s.Entries.Count) + " entries parsed";
             });
 
             Add(list, "CALLS4", () =>
             {
-                var entries = Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
+                var entries = Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries)
+                    .Where(e => e.Kind != CallKind.Class).ToList();
                 var rows = new Dictionary<string, bool>(StringComparer.Ordinal);
                 var wrong = new List<string>();
                 bool inside = false;
@@ -230,6 +231,7 @@ namespace WobblyScript.GateTests
             });
 
             Add(list, "FMT1", Format);
+            Add(list, "FMT2", Format2);
         }
 
         // "<kind> <name>" and the case that covers it.
@@ -428,6 +430,121 @@ namespace WobblyScript.GateTests
             }
             Check.That(wrong.Count == 0, string.Join(" | ", wrong));
             return rows.Count;
+        }
+
+        // The fixtures of the second format, which the website's reader reads too, and the rules none of them breaks.
+        private static string Format2()
+        {
+            const string Root = "fixtures/calls/v2/";
+            // The rule each refused file breaks, by the start of its name.
+            var rules = new[]
+            {
+                ("format", "format"), ("class-heading", "heading"), ("class-parent", "heading"), ("class-twice", "duplicate"),
+                ("class-and", "member"), ("class", "class"), ("member", "member"), ("method", "member"), ("field", "member"),
+                ("call", "member"), ("property", "member"), ("event", "member"), ("set", "set"), ("cheats", "cheats"),
+                ("list-order", "list-order"), ("type", "type"),
+            };
+            var rows = Embedded(Root + "expect.tsv").Split('\n').Skip(1).Where(l => l.Length > 0)
+                .Select(l => l.Split('\t')).ToList();
+            var parts = Embedded(Root + "parts.tsv").Split('\n').Skip(1).Where(l => l.Length > 0)
+                .Select(l => l.Split('\t')).ToDictionary(r => r[0], r => r[1]);
+            var wrong = new List<string>();
+            foreach (var row in rows)
+            {
+                string file = row[0];
+                var problems = new List<string>();
+                var doc = CallsDoc.Parse(Embedded(Root + file), problems, current: true);
+                var found = string.Join(",", problems.Select(p => p.Split(new[] { ": " }, StringSplitOptions.None)[1]));
+                var keys = problems.Count > 0 ? "" : string.Join(",", doc.Sections.SelectMany(s => s.Entries)
+                    .Select(e => e.Kind.ToString().ToLowerInvariant() + "=" + e.Key));
+                var rule = row[1] == "accept" ? "" : rules.First(r => file.StartsWith("bad-" + r.Item1, StringComparison.Ordinal)).Item2;
+                if (found != rule || keys != row[3]) wrong.Add(file + ": " + (problems.Count == 0 ? keys : string.Join(" & ", problems)));
+                else if (row[1] == "accept" && string.Join(",", doc.Sections.SelectMany(CallsDoc.Parts)) != parts[file])
+                    wrong.Add(file + ": parts " + string.Join(",", doc.Sections.SelectMany(CallsDoc.Parts)));
+            }
+            Check.That(wrong.Count == 0, string.Join(" | ", wrong));
+            return rows.Count + " fixtures, " + Rules() + " changed ones, " + Compared() + " comparisons";
+        }
+
+        private static string Fixture2(string name) => Embedded("fixtures/calls/v2/" + name + ".md");
+
+        // A good fixture with one text changed, and the rules that then fail ("" for none).
+        private static int Rules()
+        {
+            const string Needs = "- needs: players.control, world.spawn";
+            const string Find = "-> test.thing.item[] | nil, string?";
+            var cases = new (string File, string From, string To, string Rules)[]
+            {
+                ("good-needs-two", Needs, "- needs: world.spawn, players.control", "needs"),
+                ("good-needs-two", Needs, "- needs: players.control,world.spawn", "needs"),
+                ("good-needs-two", Needs, "- needs: players.control,  world.spawn", "needs"),
+                ("good-needs-two", Needs, "- needs:  players.control, world.spawn", "needs"),
+                ("good-needs-two", Needs, "- needs: players.control world.spawn", "needs"),
+                ("good-needs-two", Needs, "- needs: world.spawn, world.spawn", "needs"),
+                ("good-class-core", "- since: 1.0.0\n\nA player.", "- since: 1.0.1\n\nA player.", "since"),
+                ("good-class-core", "- since: 1.0.0\n\nA player.", "- since: 1.2.0\n\nA player.", "since"),
+                ("good-class-core", "Format: 2", "Format: 02", ""),
+                ("good-class-core", "Format: 2\n\n", "\nFormat: 2\n", "format"),
+                ("good-class-core", "### class player", "### class color", "class,member"),
+                ("good-types", Find, "-> string?[], string?", "type"),
+                ("good-types", Find, "-> test.thing.item[]?, string?", "type"),
+                ("good-types", Find, "-> test.thing.item[][], string?", ""),
+                ("good-types", Find, "-> nil | test.thing.door, string?", "type"),
+                ("good-types", Find, "-> test.thing.door | string | nil, string?", ""),
+                ("good-types", Find, "-> player | nil, string?", "type"),
+                ("good-types", Find, "-> mapoverlay.things.thing?, string?", "type"),
+                ("good-types", Find, "-> {a?: integer}, string?", "type"),
+                ("good-types", Find, "-> {...: any}, string?", "type"),
+                ("good-types", Find, "-> {a: number} {b: number}, string?", "type"),
+                ("good-types", Find, "-> {a: {b?: function(...: any)}, c: \"Two words_1-2\"}[], string?", ""),
+                ("good-types", Find, "-> function() -> number, string?", "type"),
+                ("good-types", Find, "-> part, string?", "type"),
+                ("good-types", Find, "-> names<Red>, string?", "type"),
+                ("good-types", "function(item: test.thing.item)", "function(item: test.thing.items)", "type"),
+            };
+            foreach (var (file, from, to, rules) in cases)
+            {
+                var problems = new List<string>();
+                CallsDoc.Parse(Swap(Fixture2(file), from, to), problems, current: true);
+                Check.Equal(rules, string.Join(",", problems.Select(p => p.Split(new[] { ": " }, StringSplitOptions.None)[1])),
+                    file + " with " + to + ": " + string.Join(" | ", problems));
+            }
+
+            var ignored = new List<string>();
+            var old = CallsDoc.Parse(Swap(Fixture2("bad-format-old"), "-> boolean", "-> integer"), ignored);
+            Check.That(ignored.Count == 0 && old.Format == 1, "the last release's file: " + string.Join(" | ", ignored));
+            var refused = new List<string>();
+            CallsDoc.Parse(Swap(Fixture2("bad-format-old"), "- since: 1.2.0\n", "- since: 1.2.0\n- set: host\n"), refused);
+            Check.That(refused.Count > 0 && refused[0].Contains(": list-line: "), "a set line in the old format");
+
+            var members = new List<string>();
+            var doc = CallsDoc.Parse(Fixture2("good-value-member"), members, current: true);
+            Check.Equal("-,task,-,position", string.Join(",", doc.Sections[0].Entries.Select(e => e.Class ?? "-")), "what each stands on");
+            return cases.Length;
+        }
+
+        // The lines of the second format, each changed and compared.
+        private static int Compared()
+        {
+            const string Color = "- set: modded-only\n- needs: test.paint\n- cheats: on\n";
+            var cases = new (string From, string To, string Want)[]
+            {
+                (Color, "- set: everyone\n- needs: test.paint\n- cheats: on\n", "Added set everyone"),
+                (Color, "- set: host\n- needs: test.paint\n- cheats: on\n", "Changed set modded-only became host"),
+                (Color, "- needs: test.paint\n", "Changed it can't be set any more; Added works without cheats"),
+                (Color, "- set: modded-only\n- cheats: on\n", "Added needs nothing any more"),
+                (Color, "- set: modded-only\n- needs: test.paint, test.thing\n- cheats: on\n", "Changed needs test.paint, test.thing"),
+                (Color, "- set: modded-only\n- needs: test.paint\n", "Added works without cheats"),
+            };
+            var good = Fixture2("good-field-needs");
+            var problems = new List<string>();
+            string Said(string was, string now) => string.Join("; ", CallsCompare
+                .Diff(CallsDoc.Parse(was, problems, current: true), CallsDoc.Parse(now, problems, current: true))
+                .Select(d => d.Kind + " " + d.What));
+            foreach (var (from, to, want) in cases) Check.Equal(want, Said(good, Swap(good, from, to)), to);
+            Check.Equal("Added it can be set; Changed needs cheats", Said(Swap(good, Color, "- needs: test.paint\n"), good), "made settable");
+            Check.That(problems.Count == 0, string.Join(" | ", problems));
+            return cases.Length + 1;
         }
 
         private static string Swap(string text, string from, string to)

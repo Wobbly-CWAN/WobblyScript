@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
@@ -23,7 +24,12 @@ namespace WobblyScript
     {
         private const float BesideMetres = 3f, FarMetres = 100f;
         private const double OutSeconds = 0.5, SeatSeconds = 2;
+        // A swap's "out" and "in" leave in the same millisecond, and a joined PC can drop "in". It is told once more, later.
+        private const double TellSeconds = 0.15;
         private const string Going = "";
+
+        private static readonly MethodInfo InformTransform =
+            ModInterop.Method(typeof(PlayerController), "ServerInformPlayerTransform");
 
         private enum Step { Moving, Out, Entering }
 
@@ -34,6 +40,7 @@ namespace WobblyScript
             public Action<string> Done;
             public Step Step;
             public double At;
+            public double TellAt;       // 0: nothing to tell
         }
 
         private readonly GameHost host;
@@ -100,8 +107,10 @@ namespace WobblyScript
             if (!job.Vehicle) return "gone";
             if (job.Step == Step.Out) return host.RealTime < job.At ? Going : Request(job);
             if (job.Step == Step.Moving) return Going;
-            if (job.Player.IsSeated == true && Drives(job)) return null;
-            return host.RealTime < job.At ? Going : "failed";
+            if (job.Player.IsSeated != true || !Drives(job)) return host.RealTime < job.At ? Going : "failed";
+            if (host.RealTime < job.TellAt) return Going;
+            if (job.TellAt > 0) host.Guarded("telling the other PCs about a swap", () => Tell(job.Vehicle));
+            return null;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -169,7 +178,15 @@ namespace WobblyScript
             from.GetComponent<PlayerVehicle>().ServerSetGameObjectActive(false);
             job.Step = Step.Entering;
             job.At = host.RealTime + SeatSeconds;
+            job.TellAt = host.RealTime + TellSeconds;
             return Going;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Tell(GameObject vehicle)
+        {
+            if (InformTransform == null) throw new MissingMethodException("PlayerController.ServerInformPlayerTransform");
+            foreach (var rider in Riders(SeatsOf(vehicle))) ModInterop.Call(InformTransform, rider);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

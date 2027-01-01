@@ -155,6 +155,9 @@ namespace WobblyScriptSelfTest
                 yield return Order("DR", "picture", 0, null, 10f, new Outcome());
             }
 
+            Check("DR PlayerController.ServerInformPlayerTransform is found",
+                ModInterop.Method(typeof(PlayerController), "ServerInformPlayerTransform") != null);
+
             // Held with the pedal down, then let go.
             float lane = ClearYaw(flat);
             yield return Place(host, flat - Quaternion.Euler(0f, lane, 0f) * Vector3.forward * 10f, o);

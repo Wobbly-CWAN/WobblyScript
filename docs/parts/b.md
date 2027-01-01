@@ -317,7 +317,7 @@ Sets the hour of the game's day for everybody; returns true, or false and why.
 
 What a mode changes goes back by itself when the mode ends, unless the clock was changed by someone else since. `keep = true` leaves your hour in place. `world.set_hour(nil)` puts your mode's change back right away. Outside a mode nothing is put back. While a mode holds a change, the game saves the hour from before it.
 
-Turning the clock back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was later in the day, or when everybody sleeps. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
+Turning the clock back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
 
 Players without mods: they see the new time of day.
 

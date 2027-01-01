@@ -824,7 +824,7 @@ Makes a vehicle and puts the player at its wheel; returns true, or false and why
 
 `kind` is a vehicle from [Kinds you can spawn](spawn-ids.md), such as `"golf_cart"`. Another kind is an error. Without a position, the vehicle appears where the player is. With several players sent to one place, the vehicles stand beside each other. To a place far away it can take some seconds, and a dead player gets the vehicle once they have a body again.
 
-A player has one vehicle of your pack from this call: the earlier one goes. The vehicle counts as something your pack spawned, and goes when your mode ends. Someone who sits in it keeps it until they get out.
+A player has one vehicle of your pack from this call: the earlier one goes. So does a vehicle from `world.spawn` that they are driving at that moment. The vehicle counts as something your pack spawned, and goes when your mode ends. Someone who sits in it keeps it until they get out.
 
 `done` runs when the player sits, or with false and the reason, such as `blocked`, `gone` or `seat taken`.
 
@@ -1814,9 +1814,9 @@ This thing is gone for good.
 - `removed`: your script called `object:remove()`.
 - `stopped`: the mode or script that spawned it ended. Only functions connected outside that mode or script hear it.
 - `lost`: the game took it: its part of the map unloaded, it broke, it fell in water or a wand ate it.
-- `replaced`: it was a vehicle of `player:drive`, and the player got another one or left the game.
+- `replaced`: it was a vehicle, and `player:drive` gave its driver another one. A vehicle from `player:drive` also goes this way when its player gets another one or leaves the game.
 
-A thing with `respawn = true` comes back instead of being `lost` or `replaced`, so only `removed` and `stopped` happen to it. A thing that never arrived raises nothing; `done` tells you that. The game is looked at ten times a second, so `lost` can be that late.
+A thing with `respawn = true` comes back instead of being `lost` or `replaced`, so only `removed` and `stopped` happen to it. When the game couldn't make the thing at all, nothing is raised; `done` tells you that. The game is looked at ten times a second, so `lost` can be that late.
 
 #### Example
 
@@ -1932,7 +1932,7 @@ end
 
 Makes a colour from its red, green and blue parts, each from 0 to 1.
 
-A number outside 0 to 1 is an error. Divide a value up to 255 by 255. A colour has the fields `.r`, `.g` and `.b`, also from 0 to 1. It can't be changed. `==` compares two colours, equal colours are the same table key, and `print` shows one as `#rrggbb`.
+A number outside 0 to 1 is an error. Divide a value up to 255 by 255. A colour has the fields `.r`, `.g` and `.b`, also from 0 to 1. They are rounded to steps of 1/255, so 0.5 reads as about 0.502. It can't be changed. `==` compares two colours, equal colours are the same table key, and `print` shows one as `#rrggbb`.
 
 Twelve colours are ready to use: `color.red`, `color.orange`, `color.yellow`, `color.green`, `color.cyan`, `color.blue`, `color.purple`, `color.pink`, `color.brown`, `color.white`, `color.gray` and `color.black`.
 
@@ -1981,7 +1981,7 @@ players.banner(winner .. " wins!")
 
 Runs a function of its own, which may pause with `task.wait`, and returns it as a task.
 
-It starts after your function pauses or ends.
+It starts after your function pauses or ends. When too many tasks and events of your pack wait for their start, `task.spawn` is an error, so a loop that starts hundreds needs a `task.wait()` in it.
 
 Limits: 256 functions can be paused in one pack, and 512 in all packs together.
 
@@ -2100,7 +2100,7 @@ print("rounds played:", rounds)
 
 Saves a value under a name; returns true, or false and why.
 
-A value is a boolean, a number, a text, a colour, a position, or a table of these. Players, objects and functions are an error, and so is nil: use `storage.remove`. Changes are written to disk shortly after, and when the pack stops.
+A value is a boolean, a number, a text, a colour, a position, or a table of these. Players, objects and functions are an error, and so is nil: use `storage.remove`. The keys of a table can be texts, numbers and booleans, so use `player.id` as a key, not the player. Changes are written to disk shortly after, and when the pack stops.
 
 Limits: a name is 1 to 100 characters. One value is at most 256 KB as it is written. All that a pack saves in a world, players included, is at most 8 MB; the host is warned at 80 percent. Tables go at most 8 deep and hold at most 65,536 entries.
 

@@ -1,12 +1,22 @@
 using System;
 using BepInEx;
 using ModdingToolkit;
+using WobblyScript.Core;
 
 namespace WobblyScript
 {
     /// <summary>How other mods offer calls to script packs.</summary>
     public static partial class ScriptModules
     {
+        /// <summary>
+        /// A script moved an object with <c>object:teleport</c>; the value is its network id. Raised on the main thread, with
+        /// the object's transform and rigidbody at the new place already. Other mods may find this event by its name.
+        /// </summary>
+        public static event Action<uint> ObjectTeleported;
+
+        internal static void RaiseObjectTeleported(uint id, Action<Exception> failed) =>
+            ModListeners.Each(ObjectTeleported, id, failed);
+
         /// <summary>
         /// Registers a module that packs get with <c>use(name, major)</c>. Call it from your mod's <c>Awake</c>, with
         /// <c>[BepInDependency("cwan.wobblyscript")]</c> so WobblyScript is there first. Never null, never throws: see

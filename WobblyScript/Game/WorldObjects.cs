@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using HawkNetworking;
 using ModdingToolkit;
 using UnityEngine;
 using WobblyScript.Core;
@@ -242,6 +243,7 @@ namespace WobblyScript
                 if (result == ModRespawnResult.Done)
                 {
                     if (wasLoose || vehicle) o.Loosen();
+                    Teleported(o.GameObject);
                     return null;
                 }
                 o.CancelHold();     // back where it was, loose or fixed as it was
@@ -253,6 +255,18 @@ namespace WobblyScript
                 Failed("move", e);
                 return "failed";
             }
+        }
+
+        // A failure here mustn't answer "failed": the object has moved.
+        private void Teleported(GameObject g)
+        {
+            try
+            {
+                var net = g.GetComponent<HawkNetworkBehaviour>();
+                if (net && net.networkObject != null)
+                    ScriptModules.RaiseObjectTeleported(net.networkObject.GetNetworkID(), e => Failed("teleport listener", e));
+            }
+            catch (Exception e) { Failed("teleported", e); }
         }
 
         public bool ShowNumber(long key, sbyte number)

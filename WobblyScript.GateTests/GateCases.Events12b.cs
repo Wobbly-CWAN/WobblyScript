@@ -268,7 +268,7 @@ namespace WobblyScript.GateTests
                 var pack = rig.Load("case", "local m = use('t.ev') m.hit:connect(function(n) print('hit', n) end) " +
                     "print(tostring(m.hit), type(m.go), tostring(m.hit == m.hit))", Uses(("t.ev", 1)));
                 var other = rig.Load("other", "local ok, why = pcall(use, 't.ev') print(tostring(ok), why) " +
-                    "print('core', (pcall(function() return events.player_died end)))");
+                    "print('core', (pcall(function() return _G.events.player_died end)))");
                 rig.Host.Logs.RemoveAll(l => l.Contains("compiled"));
                 module.Raise("hit", ScriptValue.Of(3));
                 rig.Idle();

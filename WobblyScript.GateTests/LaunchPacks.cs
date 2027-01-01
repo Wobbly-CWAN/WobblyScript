@@ -28,6 +28,21 @@ namespace WobblyScript.GateTests
             }
         }
 
+        private static void WriteEveryPack(string root)
+        {
+            TestPacks.Write(root);
+            TestPacks.WriteStage8(root);
+            TestPacks.WriteGone(root);
+            TestPacks.WriteHold(root);
+            TestPacks.WriteNew(root);
+            TestPacks.WriteSteps(root);
+            TestPacks.WriteStrictPack(root);
+            TestPacks.WriteTier1(root);
+            TestPacks.WriteTwoPc(root);
+            Check.That(TestPacks.WriteTag(root) == null, "the Tag copy wasn't written");
+            Check.That(TestPacks.WriteLoad(root, 1, 1) == null, "the load pack wasn't written");
+        }
+
         private static PackDir OnDisk(string root, string id) => new FolderSource(root).List().Single(d => d.Id == id);
 
         /// <summary>A test pack on a rig with the three permissions approved, running and with no warning.</summary>
@@ -154,22 +169,12 @@ namespace WobblyScript.GateTests
                 int packs = 0;
                 Written(root =>
                 {
-                    TestPacks.Write(root);
-                    TestPacks.WriteStage8(root);
-                    TestPacks.WriteGone(root);
-                    TestPacks.WriteHold(root);
-                    TestPacks.WriteNew(root);
-                    TestPacks.WriteSteps(root);
-                    TestPacks.WriteStrictPack(root);
-                    TestPacks.WriteTier1(root);
-                    TestPacks.WriteTwoPc(root);
-                    Check.That(TestPacks.WriteTag(root) == null, "the Tag copy wasn't written");
-                    Check.That(TestPacks.WriteLoad(root, 1, 1) == null, "the load pack wasn't written");
+                    WriteEveryPack(root);
                     var not = new Dictionary<string, (PackState State, string Reason)>
                     {
                         [TestPacks.Needs] = (PackState.NotLoaded, "needs a CustomServers session (test.cs)"),
                         ["Bad Id"] = (PackState.Refused, "id"),
-                        [TestPacks.LoadCall] = (PackState.Faulted, "task.wait doesn't work at the top of a required file"),
+                        [TestPacks.LoadCall] = (PackState.Refused, "server/main.lua:1: timer.after is called task.delay since 1.2"),
                     };
                     foreach (var dir in new FolderSource(root).List())
                     {
@@ -196,6 +201,35 @@ namespace WobblyScript.GateTests
                     }
                 });
                 return packs + " packs";
+            });
+
+            // No pack that ships with WobblyScript, its manual or its tests is held up by the scan for old names.
+            Add(list, "OS7", () =>
+            {
+                var assembly = typeof(Rig).Assembly;
+                int files = 0;
+                void Scan(string pack, IEnumerable<PackFile> sources)
+                {
+                    var read = sources.ToList();
+                    files += read.Count;
+                    Check.Equal("", string.Join(" & ", OldNameScan.Run(read)), pack);
+                }
+                foreach (var pack in assembly.GetManifestResourceNames()
+                    .Where(n => (n.StartsWith("packs/") || n.StartsWith("examples/")) && n.EndsWith(".lua"))
+                    .GroupBy(n => n.Substring(0, n.IndexOf('/', n.IndexOf('/') + 1))))
+                    Scan(pack.Key, pack.Select(n => new PackFile { Path = n, Source = Embedded(n) }));
+                var readme = Examples(Embedded("README.md"));
+                for (int i = 0; i < readme.Count; i++)
+                    Scan("README example " + (i + 1), readme[i].Files.Select(f => new PackFile { Path = f.Key, Source = f.Value }));
+                Written(root =>
+                {
+                    WriteEveryPack(root);
+                    foreach (var dir in Directory.GetDirectories(root))
+                        if (Path.GetFileName(dir) != TestPacks.LoadCall)
+                            Scan(Path.GetFileName(dir), Directory.GetFiles(dir, "*.lua", SearchOption.AllDirectories)
+                                .Select(f => new PackFile { Path = f, Source = File.ReadAllText(f) }));
+                });
+                return files + " files";
             });
 
             Add(list, "LT1", () =>

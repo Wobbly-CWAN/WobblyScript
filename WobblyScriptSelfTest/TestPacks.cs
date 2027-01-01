@@ -538,8 +538,8 @@ end }
             Pack(root, Crash, Manifest(Crash, "Crash"), ("server/main.lua", CrashMain));
             Pack(root, Needs, Manifest(Needs, "Needs", ", \"uses\": {\"test.cs\": 1}"), ("server/main.lua", "print(\"must not run\")\n"));
             Pack(root, Bad, Manifest("Bad Id", "Bad"), ("server/main.lua", "print(\"must not run\")\n"));
-            // Waiting at the top of a required file fails the load.
-            Pack(root, LoadCall, Manifest(LoadCall, "Load call"), ("server/main.lua", "require(\"server/late\")\n"), ("server/late.lua", "task.wait(1)\n"));
+            // A call of 1.1 refuses the pack as it loads.
+            Pack(root, LoadCall, Manifest(LoadCall, "Load call"), ("server/main.lua", "timer.after(1, function() end)\n"));
             WriteGrant(root);
 
             var files = new List<(string, string)> { ("server/main.lua", "print(\"big loaded\")\n") };

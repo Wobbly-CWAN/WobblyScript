@@ -407,8 +407,8 @@ namespace WobblyScriptSelfTest
             Check("W1 ws-test-needs is not loaded", needs != null && needs.State == PackState.NotLoaded &&
                 needs.Reason == "needs a CustomServers session (test.cs)", State(TestPacks.Needs));
             var call = Ws.Registry.Get(TestPacks.LoadCall);
-            Check("W1 ws-test-loadcall faulted at load", call != null && call.State == PackState.Faulted &&
-                call.Reason.Contains("failed to load") && call.Reason.Contains("task.wait doesn't work at the top of a required file"), State(TestPacks.LoadCall));
+            Check("W1 ws-test-loadcall is refused for its 1.1 call", call != null && call.State == PackState.Refused &&
+                call.Reason == "server/main.lua:1: timer.after is called task.delay since 1.2", State(TestPacks.LoadCall));
             Check("W1 nothing that must not run ran", !Logged("must not run"));
             Num("pack_start_ms", Pack(TestPacks.Hello)?.StartMs ?? -1);
             Num("pack_start_ms_big", Pack(TestPacks.Big)?.StartMs ?? -1);

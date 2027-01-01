@@ -68,6 +68,19 @@ namespace WobblyScript.GateTests
                 return seen.Count + " released packs refused";
             });
 
+            // A released pack whose manifest was raised to 1.2 without the code.
+            Add(list, "OS8", () =>
+            {
+                var rig = new Rig();
+                var tag = ReleasedPacks("v1.1.1").Single(p => p.Id == "tag");
+                var json = System.Text.Encoding.UTF8.GetString(tag.Memory[PackManifest.FileName]);
+                tag.Memory[PackManifest.FileName] = System.Text.Encoding.UTF8.GetBytes(
+                    Regex.Replace(json, "\"wobblyscript\": *\"[0-9.]+\"", "\"wobblyscript\": \"1.2\""));
+                Check.That(rig.Start(tag) == null && rig.Last.State == PackState.Refused, "it loaded: " + rig.Last.Reason);
+                Check.That(rig.Last.Reason.Contains("since 1.2"), rig.Last.Reason);
+                return rig.Last.Reason;
+            });
+
             Add(list, "FX1", () =>
             {
                 var files = Fixtures12Files().Where(n => n != "SHA256SUMS").ToList();

@@ -399,7 +399,7 @@ namespace WobblyScript.Core
             {
                 Script = Sandbox.NewScript(this);
                 compiled = Compiler.CompileAll(Script, Info.Id, Files.Files);
-                if (compiled.Error == null) compiled.Error = CompileModules();
+                if (compiled.Error == null) compiled.Error = OldCalls() ?? CompileModules();
             }
             catch (Exception e)
             {
@@ -438,6 +438,19 @@ namespace WobblyScript.Core
             });
             StartMs = watch.Elapsed.TotalMilliseconds;
             return true;
+        }
+
+        // The log gets the old names the scan found. Null, or why they stop the pack: the first that does.
+        private string OldCalls()
+        {
+            var finds = OldNameScan.Run(Files.Files);
+            for (int i = 0; i < finds.Count && i < Limits.OldNameLines; i++)
+                Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + finds[i]);
+            if (finds.Count > Limits.OldNameLines)
+                Host.Log(LogLevel.Warning, "[" + Info.Id + "] and " + (finds.Count - Limits.OldNameLines) + " more");
+            var first = finds.Find(f => f.Stops);
+            if (first == null) return null;
+            return first + (finds.Count == 1 ? "" : " (and " + (finds.Count - 1) + " more, see the log)");
         }
 
         // The Lua files of the modules the pack lists, each module with globals of its own. Null, or why the pack is refused.

@@ -46,7 +46,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `players.banner`, `player:banner` | they see the game's banner | tried, 1.1.0 |
-| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. Somebody who joins later gets it after loading | read from the code, not tried |
+| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. Somebody who joins later gets it after loading | tried, 1.2.0 |
 | `object.number` | they see the number on the board | tried, 1.2.0 |
 | `player:tint` | they see every coloured body | tried, 1.1.0 |
 | `player:hide_outfit` | they see the clothes come off | tried, 1.1.0 |
@@ -82,7 +82,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 |---|---|---|
 | `areas.circle`, `area:players`, `event area.entered`, `event area.left` | they count like everyone else, by where they stand. They see nothing of the area | tried, 1.1.0, with a round area |
 | `areas.box` | the same | tried, 1.2.0 |
-| `area:contains` | the same | read from the code, not tried |
+| `area:contains` | the same | tried, 1.2.0 |
 | `event area.object_entered`, `event area.object_left` | a thing they push or carry counts like any other | tried, 1.2.0, with a pushed ball. Carrying: read from the code, not tried |
 
 ### Things you spawn
@@ -104,8 +104,8 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `modes.register` | the mode runs for them; they can't switch it | tried, 1.2.0 |
-| `modes.start` | the new mode runs for them, as when the host switches one | read from the code, not tried |
-| `modes.stop` | the mode ends for them too. They don't see its text: tell them with `players.banner` | read from the code, not tried |
+| `modes.start` | the new mode runs for them, as when the host switches one | tried, 1.2.0 |
+| `modes.stop` | the mode ends for them too. They don't see its text: tell them with `players.banner` | tried, 1.2.0 |
 
 ### Saved values and commands
 

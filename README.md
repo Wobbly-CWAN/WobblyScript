@@ -20,39 +20,50 @@ A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0. The reason is show
 
 ### What was tested
 
-1.2.0 was tested on game version 1.2, Steam. A desktop PC hosted, and a laptop joined over the local network without WobblyScript or ModdingToolkit (only BepInEx and a small test helper). Test programs moved the players; nobody sat at the controls. The runs used versions from before the release, so the newest parts have had the least testing.
+1.2.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
 
-These passed:
+**On Steam, with a joined player:** one PC hosted and a second PC joined. The second PC had no ModdingToolkit and none of our mods, but it did run BepInEx with our small test plugin. It joined by IP address over a direct connection on the local network, not through a lobby.
+
+These passed with the finished version:
+
+- Status lines for everyone (`players.status`) and for one player (`player:status`). The joined player saw each new text as a banner, and after leaving and coming back saw the current one once the world had loaded.
+- Moving players to places and holding them there, also when they were lying down, running or sitting in a car, and again after they had died.
+- A game mode started by a script.
+- A joined player pushed one spawned ball into a goal and carried another one in. The area noticed both.
+- A player who joined in the middle of a ball game was put in a team and brought to its start.
+
+These passed with test versions from the last days before it:
 
 - Tag with a joined player: tagging in both directions, and the winner's banner.
-- Moving players to places, holding them, and putting them into cars, boats and planes, also far away.
+- Votes with Vote Kick; [its own section](#vote-kick) has the details.
+- Putting players into cars, boats and planes, also far away, and changing the car under a driver.
 - A camera view and a camera shake set by a script, on the joined PC.
-- Spawned things appeared, moved and went away, also for a player who joined later. The joined player could push a spawned ball.
-- Areas noticed players and balls.
+- Spawned things appeared, moved and went away, also for a player who joined later.
+- A spawned flag, ball and number board came back after they were removed (`respawn = true`).
 - The hour and weather that a game mode set went back when it ended.
 - Packs stopped and started again when the host changed from the island to Space and back.
 - What a pack saved for the world and the host was there after closing the world and hosting it again.
 - `ws data <pack> reset` removed one player's saved values, and `reset world` the world's.
-- A status line for one player (`player:status`). The joined player, without mods, saw it as banners.
-- A joined player carried a spawned ball into a goal.
-- A spawned ball and number board that a script removed came back (`respawn = true`).
 - A race in karts: held at the start, laps counted, the winner's banner, a camera view and back, and the mode ending. The test put the joined player's kart at each checkpoint.
 
-<!-- The joint game run's results go here. Nothing is claimed for it yet. -->
+**On PC Game Pass, on one PC, with nobody joined:** the finished version loaded, hosted a game with packs and ran Tag with two and with four split-screen players. Scripts heard when a player died and came back, and changed the car under a driver. In a slightly older test version, all 213 kinds of things could be spawned, and the hour went back when a game mode ended.
+
+**Updating from 1.1.1**, on Steam: the settings and the ticked packs stayed. A pack made for 1.1 was refused, and the reason was shown in the log.
+
+**Map editing**, on Steam: Build Mode and Map Overlay 0.3.0 worked as before with WobblyScript 1.2.0 installed, also next to a pack that fails. Worlds made with their versions 0.2.0 and 0.3.0 still opened.
 
 If a pack takes more than 10 seconds to load, which no pack is known to do, it is refused, and the game can freeze once more right after: up to about 12 seconds in our tests.
 
 No test in the game has covered these yet:
 
-- PC Game Pass with 1.2.0, and game versions older than 1.2
-- a player joining a PC Game Pass host, so also when such a player counts as there
-- the Vote Kick of 1.2.0
-- status lines for everyone (`players.status`), and a script starting a game mode
-- saving for a joined player who signed in with Steam or Epic
+- game versions older than 1.2
+- any joined player with PC Game Pass on either side: joining a Game Pass host, or joining from Game Pass
+- on PC Game Pass: saving, a trip to Space, and whether status lines, camera views and camera shakes show on the screen
+- saved player values (`player.data`) for a friend with a Steam or Epic account. A player who joined by IP address started again without them, as described under [Saving](#saving)
 - joining through a Steam or Xbox lobby or invite, which is how friends join
 - a second PC with no mod loader at all
 - playing over the internet
-- Game Pass to Game Pass, and the Crossplay exe
+- the Crossplay exe
 - a new day with a joined player
 - a round steered by people
 - more than one joined PC, more than four players, and joining in the middle of a Tag round. Only automated checks outside the game cover those.
@@ -115,7 +126,18 @@ The pack is off until the host ticks it in the Custom Multiplayer Game window an
 
 On a PC Game Pass host a single split-screen guest can't be removed, and the pack says so.
 
-**What was tested:** the rules run offline against a stand-in for Host Tools. This version of the pack hasn't run in the game yet. A script's banner and a joined player's thumbs reaching a script were seen between two PCs with 1.1.0; nobody has watched someone use the emote wheel itself for this. A banner to one player, which the pack uses for its "why not" answers, reached the joined PC in a 1.2.0 test with another pack.
+**What was tested:** votes ran in the game between two PCs on Steam, with Host Tools 0.4.0 on the host. The joined PC had no ModdingToolkit and none of our mods, but it did run our small test plugin.
+
+- The host started votes with `cmd votekick`. The joined PC showed the question, the running tally and the result.
+- A joined player was voted out and could join again. A vote that nobody answered failed, and the host could cancel one.
+- The waits after a failed or cancelled vote held, also after the player had left and come back.
+- A thumbs up from the joined PC counted, and the vote removed only that PC's split-screen guest. This used a slightly changed copy of the pack, because with two PCs the joined PC has no vote about its own guest.
+- Two thumbs down from the joined PC next to one of the host's players got the answer that the host's players can't be voted out.
+- A vote during a round of Tag: both results were shown.
+
+On PC Game Pass the pack was listed, could be allowed and refused a vote against the host's own player. No vote has run there with a joined player.
+
+Not tested in the game: a person using the emote wheel (the test plugin played the emotes), a vote that two thumbs down really start, and a game with three or more PCs.
 
 What each Host Tools call does for players without mods is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
 
@@ -190,7 +212,7 @@ Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). 
 - `modes`, `world` (spawning, hour of day, weather, which map) and `areas`
 - the values `position` and `color`, and saving with `storage` and `player.data`
 
-A banner shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat. A banner you sent just before your mode ended still shows.
+A banner has room for about four lines of 25 characters; the rest of a longer text isn't seen. It shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat. A banner you sent just before your mode ended still shows.
 
 `players.status(text)` and `player:status(text)` keep a line of text on screens until you change it. Players without mods see each change as a banner.
 
@@ -352,7 +374,7 @@ modes.register{ on_start = function()
 end }
 ```
 
-The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on what you spawned, and `object.gone` tells you when it's gone. With `anchored = true` nobody can push a prop away. With `respawn = true` a thing comes back when the game takes it away, which it does far from every player. The [script calls](docs/script-calls.md) have the rest.
+The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on what you spawned, and `object.gone` tells you when it's gone. With `anchored = true` nobody can push a prop away. With `respawn = true` a thing comes back when the game takes it away, which it does far from every player. One known limit: when everybody leaves a place and somebody is back within a few seconds, a thing spawned there at once can vanish again. With `respawn = true` it comes back, but friends may see a second copy that stays until they join again. Waiting before you spawn makes this less likely. In our tests the place was usually ready again 1 to 2 seconds after somebody came back, on a slow PC after 8 to 10 seconds, and once after 35. The [script calls](docs/script-calls.md) have the rest.
 
 There are 213 kinds, 128 props, 4 number boards and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
 

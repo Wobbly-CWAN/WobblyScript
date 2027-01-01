@@ -2,11 +2,11 @@
 
 Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and other additions that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.2.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.2.0.zip` instead. Tag and Vote Kick are built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. An error in a script ends the function that made it, and the pack goes on. A pack that keeps running over its limits is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
 Other mods can add their own modules to the scripts; see [Modules from other mods](#modules-from-other-mods).
-
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.2.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.2.0.zip` instead. Tag is built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 ## Running packs
 
@@ -140,7 +140,7 @@ A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, ne
 }
 ```
 
-The `id` has to be the folder's name. `modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mismatch is logged as a warning.
+The `id` has to be the folder's name. `modes` lists the game modes the pack registers with `modes.register`. The host window opens before any script has run, so it can only offer what the manifest declares. A mode that `main.lua` doesn't register is logged as a warning. Registering one that `modes` doesn't list is an error.
 
 ### Scripts and game modes
 
@@ -319,7 +319,7 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 | `players.money` | take and give players' real money | `player:take_money`, `player:give_money` |
 | `modes.start` | start and end game modes, also those of other packs | `modes.start` |
 
-`player:drive` needs both `players.control` and `world.spawn`. Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.
+`player:drive` needs both `players.control` and `world.spawn`. `player:teleport` and `players.teleport` need no permission. Without the tick the pack still loads. The call fails with `not allowed`, and the log says whether the manifest or the host is missing it. A module of another mod can't use any of WobblyScript's own names for its own permission.
 
 ### Spawning things
 

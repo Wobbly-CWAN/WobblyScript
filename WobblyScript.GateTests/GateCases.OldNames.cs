@@ -152,11 +152,28 @@ namespace WobblyScript.GateTests
                     ("notify = {}\nfunction notify.all(t) print(t) end\nnotify.all('works')",
                         "server/main.lua:3: notify.all is gone since 1.2", null),
                     ("function wait(t) print(t) end\nwait('works')", "server/main.lua:2: wait is called task.wait since 1.2", null),
+                    ("_G['log'] = { info = print }\nlog.info('works')", "server/main.lua:2: " + log, null),
+                    ("_G.log = { info = print }\nlog.info('works')", "server/main.lua:2: " + log, null),
+                    ("rawset(_G, 'log', { info = print })\nlog.info('works')", "server/main.lua:2: " + log, null),
+                    ("function _G.wait(t) print(t) end\nwait('works')", "server/main.lua:2: wait is called task.wait since 1.2", null),
+                    ("require('shared/own')\nlog.info('works')", "server/main.lua:2: " + log,
+                        new[] { ("shared/own.lua", "_G[\"log\"] = { info = print }") }),
+                    ("require('shared/own')\nlog.info('works')", "server/main.lua:2: " + log,
+                        new[] { ("shared/own.lua", "rawset(_G, \"log\", { info = print })") }),
                 };
                 foreach (var (main, find, files) in own)
                 {
                     var rig = Warned(main, find, files ?? new (string, string)[0]);
                     Check.That(rig.Host.Logged("[p] works"), main + " didn't run: " + rig.LastErrors());
+                }
+                // Reading the name, or setting it in a table of the pack's, doesn't make it the pack's own.
+                foreach (var code in new[]
+                {
+                    "local _ = _G['log'] == nil", "local t = {} t['log'] = 1", "rawset({}, 'log', 1)", "local _ = rawget(_G, 'log')",
+                })
+                {
+                    var finds = OldNameScan.Run(new[] { new PackFile { Path = "x", Source = code + "\nlog.info(1)" } });
+                    Check.That(finds.Count == 1 && finds[0].Stops, code + ": doesn't stop");
                 }
                 return own.Length + " own names";
             });

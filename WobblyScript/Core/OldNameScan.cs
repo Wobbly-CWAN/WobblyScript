@@ -89,20 +89,30 @@ namespace WobblyScript.Core
             return finds;
         }
 
-        // The old names the pack uses as its own: one that stands without '.', ':' or '(' behind it, or after "function".
+        // The old names the pack uses as its own, in any file: one that stands without '.', ':' or '(' behind it or after
+        // "function", and one it sets in _G by name.
         private static HashSet<string> OwnNames(List<Source> sources)
         {
             var own = new HashSet<string>(StringComparer.Ordinal);
             foreach (var source in sources)
                 for (int i = 0; i < source.Tokens.Count; i++)
                 {
+                    var named = source.Quoted(i);
+                    if (named != null && SetByName(source, i)) own.Add(named);
                     var word = source.Word(i);
                     if (word == null) continue;
-                    if (source.Is(i - 1, "function") || !source.Is(i + 1, ".") && !source.Is(i + 1, ":") && !source.Is(i + 1, "("))
+                    bool defined = source.Is(i - 1, "function") ||
+                        source.Is(i - 1, ".") && source.Is(i - 2, "_G") && source.Is(i - 3, "function");
+                    if (defined || !source.Is(i + 1, ".") && !source.Is(i + 1, ":") && !source.Is(i + 1, "("))
                         own.Add(word);
                 }
             return own;
         }
+
+        // The string at i, as the name in _G["x"] = ... or rawset(_G, "x", ...).
+        private static bool SetByName(Source s, int i) =>
+            s.Is(i - 1, "[") && s.Is(i - 2, "_G") && s.Is(i + 1, "]") && s.Is(i + 2, "=") && !s.Is(i + 3, "=") ||
+            s.Is(i - 1, ",") && s.Is(i - 2, "_G") && s.Is(i - 3, "(") && s.Is(i - 4, "rawset");
 
         // x:valid( and the like, and x.is_local: what to say, or null.
         private static string Method(Source s, int i, string word)

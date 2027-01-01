@@ -725,10 +725,10 @@ namespace WobblyScript.GateTests
         {
             var t = new TestModules();
             var boom = Def("test.boom");
-            boom.Functions["go"] = new ModuleFn(c => throw new InvalidOperationException("boom"));
+            boom.Functions["go"] = new ModuleFn(c => throw new InvalidOperationException("boom"), ModuleFn.Any);
             var cs = Def("test.cs");
             cs.Needs = SessionNeeds.CustomServers;
-            cs.Functions["hello"] = new ModuleFn(c => MoonSharp.Interpreter.DynValue.Nil);
+            cs.Functions["hello"] = new ModuleFn(c => MoonSharp.Interpreter.DynValue.Nil, ModuleFn.Any);
             var spawn = Def("test.spawn");
             spawn.Functions["spawn"] = new ModuleFn(c =>
             {
@@ -736,13 +736,13 @@ namespace WobblyScript.GateTests
                 t.Spawned.Add(id);
                 c.Scope.OnEnd(() => t.Spawned.Remove(id));
                 return MoonSharp.Interpreter.DynValue.NewNumber(id);
-            });
+            }, ModuleFn.Any);
             var client = Def("test.client");
             client.Side = Side.Client;
-            client.Functions["hello"] = new ModuleFn(c => MoonSharp.Interpreter.DynValue.Nil);
+            client.Functions["hello"] = new ModuleFn(c => MoonSharp.Interpreter.DynValue.Nil, ModuleFn.Any);
             // Calls a script function from C#, as a module with a callback does.
             var call = Def("test.call");
-            call.Functions["go"] = new ModuleFn(c => c.Exec.Call(c.Args[0]));
+            call.Functions["go"] = new ModuleFn(c => c.Exec.Call(c.Args[0]), ModuleFn.Any);
             foreach (var d in new[] { boom, cs, spawn, client, call }) reg.Register(d);
             return t;
         }

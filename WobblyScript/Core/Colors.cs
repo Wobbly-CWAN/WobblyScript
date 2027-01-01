@@ -114,9 +114,9 @@ namespace WobblyScript.Core
                 var color = Of(rgb);
                 def.Constants[name] = pack => ColorRef.Make(pack, color);
             }
-            def.Functions["rgb"] = new ModuleFn(Rgb, true, 3);
-            def.Functions["from_string"] = new ModuleFn(FromString, true, 1);
-            def.Functions["text"] = new ModuleFn(Text, true, 2);
+            def.Functions["rgb"] = new ModuleFn(Rgb, 3);
+            def.Functions["from_string"] = new ModuleFn(FromString, 1);
+            def.Functions["text"] = new ModuleFn(Text, 2);
             return def;
         }
 

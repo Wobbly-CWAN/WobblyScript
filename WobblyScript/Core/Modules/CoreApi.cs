@@ -43,7 +43,7 @@ namespace WobblyScript.Core
             time.Functions["now"] = new ModuleFn(c => DynValue.NewNumber(c.Pack.Host.RealTime), max: 0);
 
             var modes = Def("modes");
-            modes.Functions["register"] = new ModuleFn(ModeCalls.ModeDeclared, true, 1);
+            modes.Functions["register"] = new ModuleFn(ModeCalls.ModeDeclared, max: 1);
             modes.Functions["all"] = new ModuleFn(ModeCalls.ModesAll, max: 0);
             modes.Functions["start"] = new ModuleFn(ModeCalls.ModeStart, max: 1);
             modes.Functions["stop"] = new ModuleFn(ModeCalls.ModeStop, max: 1);
@@ -83,19 +83,19 @@ namespace WobblyScript.Core
             use.Functions["use"] = new ModuleFn(UseNamed, max: ModuleFn.ByReader);
 
             var require = Def("require");
-            require.Functions["require"] = new ModuleFn(Require.Run, true, 1);
+            require.Functions["require"] = new ModuleFn(Require.Run, max: 1);
 
             var task = Def("task");
             task.Functions["spawn"] = new ModuleFn(TaskLibrary.Spawn, max: 1);
             task.Functions["delay"] = new ModuleFn(TaskLibrary.Delay, max: 2);
             task.Functions["every"] = new ModuleFn(TaskLibrary.Every, max: 2);
-            task.Functions["wait"] = new ModuleFn(TaskLibrary.Wait, true, 1);
+            task.Functions["wait"] = new ModuleFn(TaskLibrary.Wait, max: 1);
 
             // Install puts the word about task.wait in its place.
             var wait = Def("wait");
 
             var commands = Def("commands");
-            commands.Functions["register"] = new ModuleFn(PackCommands.Register, true, 1);
+            commands.Functions["register"] = new ModuleFn(PackCommands.Register, max: 1);
 
             foreach (var d in new[] { log, time, addons, modes, events, timer, players, areas, world, settings, notify, use, require, task, wait, commands })
                 reg.Register(d);
@@ -121,7 +121,7 @@ namespace WobblyScript.Core
         // A global function that is none of the modules'.
         private static void Global(Script s, PackRuntime pack, string name, Func<CallCtx, DynValue> f)
         {
-            var function = Boundary(pack, Def(name), name, new ModuleFn(f, true, ModuleFn.Any));
+            var function = Boundary(pack, Def(name), name, new ModuleFn(f, ModuleFn.Any));
             pack.Charged.Add(function.Callback);
             s.Globals.Set(name, function);
         }

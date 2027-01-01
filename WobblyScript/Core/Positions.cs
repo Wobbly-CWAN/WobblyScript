@@ -160,7 +160,7 @@ namespace WobblyScript.Core
             // Any number is taken here; a place that is no place is refused where it is used.
             def.Functions["new"] = new ModuleFn(c => PositionRef.Make(c.Pack, new ScriptPosition(
                 c.ArgNumber(0), c.ArgNumber(1), c.ArgNumber(2), c.Args[3].IsNil() ? 0 : c.ArgNumber(3)),
-                faces: !c.Args[3].IsNil()), true, 4);
+                faces: !c.Args[3].IsNil()), 4);
             return def;
         }
     }

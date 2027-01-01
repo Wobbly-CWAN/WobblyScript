@@ -121,7 +121,7 @@ namespace WobblyScript
                 return;
             }
             ModuleFn fn = null;
-            fn = new ModuleFn(c => Invoke(c, name, fn.Needs, run));
+            fn = new ModuleFn(c => Invoke(c, name, fn.Needs, run), ModuleFn.Any);
             def.Functions[name] = fn;
         }
 

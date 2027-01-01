@@ -10,20 +10,17 @@ namespace WobblyScript.Core
     internal sealed class ModuleFn
     {
         public Func<CallCtx, DynValue> Fn;
-        /// <summary>Callable while the pack loads.</summary>
-        public bool LoadSafe;
         /// <summary>The most arguments a script may pass; Any for as many as it likes, ByReader when the function looks itself.</summary>
         public int Max;
 
         /// <summary>The permission of its own that a call needs, or null.</summary>
         public string Needs;
 
-        public const int Any = -1, ByReader = -2, Unset = -3;
+        public const int Any = -1, ByReader = -2;
 
-        public ModuleFn(Func<CallCtx, DynValue> fn, bool loadSafe = false, int max = Unset)
+        public ModuleFn(Func<CallCtx, DynValue> fn, int max)
         {
             Fn = fn;
-            LoadSafe = loadSafe;
             Max = max;
         }
     }

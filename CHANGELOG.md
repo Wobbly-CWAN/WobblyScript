@@ -33,7 +33,7 @@ Needs BepInEx and ModdingToolkit 0.7.2 or newer. **Packs written for 1.0 or 1.1 
 
 ### Changes to make in a 1.1 pack
 
-Set `"wobblyscript": "1.2"` in the manifest.
+Set `"wobblyscript": "1.2"` in the manifest. A 1.2 pack that still uses an old name doesn't start, and the reason names the file, the line and what to write now.
 
 | 1.1 | 1.2 |
 |---|---|

@@ -172,7 +172,7 @@ A mode runs while it's the active one, and the timers, connections and tasks it 
 
 ### Coming from 1.1
 
-A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and forms changed: [CHANGELOG.md](CHANGELOG.md) lists them, and [the page about the change](https://wobbly-cwan.github.io/mod-development/reference/wobblyscript/lua/from-1.1.html) goes through them. An old name gives an error that says what to write now.
+A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and forms changed: [CHANGELOG.md](CHANGELOG.md) lists them, and [the page about the change](https://wobbly-cwan.github.io/mod-development/reference/wobblyscript/lua/from-1.1.html) goes through them. A pack that uses an old name doesn't start, and the reason names the file, the line and what to write now.
 
 ### The core API
 

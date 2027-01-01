@@ -341,10 +341,13 @@ namespace WobblyScript.Core
             o.Unshown = o.Board;
             o.NextTry = now + Limits.RespawnRetrySeconds;
             if (!o.AwaySince.HasValue) o.AwaySince = now;
-            if (why == null || o.Told || now - o.AwaySince.Value < Limits.RespawnTellSeconds) return;
+            if (why == null || now - o.AwaySince.Value < Limits.RespawnTellSeconds) return;
+            if (why == "blocked") o.NextTry = now + Limits.RespawnBlockedSeconds;
+            if (o.Told) return;
             o.Told = true;
             Host.Log(LogLevel.Warning, "[" + o.Pack.Info.Id + "] " + o.Row.Id + " at " + o.Home + " can't appear yet: " +
-                Reasons.FromGame(why) + ". It's tried again every second");
+                (why == "blocked" ? "something is in its place" : "that part of the map isn't loaded, or the game refused") +
+                ". It appears once it can");
         }
 
         // The ones that have waited longest, a few per look.
@@ -352,7 +355,12 @@ namespace WobblyScript.Core
         {
             returning.Clear();
             foreach (var o in live)
-                if (o.State == ObjectRef.Life.Away && now >= o.NextTry) returning.Add(o);
+            {
+                if (o.State != ObjectRef.Life.Away || now < o.NextTry) continue;
+                // The host may have taken the permission back: nothing new appears until it's allowed again.
+                if (CorePermissions.Check(o.Pack, CorePermissions.Spawn, o.Name) == null) returning.Add(o);
+                else o.NextTry = now + Limits.RespawnRetrySeconds;
+            }
             returning.Sort((a, b) => a.NextTry.CompareTo(b.NextTry));
             for (int i = 0; i < returning.Count && i < Limits.RespawnsPerLook; i++)
             {

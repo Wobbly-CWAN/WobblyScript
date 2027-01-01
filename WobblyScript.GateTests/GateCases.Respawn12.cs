@@ -238,7 +238,7 @@ namespace WobblyScript.GateTests
                 r.For(9);
                 Check.Equal(lines, r.H.Logs.Count, "lines in the first 9 s");
                 r.For(7);
-                const string told = "[case] flag at (1.0, 0.0, 2.0) can't appear yet: the game didn't do it. It's tried again every second";
+                const string told = "[case] flag at (1.0, 0.0, 2.0) can't appear yet: that part of the map isn't loaded, or the game refused. It appears once it can";
                 Check.Equal(told, string.Join(" | ", r.H.Logs.Skip(lines).Select(l => l.Substring(l.IndexOf('[')))), "lines");
                 Check.Equal("15|1", r.H.Objects.Count + "|" + r.H.AliveObjects, "tries, then there");
                 return "tried every second, one line";
@@ -347,6 +347,32 @@ namespace WobblyScript.GateTests
                 Check.Equal("", answers(refused), "refused by the call");
                 Errors(refused.Rig, refused.Pack(), "players.all()[1]:drive('sports_car', nil, { done = 1 })", "done");
                 return "waits for a body, player left, nothing once ended";
+            });
+
+            Add(list, "RW13", () =>
+            {
+                var r = new Respawner();
+                r.Run("o = spawn(1)");
+                r.For(1);
+                r.Rig.Approved.Remove("case/world.spawn");
+                r.Lose();
+                r.For(5);
+                Check.Equal(0, r.H.Objects.Values.Count(o => o.Alive), "without the permission");
+                r.Rig.Approved.Add("case/world.spawn");
+                r.For(2);
+                Check.Equal(1, r.H.Objects.Values.Count(o => o.Alive), "allowed again");
+                return "";
+            });
+
+            // The toolkit logs each blocked try.
+            Add(list, "RW14", () =>
+            {
+                var r = new Respawner();
+                r.Blocked(1000);
+                r.Run("o = spawn(1)");
+                r.For(60);
+                Check.That(r.H.Objects.Count <= 16, "tries in 60 s: " + r.H.Objects.Count);
+                return r.H.Objects.Count + " tries in 60 s";
             });
         }
     }

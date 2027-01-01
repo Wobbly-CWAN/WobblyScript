@@ -27,6 +27,7 @@ namespace WobblyScript.Core
                 case MapKind.Space: return "space";
                 case MapKind.ArcadeLobby: return "arcade_lobby";
                 case MapKind.Arcade: return "arcade";
+                case MapKind.Empty: return "empty";
                 default: return "other";
             }
         }

@@ -48,6 +48,9 @@ namespace WobblyScript
         public bool CheatsOn => ModCheats.On;
         public SessionKind Session => plugin.Flow.Kind ?? SessionKind.Vanilla;
 
+        // ModdingToolkit 0.9.0's WorldKind.Empty; 0.7.2, which this builds against, has no name for it.
+        private const WorldKind EmptyWorld = (WorldKind)7;
+
         public MapKind Map
         {
             get
@@ -58,6 +61,7 @@ namespace WobblyScript
                     case WorldKind.Space: return MapKind.Space;
                     case WorldKind.ArcadeLobby: return MapKind.ArcadeLobby;
                     case WorldKind.Arcade: return MapKind.Arcade;
+                    case EmptyWorld: return MapKind.Empty;
                     default: return MapKind.Other;
                 }
             }

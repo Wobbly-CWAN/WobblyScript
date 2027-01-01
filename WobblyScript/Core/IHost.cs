@@ -83,7 +83,7 @@ namespace WobblyScript.Core
     }
 
     /// <summary>Which of the game's maps is loaded; Other is one this version doesn't know.</summary>
-    internal enum MapKind { Island, Space, ArcadeLobby, Arcade, Other }
+    internal enum MapKind { Island, Space, ArcadeLobby, Arcade, Empty, Other }
 
     /// <summary>What the runtime needs from the game.</summary>
     internal interface IHost

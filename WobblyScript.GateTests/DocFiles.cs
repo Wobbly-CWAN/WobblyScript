@@ -61,12 +61,9 @@ namespace WobblyScript.GateTests
             Add(list, "OLDN1", () =>
             {
                 var was = new HashSet<(string, string)>(BaselineEntries().Select(Spelling));
-                var without = OldNames.Rows.Where(r => r.Kind == OldNames.Kind.Gone && r.New == null && was.Contains((r.Where, r.Old)))
+                var without = OldNames.Rows.Where(r => r.New == null && was.Contains((r.Where, r.Old)))
                     .Select(r => r.Where + " " + r.Old).ToList();
-                Check.That(without.Count == 0, "gone since 1.1.0, without a new form: " + string.Join(", ", without));
-                var staying = OldNames.Rows.Where(r => r.Kind != OldNames.Kind.Gone && r.New != null)
-                    .Select(r => r.Where + " " + r.Old).ToList();
-                Check.That(staying.Count == 0, "stays, with a new form: " + string.Join(", ", staying));
+                Check.That(without.Count == 0, "in 1.1.0, without a new form: " + string.Join(", ", without));
                 var made = OldNamesFile();
                 Same(OldNamesPath, made);
                 return (made.Count(c => c == '\n') - 1) + " old names";

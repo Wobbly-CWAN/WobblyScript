@@ -24,9 +24,13 @@ wait	task.wait(seconds)
 notify.banner	players.banner(text) or player:banner(text)
 settings.get	settings.<id>
 world.spawnables	world.kinds(filter)
+world.hour	world.hour
+world.weather	world.weather
 player.is_local	player.is_on_host_pc
 player:has_perm	player:has_permission(name)
 player:outfit	player:hide_outfit() or player:show_outfit()
+player:position	player.position
+object:position	object.position
 player:valid	player.is_valid
 area:valid	area.is_valid
 object:valid	object.is_valid

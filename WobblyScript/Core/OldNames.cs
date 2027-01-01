@@ -9,7 +9,7 @@ namespace WobblyScript.Core
         internal struct Row
         {
             public readonly string Where, Old, Text;
-            /// <summary>What to write now, for docs/old-names.tsv. null: 1.1.0 didn't have the name, or it stays.</summary>
+            /// <summary>What to write now, for docs/old-names.tsv. null: 1.1.0 didn't have the name.</summary>
             public readonly string New;
             public readonly Kind Kind;
 
@@ -54,13 +54,15 @@ namespace WobblyScript.Core
                 "players.banner(text) or player:banner(text)"),
             new Row("settings", "get", "settings.get is settings.<id> since 1.2", "settings.<id>"),
             new Row("world", "spawnables", "world.spawnables is world.kinds(filter) since 1.2", "world.kinds(filter)"),
-            new Row("world", "hour", "world.hour() is world.hour since 1.2, no brackets", kind: Kind.Form),
-            new Row("world", "weather", "world.weather() is world.weather since 1.2, no brackets", kind: Kind.Form),
+            new Row("world", "hour", "world.hour() is world.hour since 1.2, no brackets", "world.hour", Kind.Form),
+            new Row("world", "weather", "world.weather() is world.weather since 1.2, no brackets", "world.weather", Kind.Form),
             new Row("player", "is_local", "player.is_local is player.is_on_host_pc since 1.2", "player.is_on_host_pc"),
             new Row("player", "has_perm", "player:has_perm is player:has_permission(name) since 1.2",
                 "player:has_permission(name)"),
             new Row("player", "outfit", "player:outfit is player:hide_outfit() or player:show_outfit() since 1.2",
                 "player:hide_outfit() or player:show_outfit()"),
+            Position("player"),
+            Position("object"),
             Valid("player"),
             Valid("area"),
             Valid("object"),
@@ -76,6 +78,9 @@ namespace WobblyScript.Core
 
         private static Row Valid(string kind) =>
             new Row(kind, "valid", kind + " has no valid() since 1.2, use " + kind + ".is_valid", kind + ".is_valid");
+
+        private static Row Position(string kind) =>
+            new Row(kind, "position", "position is a field since 1.2, no brackets", kind + ".position", Kind.Form);
 
         // An event's name as events.on took it, and what it is now.
         private static Row Event(string old, string now) =>

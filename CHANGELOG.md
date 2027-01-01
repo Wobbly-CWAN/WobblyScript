@@ -9,6 +9,8 @@
 - The permission `players.rename` is gone: no call ever used it.
 - `world.spawn` takes `respawn = true`: the thing comes back when the game takes it away, and waits for its place while somebody stands there or that part of the map isn't loaded.
 - `position:right(metres)` gives the place that far to the right.
+- `modes.all()` lists the game modes, `modes.start(id)` ends the running one and starts another, and the event `modes.ended` says how a mode ended. Starting one needs the permission `modes.start`, which the host allows like the others.
+- For mod authors: the event `ScriptModules.ObjectTeleported` gives the network id of an object that a script moved with `object:teleport`.
 - `player:drive` takes `done`, which says whether they got to the wheel.
 - A built-in function such as `print` can be connected, scheduled or passed as `done`, like a function of your own. Before, connecting one stopped the pack.
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.

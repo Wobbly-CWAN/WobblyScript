@@ -63,6 +63,7 @@ What a player without mods notices of each call. Calls that aren't listed only d
 | `player:outfit` | they see clothes come off and go back on | two-PC test, pictures from the joined PC: clothes going on and coming off. The saved outfit coming back was seen on the host only |
 | `players.status`, `player:status` | the game's banner each time the text changes; nothing stays on their screen | read from code, not tested in the game yet |
 | `notify.banner` | the game's banner | two-PC tests, to everyone (picture from the joined PC) and to one joined player |
+| `modes.start` | the new mode runs for them, as when the host switches one; no message of its own | read from code, not tested in the game yet |
 | `commands.register` | **modkit-only:** they have no console, so they can't type commands | a joined player with ModdingToolkit typed commands in a two-PC test |
 
 ## What was tested, and what wasn't

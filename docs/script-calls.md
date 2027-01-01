@@ -126,6 +126,71 @@ modes.register{
 }
 ```
 
+### modes.all() -> table
+- since: 1.2.0
+- works for: host
+
+Returns every game mode of the packs that run, as a new list sorted by name.
+
+Each entry is `{id =, name =, pack =, is_running =}`: `id` is the pack's id and the mode's with a colon between them, as `race:race`, `name` is what the host reads, `pack` is the pack's id, and `is_running` is true for the mode that runs now. No permission is needed. Not while the script loads, since other packs may not be there yet: call it in a function that runs later. Players notice nothing, with or without mods.
+
+#### Example
+
+```lua
+task.delay(1, function()
+  for _, mode in ipairs(modes.all()) do print(mode.id, mode.name, mode.is_running) end
+end)
+```
+
+### modes.start(id: string) -> boolean, string?
+- since: 1.2.0
+- works for: everyone
+- needs: modes.start
+
+Ends the game mode that runs and starts this one; returns true, or false and why.
+
+`id` is an id as `modes.all` gives it, or the short one: first a mode of your own pack, else one that only one pack has. `true` means that the start is noted: the mode is switched on a moment later, and `modes.ended` says if it didn't start. Your function goes on until it ends or waits, and if your own mode is the one running, it ends like any other. Starts by scripts are at least 2 seconds apart, over all packs; a later one waits. While a start by another pack waits, yours is refused. Your own pack may ask again and change which mode it wants. When the host picks a mode or "None", a start that waits is dropped. The permission is needed for your own modes too, since starting one ends another pack's game. Not while the script loads.
+
+The started mode has only the permissions of its own pack. The host reads who started it in the feed, and the "Game mode" setting follows. For everyone else, with or without mods, it's the same as when the host switches a mode: the old one is undone and the new one runs for them. There's no message of its own, so say in `on_start` what begins.
+
+Why it can fail: `not allowed`, `not the host`, `the mode or script has ended` (called from `on_stop`), `still busy, try again in a moment`, `that game mode is running already`, `unknown game mode` and the id, or that more than one pack has it.
+
+#### Example
+
+```lua
+modes.ended:connect(function(mode)
+  print(mode.name .. " is over")
+  local ok, why = modes.start("race:race")
+  if not ok then print(why) end
+end)
+```
+
+### event modes.ended(mode: table, how: string, why?: string)
+- since: 1.2.0
+- works for: host
+
+A game mode has ended, or didn't start: any pack's, whether the host or a script started it.
+
+`mode` is an entry as in `modes.all`, with `is_running` false. `how` says what happened:
+
+| `how` | When | `why` |
+|---|---|---|
+| `"finished"` | the mode called `modes.stop` | its text, or nil |
+| `"refused"` | `on_start` answered false, or the mode isn't there and no other mode runs | the reason |
+| `"failed"` | an error in `on_start`, or its pack was stopped for a fault | the reason |
+| `"switched"` | the host or a script chose another mode | nil |
+| `"stopped"` | the host chose "None" | nil |
+
+It comes after the mode has been undone, so a mode doesn't hear its own end if it connected inside itself: connect at the top of the file. Nothing is raised when the whole session ends, the map changes or the packs are reloaded. For a mode that no pack has, `name` is its id. Players notice nothing, with or without mods.
+
+#### Example
+
+```lua
+modes.ended:connect(function(mode, how, why)
+  if how == "failed" then print(mode.name .. " failed: " .. why) end
+end)
+```
+
 ### events.on(name: string, fn: function(...: any)) -> number
 - since: 1.0.0
 - works for: host

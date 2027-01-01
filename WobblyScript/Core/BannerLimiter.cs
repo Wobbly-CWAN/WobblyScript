@@ -21,8 +21,13 @@ namespace WobblyScript.Core
 
         private readonly Dictionary<long, Target> targets = new Dictionary<long, Target>();
         private readonly IHost host;
+        private readonly LogOnce once;
 
-        public BannerLimiter(IHost host) { this.host = host; }
+        public BannerLimiter(IHost host, LogOnce once)
+        {
+            this.host = host;
+            this.once = once;
+        }
 
         /// <remarks>With the pack's <paramref name="replace"/> key, a queued banner with it is replaced and the text may repeat.</remarks>
         /// <returns>null when the banner was sent or queued, else why not.</returns>
@@ -95,7 +100,11 @@ namespace WobblyScript.Core
         private string Send(Target t, string text, double now)
         {
             var result = host.Banner(t.Id, text.Length > Limits.ToolkitBannerChars ? Texts.PlainText(text) : text);
-            if (result != "Queued" && result != "RanHere") return result;
+            if (result != "Queued" && result != "RanHere")
+            {
+                once.Log(LogLevel.Warning, "banner", result, "a banner wasn't sent: " + result);
+                return Reasons.FromSend(result);
+            }
             t.NextAllowed = now + Limits.BannerGapSeconds;
             return null;
         }
@@ -109,9 +118,7 @@ namespace WobblyScript.Core
                 var e = t.Queue[0];
                 t.Queue.RemoveAt(0);
                 e.Scope.QueuedBanners--;
-                if (!host.IsAuthority) continue;
-                var failed = Send(t, e.Text, now);
-                if (failed != null) host.Log(LogLevel.Warning, "a queued banner wasn't sent: " + failed);
+                if (host.IsAuthority) Send(t, e.Text, now);
             }
         }
 

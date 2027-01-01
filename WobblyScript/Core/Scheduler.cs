@@ -289,8 +289,8 @@ namespace WobblyScript.Core
             Options = options;
             MeterKind = options.MeterKind ?? AllocMeter.Kind;
             Meter = options.Meter ?? (options.MeterKind.HasValue ? AllocMeter.For(MeterKind) : AllocMeter.Now);
-            Banners = new BannerLimiter(host);
             Once = new LogOnce(host);
+            Banners = new BannerLimiter(host, Once);
             Tints = new Tints(host, Once);
             Statuses = new StatusLines(host, Banners, Once);
             Outfits = new Outfits(host, Once);

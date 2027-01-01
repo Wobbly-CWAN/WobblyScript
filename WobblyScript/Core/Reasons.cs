@@ -47,5 +47,17 @@ namespace WobblyScript.Core
                 default: return why;
             }
         }
+
+        /// <summary>Why the toolkit didn't send something: its word, as a script is told it.</summary>
+        public static string FromSend(string result)
+        {
+            switch (result)
+            {
+                case "NoPeer": return PlayerLeft;
+                case "NotAuthority": return NotHost;
+                case "Failed": return GameRefused;
+                default: return NotNow;
+            }
+        }
     }
 }

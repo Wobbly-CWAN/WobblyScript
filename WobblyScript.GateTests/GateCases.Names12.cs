@@ -86,6 +86,33 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            // The toolkit's word for a banner it didn't send is for the log; a script gets one of its own reasons.
+            Add(list, "BA7", () =>
+            {
+                var (rig, pack) = Two12();
+                int text = 0;
+                foreach (var (word, reason) in new[]
+                {
+                    ("NoPeer", "player left"), ("NotAuthority", "not the host"), ("Failed", "the game didn't do it"),
+                    ("NoSession", "not available right now"), ("SomethingNew", "not available right now"),
+                })
+                {
+                    rig.Host.BannerRefusal = word;
+                    for (int i = 0; i < 2; i++)
+                        Says(rig, pack, "local ok, why = players.banner('" + ++text + "') return tostring(ok) .. ', ' .. why",
+                            "false, " + reason, word);
+                    Check.Equal(1, rig.Host.LogCount("a banner wasn't sent: " + word), word + " in the log");
+                }
+
+                // A banner that waited has nobody to answer.
+                rig.Host.BannerRefusal = null;
+                Keep(rig, pack, "players.banner('first') players.banner('second')");
+                rig.Host.BannerRefusal = "Busy";
+                Play(rig, 10);
+                Check.Equal(1, rig.Host.LogCount("a banner wasn't sent: Busy"), "a waiting one");
+                return "";
+            });
+
             Add(list, "PT1", () =>
             {
                 var (rig, pack) = Two12();

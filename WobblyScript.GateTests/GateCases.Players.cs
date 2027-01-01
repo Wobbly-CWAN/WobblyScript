@@ -102,7 +102,9 @@ namespace WobblyScript.GateTests
                 states[(1, PlayerState.Dead)] = false;
                 rig.Host.BodyIds[1] = 1;
                 Events(rig, () => { });
-                Check.Equal("died 1,respawned 1,seated 1", Events(rig, () =>
+                // Dead belongs to the current body: with LastBodyDied false, a new body that reads dead came first and
+                // died after. The order died, respawned (the old body died) is held by the DI cases.
+                Check.Equal("respawned 1,died 1,seated 1", Events(rig, () =>
                 {
                     states[(1, PlayerState.Dead)] = true;
                     states[(1, PlayerState.Seated)] = true;
@@ -110,7 +112,7 @@ namespace WobblyScript.GateTests
                 }), "one look");
                 states[(1, PlayerState.Dead)] = false;
                 Events(rig, () => { });
-                Check.Equal("died 1,respawned 1,unseated 1", Events(rig, () =>
+                Check.Equal("respawned 1,died 1,unseated 1", Events(rig, () =>
                 {
                     states[(1, PlayerState.Dead)] = true;
                     states[(1, PlayerState.Seated)] = false;

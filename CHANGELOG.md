@@ -36,6 +36,7 @@ Set `"wobblyscript": "1.2"` in the manifest. A pack that still uses an old libra
 
 These changes give no error, so look for them yourself:
 
+- `players.joined` and `players.all()` count a player once they have appeared, no longer while they are loading. Take out a wait for their position or for the loading picture.
 - `players.joined` also runs for everyone who is there already. Take out a loop over `players.all()` that did this, or it happens twice.
 - The position of `areas.box` is the middle of its floor.
 - `players.find` gives nil when two players have the name.

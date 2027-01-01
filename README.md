@@ -45,6 +45,7 @@ If a pack takes more than 10 seconds to load, which no pack is known to do, it i
 No test in the game has covered these yet:
 
 - PC Game Pass with 1.2.0, and game versions older than 1.2
+- a player joining a PC Game Pass host, so also when such a player counts as there
 - the Vote Kick of 1.2.0
 - status lines for everyone (`players.status`), and a script starting a game mode
 - saving for a joined player who signed in with Steam or Epic
@@ -215,7 +216,7 @@ A `number` setting is a slider, with whole numbers for `min`, `max`, `default` a
 Two things to watch for with players:
 
 - Key your own tables by `player.id`. Names can repeat and change hands.
-- `players.joined` also runs for everyone who is there when you connect, so adding a player twice should do no harm.
+- `players.joined` also runs for everyone who is there when you connect, so adding a player twice should do no harm. Somebody who is still loading isn't counted yet: the event comes when they appear.
 
 ### require
 
@@ -365,7 +366,7 @@ Every event is connected with `:connect(fn)` or `:once(fn)`. Both give you a con
 
 | Event | When |
 |---|---|
-| `players.joined`, `players.left` | a player came or went |
+| `players.joined`, `players.left` | a player appeared or left |
 | `players.died`, `players.respawned` | a player died, or has a new body |
 | `players.seated`, `players.unseated` | a player sat down or got up |
 | `area.entered`, `area.left` | a player came into or left one of your areas |
@@ -412,7 +413,7 @@ A new day resets daily missions. A new day starts when the clock passes midnight
 
 `storage.get`, `storage.set` and `storage.remove` keep values with the world on the host's PC. `player.data` does the same for one person, so their values are there when they come back. A value can be text, a number, true or false, a table, a position or a colour.
 
-The saved file holds no names. It keeps a code made from the account and the day the person was last there, so it does show who has played in the world. A joined player is recognised only when the game gives the host their Steam or Epic account; nobody has tried that in a game yet. Others, such as players who joined by IP address, are not, and in the arcade nothing is saved: those values last until the pack stops. One person's values can take 262,144 characters, and all of a pack's in one world 8,388,608. The host can look at and remove what was saved with `ws data`, see [Dev mode](#dev-mode).
+The saved file holds no names. It keeps a code made from the account and the day the person was last there, so it does show who has played in the world. A joined player is recognised only when the game gives the host their Steam or Epic account; nobody has tried that in a game yet. Others, such as players who joined by IP address, are not, and in the arcade nothing is saved: those values last until the pack stops. One person's values can take 262,144 characters, and all of a pack's in one world 8,388,608. The host can look at and remove what was saved with `ws data`, see [Dev mode](#dev-mode). `ws data <pack> prune <days>` doesn't count somebody who is still loading as here.
 
 ### Modules from other mods
 

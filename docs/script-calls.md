@@ -245,7 +245,7 @@ end)
 - since: 1.2.0
 - works for: everyone
 
-Returns every player in the world, as a new list.
+Returns every player in the world, as a new list. Somebody who is still loading isn't in it yet.
 
 The host's own players come first, then the others by id.
 
@@ -319,7 +319,7 @@ Put things here that change now and then, such as the score. For a clock, change
 
 Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error.
 
-Players without mods: they see the new text as a banner for 3 seconds each time it changes, and nothing in between. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner after about 5 seconds. With split screen, the players on that PC see it once.
+Players without mods: they see the new text as a banner for 3 seconds each time it changes, and nothing in between. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner about a second after they appear. With split screen, the players on that PC see it once.
 
 Why it can fail: `not the host`.
 
@@ -359,7 +359,9 @@ players.teleport({ start, start:offset(4, 0, 0) })
 - since: 1.2.0
 - works for: everyone
 
-A player is in the world: everyone who is there already, and then each one who joins.
+A player has appeared in the world: everyone who is there already, and then each one who joins.
+
+Somebody who joins is loading first, often for 7 to 15 seconds. The event comes when they have their body and can see the world, so you can move them and send banners right away. If the game shows no sign of that, as for somebody who has no body, it comes after 45 seconds. It runs once for each player, not again after they die. The host's first player counts from the start, also while the host's world is still loading. An event of another mod, such as a Map Overlay area, can name a player before this one runs for them: `player.is_valid` is false until then.
 
 So one connection is enough for all players. The handler runs once your function pauses or ends. A connection made with `once` runs for the first player only.
 
@@ -380,6 +382,8 @@ end)
 A player has left the game.
 
 You can still read `player.id` and `player.name`, and use `player.data`. `player.is_valid` is false.
+
+Somebody who leaves while still loading was never counted: neither event runs.
 
 Players without mods: it runs for them too.
 
@@ -460,7 +464,7 @@ end)
 ### class player
 - since: 1.0.0
 
-One player in the world, from the time they join until they leave.
+One player in the world, from the time they appear until they leave.
 
 A player prints as `player#<id>`, and `==` tells two players apart. Reading a name a player doesn't have is an error. After they leave, `id`, `name`, `is_host` and `is_on_host_pc` can still be read. `is_valid` is false, and `position`, `body_position` and the `is_` states are nil. Calls that act on them answer `player left`.
 

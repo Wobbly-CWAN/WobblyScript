@@ -56,10 +56,10 @@ function modes.stop(text) end
 ---@field once fun(self: event.modes.ended, fn: (fun(mode: table, how: string, why?: string): any?, any?)): connection
 
 ---@class players_library
----@field joined event.players.joined A player is in the world: everyone who is there already, and then each one who joins.
+---@field joined event.players.joined A player has appeared in the world: everyone who is there already, and then each one who joins.
 ---@field left event.players.left A player has left the game.
 ---@field died event.players.died A player has died.
----@field respawned event.players.respawned A player has a new body, for example after they died.
+---@field respawned event.players.respawned A player has a new body: after they died, after a respawn from the menu, or when a door or a job moves them.
 ---@field seated event.players.seated A player has sat down, such as in a vehicle.
 ---@field unseated event.players.unseated A player has got up from their seat.
 players = {}
@@ -118,7 +118,7 @@ function players.teleport(places, who) end
 ---@field connect fun(self: event.players.unseated, fn: (fun(player: player): any?, any?)): connection
 ---@field once fun(self: event.players.unseated, fn: (fun(player: player): any?, any?)): connection
 
---- One player in the world, from the time they join until they leave.
+--- One player in the world, from the time they appear until they leave.
 ---@class player
 ---@field id string The player's number in this game, as text. (read-only)
 ---@field name string The player's name. (read-only)
@@ -134,7 +134,7 @@ function players.teleport(places, who) end
 ---@field data player_data The values your pack keeps about this person. (read-only)
 ---@field died event.player.died This player has died.
 ---@field left event.player.left This player has left the game.
----@field respawned event.player.respawned This player has a new body.
+---@field respawned event.player.respawned This player has a new body: after they died, after a respawn from the menu, or when a door or a job moves them.
 ---@field seated event.player.seated This player has sat down.
 ---@field unseated event.player.unseated This player has got up from their seat.
 local player = {}

@@ -245,9 +245,9 @@ end)
 - since: 1.2.0
 - works for: everyone
 
-Returns every player in the world, as a new list. Somebody who is still loading isn't in it yet.
+Returns every player in the world, as a new list.
 
-The host's own players come first, then the others by id.
+Somebody who is still loading isn't in it yet. The host's own players come first, then the others by id.
 
 Players without mods: they are in the list like everyone else.
 
@@ -399,7 +399,9 @@ end)
 - since: 1.2.0
 - works for: everyone
 
-A player has died. After some deaths, like falling out of the map, the new body is there at once: `players.respawned` then comes right after this, and `is_dead` is already false.
+A player has died.
+
+After some deaths, like falling out of the map, the new body is there at once: `players.respawned` then comes right after this, and `is_dead` is already false.
 
 Players without mods: it runs for them too.
 
@@ -1029,7 +1031,9 @@ end
 - since: 1.2.0
 - works for: everyone
 
-This player has died. After some deaths, like falling out of the map, the new body is there at once: `player.respawned` then comes right after this, and `is_dead` is already false.
+This player has died.
+
+After some deaths, like falling out of the map, the new body is there at once: `player.respawned` then comes right after this, and `is_dead` is already false.
 
 Players without mods: it runs for them too.
 

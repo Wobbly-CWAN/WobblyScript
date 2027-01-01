@@ -155,6 +155,9 @@ namespace WobblyScript.Core
         bool RemoveObject(long key);
         /// <summary>The body's identity, changing with every new body; null without one or when it can't be read.</summary>
         int? BodyId(uint id);
+        /// <summary>Whether the body they had at the last call is gone and had died. Takes note of the one they have now;
+        /// without one the note stays. Only PlayerDiff calls this, once a look.</summary>
+        bool LastBodyDied(uint id);
         /// <summary>done as in Teleport. Null place: the game's own spot, and then yaw isn't used.</summary>
         void Respawn(uint id, Vec3? at, float? yaw, Action<string> done);
         /// <returns>False when the game couldn't shake the camera.</returns>

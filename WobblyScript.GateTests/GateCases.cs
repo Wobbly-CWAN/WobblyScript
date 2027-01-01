@@ -55,6 +55,7 @@ namespace WobblyScript.GateTests
             Extra12(list);
             Stays(list);
             Arrivals12(list);
+            Died12(list);
             Stacks12(list);
             Tasks12(list);
             Errors12(list);

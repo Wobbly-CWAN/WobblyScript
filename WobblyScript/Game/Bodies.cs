@@ -21,6 +21,29 @@ namespace WobblyScript
         /// <summary>The body's identity; null without one.</summary>
         public static int? Id(ModPlayer p) => p != null && p.IsValid ? ReadId(p.GameController) : null;
 
+        /// <summary>The body last seen of one player.</summary>
+        internal sealed class Note
+        {
+            public int Id;
+            public object Body;
+        }
+
+        /// <summary>Whether the body noted is gone and had died; notes the one they have now.</summary>
+        public static bool LastDied(ModPlayer p, ref Note note) => p != null && p.IsValid && ReadLastDied(p.GameController, ref note);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadLastDied(object controller, ref Note note)
+        {
+            var character = ((PlayerController)controller).GetPlayerCharacter();
+            if (!character) return false;
+            int id = character.GetInstanceID();
+            if (note != null && note.Id == id) return false;
+            var old = note?.Body;
+            note = new Note { Id = id, Body = character };      // noted first, so that a throw can't repeat
+            // No look whether the old one is still there: Unity calls a destroyed object null. Nothing else is read from it.
+            return old != null && ((PlayerCharacter)old).IsDead();
+        }
+
         /// <summary>The point a teleport places, not the body's middle; null without a body.</summary>
         public static ScriptPosition? Feet(ModPlayer p) => p != null && p.IsValid ? ReadFeet(p) : null;
 

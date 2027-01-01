@@ -399,7 +399,7 @@ end)
 - since: 1.2.0
 - works for: everyone
 
-A player has died.
+A player has died. After some deaths, like falling out of the map, the new body is there at once: `players.respawned` then comes right after this, and `is_dead` is already false.
 
 Players without mods: it runs for them too.
 
@@ -415,7 +415,7 @@ end)
 - since: 1.2.0
 - works for: everyone
 
-A player has a new body, for example after they died.
+A player has a new body: after they died, after a respawn from the menu, or when a door or a job moves them.
 
 Players without mods: it runs for them too.
 
@@ -1029,7 +1029,7 @@ end
 - since: 1.2.0
 - works for: everyone
 
-This player has died.
+This player has died. After some deaths, like falling out of the map, the new body is there at once: `player.respawned` then comes right after this, and `is_dead` is already false.
 
 Players without mods: it runs for them too.
 
@@ -1061,7 +1061,7 @@ end)
 - since: 1.2.0
 - works for: everyone
 
-This player has a new body.
+This player has a new body: after they died, after a respawn from the menu, or when a door or a job moves them.
 
 Players without mods: it runs for them too.
 

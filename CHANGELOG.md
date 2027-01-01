@@ -88,6 +88,7 @@ Reasons for a refused call are phrases now, such as `too many at once`. Check co
 - A pack that sends many banners no longer keeps another pack's banner out.
 - A banner over 200 characters with its colour tags is shown without colours. Before, it could be cut in the middle of a tag.
 - A player who crosses a small area fast is noticed.
+- `players.died` also runs for a death the game answers with a new body at once, such as falling out of the map.
 - Endless recursion at the top of a required file is reported as a stack overflow.
 - The permission `players.rename` is gone: no call used it.
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using ModdingToolkit;
 using UnityEngine;
 using WobblyScript.Core;
@@ -91,6 +92,8 @@ namespace WobblyScript
                 all.Add(look);
                 if (!p.IsPrimary) others.Add(look.Id);
             }
+            foreach (var id in bodyNotes.Keys.Where(id => all.All(p => p.Id != id)).ToList())
+                bodyNotes.Remove(id);
             foreach (var (id, after, by) in arrivals.Look(all, RealTime))
                 if (others.Contains(id))
                     Log(LogLevel.Info, "player " + id + " appeared " + after.ToString("0.0", CultureInfo.InvariantCulture) +
@@ -113,7 +116,11 @@ namespace WobblyScript
         }
 
         /// <summary>For a new world: everyone is judged again.</summary>
-        public void ForgetArrivals() => arrivals.Clear();
+        public void ForgetArrivals()
+        {
+            arrivals.Clear();
+            bodyNotes.Clear();
+        }
 
         public ScriptPosition? Feet(uint id) => Bodies.Feet(Net.PlayerById(id));
 
@@ -178,6 +185,29 @@ namespace WobblyScript
                     Log(LogLevel.Warning, "player_respawned is off: reading a player's body failed: " + e.GetType().Name + ": " + e.Message);
                 }
                 return null;
+            }
+        }
+
+        private readonly Dictionary<uint, Bodies.Note> bodyNotes = new Dictionary<uint, Bodies.Note>();
+        private bool deathWarned;
+
+        public bool LastBodyDied(uint id)
+        {
+            try
+            {
+                bodyNotes.TryGetValue(id, out var note);
+                try { return Bodies.LastDied(Net.PlayerById(id), ref note); }
+                finally { if (note != null) bodyNotes[id] = note; }
+            }
+            catch (Exception e)
+            {
+                if (!deathWarned)
+                {
+                    deathWarned = true;
+                    Log(LogLevel.Warning, "a death without a delay isn't noticed: reading a player's body failed: " +
+                        e.GetType().Name + ": " + e.Message);
+                }
+                return false;
             }
         }
 

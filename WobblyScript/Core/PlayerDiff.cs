@@ -83,6 +83,8 @@ namespace WobblyScript.Core
                     Seated = Read(scheduler, () => host.State(id, PlayerState.Seated)),
                     Body = Read(scheduler, () => host.BodyId(id)),
                 };
+                // Also on a first look, which makes the note of their body.
+                bool lastDied = Read(scheduler, () => (bool?)host.LastBodyDied(id)) == true;
                 if (seen.TryGetValue(id, out var was))
                 {
                     var info = pair.Value;
@@ -90,8 +92,14 @@ namespace WobblyScript.Core
                         scheduler.RaiseCore(name, (object)id, id, null, pack => new DynValue[0], pack => new[] { pack.Handles.Get(id, info) }, true);
                     // The way from seat to seat isn't getting out; the look after the drive compares with before it.
                     if (scheduler.Drives.Under(id)) read.Seated = was.Seated;
-                    if (was.Dead == false && read.Dead == true) Raise("players.died");
+                    // The game may kill and give a new body between two looks; then only the old body tells.
+                    if (lastDied)
+                    {
+                        if (was.Dead != true) Raise("players.died");
+                        was.Dead = false;       // the new body starts alive
+                    }
                     if (was.Body.HasValue && read.Body.HasValue && was.Body != read.Body) Raise("players.respawned");
+                    if (was.Dead == false && read.Dead == true) Raise("players.died");
                     if (was.Seated == false && read.Seated == true) Raise("players.seated");
                     if (was.Seated == true && read.Seated == false) Raise("players.unseated");
                     read.Dead = read.Dead ?? was.Dead;

@@ -163,6 +163,17 @@ namespace WobblyScript.GateTests
             return BodyIds.TryGetValue(id, out var body) ? body : (int?)null;
         }
 
+        /// <summary>Players whose last body died: answered once by LastBodyDied.</summary>
+        public readonly HashSet<uint> LastDied = new HashSet<uint>();
+        public int LastDiedCalls;
+        public bool LastDiedThrows;
+        public bool LastBodyDied(uint id)
+        {
+            LastDiedCalls++;
+            if (LastDiedThrows) throw new InvalidOperationException("no old bodies here");
+            return LastDied.Remove(id);
+        }
+
         public readonly List<(uint Id, Vec3? At, float? Yaw)> Respawns = new List<(uint, Vec3?, float?)>();
         /// <summary>One answer per respawn, given before Respawn returns; with none left the answer waits in <see cref="Moves"/>.</summary>
         public readonly Queue<string> RespawnAnswers = new Queue<string>();

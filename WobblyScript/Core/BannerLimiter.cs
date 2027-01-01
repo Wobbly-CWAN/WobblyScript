@@ -94,7 +94,7 @@ namespace WobblyScript.Core
 
         private string Send(Target t, string text, double now)
         {
-            var result = host.Banner(t.Id, text);
+            var result = host.Banner(t.Id, text.Length > Limits.ToolkitBannerChars ? Texts.PlainText(text) : text);
             if (result != "Queued" && result != "RanHere") return result;
             t.NextAllowed = now + Limits.BannerGapSeconds;
             return null;

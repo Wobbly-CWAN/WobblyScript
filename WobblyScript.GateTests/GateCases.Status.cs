@@ -235,6 +235,23 @@ namespace WobblyScript.GateTests
                     "nothing for them, their own text gone");
                 return "";
             });
+
+            // The toolkit counts colour tags when it cuts a banner.
+            Add(list, "SL15", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                string Tagged(int length) => "<color=red>" + new string('a', length - 19) + "</color>";
+                var far = string.Concat(Enumerable.Repeat("<color=red>a</color>", 40));
+                In(rig, pack, s, "players.banner('" + Tagged(200) + "')");
+                Play(rig, 5);
+                In(rig, pack, s, "players.find('2'):banner('" + Tagged(201) + "')");
+                Play(rig, 5);
+                In(rig, pack, s, "players.status('" + far + "')");
+                Play(rig, 5);
+                Check.Equal(string.Join("|", Tagged(200), new string('a', 182), new string('a', 40)),
+                    string.Join("|", rig.Host.Banners.Select(b => b.Text)), "exactly at, one over, far over");
+                return "";
+            });
         }
     }
 }

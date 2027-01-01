@@ -4,6 +4,7 @@
 
 - Vote Kick needs Host Tools 0.4.0 or newer. Your settings and your tick for it stay.
 - Number boards: `world.spawn("number_board_blue", ...)`, also `_red`, `_green` and `_yellow`, and `board.number` shows a whole number on one. `position:forward(metres)` gives the place that far ahead. The new `podium` example shows both at the end of a game.
+- A banner that is over 200 characters with its colour tags is shown without colours. Before, it was cut, sometimes in the middle of a tag.
 - `players.status(text)` and `player:status(text)` keep a line of text on players' screens. Players without mods see each change as a banner.
 - The permission `players.rename` is gone: no call ever used it.
 - `world.spawn` takes `respawn = true`: the thing comes back when the game takes it away, and waits for its place while somebody stands there or that part of the map isn't loaded.

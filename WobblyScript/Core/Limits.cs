@@ -229,6 +229,8 @@ namespace WobblyScript.Core
         /// <summary>A banner in bytes of UTF-8, colour tags included. The game's Crossplay exe splits every message over
         /// 1,170 bytes and sends the pieces unordered, and nobody has shown that a split banner arrives whole.</summary>
         public const int BannerBytes = 1_000;
+        /// <summary>Toolkit 0.7.2 cuts a banner here and counts colour tags, so the cut can fall inside one.</summary>
+        public const int ToolkitBannerChars = 200;
         public const int BannerGapSeconds = 4;
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;

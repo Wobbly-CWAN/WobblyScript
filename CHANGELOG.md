@@ -7,6 +7,7 @@
 - Status lines can show a clock, and a second line with details, in packs that use it. Without ModdingToolkit you see the time left in banners: when the text changes, at 1 minute and at 10 seconds.
 - Vote Kick: everyone can start a vote with two thumbs down, also without mods. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
 - Vote Kick: when you vote with an emote, a banner says "Your vote counted."
+- Vote Kick: a thumbs down from whoever started the vote doesn't count as a No in the first 4 seconds.
 - A race or another game mode can turn the game's own traffic off. It comes back when the mode ends. Friends without mods see the cars disappear and come back too.
 - Two building site fences can be spawned: Hard Hat Fence and Building Fence with Sign. Friends without mods see them too.
 - When a newer copy of Tag or Vote Kick is in `CWAN/scripts`, you see one row for it, without the greyed-out built-in one.

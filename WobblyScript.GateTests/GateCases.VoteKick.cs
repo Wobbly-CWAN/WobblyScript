@@ -94,7 +94,7 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Start(VotePack()) == null, "it started without Host Tools");
                 Check.Equal("needs Host Tools, which isn't installed", rig.Last.Reason, "reason");
                 var m = rig.Last.Manifest;
-                Check.Equal("Vote Kick 1.1.0 1.2 starters,needed,min_players,seconds,guest everyone,two_thirds,4,30,player",
+                Check.Equal("Vote Kick 1.2.0 1.2 starters,needed,min_players,seconds,guest everyone,two_thirds,4,30,player",
                     m.Name + " " + m.Version + " " + m.MinRuntime + " " + string.Join(",", m.Settings.Select(s => s.Id)) + " " +
                     string.Join(",", m.Settings.Select(s => s.Default)), "manifest");
                 Check.Equal("", BundledSource.DefaultHostPacks, "off by default");
@@ -333,13 +333,34 @@ namespace WobblyScript.GateTests
                 Check.Equal(0, g.Heard.Count, "nobody within 3 m");
                 g.Emote(2, false);
                 Check.That(g.Heard.Count == 1 && g.Heard[0].StartsWith("Vote: kick P3?"), "two near the same player: " + string.Join("|", g.Heard));
-                // During the vote a thumbs down is a no, never another start.
+                // During the vote a thumbs down is a no, never another start. The starter's own counts after a moment.
+                g.Run(4);
                 g.Emote(2, false);
                 g.Emote(1, false);
                 g.Emote(4, false);
                 Check.Equal("Vote failed, 0 of 3 needed.", g.Last(), "noes");
                 g.Clean();
                 return "host only; else thumbs down twice, also with a saved \"modded\"";
+            });
+            // The starter who keeps giving thumbs down doesn't vote No in their own vote right away.
+            Add(list, "VK20", () =>
+            {
+                var g = new VoteGame(5);
+                g.Host.Place(2, 12, 1, 0);
+                g.Emote(2, false);
+                g.Emote(2, false);
+                Check.That(g.Heard.Count == 1 && g.Heard[0].StartsWith("Vote: kick P1?"), "the start: " + string.Join("|", g.Heard));
+                int Counted() => g.Told(2).Count(t => t == "Your vote counted.");
+                g.Run(0.3);             // 1 s after the start
+                g.Emote(2, false);
+                g.Run(2);
+                Check.Equal(0, Counted(), "1 s after the start");
+                g.Run(1.3);             // 5 s after it
+                g.Emote(2, false);
+                g.Run(4.5);
+                Check.Equal(1, Counted(), "5 s after the start");
+                g.Clean();
+                return "a third thumbs down is no No until 4 s are over";
             });
             Add(list, "VK10", () =>
             {

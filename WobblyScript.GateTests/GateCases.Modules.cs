@@ -19,6 +19,20 @@ namespace WobblyScript.GateTests
 
         private static void Modules(List<GateCase> list)
         {
+            // Map Overlay reads these by reflection: a field renamed or moved breaks it without a compile error.
+            Add(list, "MAPO1", () =>
+            {
+                var read = new (Type Type, string Field)[]
+                {
+                    (typeof(ScriptContext), "Pack"), (typeof(PackRuntime), "Info"), (typeof(PackInfo), "Dir"),
+                    (typeof(PackDir), "Folder"), (typeof(PackDir), "Memory"),
+                };
+                var missing = read.Where(r => r.Type.GetField(r.Field, System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic) == null)
+                    .Select(r => r.Type.Name + "." + r.Field).ToList();
+                Check.That(missing.Count == 0, "Map Overlay reads " + string.Join(", ", missing));
+                return read.Length + " fields";
+            });
             // A passed table is read raw: none of its metamethods run.
             Add(list, "P2", () =>
             {

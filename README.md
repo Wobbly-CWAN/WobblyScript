@@ -20,7 +20,7 @@ A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0 or newer. The reaso
 
 ### What was tested
 
-What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, the two building site fences) is checked outside the game only. None of it has been tried in a game.
+What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, clocks on status lines, starting a vote with two thumbs down, the two building site fences) is checked outside the game only. None of it has been tried in a game.
 
 1.2.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
 

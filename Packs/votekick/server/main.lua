@@ -121,7 +121,7 @@ local function start(starter, target)
   S.vote = {
     target = target, target_id = target.id, name = name, names = rules.names(leaving), count = #leaving, scope = scope,
     number = number, pcs = pcs, of = of, ballots = {}, ends = now + seconds, emotes = emoting,
-    needed = settings.needed, starter_id = starter.id, starter_name = rules.clean(starter.name),
+    needed = settings.needed, began = now, starter_id = starter.id, starter_name = rules.clean(starter.name),
     said_at = now,
   }
   print("vote against " .. target.name .. ", started by " .. starter.name)
@@ -241,6 +241,8 @@ local function emoted(player, key)
   local up, down = thumbs()
   if not up or (key ~= up and key ~= down) then return end
   if S.vote then
+    -- A thumbs down too many from whoever has just started the vote with two isn't a No.
+    if key == down and player.id == S.vote.starter_id and time.now() - S.vote.began < 4 then return end
     if ballot(player, key == up) then tell(player, "Your vote counted.") end
   elseif key == down and settings.starters == "everyone" then
     thumbed_down(player)

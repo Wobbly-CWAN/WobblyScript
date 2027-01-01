@@ -130,7 +130,7 @@ Call it at the top of `main.lua`, before the first `task.wait`. The manifest's `
 
 `on_start` gets a table. Its `map` is the map that a script asked for with `modes.start`, or nil when the host picked the mode. What the text means is up to your pack, such as the name of a field. A function without a parameter works too.
 
-`on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. Players without mods see the mode end in both cases; the reason goes to the host's feed.
+`on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. So don't end `on_start` with `return players.banner(...)` or another call that can answer false. Players without mods see the mode end in both cases; the reason goes to the host's feed.
 
 The mode runs for every player, and only the host's first player or a script can switch it. After a change of map, packs start again, but a running mode doesn't.
 
@@ -157,7 +157,16 @@ Returns every game mode of the packs that run, as a new list sorted by name.
 
 Each entry is `{id =, name =, pack =, is_running =}`. `id` is the pack's id and the mode's with a colon between them, such as `race:race`. `name` is what the host reads, `pack` is the pack's id, and `is_running` is true for the mode that runs now.
 
-From WobblyScript 1.3.0 an entry also has what the mode's manifest says: `short_name`, `players` with `from` and `to`, `without_map`, `needs` and `maps`. `without_map` is false when the manifest doesn't have it; the others are nil then. `needs` is a list of `{ tag or name, part, least, kind, about, values }`, with `least` filled in as 1 if you left it out. `maps` is a list of `{ id, name, short_name, players, world, game }`. WobblyScript doesn't leave out a map because of its `world` or `game`, so your script checks those itself. The mode that runs has `map` if it was started with one. [Writing a pack](../README.md#writing-a-pack) explains the fields. Only the host's scripts see them, so players without mods are not affected.
+From WobblyScript 1.3.0 an entry also has what the mode's manifest says:
+
+- `short_name`
+- `players`, with `from` and `to`
+- `without_map`: false when the manifest doesn't have it; the others are nil then.
+- `needs`: a list of `{ tag or name, part, least, kind, about, values }`, with `least` filled in as 1 if you left it out.
+- `maps`: a list of `{ id, name, short_name, players, world, game }`. WobblyScript doesn't leave out a map because of its `world` or `game`, so your script checks those itself.
+- `map`: only on the mode that runs, if it was started with one.
+
+[Writing a pack](../README.md#writing-a-pack) explains the fields. Only the host's scripts see them, so players without mods are not affected.
 
 No permission is needed. Other packs may not be there while your script loads, so the call is an error then. Use it in a function that runs later.
 
@@ -329,7 +338,7 @@ Put things here that change now and then, such as the score. For a clock, use th
 
 - `ends_at` is a moment of `time.now()`. A clock counts down to it and stays at 0:00. The clock at 0:00 does nothing by itself: your script ends the round.
 - `started_at` is a moment of `time.now()`. A clock counts up from it.
-- `details` is a second, smaller line. Put what a player needs into `text`: `details` is for what is nice to know, and players without mods don't see it.
+- `details` is a second line below it. Put what a player needs into `text`: `details` is for what is nice to know, and players without mods don't see it.
 
 Give a moment, not a number of seconds. You can then make the same call again at any time, for example in a loop, without starting the clock again:
 

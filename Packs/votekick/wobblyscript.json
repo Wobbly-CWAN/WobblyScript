@@ -1,7 +1,7 @@
 {
   "id": "votekick",
   "name": "Vote Kick",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "wobblyscript": "1.2",
   "uses": { "hosttools": 1 },
   "permissions": [ "hosttools.kick" ],

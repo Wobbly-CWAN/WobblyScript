@@ -317,6 +317,28 @@ namespace WobblyScript.GateTests
                 Check.Equal("2:score 3:it 3:it", Sent(rig), "their own text a second time");
                 return "";
             });
+
+            // A send that fails is tried again a second later, not in the next frame.
+            Add(list, "SL20", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.StatusRefusal = "SendFailed";
+                rig.Host.StatusCalls = 0;
+                In(rig, pack, s, "players.status('x')");
+                Play(rig, 2.5);
+                Check.Equal(6, rig.Host.StatusCalls, "line tries in 2.5 s, two players");
+                Play(rig, 10);
+                Check.Equal(10, rig.Host.StatusCalls, "and then no more");
+
+                (rig, pack, s) = Status2(false);
+                rig.Host.BannerRefusal = "SendFailed";
+                In(rig, pack, s, "players.status('x')");
+                Play(rig, 2.5);
+                Check.Equal(3, rig.Host.Banners.Count, "banner tries in 2.5 s");
+                Play(rig, 10);
+                Check.Equal(5, rig.Host.Banners.Count, "and then no more");
+                return "";
+            });
         }
     }
 }

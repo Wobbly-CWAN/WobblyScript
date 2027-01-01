@@ -90,19 +90,21 @@ namespace WobblyScript.GateTests
         public string Banner(uint? target, string text)
         {
             Banners.Add((Time, target, text));
-            return "Queued";
+            return BannerRefusal ?? "Queued";
         }
 
         public readonly List<(double At, uint Id, string Text)> Statuses = new List<(double, uint, string)>();
         public readonly HashSet<uint> NoToolkit = new HashSet<uint>(), NotReady = new HashSet<uint>();
 
         public int StatusCalls;
+        public string StatusRefusal, BannerRefusal;
 
         public string Status(uint id, string text)
         {
             StatusCalls++;
             if (NoToolkit.Contains(id)) return "NoToolkit";
             if (NotReady.Contains(id)) return "NotReadyYet";
+            if (StatusRefusal != null) return StatusRefusal;
             Statuses.Add((Time, id, text));
             return "Queued";
         }

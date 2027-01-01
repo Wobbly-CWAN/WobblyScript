@@ -103,7 +103,7 @@ namespace WobblyScript.GateTests
                 foreach (var row in rows)
                     Check.That(row.Length == 4 && (row[1] == "accept" || row[1] == "reject") &&
                         (row[2] == "accept" || row[2] == "reject"), row[0] + ": gate and site are accept or reject");
-                Check.Equal(20, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
+                Check.Equal(21, files.Count(n => n.StartsWith("good-", StringComparison.Ordinal)), "good fixtures");
                 Check.Equal(34, files.Count(n => n.StartsWith("bad-", StringComparison.Ordinal)), "bad fixtures");
                 return rows.Count + " rows";
             });

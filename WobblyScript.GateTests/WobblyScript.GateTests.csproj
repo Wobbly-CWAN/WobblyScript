@@ -18,15 +18,16 @@
     <!-- D9: Steam's collector switch, against CollectorStub.cs. -->
     <Compile Include="../WobblyScript/Game/CollectorSwitch.cs" />
     <Compile Include="../WobblyScript/Game/Mono/CollectorSwitch.Mono.cs" />
-    <!-- CALLS, LUA and FMT: the docs' script calls, the last release's, and what CALLS1 reads from the source. -->
+    <!-- CALLS, LUA and FMT: the docs' script calls, the last release's. -->
     <EmbeddedResource Include="../docs/script-calls.md" LogicalName="docs/script-calls.md" />
     <EmbeddedResource Include="../docs/players-without-mods.md" LogicalName="docs/players-without-mods.md" />
     <EmbeddedResource Include="../docs/lua-builtins.md" LogicalName="docs/lua-builtins.md" />
     <EmbeddedResource Include="../CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <EmbeddedResource Include="../WobblyScript/WobblyScript.csproj" LogicalName="WobblyScript.csproj" />
-    <EmbeddedResource Include="../WobblyScript/Core/Player.cs" LogicalName="Player.cs" />
-    <EmbeddedResource Include="../WobblyScript/Core/Area.cs" LogicalName="Area.cs" />
-    <EmbeddedResource Include="../WobblyScript/Core/Object.cs" LogicalName="Object.cs" />
+    <!-- REA1: the texts the code answers with. -->
+    <EmbeddedResource Include="../WobblyScript/Core/**/*.cs" LogicalName="core/%(Filename).cs" />
+    <!-- TXT1. -->
+    <EmbeddedResource Include="../docs/things.md" LogicalName="docs/things.md" />
     <!-- ST1 and ST2: the spawn table, the catalog it came from, its docs page and the copy of the last release's. -->
     <EmbeddedResource Include="../WobblyScript/Data/spawnables.tsv" LogicalName="spawnables.tsv" />
     <EmbeddedResource Include="../tools/spawn-table/catalog-steam-1.2.json" LogicalName="catalog-steam-1.2.json" />

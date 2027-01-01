@@ -18,9 +18,6 @@ namespace WobblyScript.GateTests
         /// <summary>D151: WobblyScript's calls are frozen from 2.0.0.</summary>
         private const int FreezeMajor = 2;
 
-        // The page is 1.1.0's until part 6, and calls the permission what it was called then.
-        private static string Renamed(string permission) => permission == "spawn" ? CorePermissions.Spawn : permission;
-
         // As bytes, so that a byte order mark reaches the parser.
         private static string Embedded(string name)
         {
@@ -33,10 +30,11 @@ namespace WobblyScript.GateTests
             }
         }
 
+        // The page of the release being made is in docs/; the last release's, in baseline/, is in the older format.
         private static CallsDoc Calls(string resource)
         {
             var problems = new List<string>();
-            var doc = CallsDoc.Parse(Embedded(resource), problems);
+            var doc = CallsDoc.Parse(Embedded(resource), problems, resource.StartsWith("docs/", StringComparison.Ordinal));
             Check.That(problems.Count == 0, resource + ": " + string.Join(" | ", problems));
             return doc;
         }
@@ -47,90 +45,72 @@ namespace WobblyScript.GateTests
         private static List<ModuleDef> CoreModules(Rig rig) =>
             rig.S.Modules.All.Where(m => m.Owner == ModuleRegistry.CoreOwner).ToList();
 
-        // A function with its module's name is a global: use, require, wait.
-        private static string CoreKey(string module, string function) => function == module ? module : module + "." + function;
+        private static List<CallsEntry> Page() => Calls("docs/script-calls.md").Sections.SelectMany(s => s.Entries).ToList();
 
-        /// <summary>A handle's members as its descriptor's Index has them: name, and whether it is a method.</summary>
-        private static List<(string Name, bool Method)> Members(string file)
+        // The type a member line of names-1.2.txt stands on, and the member: "player.data.get" is player.data's get.
+        private static (string Type, string Member) Split(string name)
         {
-            var source = Embedded(file);
-            int from = source.IndexOf("public DynValue Index(", StringComparison.Ordinal);
-            Check.That(from >= 0, file + " has no Index");
-            int to = source.IndexOf("default: ", from, StringComparison.Ordinal);
-            Check.That(to >= 0, file + ": Index has no default");
-            var body = source.Substring(from, to - from);
-            var labels = Regex.Matches(body, "case \"([a-z_]+)\":").Cast<Match>().ToList();
-            return labels.Select((label, i) =>
-            {
-                int start = label.Index + label.Length;
-                var text = body.Substring(start, (i + 1 < labels.Count ? labels[i + 1].Index : body.Length) - start);
-                return (label.Groups[1].Value, text.Contains("NewCallback") || text.Contains("Method("));
-            }).ToList();
+            int dot = name.LastIndexOf('.');
+            return (name.Substring(0, Math.Max(0, dot)), name.Substring(dot + 1));
         }
+
+        /// <summary>The entry a line of names-1.2.txt is written in, as "&lt;kind&gt; &lt;key&gt;"; null for a library, which has none.</summary>
+        private static string PageEntry(string line)
+        {
+            var (kind, name) = (line.Substring(0, line.IndexOf(' ')), line.Substring(line.IndexOf(' ') + 1));
+            var (type, member) = Split(name);
+            var on = type.Replace('.', '_');
+            switch (kind)
+            {
+                case "library": return null;
+                case "global": return "call " + name;
+                case "call": return "call " + name;
+                case "method": return "call " + on + ":" + member;
+                case "event": return "event event " + on + "." + member;
+                // A position's numbers and a colour's have no entry of their own, nor have the colours with a name.
+                case "fact" when Folded(name) != null: return "call " + Folded(name);
+                default: return "field " + on + "." + member;
+            }
+        }
+
+        private static string Folded(string name)
+        {
+            var type = Split(name).Type;
+            return type == "position" ? "position.new" : type == "color" ? "color.rgb" : null;
+        }
+
+        private static HashSet<string> LibraryNames() => new HashSet<string>(
+            NameList().Where(n => n.Name.StartsWith("library ", StringComparison.Ordinal)).Select(n => n.Name.Substring(8)), StringComparer.Ordinal);
 
         private static SortedSet<string> LuaNames() => new SortedSet<string>(Allowlist.Lua, StringComparer.Ordinal);
 
         static partial void CallsDocs(List<GateCase> list)
         {
+            // The page and names-1.2.txt, which NM1 holds to a running pack, both ways.
             Add(list, "CALLS1", () =>
             {
                 var doc = Calls("docs/script-calls.md");
                 Check.That(doc.Sections.Count == 1 && doc.Sections[0].Module == CallsDoc.CoreModule && doc.Sections[0].Major == 1,
                     "the file has one section, core 1");
                 var entries = doc.Sections[0].Entries;
-                var rig = new Rig();
-                var modules = CoreModules(rig);
-                Check.That(modules.All(m => m.Major == 1), "a core module isn't major 1");
 
-                var code = new List<string>();
-                foreach (var m in modules)
-                {
-                    code.AddRange(m.Functions.Keys.Select(f => "call " + CoreKey(m.Name, f)));
-                    code.AddRange(m.Events.Select(e => "event event " + e));
-                }
-                var members = Members("Player.cs");
-                Check.That(members.Count >= 17 && members.Any(m => m.Name == "teleport"), "only " + members.Count + " player members read");
-                var areaMembers = Members("Area.cs");
-                Check.That(areaMembers.Count >= 4 && areaMembers.Any(m => m.Name == "contains"), "only " + areaMembers.Count + " area members read");
-                var objectMembers = Members("Object.cs");
-                Check.That(objectMembers.Count >= 9 && objectMembers.Any(m => m.Name == "move"), "only " + objectMembers.Count + " object members read");
-                code.AddRange(members.Select(m => m.Method ? "call player:" + m.Name : "field player." + m.Name));
-                code.AddRange(areaMembers.Select(m => m.Method ? "call area:" + m.Name : "field area." + m.Name));
-                code.AddRange(objectMembers.Select(m => m.Method ? "call object:" + m.Name : "field object." + m.Name));
+                var libraries = LibraryNames();
+                var code = NameList().Select(n => PageEntry(n.Name)).Where(e => e != null).ToList();
+                // The settings are the manifest's own names, so no list has them; the page has one entry for all.
+                code.Add("field settings.your_id");
+                // A type that has members and is neither a library nor a value is a class.
+                code.AddRange(NameList().Select(n => n.Name.Split(' '))
+                    .Where(n => n[0] == "method" || n[0] == "fact" || n[0] == "event").Select(n => Split(n[1]).Type)
+                    .Where(t => !libraries.Contains(t) && !CallsDoc.TypeWords.Contains(t))
+                    .Select(t => "class " + t.Replace('.', '_')));
+                code = code.Distinct().ToList();
+
                 var written = entries.Select(e => e.Kind.ToString().ToLowerInvariant() + " " + e.Key).ToList();
                 var absent = code.Except(written).ToList();
                 var extra = written.Except(code).ToList();
                 Check.That(absent.Count == 0 && extra.Count == 0,
                     "not in the file: " + string.Join(", ", absent) + "; not in the code: " + string.Join(", ", extra));
-
-                var lua = new StringBuilder("local p = players.all()[1]\n");
-                foreach (var m in members) lua.Append("log.info('kind " + m.Name + " ' .. type(p['" + m.Name + "']))\n");
-                lua.Append("local a = areas.circle(0, 0, 5)\n");
-                foreach (var m in areaMembers) lua.Append("log.info('area " + m.Name + " ' .. type(a['" + m.Name + "']))\n");
-                lua.Append("local o = world.spawn('flag', 0, 0, 0)\n");
-                foreach (var m in objectMembers) lua.Append("log.info('object " + m.Name + " ' .. type(o['" + m.Name + "']))\n");
-                rig.Approved.Add("case/world.spawn");
-                rig.Load("case", lua.ToString(), Asks("world.spawn"));
-                foreach (var m in objectMembers)
-                    Check.That(rig.Host.Logged("object " + m.Name + " " + (m.Method ? "function" : "")), "object " + m.Name + " isn't what the file says");
-                foreach (var m in areaMembers)
-                    Check.That(rig.Host.Logged("area " + m.Name + " " + (m.Method ? "function" : "")), "area " + m.Name + " isn't what the file says");
-                foreach (var m in members)
-                {
-                    Check.That(rig.Host.Logged("kind " + m.Name + " "), "no kind read for " + m.Name);
-                    Check.Equal(m.Method, rig.Host.Logged("kind " + m.Name + " function"), m.Name + " is a function");
-                }
-
-                int functions = 0;
-                foreach (var m in modules)
-                    foreach (var f in m.Functions)
-                    {
-                        functions++;
-                        var key = CoreKey(m.Name, f.Key);
-                        bool says = entries.First(e => e.Key == key).Text.Contains("while the pack loads");
-                        Check.Equal(f.Value.LoadSafe, says, key + " says it can be called while the pack loads");
-                    }
-                return written.Count + " entries, " + functions + " functions, " + members.Count + " player members, " + areaMembers.Count + " area members, " + objectMembers.Count + " object members";
+                return written.Count + " entries";
             });
 
             Add(list, "CALLS2", () =>
@@ -138,10 +118,28 @@ namespace WobblyScript.GateTests
                 var doc = Calls("docs/script-calls.md");
                 Check.Equal("WobblyScript", doc.ModName, "the title's name");
                 Check.Equal(ProductVersion(), doc.Version, "the title's version");
-                var unknown = doc.Sections.SelectMany(s => s.Entries)
-                    .SelectMany(e => e.Needs.Where(n => !CorePermissions.IsCore(Renamed(n))).Select(n => e.Key + " needs " + n)).ToList();
-                Check.That(unknown.Count == 0, "not one of core's permissions: " + string.Join(", ", unknown));
-                return doc.Sections.Sum(s => s.Entries.Count) + " entries parsed";
+                var entries = doc.Sections.SelectMany(s => s.Entries).ToList();
+                var wrong = entries.SelectMany(e => e.Needs.Where(n => !CorePermissions.IsCore(n)).Select(n => e.Key + " needs " + n)).ToList();
+                wrong.AddRange(entries.Where(e => Version.Parse(e.Since) > doc.Version).Select(e => e.Key + " is newer than the file"));
+
+                // An older "since" says that a script written then is still right: the heading has to read the same.
+                Dictionary<string, string> Headings(string resource)
+                {
+                    var lines = Embedded(resource).Replace("\r", "").Split('\n');
+                    return Calls(resource).Sections.SelectMany(s => s.Entries).Where(e => e.Kind != CallKind.Class)
+                        .ToDictionary(e => e.Key, e => lines[e.Line], StringComparer.Ordinal);
+                }
+                var was = Headings("baseline/script-calls.md");
+                var now = Headings("docs/script-calls.md");
+                int older = 0;
+                foreach (var e in entries.Where(e => e.Kind != CallKind.Class && Version.Parse(e.Since) < doc.Version))
+                {
+                    older++;
+                    if (!was.TryGetValue(e.Key, out var heading) || heading != now[e.Key])
+                        wrong.Add(e.Key + " says " + e.Since + " and read otherwise then");
+                }
+                Check.That(wrong.Count == 0, string.Join(" | ", wrong));
+                return entries.Count + " entries, " + older + " as before";
             });
 
             Add(list, "CALLS4", () =>
@@ -232,6 +230,7 @@ namespace WobblyScript.GateTests
 
             Add(list, "FMT1", Format);
             Add(list, "FMT2", Format2);
+            PageTexts(list);
         }
 
         // "<kind> <name>" and the case that covers it.

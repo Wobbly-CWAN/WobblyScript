@@ -105,12 +105,9 @@ namespace WobblyScript.GateTests
             return list;
         }
 
-        private const string Manual = "reads or loads the 1.1 manual";
-
         // Cases that can't pass until something outside this piece is there. A release has none.
         // Here and not in Program.cs: the in-game self-test skips them too.
-        internal static readonly (string Name, string Reason)[] Parked =
-            new[] { "CALLS1", "CALLS2", "DOC2", "DOC3", "LT2E" }.Select(n => (n, Manual)).ToArray();
+        internal static readonly (string Name, string Reason)[] Parked = System.Array.Empty<(string, string)>();
 
         // In DocExamples.cs, which only the offline suite compiles.
         static partial void Docs(List<GateCase> list);

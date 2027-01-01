@@ -11,6 +11,7 @@
 - `position:right(metres)` gives the place that far to the right.
 - `modes.all()` lists the game modes, `modes.start(id)` ends the running one and starts another, and the event `modes.ended` says how a mode ended. Starting one needs the permission `modes.start`, which the host allows like the others.
 - For mod authors: the event `ScriptModules.ObjectTeleported` gives the network id of an object that a script moved with `object:teleport`.
+- `ws data <pack>` in the console shows what a pack has saved in this world. `reset` and `prune <days>` remove saved data and keep a copy of the file first, `copy-to <new id>` copies it to another pack id. A change needs `confirm` at the end of the line.
 - `player:drive` takes `done`, which says whether they got to the wheel.
 - A built-in function such as `print` can be connected, scheduled or passed as `done`, like a function of your own. Before, connecting one stopped the pack.
 - Areas have `object_entered` and `object_left`, for the props a pack spawned.

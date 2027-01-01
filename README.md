@@ -485,6 +485,7 @@ These work without dev mode, for the host:
 | `ws budget <pack>` | what the pack cost in the last frame, and its peak since it loaded; the peak in ms is usually its first start, when .NET compiles |
 | `ws modules` | the installed modules and the permission each needs |
 | `ws spawnables [filter]` | the kinds `world.spawn` takes on this game version, each as prop or vehicle, with group and name |
+| `ws data <pack>` | what the pack has saved in this world. `reset world`, `reset all`, `reset <code>` or `prune <days>` (people who haven't been here for that long) removes data and keeps a copy of the file; `copy-to <new id>` copies it to another pack id, with both packs off. A change happens only when the line ends in `confirm` |
 
 ## Building
 

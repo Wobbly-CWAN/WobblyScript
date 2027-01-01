@@ -235,6 +235,8 @@ namespace WobblyScript.Core
         public const int BannerQueue = 3;
         public const int BannerDuplicateSeconds = 10;
         public const int MaxReplaceKey = 32;
+        /// <summary>Between two modes that scripts start, over all packs.</summary>
+        public const double ModeStartSeconds = 2;
         public const double StatusGapSeconds = 0.5, StatusRetrySeconds = 1;
         public const int StatusTries = 5;
         /// <summary>A player's first status banner waits this long, so that it doesn't fall into their loading picture.</summary>

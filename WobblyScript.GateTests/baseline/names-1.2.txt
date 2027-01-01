@@ -3,7 +3,10 @@ library time TI1
 call time.now TI1
 library modes MR1
 call modes.register MR1
+call modes.all MC1
+call modes.start MC2
 call modes.stop MSP1
+event modes.ended MC3
 library players BA1
 call players.all PL1
 call players.find PN2

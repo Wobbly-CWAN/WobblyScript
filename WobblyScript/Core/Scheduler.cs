@@ -180,6 +180,14 @@ namespace WobblyScript.Core
         public string Key => Pack.Info.Id + ":" + Mode.Id;
     }
 
+    /// <summary>A mode a script asked for with <c>modes.start</c>, until it is switched on.</summary>
+    internal sealed class PendingStart
+    {
+        public string Key;
+        public PackRuntime Pack;
+        public double At;
+    }
+
     /// <summary>How a run ended, for the count of errors in a row. Skipped: an abort or <see cref="PausedFull"/>.</summary>
     internal enum RunEnd { Ended, Error, Skipped }
 
@@ -239,6 +247,8 @@ namespace WobblyScript.Core
 
         private readonly Dictionary<string, PackInfo> asked = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
         private string pendingMode;
+        private PendingStart pendingStart;
+        private double lastScriptStart = double.NegativeInfinity;
         private bool noStack;
         private long token;
         private readonly List<ScriptTimer> fired = new List<ScriptTimer>();
@@ -403,6 +413,8 @@ namespace WobblyScript.Core
             People.Clear();
 
             pendingMode = null;
+            pendingStart = null;
+            lastScriptStart = double.NegativeInfinity;
             StartingMode = null;
             ModeNotes.Clear();
             heapBase = -1;
@@ -445,6 +457,7 @@ namespace WobblyScript.Core
                 pendingMode = null;
                 SwitchMode(key);
             }
+            StartNoted();
             WakeTasks();       // due sleepers go before timers
             FireTimers();
 
@@ -894,7 +907,7 @@ namespace WobblyScript.Core
             if (ActiveMode?.StopItem == w && (abort != null || error != null || raw != null
                     || w.Co.Coroutine.State != CoroutineState.ForceSuspended))
             {
-                EndMode(ActiveMode, ActiveMode.StopText, true, "ended");
+                EndMode(ActiveMode, ActiveMode.StopText, false);
                 if (pack.Script == null) return true;      // on_stop ended the pack or the session
             }
 
@@ -1149,13 +1162,68 @@ namespace WobblyScript.Core
         public void RequestMode(string key)
         {
             pendingMode = key;
+            pendingStart = null;
             StartingMode = null;
         }
 
-        /// <summary>The keys of every mode in a Running pack.</summary>
-        public IEnumerable<string> ModeKeys() =>
+        /// <summary>
+        /// A script's <c>modes.start</c>: <paramref name="id"/> is a mode of the pack itself, else what
+        /// <see cref="ResolveModeKey"/> finds. It's switched on in a later Tick.
+        /// </summary>
+        /// <returns>null, or why not.</returns>
+        public string RequestStart(PackRuntime pack, string id)
+        {
+            if (pendingStart != null && pendingStart.Pack != pack) return Reasons.Busy;
+            var key = pack.Info.Id + ":" + id;
+            if (!ModeKeys().Contains(key))
+            {
+                key = ResolveModeKey(id, out var error);
+                if (key == null) return Texts.Cut(error, Limits.ReasonChars);
+                if (key == "none") return "unknown game mode none";
+            }
+            if (key == ActiveMode?.Key) return Reasons.ModeRunning;
+            pendingStart = new PendingStart
+            {
+                Key = key, Pack = pack, At = Math.Max(Host.RealTime, lastScriptStart + Limits.ModeStartSeconds),
+            };
+            return null;
+        }
+
+        /// <summary>A stopped pack's wish goes with it.</summary>
+        public void DropStart(PackRuntime pack)
+        {
+            if (pendingStart?.Pack == pack) pendingStart = null;
+        }
+
+        private void StartNoted()
+        {
+            var noted = pendingStart;
+            if (noted == null || Host.RealTime < noted.At) return;
+            pendingStart = null;
+            lastScriptStart = Host.RealTime;
+            SwitchMode(noted.Key);
+            if (ActiveMode?.Key == noted.Key) Host.Feed(noted.Pack.Name + " started " + ActiveMode.Mode.Name);
+        }
+
+        /// <summary>Every mode in a Running pack.</summary>
+        public IEnumerable<(PackRuntime Pack, ModeDef Mode)> RunningModes() =>
             Packs.Where(p => p.Live && p.Info.State == PackState.Running)
-                .SelectMany(p => p.Modes.Select(m => p.Info.Id + ":" + m.Id));
+                .SelectMany(p => p.Modes.Select(m => (p, m)));
+
+        public void ModeEnded(ActiveMode ended, string how, string why) =>
+            ModeEnded(ended.Key, ended.Mode.Name, ended.Pack.Info.Id, how, why);
+
+        // Raises modes.ended. Call it once the mode's scope has ended, so that its own connections don't hear it.
+        private void ModeEnded(string key, string name, string pack, string how, string why) =>
+            RaiseCore("modes.ended", null, null, null, null, listener => new[]
+            {
+                CoreApi.ModeEntry(listener.Script, key, name, pack, false),
+                DynValue.NewString(how),
+                why == null ? DynValue.Nil : DynValue.NewString(why),
+            }, false);
+
+        /// <summary>The keys of every mode in a Running pack.</summary>
+        public IEnumerable<string> ModeKeys() => RunningModes().Select(m => m.Pack.Info.Id + ":" + m.Mode.Id);
 
         /// <summary>A full key, "none", or a bare mode id that exactly one Running pack has.</summary>
         /// <returns>The key, or null with why not.</returns>
@@ -1193,7 +1261,12 @@ namespace WobblyScript.Core
             {
                 var old = ActiveMode;
                 old.Pack.EndScope(old.Scope, "mode switch", true);
-                if (ActiveMode == old) ActiveMode = null;
+                // Not when its on_stop got the pack faulted: that has told already.
+                if (ActiveMode == old)
+                {
+                    ActiveMode = null;
+                    ModeEnded(old, key == "none" ? "stopped" : "switched", null);
+                }
             }
             if (mode != null)
             {
@@ -1208,23 +1281,23 @@ namespace WobblyScript.Core
             Host.ModeChanged(ActiveMode?.Key ?? "none");
         }
 
-        private (PackRuntime, ModeDef) FindMode(string key)
-        {
-            foreach (var p in Packs.Where(p => p.Live && p.Info.State == PackState.Running))
-                foreach (var m in p.Modes)
-                    if (p.Info.Id + ":" + m.Id == key) return (p, m);
-            return (null, null);
-        }
+        private (PackRuntime, ModeDef) FindMode(string key) =>
+            RunningModes().FirstOrDefault(m => m.Pack.Info.Id + ":" + m.Mode.Id == key);
 
         private void Unknown(string key)
         {
             int colon = key.IndexOf(':');
             var reason = "unknown";
-            if (colon > 0 && asked.TryGetValue(key.Substring(0, colon), out var info)) reason = info.Reason ?? "the pack has no such mode";
+            var packId = colon > 0 ? key.Substring(0, colon) : "";
+            if (asked.TryGetValue(packId, out var info)) reason = info.Reason ?? "the pack has no such mode";
             var text = "game mode " + key + " can't start: " + reason;
             Host.Log(LogLevel.Warning, text);
             Host.Feed(text);
             Host.ModeChanged(ActiveMode?.Key ?? "none");
+            // With a mode still on, nothing ended: a script would take this for the end of that one.
+            if (ActiveMode != null) return;
+            var name = info?.Manifest?.Modes.Find(m => packId + ":" + m.Id == key)?.Name ?? key;
+            ModeEnded(key, name, packId, "refused", reason);
         }
 
         private void StartMode(PackRuntime pack, ModeDef mode)
@@ -1243,7 +1316,12 @@ namespace WobblyScript.Core
                     if (scope.Ended) return;
                     // A mode that had waited was running, so it gets its on_stop.
                     pack.EndScope(scope, "on_start failed", scope.StartItem.Waited);
-                    if (ActiveMode == active) ActiveMode = null;
+                    // Not the active one any more when on_stop got the pack faulted: that has told already.
+                    if (ActiveMode == active)
+                    {
+                        ActiveMode = null;
+                        ModeEnded(active, "failed", Texts.Cut(message, Limits.ReasonChars));
+                    }
                     Host.ModeChanged("none");
                     Host.Feed(Texts.Cut(mode.Name + " stopped: " + message, Limits.ReasonChars));
                 },
@@ -1269,15 +1347,17 @@ namespace WobblyScript.Core
             }
             var second = values.Length > 1 ? values[1].ToScalar() : DynValue.Nil;
             var why = second.Type == DataType.String ? Texts.Cut(second.String, Limits.ReasonChars) : "the mode didn't start";
-            EndMode(active, why, false, "didn't start");
+            EndMode(active, why, true);
         }
 
         // The script ends its own mode, or keeps it from starting. An empty text leaves no note and no ": why".
-        private void EndMode(ActiveMode active, string text, bool runOnStop, string verb)
+        private void EndMode(ActiveMode active, string text, bool refused)
         {
-            active.Pack.EndScope(active.Scope, verb, runOnStop);
+            var verb = refused ? "didn't start" : "ended";
+            active.Pack.EndScope(active.Scope, verb, !refused);
             if (active.Pack.Script == null) return;      // on_stop ended the pack or the session
             if (ActiveMode == active) ActiveMode = null;
+            ModeEnded(active, refused ? "refused" : "finished", text.Length > 0 ? text : null);
             Host.ModeChanged("none");
             var line = active.Mode.Name + " " + verb;
             if (text.Length > 0)

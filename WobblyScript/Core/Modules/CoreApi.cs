@@ -21,6 +21,8 @@ namespace WobblyScript.Core
             { "players.teleport", new ModuleFn(Teleports.Run, max: ModuleFn.ByReader) },
             { "players.banner", new ModuleFn(BannerToAll, max: 2) },
             { "players.status", new ModuleFn(StatusToAll, max: 2) },
+            { "modes.all", new ModuleFn(ModesAll, max: 0) },
+            { "modes.start", new ModuleFn(ModeStart, max: 1) },
             { "modes.stop", new ModuleFn(ModeStop, max: 1) },
         };
 
@@ -51,6 +53,7 @@ namespace WobblyScript.Core
                 { "world.weather", p => p.Scheduler.World.Weather() },
                 { "world.map", p => DynValue.NewString(MapName(p.Host.Map)) },
                 { "world.is_cheats_on", p => DynValue.NewBoolean(p.Host.CheatsOn) },
+                { "modes.ended", p => EventDescriptor.Make(p, "modes.ended") },
                 { "players.joined", p => EventDescriptor.Make(p, "players.joined") },
                 { "players.left", p => EventDescriptor.Make(p, "players.left") },
                 { "players.died", p => EventDescriptor.Make(p, "players.died") },
@@ -281,6 +284,47 @@ namespace WobblyScript.Core
             if (c.Pack.Modes.Any(m => m.Id == id)) throw new ScriptRuntimeException(c.Name + ": mode '" + id + "' is already registered");
             c.Pack.Modes.Add(new ModeDef { Id = id, Name = mode.Name, OnStart = start, OnStop = stop });
             return DynValue.Nil;
+        }
+
+        // Other packs may not be there yet.
+        private static void NotWhileLoading(CallCtx c)
+        {
+            if (c.Pack.Phase == Phase.Loading)
+                throw new ScriptRuntimeException(c.Name + ": not while the script loads; call it in a function that runs later");
+        }
+
+        /// <summary>A mode as <c>modes.all</c> and <c>modes.ended</c> give it: a new table each time.</summary>
+        internal static DynValue ModeEntry(Script script, string id, string name, string pack, bool running)
+        {
+            var entry = new Table(script);
+            entry["id"] = id;
+            entry["name"] = name;
+            entry["pack"] = pack;
+            entry["is_running"] = running;
+            return DynValue.NewTable(entry);
+        }
+
+        private static DynValue ModesAll(CallCtx c)
+        {
+            NotWhileLoading(c);
+            var scheduler = c.Pack.Scheduler;
+            var list = new Table(c.Pack.Script);
+            foreach (var (pack, mode) in scheduler.RunningModes()
+                    .OrderBy(m => m.Mode.Name, StringComparer.Ordinal).ThenBy(m => m.Pack.Info.Id, StringComparer.Ordinal))
+                list.Append(ModeEntry(c.Pack.Script, pack.Info.Id + ":" + mode.Id, mode.Name, pack.Info.Id,
+                    scheduler.ActiveMode?.Mode == mode));
+            return DynValue.NewTable(list);
+        }
+
+        private static DynValue ModeStart(CallCtx c)
+        {
+            var id = c.ArgString(0);
+            NotWhileLoading(c);
+            var why = CorePermissions.Check(c.Pack, CorePermissions.ModesStart, c.Name)
+                ?? (!c.Pack.Host.IsAuthority ? Reasons.NotHost
+                    : c.Scope.Ending || c.Pack.Stopping ? Reasons.Stopped
+                    : c.Pack.Scheduler.RequestStart(c.Pack, id));
+            return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         }
 
         // Only notes the wish: the scheduler ends the mode once the calling function ends or waits.

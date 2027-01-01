@@ -16,6 +16,7 @@ namespace WobblyScript.Core
         public const string PlayerLeft = "player left";
         public const string OutOfRange = "position out of range";
         public const string Busy = "still busy, try again in a moment";
+        public const string ModeRunning = "that game mode is running already";
         public const string BannerRepeat = "that banner was just shown";
         public const string GameRefused = "the game didn't do it";
         public const string Stopped = "the mode or script has ended";

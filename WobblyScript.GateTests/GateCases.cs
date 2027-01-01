@@ -72,6 +72,7 @@ namespace WobblyScript.GateTests
             Respawn12(list);
             Builtins12(list);
             Modes12(list);
+            ModeCalls(list);
             Needs12(list);
             Remote12(list);
             Review12(list);

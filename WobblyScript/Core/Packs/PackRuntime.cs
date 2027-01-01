@@ -575,6 +575,7 @@ namespace WobblyScript.Core
         {
             if (Stopping || Script == null) return;
             Stopping = true;
+            Scheduler.DropStart(this);
             var active = Scheduler.ActiveMode;
             if (active != null && active.Pack == this)
             {
@@ -622,9 +623,11 @@ namespace WobblyScript.Core
             Scheduler.KeepError(Info.Id, "faulted: " + reason);
             Host.Log(LogLevel.Error, "[" + Info.Id + "] faulted: " + reason);
             Host.Feed(Name + " stopped: " + reason);
-            bool hadMode = Scheduler.ActiveMode?.Pack == this;
+            var mode = Scheduler.ActiveMode?.Pack == this ? Scheduler.ActiveMode : null;
             Stop(reason, false);
-            if (hadMode) Host.ModeChanged("none");
+            if (mode == null) return;
+            Host.ModeChanged("none");
+            Scheduler.ModeEnded(mode, "failed", reason);
         }
     }
 }

@@ -6,6 +6,16 @@ Format: 2
 
 These are the calls every pack can use with WobblyScript alone. Only the host needs WobblyScript. Friends can join without any mods.
 
+A pack is a folder with your script, `server/main.lua`, and a manifest, the file `wobblyscript.json`, which holds the pack's name, its permissions and its game modes. A game mode is a part of the pack that the host starts and stops, such as a race. [Writing a pack](../README.md#writing-a-pack) shows both files. While you work on a pack, `ws reload` in the console (F6) starts the packs again with your changes; it needs [dev mode](../README.md#dev-mode).
+
+Some calls to start with, by kind of game:
+
+- Race: `player:drive` and `player:anchor` for the start, `areas.box` with `area.entered` for checkpoints and the finish, `time.now` for the times.
+- Football: `world.spawn` for the ball, `area.object_entered` for the goals, `object.number` for the score.
+- Tag: `player:distance_to` to see who is close enough, `player:tint` to show who is "it".
+- Hide and seek: `player:anchor` while the others hide, `area:players` for the place to play in, `players.status` for who is left.
+- Roleplaying: `player.data` for each person's job and points, `area.entered` for shops and houses, `player:banner` for messages.
+
 Calls that a player without mods notices differently say so in their last paragraph. Calls marked `works for: modded-only` reach only players who have ModdingToolkit.
 
 Many calls return true when they worked. When they didn't, they return false (or nil) and why, as a short text that you can print or show. A mistake in the script, such as a wrong kind of value, is an error instead.
@@ -13,6 +23,8 @@ Many calls return true when they worked. When they didn't, they return false (or
 What a game mode makes or changes goes back when the mode ends: timers, connections, colours, spawned things and so on. This counts for a command that works only in that mode too. What your pack makes or changes outside a mode stays until the pack stops. Saved values stay.
 
 A call with a `needs` line wants that permission. Your manifest lists it under `permissions`, and the host ticks it once on their PC. Without both, the pack still loads, the call answers `not allowed`, and the host's log file says which of the two is missing.
+
+An event is something that can happen, such as `players.joined`. When it happens, it is raised: the functions you connected to it run.
 
 Call the methods of a value with `:`, as in `player:banner("Hi")`. Read its facts with `.`, as in `player.name`. Each example can be the whole of `server/main.lua`, with the manifest lines its text asks for.
 

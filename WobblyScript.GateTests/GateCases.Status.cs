@@ -141,7 +141,7 @@ namespace WobblyScript.GateTests
                 var x = new string('x', 200);
                 Check.Equal("1:" + x, Drawn(rig), "the line without its colour");
                 var banner = rig.Host.Banners.Single().Text;
-                Check.That(banner.StartsWith("<color=") && banner.EndsWith(">" + x + "</color>"), "the banner keeps it: " + banner);
+                Check.Equal(x, banner, "too long for the banner with its colour");
                 Refuses(rig, pack, "players.status(long .. 'y')", "players.status: 201 characters, at most 200. Shorten it");
                 Refuses(rig, pack, "players.status(string.rep(color.text(color.red, 'a'), 60))",
                     "bytes with its colour tags, at most 1,000. Shorten it or use fewer colours");
@@ -248,7 +248,9 @@ namespace WobblyScript.GateTests
                 Play(rig, 5);
                 In(rig, pack, s, "players.status('" + far + "')");
                 Play(rig, 5);
-                Check.Equal(string.Join("|", Tagged(200), new string('a', 182), new string('a', 40)),
+                In(rig, pack, s, "players.status('" + Tagged(20) + "')");
+                Play(rig, 5);
+                Check.Equal(string.Join("|", Tagged(200), new string('a', 182), new string('a', 40), Tagged(20)),
                     string.Join("|", rig.Host.Banners.Select(b => b.Text)), "exactly at, one over, far over");
                 return "";
             });

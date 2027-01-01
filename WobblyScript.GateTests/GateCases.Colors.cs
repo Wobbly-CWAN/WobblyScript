@@ -100,14 +100,14 @@ namespace WobblyScript.GateTests
                     rig.Idle();
                     return rig.Host.Banners.Single().Text;
                 }
-                const string Open = "<color=#e53935>", Close = "</color>";
-                Check.Equal("ab" + Open + new string('a', 197) + "\u2026" + Close,
+                // Each is over 200 characters with its tags, so it goes without them; a tag cut in two would show.
+                Check.Equal("ab" + new string('a', 197) + "\u2026",
                     Sent("'ab' .. color.text(color.red, string.rep('a', 300)) .. ' after'", pack), "cut inside");
                 // The tags don't count, however long the text is with them.
-                var whole = Open + new string('b', 100) + Close + " " + Open + new string('c', 99) + Close;
+                var whole = new string('b', 100) + " " + new string('c', 99);
                 Check.Equal(whole, Sent("color.text(color.red, string.rep('b', 100)) .. ' ' .. color.text(color.red, string.rep('c', 99))",
                     pack), "200 to see");
-                Check.Equal(Open + "a" + Close + new string('b', 198) + "\u2026",
+                Check.Equal("a" + new string('b', 198) + "\u2026",
                     Sent("color.text(color.red, 'a') .. string.rep('b', 300)", pack), "cut after");
                 return "";
             });

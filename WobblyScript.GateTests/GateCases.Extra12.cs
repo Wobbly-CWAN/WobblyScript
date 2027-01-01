@@ -120,18 +120,16 @@ namespace WobblyScript.GateTests
                 }
                 // 41 letters, each in its own colour, are 984 bytes; 16 more letters make exactly 1,000.
                 const string colored = "string.rep(color.text(color.red, 'a'), 41)";
-                Check.Equal(1000, Encoding.UTF8.GetByteCount(Sent(colored + " .. string.rep('a', 16)")), "1,000 bytes");
+                Check.Equal(new string('a', 57), Sent(colored + " .. string.rep('a', 16)"), "1,000 bytes are taken");
                 // An accented letter is one character and two bytes.
-                var accented = Sent(colored + " .. string.rep('\u00e9', 8)");
-                Check.Equal(992, accented.Length, "accented, characters");
-                Check.Equal(1000, Encoding.UTF8.GetByteCount(accented), "accented, bytes");
+                Check.Equal(new string('a', 41) + new string('\u00e9', 8), Sent(colored + " .. string.rep('\u00e9', 8)"), "1,000 bytes, accented");
                 Check.Equal(200, Sent("string.rep('a', 5000)").Length, "long and plain is cut, no error");
-                // To one player the tags stay whole too.
+                // To one player the same.
                 rig.Host.Banners.Clear();
                 rig.Host.Time += 60;
                 Says(rig, pack, "return tostring(players.all()[1]:banner(color.text(color.red, string.rep('a', 300))))", "true", "to one");
                 rig.Idle();
-                Check.That(rig.Host.Banners.Single().Text.EndsWith("a\u2026</color>", System.StringComparison.Ordinal), rig.Host.Banners[0].Text);
+                Check.Equal(new string('a', 199) + "\u2026", rig.Host.Banners.Single().Text, "to one");
                 rig.Host.Banners.Clear();
                 rig.Host.Time += 60;
                 foreach (var (code, bytes) in new[]

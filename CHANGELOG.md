@@ -63,7 +63,7 @@ Set `"wobblyscript": "1.2"` in the manifest. A 1.2 pack that still uses an old n
 | `player:free_spots(n)` | gives positions |
 | `player:tint(r, g, b)` | `player:tint(color.rgb(r, g, b))` |
 | `player:outfit(false)`, `player:outfit(true)` | `player:hide_outfit()`, `player:show_outfit()` |
-| `areas.circle(x, z, radius, { y })` | `areas.circle(position, radius, { height })` |
+| `areas.circle(x, z, radius, { y })` | `areas.circle(position, radius, { height })`. In 1.1 a circle with `y` was 4 metres high unless you gave `height`; now leaving out `height` means no top or bottom, so write `{ height = 4 }` |
 | `areas.box(x, y, z, sx, sy, sz, { yaw })` | `areas.box(position, width, height, depth)`. The position is now the middle of the floor, not of the box |
 | `world.spawn(kind, x, y, z, { yaw, fixed })` | `world.spawn(kind, position, { anchored })` |
 | `world.spawnables` | `world.kinds` |

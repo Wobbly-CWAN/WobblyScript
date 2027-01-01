@@ -167,7 +167,7 @@ namespace WobblyScript.GateTests
                     {
                         if (entry.WorksFor != "host") wrong.Add(entry.Key + " has no row");
                     }
-                    else if (modkitOnly != (entry.WorksFor == "modded-only"))
+                    else if (modkitOnly != (entry.WorksFor == "modkit-only"))
                         wrong.Add(entry.Key + ": the row says " + (modkitOnly ? "" : "not ") + "modkit-only, the file " + entry.WorksFor);
                 wrong.AddRange(rows.Keys.Where(k => entries.All(e => e.Key != k)).Select(k => k + " is no call"));
                 Check.That(wrong.Count == 0, string.Join(" | ", wrong));
@@ -521,21 +521,28 @@ namespace WobblyScript.GateTests
             var members = new List<string>();
             var doc = CallsDoc.Parse(Fixture2("good-value-member"), members, current: true);
             Check.Equal("-,task,-,position", string.Join(",", doc.Sections[0].Entries.Select(e => e.Class ?? "-")), "what each stands on");
+
+            // The mark's earlier name is read on a page of the older format only.
+            var earlier = CallsDoc.Parse(Embedded("baseline/script-calls.md"), new List<string>());
+            Check.That(earlier.Sections.SelectMany(s => s.Entries).Any(e => e.WorksFor == "modkit-only"), "modded-only in 1.1.0's page");
+            var named = new List<string>();
+            CallsDoc.Parse(Swap(Fixture2("good-set"), "- set: modkit-only", "- set: modded-only"), named, current: true);
+            Check.Equal("set", string.Join(",", named.Select(r => r.Split(':')[1].Trim())), "modded-only in format 2");
             return cases.Length;
         }
 
         // The lines of the second format, each changed and compared.
         private static int Compared()
         {
-            const string Color = "- set: modded-only\n- needs: test.paint\n- cheats: on\n";
+            const string Color = "- set: modkit-only\n- needs: test.paint\n- cheats: on\n";
             var cases = new (string From, string To, string Want)[]
             {
                 (Color, "- set: everyone\n- needs: test.paint\n- cheats: on\n", "Added set everyone"),
-                (Color, "- set: host\n- needs: test.paint\n- cheats: on\n", "Changed set modded-only became host"),
+                (Color, "- set: host\n- needs: test.paint\n- cheats: on\n", "Changed set modkit-only became host"),
                 (Color, "- needs: test.paint\n", "Changed it can't be set any more; Added works without cheats"),
-                (Color, "- set: modded-only\n- cheats: on\n", "Added needs nothing any more"),
-                (Color, "- set: modded-only\n- needs: test.paint, test.thing\n- cheats: on\n", "Changed needs test.paint, test.thing"),
-                (Color, "- set: modded-only\n- needs: test.paint\n", "Added works without cheats"),
+                (Color, "- set: modkit-only\n- cheats: on\n", "Added needs nothing any more"),
+                (Color, "- set: modkit-only\n- needs: test.paint, test.thing\n- cheats: on\n", "Changed needs test.paint, test.thing"),
+                (Color, "- set: modkit-only\n- needs: test.paint\n", "Added works without cheats"),
             };
             var good = Fixture2("good-field-needs");
             var problems = new List<string>();
@@ -544,7 +551,7 @@ namespace WobblyScript.GateTests
                 .Select(d => d.Kind + " " + d.What));
             foreach (var (from, to, want) in cases) Check.Equal(want, Said(good, Swap(good, from, to)), to);
             Check.Equal("Added it can be set; Changed needs cheats", Said(Swap(good, Color, "- needs: test.paint\n"), good), "made settable");
-            string Asking(string permissions) => Swap(good, Color, "- set: modded-only\n- needs: " + permissions + "\n- cheats: on\n");
+            string Asking(string permissions) => Swap(good, Color, "- set: modkit-only\n- needs: " + permissions + "\n- cheats: on\n");
             Check.Equal("Added needs test.thing", Said(Asking("test.paint, test.thing"), Asking("test.thing")), "one permission fewer");
             Check.That(problems.Count == 0, string.Join(" | ", problems));
             return cases.Length + 2;
@@ -581,8 +588,8 @@ namespace WobblyScript.GateTests
                 ("new optional argument", null, (t, c) => Swap(t, "why?: string)}) ->", "why?: string)}, extra?: number) ->"), Poke, false, "-+++"),
                 ("new optional key", null, (t, c) => Swap(t, "{reason?: string, ", "{reason?: string, loud?: boolean, "), Poke, false, "-+++"),
                 ("key removed", null, (t, c) => Swap(t, "{reason?: string, ", "{"), Poke, true, "-++-"),
-                ("everyone to modded-only", null, (t, c) => Swap(t, "- works for: everyone\n- needs: test.thing\n\nPokes",
-                    "- works for: modded-only\n- needs: test.thing\n\nPokes"), Poke, true, "-++-"),
+                ("everyone to modkit-only", null, (t, c) => Swap(t, "- works for: everyone\n- needs: test.thing\n\nPokes",
+                    "- works for: modkit-only\n- needs: test.thing\n\nPokes"), Poke, true, "-++-"),
                 ("host to everyone", null, (t, c) => Swap(t, Count, Count.Replace("works for: host", "works for: everyone")), CountKey, false, "-+++"),
                 ("needs added", t => Swap(t, Count, Count.Replace("- needs: test.thing\n", "")), null, CountKey, true, "-++-"),
                 ("description changed", null, (t, c) => Swap(t, "How many pokes there were.", "The pokes so far."), null, false, "++++"),

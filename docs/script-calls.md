@@ -16,7 +16,7 @@ Some calls to start with, by kind of game:
 - Hide and seek: `player:anchor` while the others hide, `area:players` for the place to play in, `players.status` for who is left.
 - Roleplaying: `player.data` for each person's job and points, `area.entered` for shops and houses, `player:banner` for messages.
 
-Calls that a player without mods notices differently say so in their last paragraph. Calls marked `works for: modded-only` reach only players who have ModdingToolkit.
+Calls that a player without mods notices differently say so in their last paragraph. Calls marked `works for: modkit-only` reach only players who have ModdingToolkit.
 
 Many calls return true when they worked. When they didn't, they return false (or nil) and why, as a short text that you can print or show. A mistake in the script, such as a wrong kind of value, is an error instead.
 
@@ -1023,7 +1023,7 @@ end
 
 ### player:take_money(amount: number) -> boolean, string?
 - since: 1.2.0
-- works for: modded-only
+- works for: modkit-only
 - needs: players.money
 - cheats: on
 
@@ -1048,7 +1048,7 @@ end }
 
 ### player:give_money(amount: number) -> boolean, string?
 - since: 1.2.0
-- works for: modded-only
+- works for: modkit-only
 - needs: players.money
 - cheats: on
 
@@ -2213,7 +2213,7 @@ end)
 
 ### commands.register(def: {id: string, help?: string, who?: string, mode?: string, run: function(player: player, args: string[])})
 - since: 1.2.0
-- works for: modded-only
+- works for: modkit-only
 
 Adds a console command, typed as `cmd <id> [words]`.
 

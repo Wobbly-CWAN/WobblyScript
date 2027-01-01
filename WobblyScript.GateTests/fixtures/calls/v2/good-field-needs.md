@@ -19,7 +19,7 @@ Whether it is on.
 ### test.thing.light.color -> color
 - since: 1.2.0
 - works for: everyone
-- set: modded-only
+- set: modkit-only
 - needs: test.paint
 - cheats: on
 

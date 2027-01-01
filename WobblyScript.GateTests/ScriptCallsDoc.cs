@@ -52,7 +52,7 @@ namespace ScriptCalls
     {
         public const string CoreModule = "core";
         public const int MaxDescription = 120;
-        public static readonly string[] Marks = { "host", "modded-only", "everyone-less", "everyone" };      // lowest first
+        public static readonly string[] Marks = { "host", "modkit-only", "everyone-less", "everyone" };      // lowest first
 
         public static readonly string[] TypeWords =
             { "nil", "boolean", "number", "string", "table", "any", "function", "position", "color", "task", "part", "names" };
@@ -332,7 +332,8 @@ namespace ScriptCalls
                 var value = m.Groups[2].Value;
                 seen.Add(name);
                 if (name == "since") entry.Since = value;
-                else if (name == "works for") entry.WorksFor = value;
+                // Pages of the older format call modkit-only by its earlier name.
+                else if (name == "works for") entry.WorksFor = format == 1 && value == "modded-only" ? "modkit-only" : value;
                 else if (name == "set") entry.Set = value;
                 else if (name == "needs") needs = value;
                 else cheats = value;

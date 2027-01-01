@@ -176,7 +176,7 @@ A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and fo
 
 ### The core API
 
-Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where it says modded-only. [Players without mods](docs/players-without-mods.md) says what such players see. In short:
+Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where it says modkit-only. [Players without mods](docs/players-without-mods.md) says what such players see. In short:
 
 - `print` and `warn`, `time.now`, `task`, `settings`, `commands`, `require` and `use`
 - `players` and each `player`: moving, holding, driving, the camera, looks, banners and money

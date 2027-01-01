@@ -302,29 +302,24 @@ end }
             return StrictMain;
         }
 
-        private const string BridgeMain = @"local info = use(""hosttools.info"", 1)
-local emotes = use(""hosttools.emotes"", 1)
+        private const string BridgeMain = @"local hosttools = use(""hosttools"")
 
-addons.register{ id = ""bridge"", start = function()
-  events.on(""hosttools.emotes.played"", function(p, key) log.info(""b emote "" .. p.id .. "" "" .. key) end)
-  events.on(""hosttools.info.kicked"", function(a) log.info(""b kicked "" .. a.name .. "" "" .. a.by .. "" "" .. a.reason) end)
-end }
+hosttools.emoted:connect(function(p, key) print(""b emote "" .. p.id .. "" "" .. key) end)
+hosttools.kicked:connect(function(a) print(""b kicked "" .. a.name .. "" "" .. a.by .. "" "" .. a.reason) end)
 
-commands.register{ name = ""b"", who = ""everyone"", run = function(player, args)
+commands.register{ id = ""b"", who = ""everyone"", run = function(player, args)
   if args[1] == ""pc"" then
     local p = players.find(args[2])
-    local number = p and info.pc(p)
-    log.info(""b pc "" .. args[2] .. "" "" .. tostring(number))
+    local number = p and hosttools.pc(p)
+    print(""b pc "" .. args[2] .. "" "" .. tostring(number))
   elseif args[1] == ""thumbs"" then
-    local up = emotes.thumbs_up()
-    local down = emotes.thumbs_down()
-    log.info(""b thumbs "" .. tostring(up) .. "" / "" .. tostring(down))
+    print(""b thumbs "" .. tostring(hosttools.thumbs_up) .. "" / "" .. tostring(hosttools.thumbs_down))
   end
 end }
 ";
 
         public static void WriteBridge(string root) =>
-            Pack(root, Bridge, Manifest11(Bridge, "Bridge", ", \"uses\": {\"hosttools.info\": 1, \"hosttools.emotes\": 1}"),
+            Pack(root, Bridge, Manifest(Bridge, "Bridge", ", \"uses\": {\"hosttools\": 1}"),
                 ("server/main.lua", BridgeMain));
 
         // The shipped Vote Kick with these texts changed and no other: on two PCs the target's PC is the client's, so the client
@@ -332,11 +327,11 @@ end }
         private static readonly (string Old, string New)[] VoteChanges =
         {
             ("local pcs, of, count = electorate(target_pc, emoting)", "local pcs, of, count = electorate({ target }, emoting)"),
-            ("local together = pc_of(p)", "local together = p.is_local and pc_of(p) or { p }"),
-            ("name = \"votekick\"", "name = \"tvotekick\""),
-            ("name = \"yes\"", "name = \"tyes\""),
-            ("name = \"no\"", "name = \"tno\""),
-            ("name = \"votecancel\"", "name = \"tvotecancel\""),
+            ("local together = pc_of(p)", "local together = p.is_on_host_pc and pc_of(p) or { p }"),
+            ("id = \"votekick\"", "id = \"tvotekick\""),
+            ("id = \"yes\"", "id = \"tyes\""),
+            ("id = \"no\"", "id = \"tno\""),
+            ("id = \"votecancel\"", "id = \"tvotecancel\""),
         };
 
         /// <summary>The text with each change made, or null and why: every old text has to be there exactly once.</summary>

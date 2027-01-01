@@ -132,13 +132,13 @@ namespace WobblyScript.GateTests
             var named = new[]
             {
                 main + "local pcs, of, count = electorate(target_pc, emoting) => local pcs, of, count = electorate({ target }, emoting)",
-                main + "local together = pc_of(p) => local together = p.is_local and pc_of(p) or { p }",
-                main + "name = \"votekick\", => name = \"tvotekick\",",
-                main + "commands.register{ name = \"yes\", help = \"Votes yes in the running vote\", who = \"everyone\", run = function(player) answer(player, true) end }"
-                    + " => commands.register{ name = \"tyes\", help = \"Votes yes in the running vote\", who = \"everyone\", run = function(player) answer(player, true) end }",
-                main + "commands.register{ name = \"no\", help = \"Votes no in the running vote\", who = \"everyone\", run = function(player) answer(player, false) end }"
-                    + " => commands.register{ name = \"tno\", help = \"Votes no in the running vote\", who = \"everyone\", run = function(player) answer(player, false) end }",
-                main + "name = \"votecancel\", => name = \"tvotecancel\",",
+                main + "local together = pc_of(p) => local together = p.is_on_host_pc and pc_of(p) or { p }",
+                main + "id = \"votekick\", => id = \"tvotekick\",",
+                main + "commands.register{ id = \"yes\", help = \"Votes yes in the running vote\", who = \"everyone\", run = function(player) answer(player, true) end }"
+                    + " => commands.register{ id = \"tyes\", help = \"Votes yes in the running vote\", who = \"everyone\", run = function(player) answer(player, true) end }",
+                main + "commands.register{ id = \"no\", help = \"Votes no in the running vote\", who = \"everyone\", run = function(player) answer(player, false) end }"
+                    + " => commands.register{ id = \"tno\", help = \"Votes no in the running vote\", who = \"everyone\", run = function(player) answer(player, false) end }",
+                main + "id = \"votecancel\", => id = \"tvotecancel\",",
                 "wobblyscript.json: \"id\": \"votekick\", => \"id\": \"" + TestPacks.Vote + "\",",
             };
             Check.Equal(string.Join("\n", named.OrderBy(l => l, StringComparer.Ordinal)),
@@ -412,15 +412,14 @@ namespace WobblyScript.GateTests
                     var rig = new Rig();
                     rig.Host.Session = SessionKind.CustomGame;
                     var ht = FakeHt.Add(rig);
-                    var info = ht.Modules[0];
-                    info.Event("kicked");       // the fake has only what Vote Kick calls
+                    ht.Module.Event("kicked");       // the fake has only what Vote Kick uses
                     Started(rig, root, TestPacks.Bridge);
                     ht.Emote(1, ht.Up);
                     var action = new ScriptTable();
                     action["name"] = ScriptValue.Of("Ann");
                     action["by"] = ScriptValue.Of("script x");
                     action["reason"] = ScriptValue.Of("why");
-                    info.Raise("kicked", ScriptValue.Of(action));
+                    ht.Module.Raise("kicked", ScriptValue.Of(action));
                     Advance(rig, 1);
                     Check.That(rig.Host.Logged("b emote 1 Thumbs Up"), "emote: " + rig.LastErrors());
                     Check.That(rig.Host.Logged("b kicked Ann script x why"), "kicked: " + rig.LastErrors());
@@ -459,7 +458,7 @@ namespace WobblyScript.GateTests
                     texts.AddRange(TestPacks.ExampleHeadings.Select(TestPacks.ExampleCode));
                     foreach (var text in texts)
                     {
-                        var ban = Regex.Match(text, @"hosttools\.ban\b|[.:]ban\s*\(");
+                        var ban = Regex.Match(text, @"hosttools\.ban\s*\(|[.:]ban\s*\(");
                         Check.That(!ban.Success, "a ban call: " + ban.Value);
                     }
                     files = texts.Count;

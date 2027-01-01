@@ -7,10 +7,11 @@ using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
 {
-    // The bundled Vote Kick pack over a fake Host Tools: VK1 loading, VK2 the permission, VK3 a vote that passes, VK4 one that
+    // The bundled Vote Kick pack over a fake Host Tools: VK1 loading, VK2 what the host is asked, VK3 a vote that passes, VK4 one that
     // fails and the waits after it, VK5 who can't be voted out, VK6 one vote per PC, VK7 early ends, VK8 leavers, VK9 who can
     // start, VK10 the kick comes from the ticker, VK11 a guest the host can't remove, VK12 the smallest game, VK13 the permission
-    // taken back, VK14 no emote keys, VK15 the contract, VK16 the tally through the vote, ballots changed, joiners, cancel, offline. OPT1-OPT5
+    // taken back, VK14 no emote keys, VK15 the contract, VK16 the tally through the vote, ballots changed, joiners, cancel, offline,
+    // VK17 the target gone as the vote passes, VK18 the permission never given, VK19 without Host Tools or with an old one. OPT1-OPT5
     // the manifest's "optional", HID1 which bundled packs are left out of the host's lists.
     internal static partial class GateCases
     {
@@ -91,22 +92,23 @@ namespace WobblyScript.GateTests
                 var rig = new Rig();
                 rig.Host.Session = SessionKind.CustomGame;
                 Check.That(rig.Start(VotePack()) == null, "it started without Host Tools");
-                Check.Equal("needs hosttools.emotes 1, which isn't installed", rig.Last.Reason, "reason");
+                Check.Equal("needs Host Tools, which isn't installed", rig.Last.Reason, "reason");
                 var m = rig.Last.Manifest;
-                Check.Equal("Vote Kick 1.0.0 1.1 starters,needed,min_players,seconds,guest modded,two_thirds,4,30,player",
+                Check.Equal("Vote Kick 1.1.0 1.2 starters,needed,min_players,seconds,guest modded,two_thirds,4,30,player",
                     m.Name + " " + m.Version + " " + m.MinRuntime + " " + string.Join(",", m.Settings.Select(s => s.Id)) + " " +
                     string.Join(",", m.Settings.Select(s => s.Default)), "manifest");
                 Check.Equal("", BundledSource.DefaultHostPacks, "off by default");
-                return "refused by name order without Host Tools";
+                return "refused without Host Tools";
             });
             Add(list, "VK2", () =>
             {
                 var rig = new Rig();
                 rig.Host.Session = SessionKind.CustomGame;
                 FakeHt.Add(rig);
-                Check.That(rig.Start(VotePack()) == null, "it started unapproved");
-                Check.Equal("needs your OK: " + FakeHt.Label, rig.Last.Reason, "reason");
-                return rig.Last.Reason;
+                Check.That(rig.Start(VotePack()) != null, "it didn't start: " + rig.Last.Reason);
+                var asked = Grants.Asked(rig.Last.Manifest, rig.S.Modules);
+                Check.Equal(FakeHt.Grant + " " + FakeHt.Label, string.Join(";", asked.Select(a => a.Grant + " " + a.Label)), "asked");
+                return "loads unticked; the host is asked";
             });
             Add(list, "VK3", () =>
             {
@@ -328,16 +330,12 @@ namespace WobblyScript.GateTests
                 g.Cmd(3, "yes");
                 Check.Equal("False", g.Ht.Kicks.Single().ForPlayer.ToString(), "for a player");
                 // The same call inside a command handler is what Host Tools refuses.
-                var pack = g.Rig.Start(Rig.Dir("inside", "local kick = use('hosttools.kick', 1)\n" +
-                    "commands.register{ name = 'out', who = 'everyone', run = function(p)\n" +
-                    "  local ok, why = pcall(kick.kick, players.find('3'))\n  log.info('got ' .. tostring(ok) .. ' ' .. tostring(why)) end }",
-                    ", \"uses\": { \"hosttools.kick\": 1 }, \"grants\": [\"hosttools.kick\"]"));
-                Check.That(pack == null, "unapproved");
                 g.Rig.Approved.Add("inside/" + FakeHt.Grant);
-                pack = g.Rig.Start(Rig.Dir("inside", "local kick = use('hosttools.kick', 1)\n" +
-                    "commands.register{ name = 'out', who = 'everyone', run = function(p)\n" +
-                    "  local ok, why = pcall(kick.kick, players.find('3'))\n  log.info('got ' .. tostring(ok) .. ' ' .. tostring(why)) end }",
-                    ", \"uses\": { \"hosttools.kick\": 1 }, \"grants\": [\"hosttools.kick\"]"));
+                var pack = g.Rig.Start(Rig.Dir("inside", "local hosttools = use('hosttools')\n" +
+                    "commands.register{ id = 'out', who = 'everyone', run = function(p)\n" +
+                    "  local ok, why = pcall(hosttools.kick, players.find('3'))\n  print('got ' .. tostring(ok) .. ' ' .. tostring(why)) end }",
+                    ", \"uses\": { \"hosttools\": 1 }, \"permissions\": [\"hosttools.kick\"]"));
+                Check.That(pack != null, "didn't start: " + g.Rig.Last.Reason);
                 g.Rig.Idle();
                 g.Cmd(2, "out");
                 Check.That(g.Host.Logs.Any(l => l.Contains("got false") && l.Contains("not allowed")),
@@ -351,7 +349,7 @@ namespace WobblyScript.GateTests
                 var g = new VoteGame(5);
                 g.Ht.Pc[1] = g.Ht.Pc[2] = 1;
                 g.Ht.Guests.Add(2);
-                g.Ht.KickFails = "unavailable";
+                g.Ht.KickFails = "not available right now";
                 g.Cmd(3, "votekick P2");
                 g.Emote(3, true);
                 g.Emote(4, true);
@@ -362,7 +360,7 @@ namespace WobblyScript.GateTests
                 g.Ht.KickFails = null;
                 g.Cmd(3, "votekick P2");
                 Check.That(g.Heard.Last().StartsWith("Vote: kick P2?"), "a cooldown: " + g.Told(3).LastOrDefault());
-                g.Ht.KickFails = "failed";
+                g.Ht.KickFails = "the game didn't do it";
                 g.Emote(3, true);
                 g.Emote(4, true);
                 g.Emote(0, true);
@@ -424,15 +422,19 @@ namespace WobblyScript.GateTests
                 using (var reader = new StreamReader(stream)) text = reader.ReadToEnd();
                 var wanted = text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).OrderBy(l => l, StringComparer.Ordinal).ToList();
                 var ht = FakeHt.Add(new Rig());
-                var has = ht.Modules.SelectMany(m => m.Def.Functions.Keys.Select(f => m.Name + "." + f)
-                        .Concat(m.Def.Events.Select(e => "event " + m.Name + "." + e)))
+                var def = ht.Module.Def;
+                var has = def.Functions.Keys.Select(f => "hosttools." + f)
+                    .Concat(def.Events.Select(e => "event hosttools." + e))
+                    .Concat(def.Things.Facts.Select(f => "fact hosttools." + f.Name))
                     .OrderBy(l => l, StringComparer.Ordinal).ToList();
                 Check.Equal(string.Join(", ", wanted), string.Join(", ", has), "the fake and the contract");
                 // And the pack calls nothing else.
                 var lua = Encoding.UTF8.GetString(VotePack().Memory["server/main.lua"]);
-                var called = System.Text.RegularExpressions.Regex.Matches(lua, @"\b(info|kick|emotes)\.([a-z_]+)")
-                    .Cast<System.Text.RegularExpressions.Match>().Select(m => "hosttools." + m.Groups[1].Value + "." + m.Groups[2].Value)
-                    .Select(n => n == "hosttools.emotes.played" ? "event " + n : n).Distinct().OrderBy(l => l, StringComparer.Ordinal).ToList();
+                var code = System.Text.RegularExpressions.Regex.Replace(lua, "--[^\n]*", "");
+                var called = System.Text.RegularExpressions.Regex.Matches(code, @"\bhosttools[.:]([a-z_]+)")
+                    .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value)
+                    .Select(n => (def.Events.Contains(n) ? "event " : def.Things.Fact(n) != null ? "fact " : "") + "hosttools." + n)
+                    .Distinct().OrderBy(l => l, StringComparer.Ordinal).ToList();
                 Check.Equal(string.Join(", ", wanted), string.Join(", ", called), "the pack and the contract");
                 return wanted.Count + " names";
             });
@@ -480,6 +482,55 @@ namespace WobblyScript.GateTests
                 Check.Equal(5, tallies.Count, "tallies with no answers over 30 s: " + string.Join(" | ", tallies));
                 Check.That(whole.Heard.Last().StartsWith("Vote failed", StringComparison.Ordinal), "the end: " + whole.Heard.Last());
                 return "a tally every 5 s through the vote; cancel; joiners";
+            });
+
+            Add(list, "VK17", () =>
+            {
+                var g = new VoteGame(5);
+                g.Cmd(2, "votekick P1");
+                g.Emote(2, true);
+                g.Emote(3, true);
+                // No look at who left until the ticker has counted the deciding vote.
+                g.Host.RemovePlayer(1);
+                g.Rig.PollEvery = int.MaxValue;
+                g.Emote(4, true);
+                Check.Equal("P1 left.", g.Last(), "banner");
+                g.Rig.PollEvery = 1;
+                Check.Equal("", g.Rig.LastErrors(), "errors");
+                Check.Equal(0, g.Ht.Kicks.Count, "kicks");
+                g.Run(31);
+                g.Cmd(2, "votekick P3");
+                Check.That(g.Heard.Last().StartsWith("Vote: kick P3?"), "the next vote: " + g.Told(2).LastOrDefault());
+                g.Clean();
+                return "gone as the vote passes: no kick, no error";
+            });
+            Add(list, "VK18", () =>
+            {
+                var g = new VoteGame(5, x => x.Rig.Approved.Clear());
+                g.Cmd(2, "votekick P1");
+                Check.Equal("The host switched vote kicks off.", g.LastTold(2), "answer");
+                Check.Equal(0, g.Heard.Count, "a vote started");
+                g.Clean();
+                return "never ticked: loads and says so";
+            });
+            Add(list, "VK19", () =>
+            {
+                PackInfo Bundled(Rig rig)
+                {
+                    rig.Host.Session = SessionKind.CustomGame;
+                    var dir = VotePack();
+                    Check.That(dir.Bundled, "not bundled");
+                    Check.That(rig.Start(dir) == null, "it started");
+                    return rig.Last;
+                }
+                var none = new Rig();
+                Check.Equal("Vote Kick needs Host Tools.", UsesCheck.HiddenNote(Bundled(none), none.S.Modules), "without");
+                var old = new Rig();
+                foreach (var name in ModuleRegistry.OldHostTools) old.Module(name, owner: "Host Tools");
+                var info = Bundled(old);
+                Check.That(UsesCheck.HiddenNote(info, old.S.Modules) == null, "hidden with an old Host Tools");
+                Check.Equal("needs Host Tools 0.4.0 or newer, an older one is installed", info.Reason, "reason");
+                return "hidden without Host Tools; an old one is named";
             });
 
             // ---- "optional"
@@ -566,7 +617,7 @@ namespace WobblyScript.GateTests
                 dir.Bundled = true;
                 var needs = Rig.Info(dir);
                 var tag = Rig.Info(new BundledSource().List().First(d => d.Id == "tag"));
-                var mine = Rig.Info(Rig.Dir("mine", "", ", \"uses\": { \"hosttools.kick\": 1 }"));
+                var mine = Rig.Info(Rig.Dir("mine", "", ", \"uses\": { \"hosttools\": 1 }"));
                 Check.Equal(needs.Manifest.Name + " needs t.none.", UsesCheck.HiddenNote(needs, rig.S.Modules), "without the module");
                 Check.That(UsesCheck.HiddenNote(tag, rig.S.Modules) == null, "Tag hidden");
                 Check.That(UsesCheck.HiddenNote(mine, rig.S.Modules) == null, "a pack the host put there hidden");

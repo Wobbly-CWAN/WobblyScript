@@ -41,20 +41,17 @@ namespace WobblyScriptSelfTest
             void Kept(string id, string name, Func<ModPlayer, IEnumerator> body, float limit) =>
                 Row(id, name, () => WithClient(id, body, limit), limit + 120f);
 
-            if (HostToolsBack)
-            {
-                Kept("V1", "two thumbs down against the host's player", V1, 200f);
-                Kept("V2", "a vote nobody answers", V2, 150f);
-                Kept("V2b", "the waits after it", V2b, 120f);
-                Kept("V3", "cancelled, and the target leaving", V3, 300f);
-                Kept("V4", "one vote per PC (test copy of the pack)", V4, 200f);
-                Kept("V5", "the guest is voted out by thumbs (test copy of the pack)", V5, 240f);
-                Kept("V6", "the permission taken back", V6, 150f);
-                Kept("V7", "a vote during a Tag round", V7, 220f);
-                Row("V8", "the client is voted out", V8, 200f);
-                Row("V9", "it joins again", V9, 220f);
-                Row("V10", "the wait after it left and came back", V10, 400f);
-            }
+            Kept("V1", "two thumbs down against the host's player", V1, 200f);
+            Kept("V2", "a vote nobody answers", V2, 150f);
+            Kept("V2b", "the waits after it", V2b, 120f);
+            Kept("V3", "cancelled, and the target leaving", V3, 300f);
+            Kept("V4", "one vote per PC (test copy of the pack)", V4, 200f);
+            Kept("V5", "the guest is voted out by thumbs (test copy of the pack)", V5, 240f);
+            Kept("V6", "the permission taken back", V6, 150f);
+            Kept("V7", "a vote during a Tag round", V7, 220f);
+            Row("V8", "the client is voted out", V8, 200f);
+            Row("V9", "it joins again", V9, 220f);
+            Row("V10", "the wait after it left and came back", V10, 400f);
             Row("L1", "load with the client watching", L1, 600f);
         }
 

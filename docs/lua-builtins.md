@@ -1,6 +1,8 @@
 # Builtins a pack can reach
 
-These are the parts of Lua a pack can use, and the ones that were taken out. The word beside a name says how it is
+These are the parts of Lua a pack can use, and the ones that were taken out. To write a pack you only need the names: one
+marked "removed" isn't there, and the others work as in Lua 5.2. The rest of the page is for people who work on the sandbox,
+which keeps a script from reading files or freezing the game. The word beside a name says how it is
 limited: "cap" means the input is checked first, "bounded" that the work grows only with the input, "constant" that it
 does a fixed amount of work. [How the sandbox checks these](#how-the-sandbox-checks-these) has the details.
 
@@ -62,7 +64,7 @@ All functions: constant.
 | `require` | runs a file compiled at load, in a coroutine of its own under the caller's budget; 8 deep at most; never reads a file |
 | `task.spawn` | queued, not run at once |
 | `task.delay`, `task.every` | run the function later, on a timer |
-| `task.wait` | pauses the function that calls it; 256 paused functions per pack at most. It doesn't work in a coroutine the pack made, at the top of a required file, or inside `table.sort`, `string.gsub` or `__tostring` |
+| `task.wait` | pauses the function that calls it; 256 paused functions per pack at most. It doesn't work in a coroutine the pack made, at the top of a required file, in `on_stop`, or inside `table.sort`, `string.gsub` or `__tostring` |
 | `commands.register` | while the pack loads only; its `run` is queued by `cmd`, never run at once |
 
 The global `wait` of 1.1 is gone: a call to it fails and names `task.wait`.

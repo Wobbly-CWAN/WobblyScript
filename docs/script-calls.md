@@ -776,7 +776,7 @@ end }
 
 Holds the player so that they can't walk off; returns true, or false and why.
 
-With a position, they are moved there first. With no position, or nil, they are held where they are once they stand still. A player in a vehicle is held together with the vehicle. If something pushes them away, they are brought back a moment later. If they end up more than 15 metres away, that becomes their new place. The hold ends with your mode, or with `player:release`.
+With a position, they are moved there first. With no position, or nil, they are held where they are once they stand still. After 5 seconds at most, the hold takes the place where the player is then, even if they are still moving. A player in a vehicle is held together with the vehicle. If something pushes them away, they are brought back a moment later. If they end up more than 15 metres away, that becomes their new place. The hold ends with your mode, or with `player:release`.
 
 After a minute, the host reads in the feed that your pack still holds players.
 
@@ -822,7 +822,7 @@ end }
 
 Makes a vehicle and puts the player at its wheel; returns true, or false and why.
 
-`kind` is a vehicle from [Kinds you can spawn](spawn-ids.md), such as `"golf_cart"`. Another kind is an error. Without a position, the vehicle appears where the player is. With several players sent to one place, the vehicles stand beside each other. To a place far away it can take some seconds, and a dead player gets the vehicle once they have a body again.
+`kind` is a vehicle from [Kinds you can spawn](spawn-ids.md), such as `"golf_cart"`. Another kind is an error. Without a position, the vehicle appears where the player is. The place can also be a spawned thing; if that thing is gone, you get `no position`. With several players sent to one place, the vehicles stand beside each other. To a place far away it can take some seconds, and a dead player gets the vehicle once they have a body again.
 
 A player has one vehicle of your pack from this call: the earlier one goes. So does a vehicle from `world.spawn` that they are driving at that moment. The vehicle counts as something your pack spawned, and goes when your mode ends. Someone who sits in it keeps it until they get out.
 

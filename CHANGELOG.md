@@ -2,22 +2,94 @@
 
 ## 1.2.0 (unreleased)
 
+Needs BepInEx and ModdingToolkit 0.7.2 or newer. **Packs written for 1.0 or 1.1 don't run any more.** The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.
+
+### New for hosts
+
+- A mistake in a script no longer turns the whole pack off. A timer or event function that fails 5 times in a row is stopped, and the feed says so.
+- The hour and weather that a game mode sets go back by themselves when the mode ends.
+- Packs can save values with your world. `ws data <pack>` in the console shows them. `reset` and `prune <days>` remove them and keep a copy of the file first, and `copy-to <new id>` copies them to another pack id. A change needs `confirm` at the end of the line.
+- Settings can be sliders.
+- `players.control` now covers more: moving, holding and respawning players, putting them in vehicles and changing their view. You are asked again, also if you said yes in 1.1. Your yes for spawning stays.
+- A new permission lets a pack start and end game modes, also those of other packs.
 - Vote Kick needs Host Tools 0.4.0 or newer. Your settings and your tick for it stay.
-- Number boards: `world.spawn("number_board_blue", ...)`, also `_red`, `_green` and `_yellow`, and `board.number` shows a whole number on one. `position:forward(metres)` gives the place that far ahead.
-- A banner that is over 200 characters with its colour tags is shown without colours. Before, it was cut, sometimes in the middle of a tag.
-- `players.status(text)` and `player:status(text)` keep a line of text on players' screens. Players without mods see each change as a banner.
-- The permission `players.rename` is gone: no call ever used it.
-- `world.spawn` takes `respawn = true`: the thing comes back when the game takes it away, and waits for its place while somebody stands there or that part of the map isn't loaded.
-- `position:right(metres)` gives the place that far to the right.
-- `modes.all()` lists the game modes, `modes.start(id)` ends the running one and starts another, and the event `modes.ended` says how a mode ended. Starting one needs the permission `modes.start`, which the host allows like the others.
-- For mod authors: the event `ScriptModules.ObjectTeleported` gives the network id of an object that a script moved with `object:teleport`.
-- `ws data <pack>` in the console shows what a pack has saved in this world. `reset` and `prune <days>` remove saved data and keep a copy of the file first, `copy-to <new id>` copies it to another pack id. A change needs `confirm` at the end of the line.
-- `player:drive` takes `done`, which says whether they got to the wheel.
-- A built-in function such as `print` can be connected, scheduled or passed as `done`, like a function of your own. Before, connecting one stopped the pack.
-- Areas have `object_entered` and `object_left`, for the props a pack spawned.
-- `player:drive` works to a place far from everybody; it can take some seconds while the map loads there. Vehicles for the same place appear beside each other (cars 6 m apart), then in rows behind.
-- For mod authors: `LuaFunction` on a script module adds a function written in Lua. It runs inside the script that uses the module, with that script's permissions and limits.
-- Fixed: endless recursion at the top of a required file is reported as a stack overflow, like anywhere else, instead of as "require failed" with an error from the script engine.
+- A joined player whose command runs into a Lua error is no longer locked out for it.
+
+### New for script writers
+
+- Events are connected with `:connect(fn)` or `:once(fn)`. `players.joined` also runs for those who are already there. Players, areas and spawned things have events of their own.
+- `task.spawn`, `task.delay`, `task.every` and `task.wait`. You can wait inside event functions and commands too.
+- `position` and `color` are values. `color.text` colours words in a banner.
+- Players: `player:drive` puts them at the wheel of a new vehicle. `player:anchor` and `player:release` hold and free them. `player:set_camera` changes their view. `players.teleport` moves many at once. Also `player:hide_outfit`, `player:show_outfit`, `player:distance_to` and `player.body_position`.
+- `players.status` and `player:status` keep a line of text on screens. Players without mods see each change as a banner.
+- Saving: `storage` for the world and `player.data` for each person.
+- Game modes: `modes.all`, `modes.start` (permission `modes.start`), `modes.stop(text)` and the event `modes.ended`. `on_start` can return `false` and why.
+- Areas: `object_entered` and `object_left` for the props and number boards your pack spawned.
+- World: `world.map`, `world.is_cheats_on`, number boards (`number_board_blue`, `_red`, `_green`, `_yellow`) with `object.number`, `object.id`, and `respawn = true` for things that come back.
+- Number settings in the manifest (`"type": "number"`).
+- Real money: `player:take_money(amount)` and `player:give_money(amount)`. They need the permission `players.money` and cheats on. Joined players are asked first, and players without mods can't be asked, so their money stays as it is.
+- A module of another mod can ask for a permission for single calls.
+- `docs/script-calls.lua` gives editors with the Lua language server completion for every call.
+
+### Changes to make in a 1.1 pack
+
+Set `"wobblyscript": "1.2"` in the manifest.
+
+| 1.1 | 1.2 |
+|---|---|
+| `"grants"`, `"spawn"` | `"permissions"`, `"world.spawn"` |
+| `"entry"` | gone: the script is `server/main.lua` |
+| Host Tools' old modules in `uses` | `"hosttools": 1` |
+| `log.info`, `log.warn`, `log.error` | `print`, `warn`, `warn` |
+| `time.real`, `time.game` | `time.now()` |
+| `events.on("player_died", fn)`, `events.off` | `players.died:connect(fn)`, `connection:disconnect()` |
+| `area_entered(area, player)`, `area_left` | `area.entered:connect(fn)`, `area.left`: the function gets the player |
+| `object_gone(object, why)` | `object.gone:connect(fn)`: the function gets `why` |
+| `world_unloading` | gone: saving and cleaning up happen by themselves |
+| `timer.after`, `timer.every`, `timer.cancel` | `task.delay`, `task.every`, `task:cancel()` |
+| `wait` | `task.wait` |
+| `addons.register` | put the code at the top of `main.lua` |
+| `modes.register{ id, name, ... }` | the name is in the manifest; `id` only with several modes |
+| `commands.register{ name = ... }` | `commands.register{ id = ... }` |
+| `use(name, major)` | `use(name)` |
+| `notify.banner(nil, text)`, `notify.banner(player, text)` | `players.banner(text)`, `player:banner(text)` |
+| `settings.get("laps")` | `settings.laps` |
+| `players.find(name)` with two of that name | nil and why, not the first one |
+| `player.is_local`, `player:has_perm` | `player.is_on_host_pc`, `player:has_permission` |
+| `player:valid()`, `area:valid()`, `object:valid()` | `.is_valid` |
+| `player:position()` gave x, y, z | `player.position` is a position at the feet, `player.body_position` at the middle of the body |
+| `player:teleport(x, y, z, { yaw })` | `player:teleport(position)` |
+| `player:respawn{ x, y, z }` | `player:respawn(position)` |
+| `player:free_spots(n)` | gives positions |
+| `player:tint(r, g, b)` | `player:tint(color.rgb(r, g, b))` |
+| `player:outfit(false)`, `player:outfit(true)` | `player:hide_outfit()`, `player:show_outfit()` |
+| `areas.circle(x, z, radius, { y })` | `areas.circle(position, radius, { height })` |
+| `areas.box(x, y, z, sx, sy, sz, { yaw })` | `areas.box(position, width, height, depth)`. The position is now the middle of the floor, not of the box |
+| `world.spawn(kind, x, y, z, { yaw, fixed })` | `world.spawn(kind, position, { anchored })` |
+| `world.spawnables` | `world.kinds` |
+| `world.hour()`, `world.weather()` | `world.hour`, `world.weather` |
+| `{ restore = true }` | a mode puts it back by itself; `{ keep = true }` leaves it |
+| `object:position()`, `object:yaw()` | `object.position`, `object.position.yaw` |
+| `object:move` | `object:teleport(position)` |
+| `object:fix`, `object:loosen` | `object:anchor`, `object:release` |
+| `object:remove()` returned true | returns nothing |
+
+Reasons for a refused call are phrases now, such as `too many at once`. Check code that compares them.
+
+### Fixes
+
+- A banner that a mode sent just before it ended still shows.
+- A pack that sends many banners no longer keeps another pack's banner out.
+- A banner over 200 characters with its colour tags is shown without colours. Before, it could be cut in the middle of a tag.
+- A player who crosses a small area fast is noticed.
+- Endless recursion at the top of a required file is reported as a stack overflow.
+- The permission `players.rename` is gone: no call used it.
+
+### For mod authors
+
+- Script modules can offer things and parts with properties, events and methods, and functions written in Lua (`LuaFunction`). Module names may be one word.
+- `ScriptModules.ObjectTeleported` gives the network id of an object that a script moved with `object:teleport`.
+- `testing/` runs Lua against your module without the game.
 
 ## 1.1.1 (2026-12-31)
 

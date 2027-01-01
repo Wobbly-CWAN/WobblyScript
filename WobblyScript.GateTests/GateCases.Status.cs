@@ -73,7 +73,7 @@ namespace WobblyScript.GateTests
                 rig.Host.AddPlayer(3, "P3", false);
                 rig.Host.AddPlayer(4, "P4", false);
                 rig.Host.NoToolkit.Add(4);
-                Play(rig, 4);
+                Play(rig, 0.8);
                 Check.Equal("1:hi 2:hi 3:hi / ", Drawn(rig) + " / " + Sent(rig), "the line at once, no banner yet");
                 Play(rig, 12);
                 Check.Equal("4:hi", Sent(rig), "one banner");

@@ -190,7 +190,7 @@ namespace WobblyScript.GateTests
                 foreach (var code in new[]
                 {
                     "-- log.info(1) wait(1)", "--[[\nlog.info(1)\n]] --[==[ ]] wait(1) ]==]", "x = 'log.info(1)' .. \"wait(1)\"",
-                    "x = [==[\n]] log.info(1)\n]==]", "x = 'a\\' log.info(1)'", "#!it's\n-- wait(1)\nx = \"'\"",
+                    "x = [==[\n]] log.info(1)\n]==]", "x = 'a\\' log.info(1)'", "#!it's\nx = ' log.info(1)'",
                     "x = 'never closed log.info(1)",
                 })
                     Check.Equal("", string.Join(" & ", Found(code)), code);

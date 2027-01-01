@@ -28,7 +28,10 @@ namespace WobblyScript.GateTests
         {
             var said = new List<string>();
             var words = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
-            WsCommands.Run(rig.S, words, line, actor, dev, reload ?? (() => true), said.Add, e => said.Add("error: " + e));
+            // As the toolkit reads a typed line: a final "confirm", in any case, comes off the words.
+            bool confirmed = words.Count > 0 && words[words.Count - 1].Equals("confirm", StringComparison.OrdinalIgnoreCase);
+            if (confirmed) words.RemoveAt(words.Count - 1);
+            WsCommands.Run(rig.S, words, line, confirmed, actor, dev, reload ?? (() => true), said.Add, e => said.Add("error: " + e));
             rig.Idle();
             return string.Join("\n", said);
         }

@@ -374,6 +374,23 @@ namespace WobblyScript.GateTests
                 Has(Ws(rig, "ws frob"), "| data <pack> ");
                 return "works without the pack; wrong words change nothing";
             });
+
+            // The line a preview gives, typed into the console, does it: the toolkit takes "confirm" off the words.
+            Add(list, "DA9", () =>
+            {
+                foreach (var what in new[] { "reset world", "reset 222222", "reset all", "prune 30", "copy-to city" })
+                {
+                    var rig = Hosted();
+                    var file = Given(rig, "town", Header + "world\n\"a\"\t1\n" +
+                        PersonBlock("\"steam:222222\"", 31) + "end 2\n");
+                    var asked = Data(rig, "town " + what);
+                    Has(asked, "To do it: ws data town " + what + " confirm");
+                    Check.Equal(0, file.Saves.Count, what + ": saves before confirm");
+                    var done = Ws(rig, asked.Substring(asked.IndexOf("ws data", StringComparison.Ordinal)));
+                    Has(done, what == "copy-to city" ? "copied the data of town to city" : "removed ");
+                }
+                return "every command that wants a confirmation";
+            });
         }
     }
 }

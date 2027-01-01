@@ -11,11 +11,12 @@ namespace WobblyScript.Core
         public const string Usage = "data <pack> [reset world|all|<code> | prune <days> | copy-to <new id>]";
         private const string Confirm = "confirm";
 
-        /// <summary><c>words</c> is what followed <c>ws data</c>.</summary>
-        public static void Run(Scheduler scheduler, List<string> words, Action<string> reply, Action<string> error)
+        /// <summary>
+        /// <c>args</c> is what followed <c>ws data</c>. The toolkit takes a final "confirm" off the line and says so in
+        /// <c>confirmed</c>.
+        /// </summary>
+        public static void Run(Scheduler scheduler, List<string> args, bool confirmed, Action<string> reply, Action<string> error)
         {
-            bool confirmed = words.Count > 1 && words[words.Count - 1] == Confirm;
-            var args = words.Take(words.Count - (confirmed ? 1 : 0)).ToList();
             var verb = args.Count > 1 ? args[1] : null;
             int days = 0;
             bool known = args.Count == 1 && !confirmed

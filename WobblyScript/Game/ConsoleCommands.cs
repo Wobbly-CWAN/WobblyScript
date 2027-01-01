@@ -35,7 +35,7 @@ namespace WobblyScript
             if (call.Words.Count != 1 || call.Words[0] != "list")
             {
                 uint? actor = call.Player?.NetworkId;
-                WsCommands.Run(plugin.Scheduler, call.Words, call.Line, actor, plugin.DevMode, plugin.RequestReload, call.Reply, call.Error);
+                WsCommands.Run(plugin.Scheduler, call.Words, call.Line, call.Confirmed, actor, plugin.DevMode, plugin.RequestReload, call.Reply, call.Error);
                 return;
             }
             var packs = plugin.Registry.Packs;

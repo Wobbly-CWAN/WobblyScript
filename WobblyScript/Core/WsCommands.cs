@@ -16,9 +16,9 @@ namespace WobblyScript.Core
 
         /// <summary>
         /// <c>words</c> is what followed <c>ws</c>; <c>line</c> the whole line as typed, since the words lose quotes;
-        /// <c>actor</c> the player who typed it, or null; <c>reload</c> asks for a reload, false when no packs run in this world.
+        /// <c>confirmed</c> whether it ended with "confirm", which the words don't keep; <c>actor</c> the player who typed it, or null; <c>reload</c> asks for a reload, false when no packs run in this world.
         /// </summary>
-        public static void Run(Scheduler scheduler, IReadOnlyList<string> words, string line, uint? actor, bool devMode, Func<bool> reload,
+        public static void Run(Scheduler scheduler, IReadOnlyList<string> words, string line, bool confirmed, uint? actor, bool devMode, Func<bool> reload,
             Action<string> reply, Action<string> error)
         {
             var what = words.Count > 0 ? words[0] : "";
@@ -26,7 +26,7 @@ namespace WobblyScript.Core
             else if (what == "budget" && words.Count == 2) Budget(scheduler, words[1], reply, error);
             else if (what == "modules" && words.Count == 1) Modules(scheduler, reply);
             else if (what == "spawnables" && words.Count <= 2) Spawnables(scheduler, words.Count == 2 ? words[1] : "", reply);
-            else if (what == "data") DataCommands.Run(scheduler, words.Skip(1).ToList(), reply, error);
+            else if (what == "data") DataCommands.Run(scheduler, words.Skip(1).ToList(), confirmed, reply, error);
             else if (what == "reload" && words.Count == 1)
             {
                 if (!devMode) error("ws reload" + NeedsDev);

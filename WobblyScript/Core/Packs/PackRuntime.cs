@@ -274,12 +274,6 @@ namespace WobblyScript.Core
             Guard.Charge();
         }
 
-        /// <summary>
-        /// Every CLR function a pack can reach runs through here: Lua calling C#, which may call Lua again. On Windows .NET a
-        /// rethrow inside a catch block keeps the stack of everything below it, and MoonSharp rethrows at every level, so an
-        /// error crossing nested calls would need far more stack than the calls did. Leaving the catch block before throwing
-        /// again frees it: the cost is one level's, however deep the error started.
-        /// </summary>
         private DynValue asLua;
 
         /// <summary>
@@ -289,11 +283,21 @@ namespace WobblyScript.Core
         public DynValue LuaFunction(DynValue value)
         {
             if (value.Type != DataType.ClrFunction) return value;
-            if (asLua == null)
-                asLua = Script.Call(Script.LoadString("return function(f) return function(...) return f(...) end end", null, "built-in"));
-            return Script.Call(asLua, value);
+            if (asLua == null) asLua = Script.LoadString("local f = ... return function(...) return f(...) end", null, "built-in");
+            // In a coroutine of its own, as in Require.RunFile: after a nested Call, MoonSharp lets the outer call yield.
+            var co = Scheduler.Take(this, asLua);
+            co.Coroutine.AutoYieldCounter = 0;
+            var made = co.Coroutine.Resume(value).ToScalar();
+            Scheduler.Return(this, co);
+            return made;
         }
 
+        /// <summary>
+        /// Every CLR function a pack can reach runs through here: Lua calling C#, which may call Lua again. On Windows .NET a
+        /// rethrow inside a catch block keeps the stack of everything below it, and MoonSharp rethrows at every level, so an
+        /// error crossing nested calls would need far more stack than the calls did. Leaving the catch block before throwing
+        /// again frees it: the cost is one level's, however deep the error started.
+        /// </summary>
         public DynValue Enter(CallbackFunction cb, ScriptExecutionContext ctx, CallbackArguments a)
         {
             Charge();

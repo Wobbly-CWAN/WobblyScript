@@ -137,6 +137,16 @@ namespace WobblyScript.GateTests
                 Check.Equal(2, rig.Host.Logs.Count(l => l.EndsWith("[case] nil")), "spawn and delay");
                 return "print handed over by a module's Lua function";
             });
+
+            // Handing one over leaves a sort's function unable to yield, as it was.
+            Add(list, "BI10", () =>
+            {
+                var rig = new Rig();
+                rig.Load("case", "print('resumed', coroutine.resume(coroutine.create(function() " +
+                    "table.sort({ 3, 2, 1 }, function(a, b) task.delay(0, print) coroutine.yield() return a < b end) end)))");
+                Logged(rig, "resumed false attempt to yield across a CLR-call boundary");
+                return "";
+            });
         }
     }
 }

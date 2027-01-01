@@ -1374,8 +1374,7 @@ Players without mods: it works the same for them.
 #### Example
 
 ```lua
-local ring = areas.circle(players.all()[1].position, 10)
-if not ring then return end
+local ring = areas.circle(position.new(300, 32, -11), 10)
 ring.entered:connect(function(player)
   player:banner("You're in the ring")
 end)
@@ -1394,8 +1393,7 @@ Players without mods: it works the same for them.
 #### Example
 
 ```lua
-local ring = areas.circle(players.all()[1].position, 10)
-if not ring then return end
+local ring = areas.circle(position.new(300, 32, -11), 10)
 ring.left:connect(function(player)
   players.banner(player.name .. " left the ring")
 end)
@@ -1421,8 +1419,10 @@ Players without mods: it works the same for what they throw, push or kick.
 local goal = areas.box(position.new(300, 32, -11), 7, 6, 6)
 goal.object_entered:connect(function(object, by)
   players.banner((by and by.name or "Nobody") .. " scored!")
+  task.wait(3)
+  object:teleport(position.new(300, 32, -30))
 end)
-local ball = world.spawn("football_large", position.new(300, 32, -30))
+world.spawn("football_large", position.new(300, 32, -30), { respawn = true })
 ```
 
 ### event area.object_left(object: object)

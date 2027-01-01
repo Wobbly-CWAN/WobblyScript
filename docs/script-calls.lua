@@ -32,7 +32,7 @@ function time.now() end
 modes = {}
 
 --- Gives a game mode of your manifest its functions: `on_start` when it begins, `on_stop` when it ends.
----@param def { on_start: (fun(): any?, any?), on_stop?: (fun(): any?, any?), id?: string }
+---@param def { on_start: (fun(options: { map?: string }): any?, any?), on_stop?: (fun(): any?, any?), id?: string }
 function modes.register(def) end
 
 --- Returns every game mode of the packs that run, as a new list sorted by name.
@@ -41,9 +41,10 @@ function modes.all() end
 
 --- Ends the game mode that runs and starts this one; returns true, or false and why.
 ---@param id string
+---@param options? { map?: string }
 ---@return boolean
 ---@return string? why
-function modes.start(id) end
+function modes.start(id, options) end
 
 --- Ends your pack's running game mode; returns true, or false and why.
 ---@param text? string
@@ -338,7 +339,7 @@ function area:remove() end
 ---@field hour number? The hour of the game's day, from 0 up to 24, or nil where there's no clock. (read-only)
 ---@field weather string? The name of the weather now, or nil where there's none to read. (read-only)
 ---@field is_cheats_on boolean Whether cheats are on in the game right now. (read-only)
----@field map string Which map is loaded: `island`, `space`, `arcade_lobby`, `arcade` or `other`. (read-only)
+---@field map string Which map is loaded: `island`, `space`, `arcade_lobby`, `arcade`, `empty` or `other`. (read-only)
 world = {}
 
 --- Puts a prop, vehicle or number board into the world and returns it as an object, or nil and why.

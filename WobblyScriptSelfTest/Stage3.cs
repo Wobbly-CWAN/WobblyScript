@@ -134,6 +134,12 @@ namespace WobblyScriptSelfTest
         // dev packs loaded beside them. A reload in developer mode first: faults from earlier rows last for the session.
         private IEnumerator OfflineRows()
         {
+            // [Test] Only can leave out the hosted part, which is what writes these rows' packs in stage 15.
+            if (!wroteHello)
+            {
+                Skip("W stage 0 rows", "no section of this run wrote " + TestPacks.Hello);
+                yield break;
+            }
             var world = new Outcome();
             yield return EnterWorld(SaveSlot.Value, world);
             Check("W offline world for the stage 0 rows", world.Ok);

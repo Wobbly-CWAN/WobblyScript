@@ -84,7 +84,8 @@ namespace WobblyScript.GateTests
             {
                 var rig = new Rig();
                 var pack = rig.Load("case", "modes.register{ id = 'm', on_start = print, on_stop = print }");
-                int Printed() => rig.Host.Logs.Count(l => l.EndsWith("[case] nil"));
+                // on_start gets its options table, on_stop nothing.
+                int Printed() => rig.Host.Logs.Count(l => l.EndsWith("[case] nil") || l.Contains("[case] table: "));
                 rig.S.RequestMode("case:m");
                 rig.Run(10);
                 int started = Printed();

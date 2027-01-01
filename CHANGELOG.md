@@ -7,11 +7,24 @@
 - Status lines can show a clock, and a second line with details, in packs that use it. Without ModdingToolkit you see the time left in banners: when the text changes, at 1 minute and at 10 seconds.
 - Vote Kick: everyone can start a vote with two thumbs down, also without mods. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
 - Vote Kick: when you vote with an emote, a banner says "Your vote counted."
+- A race or another game mode can turn the game's own traffic off. It comes back when the mode ends. Friends without mods see the cars disappear and come back too.
+- Two building site fences can be spawned: Hard Hat Fence and Building Fence with Sign. Friends without mods see them too.
+- When a newer copy of Tag or Vote Kick is in `CWAN/scripts`, you see one row for it, without the greyed-out built-in one.
 
 ### For script writers
 
 - `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string---boolean-string).
 - Setting the same status text again no longer moves it in front of another pack's text.
+- `world.set_traffic(on)` turns the game's traffic off and back on. It works for friends without mods too.
+- The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on` (no effect yet). `modes.all()` gives them back, except `leave_on`. They are for the host's scripts, and change nothing for friends without mods.
+- `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Friends without mods see only what your mode does with it.
+- In a pack that says `"wobblyscript": "1.3"`, `on_start` can also refuse with `return false, "why"` after a wait. Friends without mods see the mode end.
+- `world.spawn` and `player:drive` can answer `the area isn't there yet` while that part of the map is loading.
+- `world.map` answers `empty` in the empty world, where scripts run with ModdingToolkit 0.9.0 or newer.
+
+### Changes to make
+
+- A script that checks `world.map == "other"` to find the empty world has to check for `"empty"`.
 
 ## 1.2.0 (2027-01-01)
 

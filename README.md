@@ -2,7 +2,7 @@
 
 Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and other additions that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
 
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.2.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.2.0.zip` instead. Tag and Vote Kick are built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.7.2 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.3.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.3.0.zip` instead. Tag and Vote Kick are built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. An error in a script ends the function that made it, and the pack goes on. A pack that keeps running over its limits is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 
@@ -16,9 +16,11 @@ Packs are off until you choose them.
 - **Hosting:** on the main menu, open **Play World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
 - **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
 
-A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0. The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.
+A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0 or newer. The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.
 
 ### What was tested
+
+What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, the two building site fences) is checked outside the game only. None of it has been tried in a game.
 
 1.2.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
 
@@ -197,7 +199,79 @@ modes.register{
 }
 ```
 
-A mode runs while it's the active one, and the timers, connections and tasks it made end with it. `on_start` can refuse by returning `false` and why. A pack with several modes says which one it registers with `id = "..."`. `modes.stop("Red wins")` ends the running mode.
+A mode runs while it's the active one, and the timers, connections and tasks it made end with it. `on_start` can refuse by returning `false` and why, also after a wait (in a pack that says `"wobblyscript": "1.3"`). A pack with several modes says which one it registers with `id = "..."`. `modes.stop("Red wins")` ends the running mode.
+
+### What a game mode says about itself
+
+These fields of a mode in `modes` are new in 1.3.0. All are optional. A pack that uses them says `"wobblyscript": "1.3"`. Other scripts on the host read them with `modes.all()`; players without mods see none of it, and the game runs for them as before.
+
+```json
+{
+  "id": "racing",
+  "name": "Racing",
+  "version": "0.1.0",
+  "wobblyscript": "1.3",
+  "modes": [ {
+    "id": "race",
+    "name": "Race",
+    "short_name": "RACE",
+    "players": { "from": 1, "to": 16 },
+    "without_map": false,
+    "leave_on": [ "vehicle-handling" ],
+    "needs": [
+      { "tag": "start", "kind": "marker_start", "about": "Where racers begin",
+        "values": [ { "name": "vehicle", "type": "text", "default": "jeep", "about": "What they drive" } ] },
+      { "tag": "checkpoint", "part": "area", "least": 2 },
+      { "name": "Podium", "least": 0 }
+    ],
+    "maps": [
+      { "id": "harbour", "name": "Harbour", "short_name": "HARBOUR", "players": { "from": 2, "to": 8 },
+        "world": "island", "game": [ "1.2" ] }
+    ]
+  } ]
+}
+```
+
+```lua
+-- server/main.lua
+modes.register{ on_start = function(options)
+  print("racing at " .. (options.map or "the host's choice"))
+end }
+```
+
+| Field | What it says | Form | If you leave it out |
+|---|---|---|---|
+| `short_name` | a short form of the name, for tight places | 1 to 16 characters | nil |
+| `players` | how many players the mode is made for | `from`, `to` or both, 1 to 16 | any number |
+| `without_map` | the mode can be played with no map | `true` or `false` | `false` |
+| `leave_on` | mods a mode wants left on. It has no effect yet | up to 16 names | empty |
+| `needs` | what a map has to have for this mode | up to 32 entries | nil |
+| `maps` | the maps your pack brings along | up to 16 entries | nil |
+
+Each entry of `needs` has exactly one of `tag` (a tag that things on the map carry) or `name` (the name of one thing). The rest is optional:
+
+- `part`: which part of the thing you mean, such as `"area"`.
+- `least`: how many there must be. 1 if you leave it out, 0 for something the map may do without.
+- `kind`: what sort of thing it is, such as `"marker_start"`.
+- `about`: one line that tells a map maker what it's for.
+- `values`: up to 16 values the thing carries, each with a `name` (letters, digits and `_`), a `type` (`text`, `number` or `toggle`), and if you like a `default` and an `about`.
+
+WobblyScript checks the form of these entries and nothing else. It doesn't look whether a map has them, so your mode checks that when it starts.
+
+Build Mode, which map makers use, allows shorter texts than the manifest does. A tag there has up to 24 characters, a thing's name up to 40, a value's name up to 24, a text value up to 60, and a thing has at most 16 values. A pack that asks for more asks for something nobody can enter.
+
+#### Maps
+
+`maps` lists the maps your pack comes with, so that a vote or a menu can offer them before your mode runs. Each map has an `id` (up to 32 of `a-z`, `0-9` and `_`, each once per mode) and a `name` (1 to 32 characters). It can also have a `short_name` (up to 16), `players` as above, a `world` such as `"island"`, and `game`, a list of the starts of the game versions you checked it on.
+
+```json
+"maps": [
+  { "id": "harbour", "name": "Harbour", "short_name": "HARBOUR", "players": { "from": 2, "to": 8 }, "world": "island", "game": [ "1.2" ] },
+  { "id": "hills", "name": "Hill climb" }
+]
+```
+
+WobblyScript doesn't load a map, and doesn't hide one for another world or game version. Your mode gets the id in `on_start` when a script passes it to `modes.start`. `modes.start` passes on any text of 1 to 80 characters, so refuse a map you don't know with `return false, "why"`. Players without mods play whatever your mode builds with the game's own things.
 
 ### Coming from 1.1
 
@@ -376,7 +450,7 @@ end }
 
 The handle isn't valid until the game has put the thing down, and the `done` option says when. What a mode spawns is removed when it ends. A pack can have 150 things at once (32 of them vehicles), and all packs together 300 (48 vehicles). It can spawn 32 at once, then 10 a second. `object:teleport`, `object:anchor`, `object:release` and `object:remove` act on what you spawned, and `object.gone` tells you when it's gone. With `anchored = true` nobody can push a prop away. With `respawn = true` a thing comes back when the game takes it away, which it does far from every player. One known limit: when everybody leaves a place and somebody is back within a few seconds, a thing spawned there at once can vanish again. With `respawn = true` it comes back, but friends may see a second copy that stays until they join again. Waiting before you spawn makes this less likely. In our tests the place was usually ready again 1 to 2 seconds after somebody came back, on a slow PC after 8 to 10 seconds, and once after 35. The [script calls](docs/script-calls.md) have the rest.
 
-There are 213 kinds, 128 props, 4 number boards and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
+There are 215 kinds, 130 props, 4 number boards and 81 vehicles: the [Kinds you can spawn](docs/spawn-ids.md) page lists them, and `ws spawnables` shows what your game version has. They come from the Sandbox's catalog, with things left out on purpose: money bags (the fish among them), things that unlock something or write to a player's save, the things a mission or a job asks for, vases that can drop a museum artifact and potions that can give one, the potion sack (which potions it hands out isn't checked), and a few the toolkit can't hold.
 
 ### Areas
 
@@ -402,7 +476,7 @@ A timer or connection that fails 5 times in a row is stopped. For an event about
 
 ### Which map
 
-`world.map` is `"island"`, `"space"`, `"arcade_lobby"`, `"arcade"` or `"other"` (a map this version doesn't know). It needs no permission and can be read while the pack loads. It never changes while a pack runs: when the host changes the map, every pack stops and starts again on the new one. A mode that only works on one map says so itself:
+`world.map` is `"island"`, `"space"`, `"arcade_lobby"`, `"arcade"`, `"empty"` (the game's empty world, with ModdingToolkit 0.9.0 or newer) or `"other"` (a map this version doesn't know). It needs no permission and can be read while the pack loads. It never changes while a pack runs: when the host changes the map, every pack stops and starts again on the new one. A mode that only works on one map says so itself:
 
 ```json
 {
@@ -428,6 +502,8 @@ modes.register{
 `world.hour` and `world.weather` are values you read, `world.weathers()` lists this version's weather ids, and `world.set_hour` and `world.set_weather` change them for everybody (permission `world.weather`). Both are kept in the world's save, like the game's own.
 
 What a game mode sets goes back by itself when the mode ends, unless somebody else changed it since. With `{ keep = true }` it stays. While a mode holds a change, the game saves the value from before it.
+
+`world.set_traffic(false)` sends the game's own cars away until your mode ends, and then they come back. It needs no permission. Players without mods see the cars disappear and return too.
 
 A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 

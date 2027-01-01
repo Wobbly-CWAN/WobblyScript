@@ -44,6 +44,7 @@ namespace WobblyScript.GateTests
                     ("another mode", "", (r, p) => SwitchTo(r, "other:o")),
                     ("refused at once", "return false", (r, p) => { }),
                     ("stopped by itself later", "task.wait(0.5) modes.stop('race over')", (r, p) => Play(r, 1)),
+                    ("refused after a wait", "task.wait(0.5) return false", (r, p) => Play(r, 1)),
                     ("an error", "error('broken')", (r, p) => { }),
                     ("a fault", "", (r, p) => p.Fault("test")),
                 };
@@ -52,7 +53,7 @@ namespace WobblyScript.GateTests
                     var rig = new Rig();
                     rig.Start(Rig.Dir("other", "modes.register{ id = 'o', on_start = function() end }", Declares("o")));
                     var pack = rig.Start(Rig.Dir("case", "modes.register{ id = 'm', on_start = function() " + TrafficOff + " " + e.Then +
-                        " end }", Declares("m")));
+                        " end }", Declares("m"), "1.3"));
                     rig.Idle();
                     var car = rig.Host.NewCar();
                     SwitchTo(rig, "case:m");

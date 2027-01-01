@@ -253,6 +253,7 @@ namespace WobblyScript.GateTests
                 ["world.spawn"] = "world.spawn('flag', " + Here + ")",
                 ["world.set_hour"] = "world.set_hour(9)",
                 ["world.set_weather"] = "world.set_weather(nil)",
+                ["world.set_traffic"] = "world.set_traffic(false)",
                 ["object:teleport"] = "thing:teleport(" + Here + ")",
                 ["object:anchor"] = "thing:anchor()",
                 ["object:release"] = "thing:release()",

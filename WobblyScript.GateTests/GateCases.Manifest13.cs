@@ -78,7 +78,7 @@ namespace WobblyScript.GateTests
                 foreach (var v in new[] { "1", "'true'", "null" }) W("'without_map': " + v, "without_map must be true or false");
                 foreach (var v in new[] { "'a'", "[1]", "['']", "['a b']", "['" + new string('a', 33) + "']", Many(17, "'a#'") })
                     W("'leave_on': " + v, Leave);
-                W("'leave_on': ['a', 'cheats']", "leave_on can't have cheats: they are always off in a game mode");
+                W("'leave_on': ['a', 'cheats']", "leave_on can't have cheats");
                 W("'needs': {}", "needs must be a list of at most 32");
                 W("'needs': " + Many(33, "{ 'tag': 'a' }"), "needs must be a list of at most 32");
                 W(Need("'tag': 'a', 'name': 'b'"), "needs 2: give a tag or a name, and not both");

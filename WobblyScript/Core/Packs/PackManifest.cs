@@ -239,7 +239,7 @@ namespace WobblyScript.Core
                     || !names.TrueForAll(n => n is string s && FeatureRule.IsMatch(s)))
                     return "leave_on must be a list of at most " + Limits.MaxLeaveOn + " names of 1 to " + Limits.MaxFeatureName +
                         " characters (letters, digits and _ . : -)";
-                if (names.Contains("cheats")) return "leave_on can't have cheats: they are always off in a game mode";
+                if (names.Contains("cheats")) return "leave_on can't have cheats";
                 mode.LeaveOn = names.ConvertAll(n => (string)n);
             }
             if (o.TryGetValue("needs", out var needs))

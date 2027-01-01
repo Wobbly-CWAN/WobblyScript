@@ -120,15 +120,19 @@ task.delay(2, function()
 end)
 ```
 
-### modes.register(def: {on_start: function(), on_stop?: function(), id?: string})
-- since: 1.2.0
+### modes.register(def: {on_start: function(options: {map?: string}), on_stop?: function(), id?: string})
+- since: 1.3.0
 - works for: host
 
 Gives a game mode of your manifest its functions: `on_start` when it begins, `on_stop` when it ends.
 
 Call it at the top of `main.lua`, before the first `task.wait`. The manifest's `modes` list holds each mode's id and name. Leave out `id` when the manifest has one mode. An `id` the manifest doesn't have is an error, and so is any other key.
 
-`on_start` can refuse to start with `return false, "why"`, before its first wait. The mode runs for every player, and only the host's first player or a script can switch it. After a change of map, packs start again, but a running mode doesn't.
+`on_start` gets a table. Its `map` is the map that a script asked for with `modes.start`, or nil when the host picked the mode. What the text means is up to your pack, such as the name of a field. A function without a parameter works too.
+
+`on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. Players without mods see the mode end in both cases; the reason goes to the host's feed.
+
+The mode runs for every player, and only the host's first player or a script can switch it. After a change of map, packs start again, but a running mode doesn't.
 
 Limits: 16 modes per pack.
 
@@ -137,9 +141,9 @@ Limits: 16 modes per pack.
 ```lua
 -- the manifest lists one mode
 modes.register{
-  on_start = function()
+  on_start = function(options)
     if world.map ~= "island" then return false, "this one needs the island" end
-    players.banner("The round starts")
+    players.banner("The round starts at " .. (options.map or "the harbour"))
   end,
   on_stop = function() print("round over") end,
 }
@@ -151,7 +155,11 @@ modes.register{
 
 Returns every game mode of the packs that run, as a new list sorted by name.
 
-Each entry is `{id =, name =, pack =, is_running =}`. `id` is the pack's id and the mode's with a colon between them, such as `race:race`. `name` is what the host reads, `pack` is the pack's id, and `is_running` is true for the mode that runs now. No permission is needed. Other packs may not be there while your script loads, so the call is an error then. Use it in a function that runs later.
+Each entry is `{id =, name =, pack =, is_running =}`. `id` is the pack's id and the mode's with a colon between them, such as `race:race`. `name` is what the host reads, `pack` is the pack's id, and `is_running` is true for the mode that runs now.
+
+From WobblyScript 1.3.0 an entry also has what the mode's manifest says: `short_name`, `players` with `from` and `to`, `without_map`, `needs` and `maps`. `without_map` is false when the manifest doesn't have it; the others are nil then. `needs` is a list of `{ tag or name, part, least, kind, about, values }`, with `least` filled in as 1 if you left it out. `maps` is a list of `{ id, name, short_name, players, world, game }`. WobblyScript doesn't leave out a map because of its `world` or `game`, so your script checks those itself. The mode that runs has `map` if it was started with one. [Writing a pack](../README.md#writing-a-pack) explains the fields. Only the host's scripts see them, so players without mods are not affected.
+
+No permission is needed. Other packs may not be there while your script loads, so the call is an error then. Use it in a function that runs later.
 
 #### Example
 
@@ -161,12 +169,14 @@ task.delay(1, function()
 end)
 ```
 
-### modes.start(id: string) -> boolean, string?
-- since: 1.2.0
+### modes.start(id: string, options?: {map?: string}) -> boolean, string?
+- since: 1.3.0
 - works for: everyone
 - needs: modes.start
 
 Ends the game mode that runs and starts this one; returns true, or false and why.
+
+`options.map` is the map the mode should use, as its pack names them. The mode gets it in `on_start`. WobblyScript passes the text on without checking it, so a mode that doesn't know the map refuses. This isn't `world.map`, which is the world that's loaded. To play the same mode on another map, start it from `modes.ended`: while it runs, the answer is `that game mode is running already`.
 
 `id` is an id as `modes.all` gives it, or the short one: first a mode of your own pack, else one that only one pack has. `true` means that the start is noted. The mode is switched on a moment later, and `modes.ended` says if it didn't start. Your function goes on until it ends or waits, and if your own mode is the one running, it ends like any other.
 
@@ -174,9 +184,9 @@ While a start asked by another pack waits, yours is refused. Your own pack may a
 
 The started mode has only the permissions of its own pack. The host reads who started it in the feed, and the "Game mode" setting follows.
 
-Limits: starts by scripts are at least 2 seconds apart, over all packs; a later one waits.
+Limits: starts by scripts are at least 2 seconds apart, over all packs; a later one waits. `map` has 1 to 80 characters.
 
-Players without mods: it's the same as when the host switches a mode. There's no message of its own, so say in `on_start` what begins.
+Players without mods: it's the same as when the host switches a mode. There's no message of its own, so say in `on_start` what begins, and which map, if that matters to them.
 
 Why it can fail: `not allowed`, `not the host`, `the mode or script has ended`, `still busy, try again in a moment`, `that game mode is running already`, `unknown game mode race`, or a text that says more than one pack has that id.
 
@@ -226,12 +236,12 @@ It is raised for the modes of every pack. `mode` is an entry as in `modes.all`, 
 | `how` | When | `why` |
 |---|---|---|
 | `"finished"` | the mode called `modes.stop` | its text, or nil |
-| `"refused"` | `on_start` answered false, or the mode isn't there and no other mode runs | the reason |
+| `"refused"` | `on_start` answered false, also after a wait, or the mode isn't there and no other mode runs | the reason |
 | `"failed"` | an error in `on_start`, or its pack was stopped for a fault | the reason |
 | `"switched"` | the host or a script chose another mode | nil |
 | `"stopped"` | the host chose "None" | nil |
 
-It comes after the mode has been undone. So a mode doesn't hear its own end if it connected inside itself; connect at the top of the file. Nothing is raised when the whole session ends, the map changes or the packs are reloaded. For a mode that no pack has, `name` is its id.
+It comes after the mode has been undone. So a mode doesn't hear its own end if it connected inside itself; connect at the top of the file. Nothing is raised when the whole session ends, the map changes or the packs are reloaded. For a mode that no pack has, `name` is its id. `mode.map` is there when the mode was started with a map.
 
 #### Example
 
@@ -851,7 +861,7 @@ Makes a vehicle and puts the player at its wheel; returns true, or false and why
 
 A player has one vehicle of your pack from this call: the earlier one goes. So does a vehicle from `world.spawn` that they are driving at that moment. The vehicle counts as something your pack spawned, and goes when your mode ends. Someone who sits in it keeps it until they get out.
 
-`done` runs when the player sits, or with false and the reason, such as `blocked`, `gone` or `seat taken`.
+`done` runs when the player sits, or with false and the reason, such as `blocked`, `gone`, `seat taken` or `the area isn't there yet` (that part of the map is still loading).
 
 Limits: the vehicle counts toward your pack's 32 vehicles and 150 things, and toward 48 and 300 for all packs.
 
@@ -1452,13 +1462,27 @@ Limits: 150 things per pack, at most 32 of them vehicles. For all packs together
 
 Players without mods: they see the thing and can touch, carry and drive it like any other in the game.
 
-Why it can fail: `not allowed`, `not the host`, `no position`, `position out of range`, `vehicles can't be anchored`, `too many at once`, `too soon`, `still busy, try again in a moment`, `not in this game version`, `not available right now`, `the mode or script has ended`. `done` can get `blocked` (something is in the way) or `the game didn't do it`.
+Why it can fail: `not allowed`, `not the host`, `no position`, `position out of range`, `vehicles can't be anchored`, `too many at once`, `too soon`, `still busy, try again in a moment`, `not in this game version`, `not available right now`, `the mode or script has ended`. `done` can get `blocked` (something is in the way), `the area isn't there yet` (that part of the map is still loading: try again in a moment) or `the game didn't do it`, for example when no player is near.
 
 #### Example
 
 ```lua
 local flag, why = world.spawn("flag", position.new(300, 32, -11), { anchored = true, respawn = true })
 if not flag then warn("no flag: " .. why) end
+```
+
+With `respawn = true` the thing is tried again by itself. To do it yourself:
+
+#### Example
+
+```lua
+local function put_flag(place, tries)
+  world.spawn("flag", place, { done = function(flag, ok, why)
+    if ok or why ~= "the area isn't there yet" or tries == 0 then return end
+    task.delay(2, function() put_flag(place, tries - 1) end)
+  end })
+end
+put_flag(position.new(300, 32, -11), 20)
 ```
 
 ### world.objects() -> object[]
@@ -1607,9 +1631,11 @@ end
 - since: 1.2.0
 - works for: host
 
-Which map is loaded: `island`, `space`, `arcade_lobby`, `arcade` or `other`.
+Which map is loaded: `island`, `space`, `arcade_lobby`, `arcade`, `empty` or `other`.
 
-It needs no permission and can be read at the top of the file.
+`empty` is the game's empty world, where the Map Editor builds. Scripts run there with ModdingToolkit 0.9.0 or newer. `other` is a map this version doesn't know. The call reads the host's game, so it works the same whether or not the others have mods.
+
+It needs no permission and can be read at the top of the file. The map a game mode was started with is something else: see `modes.start`.
 
 #### Example
 

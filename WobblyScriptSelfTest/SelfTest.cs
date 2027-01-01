@@ -42,6 +42,8 @@ namespace WobblyScriptSelfTest
 
         private LogCapture log;
         private bool createdScripts, wrotePacks, unloaded;
+        // The packs of the stage 0 rows, ws-test-hello among them, were written in this run.
+        private bool wroteHello;
 
         /// <summary>[Test] Stage: 3 hosts for real (Stage3.cs), 8 adds the rest of the plan (Stage8.cs), 9 Tag (Stage9.cs), 10 is Tag without stage 8, 11 is 9 without what passed on Game Pass, 14 the spawned things (Stage14.cs); 15: the launch session's host run (Stage15.cs); 0, the default, is the offline run.</summary>
         private int stage;
@@ -217,6 +219,7 @@ namespace WobblyScriptSelfTest
             createdScripts |= !existed;
             wrotePacks = true;
             TestPacks.Write(ScriptsRoot);
+            wroteHello = true;
             if (Full || Tagged) NoteDev();
             if (Full) TestPacks.WriteStage8(ScriptsRoot);
             if (Tagged)

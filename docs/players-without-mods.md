@@ -89,7 +89,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 
 | Call | For a player without mods | How we know |
 |---|---|---|
-| `world.spawn` | they see the thing, also when they join later. They can push a loose one; an anchored one stays put. Vehicles can't be anchored | tried, 1.2.0 |
+| `world.spawn` | they see the thing, also when they join later. They can push a loose one; an anchored one stays put. Vehicles can't be anchored | tried, 1.2.0. The two building site fences: read from the code, not tried |
 | `object:teleport`, `object:remove` | they see the thing move or disappear | tried, 1.2.0 |
 | `object:anchor`, `object:release` | an anchored thing stays put for them; a released one they can push again | read from the code, not tried (things spawned with `anchored = true` were tried) |
 
@@ -98,13 +98,14 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `world.set_hour`, `world.set_weather` | the clock and the weather are the game's own, so they see them; the sky takes a few seconds to catch up on their PC | tried, 1.2.0. A new day: read from the code, not tried |
+| `world.set_traffic` | the cars disappear and come back for them too | read from the code, not tried |
 
 ### Game modes
 
 | Call | For a player without mods | How we know |
 |---|---|---|
-| `modes.register` | the mode runs for them; they can't switch it | tried, 1.2.0 |
-| `modes.start` | the new mode runs for them, as when the host switches one | tried, 1.2.0 |
+| `modes.register` | the mode runs for them; they can't switch it. When it refuses after a wait, it ends for them too | tried, 1.2.0. Refusing after a wait: read from the code, not tried |
+| `modes.start` | the new mode runs for them, as when the host switches one. A `map` is not sent to them: they see what the mode does with it | tried, 1.2.0. With a map: read from the code, not tried |
 | `modes.stop` | the mode ends for them too. They don't see its text: tell them with `players.banner` | tried, 1.2.0 |
 
 ### Saved values and commands

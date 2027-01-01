@@ -138,8 +138,8 @@ namespace WobblyScript.Core
         /// <summary>False when the toolkit's world objects are off on this game version.</summary>
         bool ObjectsAvailable { get; }
         /// <summary>Starts a spawn; the key (over 0) names the object from now on. <paramref name="done"/> runs once, maybe
-        /// before this returns: null when it's put down (loose unless <paramref name="fixedInPlace"/>), else "blocked" or
-        /// "failed", and then the object is already gone.</summary>
+        /// before this returns: null when it's put down (loose unless <paramref name="fixedInPlace"/>), else "blocked",
+        /// "loading" (that part of the map is on its way) or "failed", and then the object is already gone.</summary>
         long SpawnObject(SpawnRow row, float x, float y, float z, float yaw, bool fixedInPlace, Action<string> done);
         /// <summary>Puts a number on a board. False while it can't take one yet.</summary>
         bool ShowNumber(long key, sbyte number);

@@ -18,6 +18,8 @@
     <!-- D9: Steam's collector switch, against CollectorStub.cs. -->
     <Compile Include="../WobblyScript/Game/CollectorSwitch.cs" />
     <Compile Include="../WobblyScript/Game/Mono/CollectorSwitch.Mono.cs" />
+    <!-- TRF1: the traffic switch, against TrafficStub.cs. -->
+    <Compile Include="../WobblyScript/Game/Traffic.cs" />
     <!-- CALLS, LUA and FMT: the docs' script calls, the last release's. -->
     <EmbeddedResource Include="../docs/script-calls.md" LogicalName="docs/script-calls.md" />
     <EmbeddedResource Include="../docs/players-without-mods.md" LogicalName="docs/players-without-mods.md" />

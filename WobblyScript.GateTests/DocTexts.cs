@@ -28,6 +28,16 @@ namespace WobblyScript.GateTests
 
         private static void PageTexts(List<GateCase> list)
         {
+            // A car a player got into is no traffic any more: it doesn't drive on, and doesn't go once it's empty.
+            Add(list, "CAR1", () =>
+            {
+                var said = Paragraphs(Page().Single(e => e.Key == "world.set_traffic"));
+                Check.That(said.Any(p => p.Contains("A car that a player has got into stays, also after they get out")),
+                    "the entry doesn't say that the car stays");
+                Check.That(!said.Any(p => p.Contains("until they get out")), "the entry says it drives until they get out");
+                return "";
+            });
+
             Add(list, "DOC5", () =>
             {
                 var openings = new[] { LimitsOpening, UnmoddedOpening, WhyOpening };

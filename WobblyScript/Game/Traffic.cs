@@ -22,16 +22,24 @@ namespace WobblyScript
         {
             var manager = Manager();
             if (!manager) return false;
-            // Another one than last time: a new world.
-            if (manager != held)
+            bool first = manager != held;      // also another one than last time: a new world
+            if (first)
             {
                 most = Most(manager);
                 held = manager;
             }
-            SetMost(manager, 0);
-            foreach (var driver in Driving(manager))
-                if (Empty(driver))
-                    Put(manager, driver);
+            try
+            {
+                SetMost(manager, 0);
+                foreach (var driver in Driving(manager))
+                    if (Empty(driver))
+                        Put(manager, driver);
+            }
+            catch
+            {
+                if (first) Back();      // the caller answers false, so nobody would put it back
+                throw;
+            }
             return true;
         }
 

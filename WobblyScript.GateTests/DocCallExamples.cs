@@ -217,6 +217,21 @@ namespace WobblyScript.GateTests
                 return count + " examples, " + entries.Count + " entries";
             });
 
+            // world.spawn's own retry, where somebody has only just arrived: the game's other answer comes first.
+            Add(list, "PUT1", () =>
+            {
+                var code = LuaBlocks(Page().Single(e => e.Key == "world.spawn").Text).Single(b => b.Contains("put_flag"));
+                var (rig, pack, scope) = Yard();
+                rig.Host.SpawnAnswers.Enqueue("failed");
+                rig.Host.SpawnAnswers.Enqueue("loading");
+                In(rig, pack, scope, code);
+                Play(rig, 7);
+                // The host keeps every thing it made: the two that failed and the one that is there.
+                Check.Equal("3|0", rig.Host.Objects.Count + "|" + rig.Host.SpawnAnswers.Count, "tries, answers left; " + rig.LastErrors());
+                Says(rig, pack, "#world.objects()", "1");
+                return "";
+            });
+
             Add(list, "DOC3", () =>
             {
                 var entries = Page();

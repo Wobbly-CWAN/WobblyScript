@@ -1462,7 +1462,7 @@ Limits: 150 things per pack, at most 32 of them vehicles. For all packs together
 
 Players without mods: they see the thing and can touch, carry and drive it like any other in the game.
 
-Why it can fail: `not allowed`, `not the host`, `no position`, `position out of range`, `vehicles can't be anchored`, `too many at once`, `too soon`, `still busy, try again in a moment`, `not in this game version`, `not available right now`, `the mode or script has ended`. `done` can get `blocked` (something is in the way), `the area isn't there yet` (that part of the map is still loading: try again in a moment) or `the game didn't do it`, for example when no player is near.
+Why it can fail: `not allowed`, `not the host`, `no position`, `position out of range`, `vehicles can't be anchored`, `too many at once`, `too soon`, `still busy, try again in a moment`, `not in this game version`, `not available right now`, `the mode or script has ended`. `done` can get `blocked` (something is in the way), `the area isn't there yet` (that part of the map is still loading: try again in a moment) or `the game didn't do it`, for example when no player is near or somebody has only now got there.
 
 #### Example
 
@@ -1471,14 +1471,14 @@ local flag, why = world.spawn("flag", position.new(300, 32, -11), { anchored = t
 if not flag then warn("no flag: " .. why) end
 ```
 
-With `respawn = true` the thing is tried again by itself. To do it yourself:
+With `respawn = true` the thing is tried again by itself. To do it yourself, with an end to the tries:
 
 #### Example
 
 ```lua
 local function put_flag(place, tries)
   world.spawn("flag", place, { done = function(flag, ok, why)
-    if ok or why ~= "the area isn't there yet" or tries == 0 then return end
+    if ok or why == "blocked" or tries == 0 then return end
     task.delay(2, function() put_flag(place, tries - 1) end)
   end })
 end
@@ -1651,7 +1651,7 @@ end
 
 Turns the game's own traffic off or back on; returns true, or false and why.
 
-With `false` no new cars come, and the ones driving around disappear. A car with a player in it drives on until they get out. Cars that players drive, parked cars and the vehicles your script spawned stay. So do trains.
+With `false` no new cars come, and the ones driving around disappear. A car that a player has got into stays, also after they get out: the first one in takes the wheel, and from then on the game doesn't count it as traffic. Parked cars, trains and the vehicles your script spawned stay too.
 
 The traffic comes back by itself when your mode ends, or when your pack stops if you called this outside a mode. `world.set_traffic(true)` brings it back earlier. While another pack has the traffic off too, it stays off. Cars come back one by one, where nobody is looking.
 

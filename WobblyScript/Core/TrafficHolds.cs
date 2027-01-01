@@ -56,8 +56,7 @@ namespace WobblyScript.Core
             if (holders.Remove(scope) && holders.Count == 0 && Host.IsAuthority) Host.SetTraffic(true);
         }
 
-        /// <summary>While it's off, once in a while again: a car that was on its way, one whose passenger got out, a new world's
-        /// traffic.</summary>
+        /// <summary>While it's off, once in a while again: a car that was on its way, a new world's traffic.</summary>
         public void Tick()
         {
             if (holders.Count == 0 || Host.RealTime < nextLook) return;

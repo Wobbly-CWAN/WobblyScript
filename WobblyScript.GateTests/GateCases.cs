@@ -106,6 +106,7 @@ namespace WobblyScript.GateTests
             Manifest13Cases(list);
             Modes13Cases(list);
             World13Cases(list);
+            TrafficSwitch(list);
             Cheats13Cases(list);
             return list;
         }
@@ -123,6 +124,9 @@ namespace WobblyScript.GateTests
 
         // In LaunchPacks.cs, likewise: LT4 reads the self-test's own sources.
         static partial void LaunchPacks(List<GateCase> list);
+
+        // In TrafficCases.cs, likewise: it needs the game's types stood in.
+        static partial void TrafficSwitch(List<GateCase> list);
 
         // In Program.cs, likewise.
         static partial void ParkedCases(List<GateCase> list);

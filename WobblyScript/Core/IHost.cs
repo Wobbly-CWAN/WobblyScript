@@ -103,6 +103,8 @@ namespace WobblyScript.Core
         IReadOnlyList<PlayerInfo> Players();
         /// <summary>Null also for somebody who is still loading.</summary>
         PlayerInfo? PlayerById(uint id);
+        /// <summary>Also somebody who is still loading: another mod can name them before they appear.</summary>
+        PlayerInfo? InSession(uint id);
         /// <summary>The middle of the player's feet and the way they face; null without a body. Throws when the game version can't be read.</summary>
         ScriptPosition? Feet(uint id);
         /// <summary>Whether this player definitely has the capability.</summary>

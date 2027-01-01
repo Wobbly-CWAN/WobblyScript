@@ -209,7 +209,7 @@ namespace WobblyScript.Core
                 if (diff?.Known?.ContainsKey(id) == true) return null;
                 try
                 {
-                    if (pack.Host.PlayerById(id).HasValue) return null;
+                    if (pack.Host.InSession(id).HasValue) return null;
                 }
                 catch (Exception) { return null; }      // not known: connect
             }

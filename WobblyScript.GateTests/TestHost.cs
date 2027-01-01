@@ -77,10 +77,12 @@ namespace WobblyScript.GateTests
             return PlayerList.Where(p => !Loading.Contains(p.Id)).ToList();
         }
 
-        public PlayerInfo? PlayerById(uint id)
+        public PlayerInfo? PlayerById(uint id) => Loading.Contains(id) ? null : InSession(id);
+
+        public PlayerInfo? InSession(uint id)
         {
             foreach (var p in PlayerList)
-                if (p.Id == id && !Loading.Contains(id)) return p;
+                if (p.Id == id) return p;
             return null;
         }
 

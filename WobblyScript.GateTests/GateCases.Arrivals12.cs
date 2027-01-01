@@ -225,6 +225,39 @@ namespace WobblyScript.GateTests
                 }
                 return "";
             });
+
+            // Another mod's event can name somebody who is still loading.
+            Add(list, "JN12", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var scope = Open(pack, "named");
+                Loads(rig, 2);
+                pack.Script.Globals["who"] = pack.Handles.Get(2);
+                In(rig, pack, scope, "kept = who");
+                Says(rig, pack, "type(who.name), who.is_valid", "string false");
+                return "";
+            });
+
+            Add(list, "JN13", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var scope = Open(pack, "named");
+                Loads(rig, 2);
+                rig.Host.BodyIds[2] = 1;
+                pack.Script.Globals["who"] = pack.Handles.Get(2);
+                In(rig, pack, scope, "who.left:connect(function() print('own left') end) " +
+                    "who.respawned:connect(function() print('own respawned') end)");
+                rig.Host.Loading.Remove(2);
+                Play(rig, 1);
+                rig.Host.BodyIds[2] = 2;
+                Play(rig, 1);
+                rig.Host.RemovePlayer(2);
+                Play(rig, 1);
+                Check.Equal("1|1", Count(rig, "own respawned") + "|" + Count(rig, "own left"), "heard; " + rig.LastErrors());
+                return "";
+            });
         }
     }
 }

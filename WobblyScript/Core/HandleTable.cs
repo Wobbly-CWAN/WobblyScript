@@ -30,6 +30,7 @@ namespace WobblyScript.Core
             if (!handles.TryGetValue(id, out var v))
             {
                 handles[id] = v = UserData.Create(new PlayerRef(pack, id), PlayerDescriptor.Instance);
+                if (!seen.HasValue) seen = pack.Host.InSession(id);
             }
             if (seen.HasValue) ((PlayerRef)v.UserData.Object).Last = seen;
             return v;

@@ -361,7 +361,7 @@ players.teleport({ start, start:offset(4, 0, 0) })
 
 A player has appeared in the world: everyone who is there already, and then each one who joins.
 
-Somebody who joins is loading first, often for 7 to 15 seconds. The event comes when they have their body and can see the world, so you can move them and send banners right away. If the game shows no sign of that, as for somebody who has no body, it comes after 45 seconds. It runs once for each player, not again after they die. The host's first player counts from the start, also while the host's world is still loading. An event of another mod, such as a Map Overlay area, can name a player before this one runs for them: `player.is_valid` is false until then.
+Somebody who joins is loading first, often for 7 to 15 seconds. The event comes when they have their body and can see the world, so you can move them and send banners right away. If the game shows no sign of that, as for somebody who has no body, it comes after 45 seconds. It runs once for each player, not again after they die. The host's first player counts from the start, also while the host's world is still loading. An event of another mod, such as a Map Overlay area, can name a player before this one runs for them: `player.is_valid` is false until then, and calls that act on them answer `player left`.
 
 So one connection is enough for all players. The handler runs once your function pauses or ends. A connection made with `once` runs for the first player only.
 

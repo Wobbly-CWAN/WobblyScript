@@ -71,10 +71,12 @@ namespace WobblyScript
             return list;
         }
 
-        public PlayerInfo? PlayerById(uint id)
+        public PlayerInfo? PlayerById(uint id) => arrivals.Has(id) ? InSession(id) : null;
+
+        public PlayerInfo? InSession(uint id)
         {
             var p = Net.PlayerById(id);
-            return p != null && p.IsValid && arrivals.Has(p.NetworkId) ? Info(p) : (PlayerInfo?)null;
+            return p != null && p.IsValid ? Info(p) : (PlayerInfo?)null;
         }
 
         public void LookForArrivals()

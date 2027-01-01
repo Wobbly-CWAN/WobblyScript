@@ -73,7 +73,7 @@ One player turns green, loses their outfit for the time being and is "it". Touch
 | Setting | Values | Default |
 |---|---|---|
 | Round length | 2, 3, 5 or 10 minutes | 3 |
-| Play area | off, or a circle of 40, 80 or 160 m around the start | 80 m |
+| Play area | off, or a circle that reaches 40, 80 or 160 m from the start | 80 m |
 | Gather everyone at the start | on, off | on |
 | "It" plays without an outfit | on, off | on |
 
@@ -108,7 +108,7 @@ The pack is off until the host ticks it in the Custom Multiplayer Game window an
 
 On a PC Game Pass host a single split-screen guest can't be removed, and the pack says so.
 
-**What was tested:** the rules run offline against a stand-in for Host Tools. This version of the pack hasn't run in the game yet. A script's banner and a joined player's thumbs reaching a script were seen between two PCs with 1.1.0; nobody has watched someone use the emote wheel itself for this, and a banner to one player (the pack's "why not" answers) is only read from the code.
+**What was tested:** the rules run offline against a stand-in for Host Tools. This version of the pack hasn't run in the game yet. A script's banner and a joined player's thumbs reaching a script were seen between two PCs with 1.1.0; nobody has watched someone use the emote wheel itself for this. A banner to one player, which the pack uses for its "why not" answers, reached the joined PC in a 1.2.0 test with another pack.
 
 What each Host Tools call does for players without mods is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
 
@@ -128,7 +128,7 @@ To try one, copy its whole folder into `CWAN/scripts/` in the game folder, so yo
 
 ## Writing a pack
 
-A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, next to a `server/main.lua`. Code both of your files need goes in `shared/`.
+A pack is a folder `CWAN/scripts/<id>/` with a manifest, `wobblyscript.json`, next to a `server/main.lua`. You can split your script into more files, in `server/` or `shared/`, and load them with [require](#require).
 
 ```json
 {
@@ -322,7 +322,7 @@ The host sees one checkbox for each, "Allow &lt;pack name&gt;: &lt;label&gt;", i
 
 ### Spawning things
 
-`world.spawn(kind, position, options)` puts a prop or a vehicle into the world. This pack drops a beach ball about 3 m from the host. A place where somebody stands is refused with `blocked`, so leave some room.
+`world.spawn(kind, position, options)` puts a prop or a vehicle into the world. This pack drops a beach ball about 3 m from the host. Nothing appears in a place where somebody stands, so leave some room. The `done` option then gets `blocked`; this pack doesn't use it, so the script wouldn't notice.
 
 ```json
 {
@@ -406,7 +406,7 @@ A new day resets daily missions. A new day starts when the clock passes midnight
 
 `storage.get`, `storage.set` and `storage.remove` keep values with the world on the host's PC. `player.data` does the same for one person, so their values are there when they come back. A value can be text, a number, true or false, a table, a position or a colour.
 
-The saved file holds no names. It keeps a code made from the account and the day the person was last there, so it does show who has played in the world. A joined player is recognised when they signed in with Steam or Epic. Others, such as players who joined by IP address, are not, and in the arcade nothing is saved: those values last until the pack stops. One person's values can take 262,144 characters, and all of a pack's in one world 8,388,608. The host can look at and remove what was saved with `ws data`, see [Dev mode](#dev-mode).
+The saved file holds no names. It keeps a code made from the account and the day the person was last there, so it does show who has played in the world. A joined player is recognised only when the game gives the host their Steam or Epic account; nobody has tried that in a game yet. Others, such as players who joined by IP address, are not, and in the arcade nothing is saved: those values last until the pack stops. One person's values can take 262,144 characters, and all of a pack's in one world 8,388,608. The host can look at and remove what was saved with `ws data`, see [Dev mode](#dev-mode).
 
 ### Modules from other mods
 

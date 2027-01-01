@@ -16,7 +16,7 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 
 - **Banners.** The game's own message at the top left, for about 3 seconds, one at a time. A status line reaches them as a banner each time its text changes.
 - **Colours.** Every tinted body, their own too.
-- **Outfits.** Clothes coming off and going back on. Their saved outfit is never changed.
+- **Outfits.** Clothes coming off and going back on. Taking clothes off doesn't change their saved outfit. [Tag](../README.md#tag) names one exception, where the game itself saves what they wear at that moment.
 - **Being moved.** A pack can teleport them, put them in a vehicle, hold them in place and move their camera. Their PC loads a new place a little slower than a PC with ModdingToolkit does.
 - **Spawned things, number boards, the time of day and the weather.** These are the game's own, so everyone has them.
 - **Respawns and camera shakes.**
@@ -24,7 +24,7 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 
 ## What they can't do or see
 
-- **Type anything.** The console (F6) belongs to ModdingToolkit. No console means no `cmd`, so a pack's commands are out of reach for them.
+- **Type commands.** The console (F6) belongs to ModdingToolkit. No console means no `cmd`, so a pack's commands are out of reach for them.
 - **Open the mods menu**, switch game modes or change a pack's settings. Those are the host's.
 - **Read what is meant for the host.** `print` and `warn` go to the log on the host's PC. The line that says a mode ended, and the text of `modes.stop`, appear on the host's screen only.
 - **See areas.** An area is only numbers on the host.
@@ -69,7 +69,8 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `players.all`, `players.find`, `player.id`, `player.name`, `player.is_host`, `player.is_valid`, `player.position` | they are listed and found like anyone | tried, 1.1.0 (Tag). `players.find`: read from the code, not tried |
-| `player.is_on_host_pc`, `player.body_position`, `player:distance_to`, `player:free_spots`, `player:has_permission` | they get an answer like anyone; nothing changes on their screen | read from the code, not tried |
+| `player.body_position` | read for them | tried, 1.2.0 (Tag) |
+| `player.is_on_host_pc`, `player:distance_to`, `player:free_spots`, `player:has_permission` | they get an answer like anyone; nothing changes on their screen | read from the code, not tried |
 | `player.is_dead`, `player.is_seated` | read for them | tried, 1.1.0 |
 | `player.is_knocked_out`, `player.is_in_water` | read for them | read from the code, not tried (tried for the host's own players) |
 | `event players.joined`, `event players.left`, `event players.died`, `event players.respawned`, `event players.seated`, `event players.unseated` | they fire for them | tried, 1.1.0 |
@@ -80,8 +81,9 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `areas.circle`, `area:players`, `event area.entered`, `event area.left` | they count like everyone else, by where they stand. They see nothing of the area | tried, 1.1.0, with a round area |
-| `areas.box`, `area:contains` | the same | read from the code, not tried |
-| `event area.object_entered`, `event area.object_left` | a thing they push or carry counts like any other | read from the code, not tried |
+| `areas.box` | the same | tried, 1.2.0 |
+| `area:contains` | the same | read from the code, not tried |
+| `event area.object_entered`, `event area.object_left` | a thing they push or carry counts like any other | tried, 1.2.0, with a pushed ball. Carrying: read from the code, not tried |
 
 ### Things you spawn
 
@@ -143,7 +145,7 @@ WobblyScript has no call that opens a window on a joined PC. These ways use only
 
 Everything that says "tried" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with small test helpers that join the host and record what the screen shows. A test program moved the players; nobody sat at the controls.
 
-**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, a joined player tagging someone (so far the host's players tagged the joined one), or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
+**A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 
 ## Modules from other mods
 

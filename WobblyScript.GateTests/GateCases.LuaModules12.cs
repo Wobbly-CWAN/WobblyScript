@@ -209,7 +209,7 @@ namespace WobblyScript.GateTests
                 }
                 var gated = rig.Module("t.gated", grant: "t.use");
                 gated.LuaFunction("x", "return 1");
-                Refused("function t.gated.x", "a module with a grant can't have Lua functions: taking the permission back wouldn't stop them");
+                Refused("function t.gated.x", "a module with a permission can't have Lua functions: taking the permission back wouldn't stop them");
 
                 var full = rig.Module("t.full");
                 full.LuaFunction("empty", "");

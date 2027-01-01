@@ -95,7 +95,7 @@ namespace WobblyScript
         /// False, and the script gets "not allowed", when the script acts for a player who doesn't have the capability or
         /// has left. True when it acts for no player.
         /// <para>This stops honest packs from lending their rights by accident. It is no boundary against the pack: a command
-        /// handler can leave a value for an existing timer to act on. Grants decide what a pack may do.</para>
+        /// handler can leave a value for an existing timer to act on. Permissions decide what a pack may do.</para>
         /// </summary>
         public bool Require(string capability)
         {

@@ -135,7 +135,7 @@ namespace WobblyScript
         public void LuaFunction(string name, string source)
         {
             if (!CanAdd(name)) return;
-            var problem = def.Grant != null ? "a module with a grant can't have Lua functions: taking the permission back wouldn't stop them"
+            var problem = def.Grant != null ? "a module with a permission can't have Lua functions: taking the permission back wouldn't stop them"
                 : string.IsNullOrEmpty(source) ? "no source was given"
                 : Encoding.UTF8.GetByteCount(source) > Limits.MaxFileBytes ? "the source is over " + Limits.MaxFileBytes + " bytes"
                 : def.Lua.Count >= Limits.MaxLuaFunctions ? "too many Lua functions (max " + Limits.MaxLuaFunctions + ")"

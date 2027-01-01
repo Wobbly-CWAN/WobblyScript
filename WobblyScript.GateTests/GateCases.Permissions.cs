@@ -115,7 +115,7 @@ namespace WobblyScript.GateTests
                 Check.That(asked.Skip(1).All(a => a.Label == CorePermissions.Label(a.Grant)), "core labels");
                 Check.Equal("nothing.here", string.Join(",", Grants.Unnamed(pack.Info.Manifest, rig.S.Modules)), "unnamed");
                 Check.That(Grants.Unnamed(none.Info.Manifest, rig.S.Modules).Count == 0, "unnamed core permissions");
-                Check.That(!rig.Host.Logged("no installed module names the grant players"), "a core name warned as unnamed");
+                Check.That(!rig.Host.Logged("no installed module names the permission players"), "a core name warned as unnamed");
                 return "";
             });
         }

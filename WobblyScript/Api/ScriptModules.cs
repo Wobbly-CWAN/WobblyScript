@@ -42,7 +42,7 @@ namespace WobblyScript
         /// A permission the host has to approve before a pack may use the module, or null. For single calls, see
         /// <see cref="ScriptModule.Permission"/>.
         /// </param>
-        /// <param name="grantLabel">What the host reads when asked; the grant's name when null.</param>
+        /// <param name="grantLabel">What the host reads when asked; the permission's name when null.</param>
         public static ScriptModule Register(BaseUnityPlugin mod, string name, int major, int minor = 0,
             ScriptSide side = ScriptSide.Server, ScriptSession needs = ScriptSession.Any, string grant = null, string grantLabel = null)
         {

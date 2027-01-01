@@ -392,7 +392,7 @@ namespace WobblyScript.Core
             if (reason != null) return NotStarted(PackState.NotLoaded, reason);
             var unnamed = Grants.Unnamed(Info.Manifest, Scheduler.Modules);
             if (unnamed.Count > 0)
-                Host.Log(LogLevel.Warning, "[" + Info.Id + "] no installed module names the grant " + string.Join(", ", unnamed) + "; ignored");
+                Host.Log(LogLevel.Warning, "[" + Info.Id + "] no installed module names the permission " + string.Join(", ", unnamed) + "; ignored");
 
             CompileResult compiled;
             try

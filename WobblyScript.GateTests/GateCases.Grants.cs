@@ -58,7 +58,7 @@ namespace WobblyScript.GateTests
                 rig.Approved.Add("case/" + Manage);
                 rig.Load("case", code, uses + Permits(Manage, "nobody.names", "nor.this"));
                 Logged(rig, "got 1");
-                Check.Equal(1, rig.Host.LogCount("no installed module names the grant nobody.names, nor.this; ignored"), "ignored line");
+                Check.Equal(1, rig.Host.LogCount("no installed module names the permission nobody.names, nor.this; ignored"), "ignored line");
                 Check.Equal(1, rig.Host.LogCount("no installed module"), "one line");
 
                 // an update that uses another module asks for its permission only; the first of two missing is by name

@@ -281,7 +281,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator V2(ModPlayer c)
         {
             var o = new Outcome();
-            yield return VoteSetup("V2", "modded", 4, 30);
+            yield return VoteSetup("V2", "everyone", 4, 30);
             yield return NeedPair("V2", o);
             if (!o.Ok) yield break;
             const string result = "Vote failed, 0 of 1 needed.";
@@ -320,7 +320,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator V3(ModPlayer c)
         {
             var o = new Outcome();
-            yield return VoteSetup("V3", "modded", 4, 30);
+            yield return VoteSetup("V3", "everyone", 4, 30);
             yield return NeedPair("V3", o);
             if (!o.Ok) yield break;
             yield return StartVote("V3", Kick, P(0), c, o);
@@ -338,7 +338,7 @@ namespace WobblyScriptSelfTest
             yield return Refused("V3", "after the cancel, the same starter", P(0), c, "min", 2, 5);
             yield return Refused("V3", "after the cancel, another starter against the same PC", P(1), c, "min", 6, 10);
 
-            yield return VoteSetup("V3", "modded", 4, 30);
+            yield return VoteSetup("V3", "everyone", 4, 30);
             yield return NeedPair("V3", o);
             if (!o.Ok) yield break;
             var g = voteG;
@@ -364,7 +364,7 @@ namespace WobblyScriptSelfTest
         {
             var o = new Outcome();
             var keys = new List<string>();
-            yield return VoteSetup("V4", "modded", 4, 30);
+            yield return VoteSetup("V4", "everyone", 4, 30);
             yield return NeedPair("V4", o);
             if (!o.Ok) yield break;
             var g = voteG;
@@ -398,7 +398,7 @@ namespace WobblyScriptSelfTest
         {
             var o = new Outcome();
             var keys = new List<string>();
-            yield return VoteSetup("V5", "modded", 4, 30);
+            yield return VoteSetup("V5", "everyone", 4, 30);
             yield return NeedPair("V5", o);
             if (!o.Ok) yield break;
             var g = voteG;
@@ -433,7 +433,7 @@ namespace WobblyScriptSelfTest
         {
             var o = new Outcome();
             // Three players are in once the guest is voted out.
-            yield return VoteSetup("V6", "modded", 3, 30);
+            yield return VoteSetup("V6", "everyone", 3, 30);
             yield return StartVote("V6", Kick, P(0), c, o);
             if (!o.Ok) yield break;
             yield return Wait(6f);
@@ -452,7 +452,7 @@ namespace WobblyScriptSelfTest
         private IEnumerator V7(ModPlayer c)
         {
             var o = new Outcome();
-            yield return VoteSetup("V7", "modded", 3, 30);
+            yield return VoteSetup("V7", "everyone", 3, 30);
             yield return Place(c, Ground(home + ahead * 40f), o);
             if (!o.Ok) Info("V7 the client isn't put 40 m away: " + o.Detail);
             var minutes = TestPacks.TagTest + "/minutes";
@@ -506,7 +506,7 @@ namespace WobblyScriptSelfTest
             var o = new Outcome();
             yield return NeedClient("V8", o);
             if (!o.Ok) yield break;
-            yield return VoteSetup("V8", "modded", 3, 30);
+            yield return VoteSetup("V8", "everyone", 3, 30);
             var c = Client();
             if (c == null) { Check("V8 the client is in", false, "it left"); yield break; }
             kickedId = c.NetworkId;
@@ -563,7 +563,7 @@ namespace WobblyScriptSelfTest
             var o = new Outcome();
             yield return NeedClient("V10", o);
             if (!o.Ok) yield break;
-            yield return VoteSetup("V10", "modded", 3, 20);
+            yield return VoteSetup("V10", "everyone", 3, 20);
             var c = Client();
             if (c == null) { Check("V10 the client is in", false, "it left"); yield break; }
             const string result = "Vote failed, 0 of 1 needed.";

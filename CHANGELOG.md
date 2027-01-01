@@ -5,6 +5,8 @@
 ### For players
 
 - Status lines can show a clock, and a second line with details, in packs that use it. Without ModdingToolkit you see the time left in banners: when the text changes, at 1 minute and at 10 seconds.
+- Vote Kick: everyone can start a vote with two thumbs down, also without mods. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
+- Vote Kick: when you vote with an emote, a banner says "Your vote counted."
 
 ### For script writers
 

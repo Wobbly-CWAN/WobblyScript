@@ -94,7 +94,7 @@ namespace WobblyScript.GateTests
                 Check.That(rig.Start(VotePack()) == null, "it started without Host Tools");
                 Check.Equal("needs Host Tools, which isn't installed", rig.Last.Reason, "reason");
                 var m = rig.Last.Manifest;
-                Check.Equal("Vote Kick 1.1.0 1.2 starters,needed,min_players,seconds,guest modded,two_thirds,4,30,player",
+                Check.Equal("Vote Kick 1.1.0 1.2 starters,needed,min_players,seconds,guest everyone,two_thirds,4,30,player",
                     m.Name + " " + m.Version + " " + m.MinRuntime + " " + string.Join(",", m.Settings.Select(s => s.Id)) + " " +
                     string.Join(",", m.Settings.Select(s => s.Default)), "manifest");
                 Check.Equal("", BundledSource.DefaultHostPacks, "off by default");
@@ -290,13 +290,33 @@ namespace WobblyScript.GateTests
                 Check.That(h.Heard.Count == 1, "the host couldn't start");
 
                 // 1 is the target, 2 stands 2 m from it, 3 elsewhere.
-                var m = new VoteGame(5);
-                m.Host.Place(2, 12, 1, 0);
-                m.Emote(2, false);
-                m.Emote(2, false);
-                Check.Equal(0, m.Host.Banners.Count, "thumbs down starts nothing unless the host says so");
+                h.Host.Place(2, 12, 1, 0);
+                h.Run(40);
+                int told = h.Host.Banners.Count;
+                h.Emote(2, false);
+                h.Emote(2, false);
+                Check.Equal(told, h.Host.Banners.Count, "thumbs down starts nothing with host only");
+                var choice = h.Pack.Info.Manifest.Settings.First(x => x.Id == "starters");
+                Check.Equal("host,everyone Host only,Anyone (two thumbs down)",
+                    string.Join(",", choice.Values) + " " + string.Join(",", choice.Labels), "the choices");
 
-                var g = new VoteGame(5, null, "starters=everyone");
+                // The default, and a value saved by an older version.
+                foreach (var saved in new[] { new string[0], new[] { "starters=modded" } })
+                {
+                    var m = new VoteGame(5, null, saved);
+                    m.Host.Place(2, 12, 1, 0);
+                    m.Emote(2, false);
+                    m.Emote(2, false);
+                    Check.That(m.Heard.Count == 1, "thumbs down didn't start a vote with " + string.Join(",", saved));
+                    m.Emote(3, true);
+                    Check.Equal("Your vote counted.", m.LastTold(3), "a yes by emote");
+                    m.Emote(4, false);
+                    Check.Equal("Your vote counted.", m.LastTold(4), "a no by emote");
+                    m.Emote(1, false);
+                    Check.Equal(0, m.Told(1).Count, "the player voted on has no vote");
+                }
+
+                var g = new VoteGame(5);
                 g.Host.Place(2, 12, 1, 0);
                 g.Host.Place(3, 14.5f, 1, 0);
                 g.Emote(2, false);
@@ -319,7 +339,7 @@ namespace WobblyScript.GateTests
                 g.Emote(4, false);
                 Check.Equal("Vote failed, 0 of 3 needed.", g.Last(), "noes");
                 g.Clean();
-                return "host only; thumbs down twice when switched on";
+                return "host only; else thumbs down twice, also with a saved \"modded\"";
             });
             Add(list, "VK10", () =>
             {

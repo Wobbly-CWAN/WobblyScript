@@ -241,7 +241,7 @@ local function emoted(player, key)
   local up, down = thumbs()
   if not up or (key ~= up and key ~= down) then return end
   if S.vote then
-    ballot(player, key == up)
+    if ballot(player, key == up) then tell(player, "Your vote counted.") end
   elseif key == down and settings.starters == "everyone" then
     thumbed_down(player)
   end

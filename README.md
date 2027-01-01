@@ -103,7 +103,7 @@ Clothes don't turn green, so whoever is "it" plays without their outfit and gets
 
 Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.4.0 or newer on the host's PC. Without Host Tools it isn't listed. The window says "Vote Kick needs Host Tools." instead. One known limit: if Vote Kick is ticked and Host Tools is removed later, the feed gets a line each game and there is no box to untick.
 
-**Friends without mods** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`, and they can only start a vote if the host picks "Anyone (two thumbs down)". They get no "your vote counted" answer; the running tally is the only feedback.
+**Friends without mods** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`: they start a vote with two thumbs down, unless the host picks "Host only". A vote by emote is answered with the banner "Your vote counted."
 
 The pack is off until the host ticks it in the Custom Multiplayer Game window and allows "Kick joined players (they can come back)". The answer is remembered for this pack on this PC, updates included.
 
@@ -118,7 +118,7 @@ The pack is off until the host ticks it in the Custom Multiplayer Game window an
 
 | Setting | Values | Default |
 |---|---|---|
-| Who can start a vote | host only; anyone with the console; anyone (two thumbs down) | anyone with the console |
+| Who can start a vote | host only; anyone (two thumbs down) | anyone (two thumbs down) |
 | Votes needed | more than half, two thirds, everyone else | two thirds |
 | Smallest game that can vote | 3, 4, 5 or 6 players | 4 |
 | Time to vote | 20, 30, 45 or 60 seconds | 30 s |

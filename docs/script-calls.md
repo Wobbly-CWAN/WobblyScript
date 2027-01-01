@@ -317,7 +317,7 @@ Keeps a line of text on every player's screen, or takes it away with nil; return
 
 Players with ModdingToolkit see a line at the top of the screen that stays until you change it. The line is shown without colours. Players without mods see the new text as a banner for 3 seconds each time it changes, and nothing in between. If the text changes faster than banners can be shown, they see the newest one. Put things here that change now and then, such as the score. For a clock, change the text at a few moments ("1 minute left"), not every second.
 
-A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the newest shows. Your line goes away when your mode or pack ends. At most 200 characters, not counting colour tags; line breaks become spaces. A banner that is over 200 characters with its colour tags is shown without colours. Why it can fail: `not the host`.
+A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the newest shows. Another mod that writes in the same place, such as Map Overlay, replaces your line until you change it. On a PC without ModdingToolkit, split-screen players see a banner for everyone once. Your line goes away when your mode or pack ends. At most 200 characters, not counting colour tags; line breaks become spaces. A banner that is over 200 characters with its colour tags is shown without colours. Why it can fail: `not the host`.
 
 #### Example
 

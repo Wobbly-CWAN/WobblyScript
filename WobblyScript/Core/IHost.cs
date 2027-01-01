@@ -16,8 +16,10 @@ namespace WobblyScript.Core
         public uint Id;
         public string Name;
         public bool IsLocal;
-        /// <summary>The first local player on their PC (the toolkit's <c>ModPlayer.IsPrimary</c>).</summary>
+        /// <summary>The first player on this PC, never a joined one (the toolkit's <c>ModPlayer.IsPrimary</c>).</summary>
         public bool IsPrimary;
+        /// <summary>The PC of a joined player, the same for everyone who plays there; null for this PC, or when it isn't known.</summary>
+        public uint? Pc;
         public bool HasPosition;
         public float X, Y, Z;
     }

@@ -28,6 +28,15 @@ namespace WobblyScript.GateTests
         public void AddPlayer(uint id, string name, bool local, bool primary = false) =>
             PlayerList.Add(new PlayerInfo { Id = id, Name = name, IsLocal = local, IsPrimary = primary, HasPosition = true, X = id, Y = 2, Z = 3 });
 
+        /// <summary>Puts a joined player on a PC, with everyone else who has its number.</summary>
+        public void OnPc(uint id, uint pc)
+        {
+            int i = PlayerList.FindIndex(p => p.Id == id);
+            var p = PlayerList[i];
+            p.Pc = pc;
+            PlayerList[i] = p;
+        }
+
         public void RemovePlayer(uint id) => PlayerList.RemoveAll(p => p.Id == id);
 
         /// <summary>Puts a player somewhere, or takes their position away.</summary>
@@ -87,8 +96,11 @@ namespace WobblyScript.GateTests
         public readonly List<(double At, uint Id, string Text)> Statuses = new List<(double, uint, string)>();
         public readonly HashSet<uint> NoToolkit = new HashSet<uint>(), NotReady = new HashSet<uint>();
 
+        public int StatusCalls;
+
         public string Status(uint id, string text)
         {
+            StatusCalls++;
             if (NoToolkit.Contains(id)) return "NoToolkit";
             if (NotReady.Contains(id)) return "NotReadyYet";
             Statuses.Add((Time, id, text));

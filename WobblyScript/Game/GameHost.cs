@@ -85,7 +85,11 @@ namespace WobblyScript
 
         private static PlayerInfo Info(ModPlayer p)
         {
-            var info = new PlayerInfo { Id = p.NetworkId, Name = p.Name, IsLocal = p.IsLocal, IsPrimary = p.IsPrimary };
+            var info = new PlayerInfo
+            {
+                Id = p.NetworkId, Name = p.Name, IsLocal = p.IsLocal, IsPrimary = p.IsPrimary,
+                Pc = p.IsLocal ? (uint?)null : p.ConnectionId,
+            };
             var position = p.Position;
             if (position.HasValue)
             {

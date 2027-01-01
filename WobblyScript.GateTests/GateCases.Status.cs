@@ -254,6 +254,69 @@ namespace WobblyScript.GateTests
                     string.Join("|", rig.Host.Banners.Select(b => b.Text)), "exactly at, one over, far over");
                 return "";
             });
+
+            // A banner is the whole PC's: two players on one PC without toolkit get the common text once, their own each.
+            Add(list, "SL16", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.NoToolkit.Add(3);
+                rig.Host.OnPc(2, 7);
+                rig.Host.OnPc(3, 7);
+                Play(rig, 6);
+                In(rig, pack, s, "players.status('all')");
+                Play(rig, 5);
+                Check.Equal("2:all", Sent(rig), "the common text");
+                In(rig, pack, s, "players.find('3'):status('you')");
+                Play(rig, 5);
+                Check.Equal("2:all 3:you", Sent(rig), "their own");
+                In(rig, pack, s, "players.find('2'):status('me') players.find('3'):status(nil)");
+                Play(rig, 5);
+                Check.Equal("2:all 3:you 2:me 3:all", Sent(rig), "the common text through the second player");
+                return "";
+            });
+
+            Add(list, "SL17", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                foreach (var text in new[] { "'Hide!'", "nil", "'Hide!'" })
+                {
+                    In(rig, pack, s, "players.status(" + text + ")");
+                    Play(rig, 12);
+                }
+                Check.Equal("2:Hide! 2:Hide!", Sent(rig), "taken away, then the same text again");
+                return "";
+            });
+
+            Add(list, "SL18", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                rig.Host.StatusCalls = 0;
+                In(rig, pack, s, "n = 0 task.every(0.01, function() n = n + 1 players.status('n' .. n) end)");
+                Play(rig, 10);
+                Check.That(rig.Host.StatusCalls <= 42, "calls in 10 s for two players: " + rig.Host.StatusCalls);
+                Check.Equal(3, rig.Host.Banners.Count, "banners");
+                return rig.Host.StatusCalls + " calls";
+            });
+
+            // A text for the whole PC counts as seen by the player who was skipped: their own, set again, is news.
+            Add(list, "SL19", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.NoToolkit.Add(3);
+                rig.Host.OnPc(2, 7);
+                rig.Host.OnPc(3, 7);
+                Play(rig, 6);
+                foreach (var code in new[] { "players.status('score')", "players.find('3'):status('it')",
+                    "players.find('3'):status(nil)", "players.find('3'):status('it')" })
+                {
+                    In(rig, pack, s, code);
+                    Play(rig, 12);
+                }
+                Check.Equal("2:score 3:it 3:it", Sent(rig), "their own text a second time");
+                return "";
+            });
         }
     }
 }

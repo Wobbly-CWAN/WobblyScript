@@ -19,7 +19,8 @@ namespace WobblyScript.Core
             /// <summary>The toolkit's line, or else a banner, still has to take up <see cref="Text"/>.</summary>
             public bool Due, BannerDue;
             public string LastBanner;
-            public double NextTry = double.NegativeInfinity;
+            /// <summary>Not before these: the next call for the toolkit's line, and for the banner.</summary>
+            public double NextLine = double.NegativeInfinity, NextBanner = double.NegativeInfinity;
             public int Failures;
         }
 
@@ -88,8 +89,8 @@ namespace WobblyScript.Core
             {
                 var line = pair.Value;
                 Look(pair.Key, line);
-                if (line.Due && now >= line.NextTry) Send(pair.Key, line);
-                if (line.BannerDue && now >= line.NextTry && now - line.SeenAt >= Limits.StatusFirstBannerSeconds
+                if (line.Due && now >= line.NextLine) Send(pair.Key, line);
+                if (line.BannerDue && now >= line.NextBanner && now - line.SeenAt >= Limits.StatusFirstBannerSeconds
                     && banners.IsFree(pair.Key))
                     Banner(pair.Key, line);
             }
@@ -113,8 +114,9 @@ namespace WobblyScript.Core
         private void Send(uint id, Line line)
         {
             line.Due = false;
+            if (line.Text == null) line.LastBanner = null;      // taken away: the same text is news again
             if (line.Text == line.Shown) return;
-            line.NextTry = host.RealTime + Limits.StatusGapSeconds;
+            line.NextLine = host.RealTime + Limits.StatusGapSeconds;
             var result = host.Status(id, line.Text == null ? null : Texts.PlainText(line.Text));
             switch (result)
             {
@@ -124,17 +126,18 @@ namespace WobblyScript.Core
                     break;
                 case "NotReadyYet":
                     line.Due = true;
-                    line.NextTry = host.RealTime + Limits.StatusRetrySeconds;
+                    line.NextLine = host.RealTime + Limits.StatusRetrySeconds;
                     break;
                 case "NoToolkit":
                 case "NoChannel":
                 case "PeerTooOld":
                     line.Shown = null;
-                    line.NextTry = double.NegativeInfinity;      // nothing was sent: no gap before the banner
+                    line.NextBanner = double.NegativeInfinity;
                     line.BannerDue = line.Text != null && line.Text != line.LastBanner;
                     break;
                 default:
-                    line.Due = Retry(line, result);
+                    line.NextLine = host.RealTime + Limits.StatusRetrySeconds;
+                    line.Due = Again(line, result);
                     break;
             }
         }
@@ -142,18 +145,38 @@ namespace WobblyScript.Core
         private void Banner(uint id, Line line)
         {
             var wanted = Wanted(id);
+            if (OnSameScreen(id, wanted))
+            {
+                line.BannerDue = false;
+                line.LastBanner = line.Text;
+                return;
+            }
             var why = banners.Banner(wanted.Scope, id, wanted.Text, "status");
             if (why == null)
             {
                 line.LastBanner = line.Text;
                 line.BannerDue = false;
             }
-            else line.BannerDue = Retry(line, why);
+            else
+            {
+                line.NextBanner = host.RealTime + Limits.StatusRetrySeconds;
+                line.BannerDue = Again(line, why);
+            }
         }
 
-        private bool Retry(Line line, string why)
+        // A banner is the whole PC's: split-screen players get the text for everyone once, through the first of them.
+        private bool OnSameScreen(uint id, Entry wanted)
         {
-            line.NextTry = host.RealTime + Limits.StatusRetrySeconds;
+            var pc = host.PlayerById(id)?.Pc;
+            if (pc == null) return false;
+            foreach (var p in host.Players())
+                if (p.Pc == pc && p.Id < id && Wanted(p.Id) == wanted) return true;
+            return false;
+        }
+
+        // Counts a failure; false after the last try, which the log hears of.
+        private bool Again(Line line, string why)
+        {
             if (++line.Failures < Limits.StatusTries) return true;
             once.Log(LogLevel.Warning, "status", why, "a status text wasn't sent: " + why);
             return false;

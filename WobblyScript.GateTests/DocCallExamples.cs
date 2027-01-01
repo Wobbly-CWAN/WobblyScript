@@ -59,6 +59,12 @@ namespace WobblyScript.GateTests
             foreach (Match m in Regex.Matches(code, @"(?<![.:\w])([a-z_]+)\.([a-z_]+)"))
                 if (libraries.Contains(m.Groups[1].Value) && m.Groups[1].Value != "settings" && !full.Contains(m.Value))
                     yield return m.Value;
+            // 1.1's names, also those of libraries that are gone.
+            foreach (var row in OldNames.Rows.Where(r => r.Kind == OldNames.Kind.Gone))
+            {
+                var old = row.Where.Length == 0 ? row.Old : row.Where + "." + row.Old;
+                if (!full.Contains(old) && Regex.IsMatch(code, @"(?<![.:\w])" + Regex.Escape(old) + @"[({]")) yield return old;
+            }
             foreach (Match m in Regex.Matches(code, @":([a-z_]+)[({]"))
                 if (!methods.Contains(m.Groups[1].Value) && !Allowlist.Names.Contains("string." + m.Groups[1].Value))
                     yield return ":" + m.Groups[1].Value;

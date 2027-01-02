@@ -9,11 +9,10 @@ namespace WobblyScript.Core
         /// <summary>The last answer.</summary>
         public bool InControl => Mode != null;
 
-        /// <summary>A mode that runs or waits takes control. A noted start only keeps it, never takes it.</summary>
-        public void Update(ActiveMode active, WaitingStart waiting, bool noted, double now)
+        /// <summary>A mode that runs takes control. A noted start only keeps it, never takes it.</summary>
+        public void Update(ActiveMode active, bool noted, double now)
         {
             if (active != null) Take(active.Mode.Decl, active.Pack.Info.Id, now);
-            else if (waiting != null) Take(waiting.Mode, waiting.PackId, now);
             else if (Mode == null) return;
             else if (noted) until = now + Limits.ControlGapSeconds;
             else if (now >= until) LetGo();

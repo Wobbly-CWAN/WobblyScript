@@ -163,6 +163,9 @@ namespace WobblyScript.GateTests
             for (int i = 0; i < frames; i++) Frame();
         }
 
+        /// <summary>Switches a mode on from free roam and runs the frame its on_start begins in.</summary>
+        public void SwitchOn(string key) { S.RequestMode(key); Run(1 + Limits.ControlTicks); }
+
         public bool Busy => S.Packs.Any(p => p.Live && p.Queue.Count > 0);
 
         /// <summary>Ticks until every queue is empty, at most 200 frames.</summary>

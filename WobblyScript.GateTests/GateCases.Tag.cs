@@ -54,7 +54,7 @@ namespace WobblyScript.GateTests
             public void Start()
             {
                 Rig.S.RequestMode(id + ":tag");
-                Run(0.2);
+                Run(0.2 + 0.1 * Limits.ControlTicks);
             }
 
             // A tenth of a second a frame: one tick of the mode each.
@@ -1206,7 +1206,7 @@ namespace WobblyScript.GateTests
                     g.Run(1);
                     g.Host.TeleportsNow = false;
                     g.Rig.S.RequestMode(TestPacks.MoveKey);
-                    g.Run(0.2);
+                    g.Run(0.2 + 0.1 * Limits.ControlTicks);
                     Check.That(Line("move asked ").EndsWith("move asked true nil to 48.000 40.250 -86.500"), Line("move asked "));
                     Check.Equal(1, g.Rig.S.Moves.Waiting(g.Pack), "under way");
                     g.Rig.S.RequestMode("none");

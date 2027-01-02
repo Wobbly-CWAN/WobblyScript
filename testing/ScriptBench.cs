@@ -128,6 +128,7 @@ namespace WobblyScript.Testing
             host.Time += FrameSeconds;
             players.Poll(scheduler, host);      // what raises players.joined and the rest
             scheduler.Tick();
+            scheduler.ApplyControl();
         }
 
         // Until nothing is queued any more; what waits for a time goes on in Wait.

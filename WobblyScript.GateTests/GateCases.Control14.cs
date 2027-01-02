@@ -251,8 +251,7 @@ namespace WobblyScript.GateTests
                 game.Fault("broke");
                 Play(rig, 0.5);
                 Check.Equal("game:a", Controls(rig), "control is kept");
-                Says(rig, "game mode game:a can't start: broke");
-                Says(rig, "[manager] ended game:a refused");
+                Says(rig, "[manager] ended game:a failed");
                 Play(rig, 1);
                 Check.Equal("game:a free", Controls(rig), "free after the second");
                 Check.Equal(0, Lines(rig, "start a"), "never started");
@@ -273,7 +272,9 @@ namespace WobblyScript.GateTests
 
                 m.S.RequestMode("game:a");
                 rig.Frame();
+                int began = rig.Host.Controls.Last().Frame;
                 m.S.RequestMode("game:b");
+                Check.Equal(2, FrameOf(rig, "start b", 5) - began, "frames from control to the other's on_start");
                 Play(rig, 0.5);
                 Check.Equal(0, Lines(rig, "start a"), "the first never starts");
                 Check.Equal(1, Lines(rig, "start b"), "the other does");
@@ -290,8 +291,8 @@ namespace WobblyScript.GateTests
                 Check.Equal("game:a", Controls(rig), "waiting");
                 manager.Stop("off", true);
                 Play(rig, 1.5);
-                Check.Equal(0, Lines(rig, "start a"), "nothing starts");
-                Check.Equal("game:a free", Controls(rig), "free again");
+                Check.Equal(1, Lines(rig, "start a"), "the mode was on already: it starts");
+                Check.Equal("game:a", Controls(rig), "and keeps control");
                 return "";
             });
 
@@ -380,7 +381,7 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            // A mod's start while it waits: told when it's replaced or stopped, as a noted one is.
+            // A mod's start while its on_start waits: the mode is on, so it ends as any running one does.
             Add(list, "CT15", () =>
             {
                 foreach (var way in new[] { "host", "stop", "world", "mod" })
@@ -394,16 +395,52 @@ namespace WobblyScript.GateTests
                     else if (way == "stop") Check.That(m.Stop("enough"), "stop while it waits");
                     else if (way == "world") m.S.StopAll("world gone", true);
                     else Check.Equal("true", m.Go("game:b"), "another mod's start");
-                    var why = way == "stop" ? "enough" : way == "world" ? "world gone" : "another game mode was chosen";
-                    m.Ends("game:a refused " + why + " -", way);
                     Play(rig, 1);
+                    m.Ends("game:a " + (way == "host" ? "stopped -" : way == "stop" ? "stopped enough" :
+                        way == "world" ? "stopped world gone" : "switched -") + " -", way);
                     Check.Equal(0, Lines(rig, "start a"), way + ": nothing starts");
+                    Check.Equal(0, Lines(rig, "stop a"), way + ": no on_stop without on_start");
                     Check.Equal(way == "mod" ? 1 : 0, Lines(rig, "start b"), way);
                 }
                 var started = Controlled().M;
                 started.Go("game:a");
+                started.Rig.Frame();
+                Check.Equal("Map Overlay started a", string.Join("|", started.Rig.Host.Feeds), "in the first frame");
                 Play(started.Rig, 0.2);
                 Check.Equal("Map Overlay started a", string.Join("|", started.Rig.Host.Feeds), "a mod's start still says so");
+                return "";
+            });
+
+            // As in 1.2.0: after modes.start and one wait the mode runs, its on_start has run and it can be stopped.
+            Add(list, "CT16", () =>
+            {
+                var rig = new Rig();
+                rig.Approved.Add("case/modes.start");
+                Started12(rig, "case", "local ready = false modes.register{ id = 'm', on_start = function() ready = true end } " +
+                    "task.delay(1, function() modes.start('m') task.wait() " +
+                    "print('on', modes.all()[1].is_running, ready, modes.stop('done')) end)", Permits("modes.start"));
+                Play(rig, 2);
+                Says(rig, "[case] on true true true");
+                Check.That(rig.S.ActiveMode == null, "a mode is active");
+                return "";
+            });
+
+            // Game Manager's line: a player who joins right after the host's pick finds that mode running.
+            Add(list, "CT17", () =>
+            {
+                var (m, _, _) = Controlled("players.joined:connect(function() for _, x in ipairs(modes.all()) do " +
+                    "if x.is_running then return end end modes.start('game:b') end)");
+                var rig = m.Rig;
+                m.S.RequestMode("none");
+                Play(rig, 3);
+                int before = Lines(rig, "start b");
+                m.S.RequestMode("game:a");
+                rig.Frame();
+                rig.Host.AddPlayer(7, "Late", false);
+                rig.S.RaisePlayer("players.joined", 7, rig.Host.PlayerById(7).Value);
+                Play(rig, 3);
+                Check.Equal("game:a", m.S.ActiveMode?.Key, "the host's pick stays");
+                Check.Equal(before, Lines(rig, "start b"), "b didn't start");
                 return "";
             });
 

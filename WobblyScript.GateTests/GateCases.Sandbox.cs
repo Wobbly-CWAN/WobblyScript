@@ -146,8 +146,7 @@ namespace WobblyScript.GateTests
                 Check.That(r == null || !r.Boolean, "a finished handler's coroutine resumed");
                 r = rig.Eval(pack, "local ok, v = coroutine.resume(mine) return ok and v + wrapped()");
                 Check.That(r != null && r.Type == DataType.Number && r.Number == 15, "a live one didn't resume: " + rig.LastErrors());
-                rig.S.RequestMode("p:m");
-                rig.Frame();
+                rig.SwitchOn("p:m");
                 rig.S.RequestMode("none");
                 rig.Frame();
                 Check.That(rig.Host.Logs.Any(l => l.Contains("[p] stop false") && l.Contains(refused)),

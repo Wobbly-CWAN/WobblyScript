@@ -49,9 +49,9 @@ end }
                 for (int cycle = 1; cycle <= 100; cycle++)
                 {
                     rig.Host.Time += 11;    // the banner target is free again, so one is sent and three queue
-                    rig.S.RequestMode("p:m");
                     long pauses = pack.Pauses;
-                    rig.Run(3);
+                    rig.SwitchOn("p:m");
+                    rig.Run(2);
                     if (pack.Pauses > pauses) paused++;
                     var mode = pack.Scopes.Single(s => s.Id == "mode:m");
                     Check.That(mode.Timers.Count >= 10 && mode.Handlers.Count == 10 && mode.Own.Count == 5 && mode.QueuedBanners >= 2,
@@ -91,8 +91,8 @@ end }
                 var rig = new Rig();
                 var pack = rig.Load("p", "modes.register{ id='m', on_start=function() task.every(0, function() end) " +
                     "use('test.spawn').spawn() end, on_stop=function() while true do end end }");
-                rig.S.RequestMode("p:m");
-                rig.Run(2);
+                rig.SwitchOn("p:m");
+                rig.Run(1);
                 var mode = pack.Scopes.Single(s => s.Id == "mode:m");
                 rig.S.RequestMode("none");
                 rig.Run(1);
@@ -128,8 +128,8 @@ end }
                 var pack = rig.Load("p", "use('test.spawn').spawn() " +
                     "modes.register{ id='m', on_start=function() use('test.spawn').spawn() " +
                     "task.every(1, function() while true do end end) end, on_stop=function() print('mode stopped') end }");
-                rig.S.RequestMode("p:m");
-                rig.Run(2);
+                rig.SwitchOn("p:m");
+                rig.Run(1);
                 Check.Equal("p:m", rig.S.ActiveMode?.Key ?? "none", "the mode runs: " + rig.LastErrors());
                 Check.Equal(2, rig.Modules.Spawned.Count, "spawned before");
                 var scopes = pack.Scopes.ToList();
@@ -154,8 +154,8 @@ end }
                 var pack = rig.Load("p",
                     "modes.register{ id='a', on_start=function() task.every(0, function() end) end, on_stop=function() print('a stops') end }" +
                     "modes.register{ id='b', on_start=function() print('b starts') end }");
-                rig.S.RequestMode("p:a");
-                rig.Run(2);
+                rig.SwitchOn("p:a");
+                rig.Run(1);
                 rig.S.RequestMode("p:b");
                 rig.Run(1);
                 var log = rig.Host.Logs;

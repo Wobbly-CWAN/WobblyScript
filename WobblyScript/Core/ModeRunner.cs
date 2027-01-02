@@ -31,19 +31,6 @@ namespace WobblyScript.Core
         public string Map;
     }
 
-    /// <summary>A mode that starts from free roam, while the other mods are told to step back.</summary>
-    internal sealed class WaitingStart
-    {
-        public string Key;
-        public string Map;
-        public ModeDecl Mode;
-        public string PackId;
-        /// <summary>The start that was noted; null for the host's pick and the starting mode.</summary>
-        public PendingStart Note;
-        /// <summary>Ticks until it is switched on.</summary>
-        public int Ticks;
-    }
-
     // The part of the scheduler that switches game modes: one at a time, and what its pack is told.
     internal sealed partial class Scheduler
     {
@@ -51,7 +38,6 @@ namespace WobblyScript.Core
         public void RequestMode(string key)
         {
             DropNoted(Replaced);
-            DropWaiting(Replaced);
             pendingMode = key;
             stopWhy = null;
             StartingMode = null;
@@ -69,7 +55,6 @@ namespace WobblyScript.Core
             // With "none" still to come, the same mode ends first and starts again.
             if (key == ActiveMode?.Key && pendingMode != "none") return Reasons.ModeRunning;
             DropNoted(Replaced);
-            DropWaiting(Replaced);
             StartingMode = null;
             if (pendingMode != "none") pendingMode = null;
             pendingStart = new PendingStart { Key = key, By = by, Map = map, At = Host.RealTime };
@@ -80,12 +65,11 @@ namespace WobblyScript.Core
         /// <returns>False when no mode runs and none is wanted.</returns>
         public bool RequestHostStop(string by, string why)
         {
-            var wanted = waiting?.Key ?? pendingStart?.Key ?? Wish(pendingMode) ?? Wish(StartingMode);
+            var wanted = pendingStart?.Key ?? Wish(pendingMode) ?? Wish(StartingMode);
             var key = ActiveMode?.Key ?? wanted;
             if (key == null) return false;
             why = string.IsNullOrEmpty(why) ? null : Texts.Cut(why, Limits.ReasonChars);
             DropNoted(why);
-            DropWaiting(why);
             RequestMode("none");
             stopWhy = why;
             Host.Log(LogLevel.Info, "[" + by + "] ended " + key + (why == null ? "" : ": " + why));
@@ -99,18 +83,6 @@ namespace WobblyScript.Core
         {
             var noted = pendingStart;
             pendingStart = null;
-            Refused(noted, why);
-        }
-
-        private void DropWaiting(string why)
-        {
-            var noted = waiting?.Note;
-            waiting = null;
-            Refused(noted, why);
-        }
-
-        private void Refused(PendingStart noted, string why)
-        {
             if (noted?.By == null) return;
             var pack = noted.Key.Substring(0, noted.Key.IndexOf(':'));
             var name = Asked(pack)?.Manifest?.Modes.Find(m => pack + ":" + m.Id == noted.Key)?.Name;
@@ -132,7 +104,7 @@ namespace WobblyScript.Core
                 if (key == null) return Texts.Cut(error, Limits.ReasonChars);
                 if (key == "none") return "unknown game mode none";
             }
-            if (key == (ActiveMode?.Key ?? waiting?.Key)) return Reasons.ModeRunning;
+            if (key == ActiveMode?.Key) return Reasons.ModeRunning;
             pendingStart = new PendingStart
             {
                 Key = key, Pack = pack, Map = map, At = Math.Max(Host.RealTime, lastScriptStart + Limits.ModeStartSeconds),
@@ -144,79 +116,23 @@ namespace WobblyScript.Core
         public void DropStart(PackRuntime pack)
         {
             if (pendingStart?.Pack == pack) pendingStart = null;
-            if (waiting?.Note?.Pack == pack) waiting = null;
         }
 
-        // The wishes for a mode, at the start of a Tick. While a start from free roam waits, the later ones wait too.
-        private void StartModes()
+        // <paramref name="waiting"/> is what was noted before this Tick: a mod's start that came during it waits for the next.
+        private void StartNoted(PendingStart waiting)
         {
             var noted = pendingStart;
-            if (waiting != null)
-            {
-                if (--waiting.Ticks > 0) return;
-                var due = waiting;
-                waiting = null;
-                GoTo(due.Key, due.Map, due.Note);
-            }
-            if (StartingMode != null && !Packs.Any(p => p.Live && p.Info.State == PackState.Loading))
-            {
-                var key = StartingMode;
-                StartingMode = null;
-                if (key != "none") Ask(key, null, null);
-            }
-            if (pendingMode != null)
-            {
-                var key = pendingMode;
-                var why = stopWhy;
-                pendingMode = stopWhy = null;
-                // A stop never waits, and it alone has a reason.
-                if (key == "none")
-                {
-                    waiting = null;
-                    SwitchMode(key, null, why);
-                }
-                else Ask(key, null, null);
-            }
-            if (waiting == null) StartNoted(noted);
-        }
-
-        // <paramref name="before"/> is what was noted before this Tick: a mod's start that came during it waits for the next.
-        private void StartNoted(PendingStart before)
-        {
-            var noted = pendingStart;
-            if (noted == null || Host.RealTime < noted.At || (noted.By != null && noted != before)) return;
+            if (noted == null || Host.RealTime < noted.At || (noted.By != null && noted != waiting)) return;
             pendingStart = null;
             if (noted.By == null) lastScriptStart = Host.RealTime;
-            Ask(noted.Key, noted.Map, noted);
+            SwitchMode(noted.Key, noted.Map);
+            if (ActiveMode?.Key != noted.Key) return;
+            Host.Feed((noted.By ?? noted.Pack.Name) + " started " + ActiveMode.Mode.Name);
+            if (noted.Map != null) Host.Log(LogLevel.Info, "[" + (noted.By ?? noted.Pack.Info.Id) + "] started " + noted.Key + ", map " + noted.Map);
         }
 
-        // From free roam a mode starts Limits.ControlTicks later, so that other mods have stepped back by then. With control
-        // already ours, and for a mode that can't start, at once.
-        private void Ask(string key, string map, PendingStart note)
-        {
-            waiting = null;
-            if (ActiveMode == null && !Rule.InControl)
-            {
-                var (pack, mode) = FindMode(key);
-                if (mode != null)
-                {
-                    waiting = new WaitingStart
-                    {
-                        Key = key, Map = map, Mode = mode.Decl, PackId = pack.Info.Id, Note = note, Ticks = Limits.ControlTicks,
-                    };
-                    return;
-                }
-            }
-            GoTo(key, map, note);
-        }
-
-        private void GoTo(string key, string map, PendingStart note)
-        {
-            SwitchMode(key, map);
-            if (note == null || ActiveMode?.Key != key) return;
-            Host.Feed((note.By ?? note.Pack.Name) + " started " + ActiveMode.Mode.Name);
-            if (map != null) Host.Log(LogLevel.Info, "[" + (note.By ?? note.Pack.Info.Id) + "] started " + key + ", map " + map);
-        }
+        // From free roam, on_start and what its pack queued after it wait until the other mods have stepped back.
+        private bool Waits(WorkItem next) => stepBack > 0 && next == ActiveMode?.Scope.StartItem;
 
         /// <summary>Every mode in a Running pack.</summary>
         public IEnumerable<(PackRuntime Pack, ModeDef Mode)> RunningModes() =>
@@ -331,6 +247,7 @@ namespace WobblyScript.Core
             var options = new Table(pack.Script);
             if (map != null) options["map"] = map;
             ActiveMode = active;
+            if (!Rule.InControl) stepBack = Limits.ControlTicks;
             ModeNotes.Remove(active.Key);
             News.Moved();
             scope.StartItem = new WorkItem

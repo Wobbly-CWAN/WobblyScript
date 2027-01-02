@@ -232,9 +232,9 @@ namespace WobblyScript.Core
         private readonly Dictionary<string, PackInfo> asked = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
         private string pendingMode;
         private PendingStart pendingStart;
-        private WaitingStart waiting;
         /// <summary>Which mode has control; other mods step back while one has.</summary>
         public readonly ControlRule Rule = new ControlRule();
+        private int stepBack;      // Ticks until the other mods have stepped back
         private string stopWhy;     // what a mod's Stop said: for the record, scripts hear nil
         private double lastScriptStart = double.NegativeInfinity;
         private bool noStack;
@@ -411,7 +411,6 @@ namespace WobblyScript.Core
                 People.Clear();
 
                 DropNoted(why);
-                DropWaiting(why);
                 pendingMode = null;
                 stopWhy = null;
                 lastScriptStart = double.NegativeInfinity;
@@ -425,7 +424,6 @@ namespace WobblyScript.Core
             // Free roam again, after the mode's own changes are put back.
             finally
             {
-                waiting = null;
                 Rule.LetGo();
                 Host.Control(null, null);
             }
@@ -434,7 +432,7 @@ namespace WobblyScript.Core
         /// <summary>Tells the host which mode has control. Call it once per frame, after <see cref="Tick"/>.</summary>
         public void ApplyControl()
         {
-            Rule.Update(ActiveMode, waiting, pendingStart != null, Host.RealTime);
+            Rule.Update(ActiveMode, pendingStart != null, Host.RealTime);
             Host.Control(Rule.Mode, Rule.Pack);
         }
 
@@ -460,7 +458,22 @@ namespace WobblyScript.Core
 
         public void Tick()
         {
-            StartModes();
+            if (stepBack > 0) stepBack--;
+            var waiting = pendingStart;
+            if (StartingMode != null && !Packs.Any(p => p.Live && p.Info.State == PackState.Loading))
+            {
+                var key = StartingMode;
+                StartingMode = null;
+                if (key != "none") SwitchMode(key);
+            }
+            if (pendingMode != null)
+            {
+                var key = pendingMode;
+                var why = stopWhy;
+                pendingMode = stopWhy = null;
+                SwitchMode(key, null, why);
+            }
+            StartNoted(waiting);
             WakeTasks();       // due sleepers go before timers
             FireTimers();
 
@@ -483,6 +496,7 @@ namespace WobblyScript.Core
                     while (pack.Live && pack.Queue.Count > 0 && pack.FrameMs < Limits.PackFrameMs && allMs < Limits.AllFrameMs
                         && pack.FrameAlloc < Limits.PackFrameAllocBytes)
                     {
+                        if (Waits(pack.Queue[0])) break;
                         double before = pack.FrameMs;
                         bool done = RunOne(pack.Queue[0]);
                         allMs += pack.FrameMs - before;

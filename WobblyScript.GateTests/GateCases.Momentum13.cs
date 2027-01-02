@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using WobblyScript.Core;
+using WobblyScriptSelfTest;
+
+namespace WobblyScript.GateTests
+{
+    // player:drive with keep_speed: the new vehicle changes places with the old one.
+    internal static partial class GateCases
+    {
+        private static void Keep(Driver d, string where = "nil", string kind = "speed_boat", string player = "p") =>
+            d.Run(player + ":drive('" + kind + "', " + where + ", {keep_speed = true, done = function(_, ok, why) print('done', tostring(ok), tostring(why)) end})");
+
+        // At the wheel of vehicle 1, at 20 0 0.
+        private static Driver Driven()
+        {
+            var d = new Driver();
+            d.Drive();
+            d.For(2);
+            d.Calls();
+            d.H.PlaceCalls.Clear();
+            return d;
+        }
+
+        private static void Momentum13(List<GateCase> list)
+        {
+            Add(list, "MO1", () =>
+            {
+                var d = Driven();
+                d.Events();
+                Keep(d);
+                d.For(0.4);
+                Check.Equal("prepare 2", d.Calls(), "waiting");
+                Check.That(d.H.Objects[2].Y >= Limits.DriveParkMeters, "not over the driver: " + d.H.Objects[2].Y);
+                Check.That(d.H.ChangeTries.Count == 0, "before it has settled");
+                d.For(0.3);
+                Check.Equal("2 1>2 here room", string.Join(", ", d.H.ChangeTries), "tries");
+                Check.Equal("change 2 1>2 here", d.Calls(), "no free: the host let it go");
+                Check.Equal("1 2", d.Alive, "the old one at once");
+                Check.Equal(1, d.Count("] done true"), "done");
+                d.For(1.1);
+                Check.Equal("2", d.Alive, "after a second");
+                Check.Equal("0|0|0", d.Count("] sat") + "|" + d.Count("] stood") + "|" + d.H.Teleports.Count, "events and teleports");
+                d.EachPlaceLeftOnce();
+                return "changed on the spot";
+            });
+
+            Add(list, "MO2", () =>
+            {
+                var d = Driven();
+                d.H.Fits = false;
+                Keep(d, "at(60)");
+                d.For(0.1);
+                Check.Equal(2, d.H.KeptPlaces.Count, "the parking spot and the place");
+                d.For(1);
+                Check.Equal("2 1>2 at 60 0 0 room", string.Join(", ", d.H.ChangeTries), "car to boat");
+                Check.Equal("prepare 2, change 2 1>2 at 60 0 0", d.Calls(), "calls");
+                d.EachPlaceLeftOnce();
+
+                // A plane put in the air stays held until its pilot looks ahead.
+                d.For(2);
+                d.H.ChangeTries.Clear();
+                d.H.Airborne.Add(3);
+                d.H.Ahead = false;
+                Keep(d, "at(60, 150)", "yellow_plane");
+                d.For(1);
+                Check.Equal("prepare 3, change 2 2>3 at 60 150 0", d.Calls(), "still held");
+                d.H.Ahead = true;
+                d.For(0.05);
+                Check.Equal("free 3 fly", d.Calls(), "looking ahead");
+                return "went to the place";
+            });
+
+            Add(list, "MO3", () =>
+            {
+                var d = Driven();
+                bool full = true;
+                d.H.ChangeRule = (place, room) => full ? "no room" : null;
+                Keep(d, "at(60)");
+                d.For(1.45);
+                Check.That(d.H.ChangeTries.Count >= 7 && d.H.ChangeTries.Count <= 10, "every 0.1 s: " + d.H.ChangeTries.Count);
+                d.For(0.3);
+                full = false;
+                d.For(0.3);
+                Check.That(d.H.ChangeTries.All(t => t.StartsWith("2 1>2 here")), "went elsewhere: " + string.Join(", ", d.H.ChangeTries));
+                Check.Equal("2 1>2 here room|2 1>2 here", d.H.ChangeTries[0] + "|" + d.H.ChangeTries.Last(), "air asked for in the first second only");
+                Check.Equal(1, d.Count("] done true"), "done");
+                return "later, on the spot";
+            });
+
+            Add(list, "MO4", () =>
+            {
+                var d = Driven();
+                d.H.ChangeRule = (place, room) => place == null ? "no room" : null;
+                d.Events();
+                Keep(d, "at(60)");
+                d.For(3.3);
+                Check.That(d.H.ChangeTries.All(t => t.StartsWith("2 1>2 here")), "too early: " + d.H.ChangeTries.Last());
+                d.For(1);
+                Check.Equal("2 1>2 at 60 0 0", d.H.ChangeTries.Last(), "the place");
+                Check.Equal("1|0|0", d.Count("] done true") + "|" + d.Count("] sat") + "|" + d.Count("] stood"), "done and events");
+
+                // The place is taken: the one beside it.
+                var beside = Driven();
+                beside.H.Fits = false;
+                beside.H.ChangeRule = (place, room) => place.Value.X == 60 ? "no room" : null;
+                Keep(beside, "at(60)", "sports_car");
+                beside.For(1.2);
+                Check.Equal("2 1>2 at 60 0 0 room, 2 1>2 at 66 0 0 room", string.Join(", ", beside.H.ChangeTries), "beside");
+                return "after 3 s at the place";
+            });
+
+            Add(list, "MO5", () =>
+            {
+                foreach (var (where, seconds) in new[] { ("at(60)", Limits.DriveMovingSeconds), ("nil", Limits.DriveHereSeconds) })
+                {
+                    var d = Driven();
+                    d.H.ChangeRule = (place, room) => "no room";
+                    Keep(d, where);
+                    d.For(0.5 + seconds - 0.3);
+                    Check.Equal("1 2|0", d.Alive + "|" + d.Count("] done"), where + ": too early");
+                    d.For(0.6);
+                    Check.Equal("1|1|1", d.Alive + "|" + d.Count("] done false blocked") + "|" + d.Failures, where + ": blocked");
+                    Check.Equal("prepare 2, free 2", d.Calls(), where + ": calls");
+                    Check.Equal(1L, d.H.Driving[2], where + ": the old one");
+                    d.EachPlaceLeftOnce();
+                }
+                var water = Driven();
+                water.H.Fits = false;
+                Keep(water);
+                water.For(4);
+                Check.Equal("0|1", water.H.ChangeTries.Count + "|" + water.Count("] done false blocked"), "not possible here, no place");
+                return "blocked, in the old one";
+            });
+
+            Add(list, "MO6", () =>
+            {
+                // While the new one settles, and while there's no room.
+                foreach (var wait in new[] { 0.2, 1.5 })
+                {
+                    var d = Driven();
+                    d.H.ChangeRule = (place, room) => "no room";
+                    d.Events();
+                    Keep(d);
+                    d.For(wait);
+                    d.Calls();
+                    d.H.Sit(2, false);
+                    d.For(2.5);
+                    Check.Equal("1|1", d.Count("] stood") + "|" + d.Count("] done true"), wait + ": events");
+                    Check.Equal(1, d.Count("] sat"), wait + ": seated again");
+                    var calls = d.Calls();
+                    Check.That(calls.EndsWith("free 2, prepare 3, let go 2, seat 2 3, free 3"), wait + ": " + calls);
+                    Check.Equal("3", d.Alive, wait + ": one vehicle");
+                    d.NoneHeld();
+                }
+                return "got out, then an ordinary drive";
+            });
+
+            Add(list, "MO7", () =>
+            {
+                var setups = new (string Name, Action<Driver> Do)[]
+                {
+                    ("on foot", d => { }),
+                    ("passenger", d => d.H.Sit(2, true)),
+                    ("dead", d =>
+                    {
+                        d.H.States[(2, PlayerState.Dead)] = true;
+                        d.H.Looks.Remove(2);
+                    }),
+                    ("anchored", d =>
+                    {
+                        d.Drive();
+                        d.For(2);
+                        d.Run("p:anchor()");
+                        d.Calls();
+                    }),
+                };
+                foreach (var (name, setup) in setups)
+                {
+                    var seen = new List<string>();
+                    foreach (var keep in new[] { false, true })
+                    {
+                        var d = new Driver();
+                        setup(d);
+                        if (keep) Keep(d, "at(60)", "sports_car");
+                        else d.Drive("at(60)");
+                        d.For(1);
+                        d.H.States[(2, PlayerState.Dead)] = false;
+                        if (!d.H.Looks.ContainsKey(2)) d.H.Looks[2] = new HoldLook(false, false, false);
+                        d.For(2);
+                        Check.Equal(0, d.H.ChangeTries.Count, name + ": a change");
+                        seen.Add(d.Calls() + " | " + d.Alive);
+                    }
+                    Check.Equal(seen[0], seen[1], name);
+                }
+                return "today's drive";
+            });
+
+            Add(list, "MO8", () =>
+            {
+                var d = new Driver();
+                d.Join(3);
+                d.Run("q = players.all()[3] p:drive('sports_car', at(20)) q:drive('sports_car', at(20))");
+                d.For(2);
+                d.Calls();
+                d.Run("q = players.all()[3] p:drive('speed_boat', nil, {keep_speed = true}) q:drive('speed_boat', nil, {keep_speed = true})");
+                d.For(0.1);
+                var a = d.H.Objects[3];
+                var b = d.H.Objects[4];
+                double apart = Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Z - b.Z) * (a.Z - b.Z));
+                Check.That(apart >= Limits.DriveSideAir - 0.1, "parked " + apart + " m apart");
+                d.For(0.7);
+                Check.Equal(2, d.H.ChangeTries.Count, "changes");
+                Check.That(d.H.Driving[2] + d.H.Driving[3] == 7 && d.H.Driving[2] != d.H.Driving[3], "driving " + d.H.Driving[2] + " " + d.H.Driving[3]);
+                d.For(2);
+                Check.Equal("3 4", d.Alive, "the old ones");
+                return "both changed";
+            });
+
+            Add(list, "MO9", () =>
+            {
+                var d = Driven();
+                d.Run("local function watch(x, name) areas.circle(position.new(x, 0, 0), 1).entered:connect(function() print('in ' .. name) end) end\n" +
+                    "watch(30, 'thin') watch(45, 'between')");
+                d.H.Place(2, 27, 1, 0);
+                d.For(0.3);
+                d.H.Fits = false;
+                d.H.HoldSeats = true;
+                bool full = true;
+                d.H.ChangeRule = (place, room) => full ? "no room" : null;
+                Keep(d, "at(50)");
+                d.For(1);
+                d.H.Place(2, 33, 1, 0);
+                d.For(0.3);
+                Check.Equal(1, d.Count("] in thin"), "driven through while waiting");
+                d.H.Place(2, 40, 1, 0);
+                d.For(0.3);
+                full = false;
+                d.For(0.3);
+                d.H.AnswerSeats();
+                d.For(0.5);
+                Check.Equal("1|0|1", d.Count("] done true") + "|" + d.Count("] in between") + "|" + d.Count("] in thin"), "the jump to the place");
+                return "counted while driving, not the jump";
+            });
+
+            Add(list, "MO10", () =>
+            {
+                var ends = new (string Name, Action<Driver> Do)[]
+                {
+                    ("scope", d => d.End()),
+                    ("player", d => d.H.RemovePlayer(2)),
+                    ("world", d => d.Rig.S.StopAll("world unloading", true)),
+                };
+                foreach (var (name, end) in ends)
+                {
+                    var d = Driven();
+                    d.H.ChangeRule = (place, room) => "no room";
+                    Keep(d, "at(60)");
+                    d.For(1);
+                    end(d);
+                    d.For(2);
+                    Check.That(!d.H.Objects[2].Alive, name + ": the new vehicle stays");
+                    Check.That(!d.Rig.S.Drives.Under(2) && !d.Rig.S.Moves.Busy(2), name + ": not over");
+                    Check.Equal(0, d.H.KeptPlaces.Count, name + ": the map is still held");
+                    d.NoneHeld();
+                }
+                return "nothing left";
+            });
+
+            Add(list, "MO11", () =>
+            {
+                var d = Driven();
+                Errors(d.Rig, d.Pack(), "players.all()[2]:drive('speed_boat', nil, {keep_speed = 1})", "keep_speed must be true or false");
+                Check.Equal("", d.Calls(), "nothing made");
+                d.Run("p:drive('speed_boat', nil, {keep_speed = false})");
+                d.For(1);
+                Check.Equal("prepare 2, let go 2, seat 2 1>2, free 2", d.Calls(), "false: today's drive");
+                return "a boolean";
+            });
+        }
+    }
+}

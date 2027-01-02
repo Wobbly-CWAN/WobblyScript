@@ -85,7 +85,7 @@ namespace WobblyScript.Core
             queues.TryGetValue(id, out var queue);
             move.Asked = host.RealTime;
             move.AtEnd = move.Scope.Ending;
-            int replaces = queue == null ? -1 : Replaced(queue, move);
+            int replaces = queue == null ? -1 : Replaced(id, queue, move);
             if (replaces < 0 && (queue?.Count >= Limits.MaxMovesPerPlayer || Waiting(pack) >= Limits.MaxPendingMoves)) return Reasons.TooMany;
             if (move.Kind == MoveKind.Respawn)
             {
@@ -96,6 +96,7 @@ namespace WobblyScript.Core
             {
                 var old = queue[replaces];
                 move.NotBefore = old.NotBefore;
+                if (old.Started) Drives.Stop(id);
                 queue[replaces] = move;
                 End(id, old, Reasons.NewerMove);
                 return null;
@@ -115,10 +116,13 @@ namespace WobblyScript.Core
         }
 
         // The waiting move this one takes the place of, or -1. A scope has at most one from its on_stop; else a teleport
-        // replaces the teleport asked for just before it, and a drive the drive.
-        private static int Replaced(List<Move> queue, Move move)
+        // replaces the teleport asked for just before it, and a drive the drive. A drive that only waits to change vehicles
+        // is replaced too, though it has started.
+        private int Replaced(uint id, List<Move> queue, Move move)
         {
             if (move.AtEnd) return queue.FindIndex(m => !m.Started && m.Scope == move.Scope);
+            if (move.Kind == MoveKind.Drive && queue.Count == 1 && queue[0].Started && queue[0].Kind == MoveKind.Drive &&
+                queue[0].Scope == move.Scope && Drives.Waits(id)) return 0;
             var last = queue[queue.Count - 1];
             return !last.Started && last.Kind == move.Kind && move.Kind != MoveKind.Respawn && last.Scope == move.Scope
                 ? queue.Count - 1 : -1;

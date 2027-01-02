@@ -227,8 +227,9 @@ namespace WobblyScript
             if (!to.activeInHierarchy || shape.Solid.Count == 0 || !body || !body.detectCollisions) return "gone";
 
             var oldShape = VehicleRoom.Of(from);
-            var oldAt = from.transform.position;
-            var oldTurn = from.transform.rotation;
+            // The body's place: the transform is drawn up to a physics step behind it.
+            var oldAt = oldBody.position;
+            var oldTurn = oldBody.rotation;
             var velocity = oldBody.velocity;
             var turning = oldBody.angularVelocity;
             var way = Level(velocity);
@@ -279,8 +280,12 @@ namespace WobblyScript
             Move(to, spot);
 
             old.SetShouldKnockoutbPlayerIfGoingFast(false);
+            var putOut = new List<PlayerController>();
             for (int i = riders.Count - 1; i >= next.GetSeatCount(); i--)
+            {
                 riders[i].GetPlayerControllerInteractor().ForceRequestExit();
+                putOut.Add(riders[i]);
+            }
             ActionEnterExitInteract.Transfer(old, next);
             from.GetComponent<PlayerVehicle>().ServerSetGameObjectActive(false);
 
@@ -291,6 +296,7 @@ namespace WobblyScript
             // They have changed over: a failure from here on doesn't undo that.
             var heading = Quaternion.Euler(0f, spot.Turn.eulerAngles.y, 0f);
             host.Guarded("putting the riders into their seats", () => Settle(to, heading, velocity), false);
+            host.Guarded("putting down who has no seat", () => PutDown(to, putOut, heading), false);
             if (!held)
             {
                 host.Guarded("giving a changed vehicle its speed", () => Send(to, velocity, turning), false);
@@ -332,6 +338,24 @@ namespace WobblyScript
                 character.SetPlayerPositionAndRotation(seat.position, heading, false);
                 var ragdoll = character.GetPlayerBody();
                 if (ragdoll) ragdoll.SetRagdollVelocity(velocity);
+                vehicles.LetPass(vehicle, character.gameObject);
+            }
+            return true;
+        }
+
+        // Those without a seat in the new one stand at its first seat's exit. The game's own exit found the new vehicle
+        // standing at theirs, and put them at another one of the old vehicle, maybe inside the new one, or high up.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool PutDown(GameObject vehicle, List<PlayerController> riders, Quaternion heading)
+        {
+            var seats = SeatsOf(vehicle).GetSeats();
+            var exit = seats.Length > 0 && seats[0] ? seats[0].GetSeatExitTransform() : null;
+            if (!exit) return false;
+            foreach (var rider in riders)
+            {
+                var character = rider.GetPlayerCharacter();
+                if (!character) continue;
+                character.SetPlayerPositionAndRotation(exit.position, heading, true);
                 vehicles.LetPass(vehicle, character.gameObject);
             }
             return true;

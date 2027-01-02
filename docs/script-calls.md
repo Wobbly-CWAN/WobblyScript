@@ -875,13 +875,13 @@ A player has one vehicle of your pack from this call: the earlier one goes. So d
 
 `done` runs when the player sits, or with false and the reason, such as `blocked`, `gone`, `seat taken` or `the area isn't there yet` (that part of the map is still loading).
 
-The call came with WobblyScript 1.2.0, and `keep_speed` with 1.3.0. With `keep_speed = true`, a player who drives a vehicle of your pack changes into the new one without stopping. They drive on while it's made, and about 0.7 seconds later it takes over where they are, with their speed and direction. Passengers come along while there are seats. Somebody on foot, dead, in a passenger seat, in another vehicle or held with `player:anchor` gets the drive described above, also when that happens during the wait.
+The call came with WobblyScript 1.2.0, and `keep_speed` with 1.3.0. With `keep_speed = true`, a player who drives a vehicle of your pack changes into the new one without stopping. They drive on while it's made, and about 0.7 seconds later it takes over where they are, with their speed and direction. Passengers come along while there are seats. Somebody on foot, dead, in a passenger seat, in another vehicle or held with `player:anchor` gets the drive described above, also when that happens during the wait. Another `player:drive` from the same mode during the wait takes its place: that change doesn't happen, and its `done` gets `a newer move took its place`.
 
 The new vehicle takes over where the old one is if it can be there:
 
-- In water: boats, the sea plane, the hovercraft, the flying car and the hamster ball.
+- In water: boats, the sea plane, the hovercraft, the flying car and the hamster ball. A car that's less than 0.7 metres under the surface, as on a ford, isn't in water. A boat counts as in water all the time.
 - From a plane or another air vehicle, 10 metres or more up: air vehicles and the flying car.
-- Anywhere else, also in a jump: land vehicles (the hovercraft, flying car and hamster ball among them) and air vehicles.
+- Anywhere else, also in a jump: land vehicles (the hovercraft, flying car and hamster ball among them) and air vehicles. From an air vehicle low over water, the only land vehicles are those three.
 
 Otherwise it goes to `place`, with the speed they had, going the way the place faces: a boat that you ask for on land, for example. An air vehicle asked for from land or water also goes there when the place is 10 metres or more over the ground. A plane put in the air gets at least 50 m/s, unless they come from a plane.
 

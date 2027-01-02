@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
+using WobblyScript.Core;
 
 namespace WobblyScript
 {
@@ -162,21 +163,28 @@ namespace WobblyScript
             var near = Physics.OverlapBox((min + max) / 2f, (max - min) / 2f, Quaternion.identity, Physics.AllLayers,
                 QueryTriggerInteraction.Ignore);
             var others = new List<(Collider Collider, bool Mover)>();
+            var movers = new List<(Collider Collider, bool Mover)>();
             for (int i = 0; i < near.Length; i++)
             {
                 var c = near[i];
                 if (ignored.Contains(c.GetInstanceID()) || ModInterop.As<WheelCollider>(c)) continue;
-                others.Add((c, c.GetComponentInParent<PlayerVehicle>() || c.GetComponentInParent<PlayerCharacter>()));
+                bool mover = c.GetComponentInParent<PlayerVehicle>() || c.GetComponentInParent<PlayerCharacter>();
+                others.Add((c, mover));
+                if (mover) movers.Add((c, mover));
             }
 
-            foreach (var (up, a) in tries)
+            Spot Try(int i) => new Spot { At = At(tries[i].Up, tries[i].Along), Turn = wanted.Turn };
+            int found = ChangeRules.Room(tries, i => Touches(shape, Try(i), movers, room), i =>
             {
-                var here = new Spot { At = At(up, a), Turn = wanted.Turn };
-                if (from.HasValue && Between(from.Value, here.At + here.Turn * shape.Middle, ignored)) continue;
-                if (Touches(shape, here, others, room)) continue;
-                spot = here;
-                higher = up;
-                along = a;
+                var here = Try(i);
+                return !(from.HasValue && Between(from.Value, here.At + here.Turn * shape.Middle, ignored)) &&
+                    !Touches(shape, here, others, room);
+            });
+            if (found >= 0)
+            {
+                spot = Try(found);
+                higher = tries[found].Up;
+                along = tries[found].Along;
                 return true;
             }
             spot = wanted;
@@ -219,9 +227,20 @@ namespace WobblyScript
             return false;
         }
 
-        private static bool Inside(Collider ours, Vector3 at, Quaternion turn, Collider other) =>
-            Physics.ComputePenetration(ours, at, turn, other, other.transform.position, other.transform.rotation,
-                out _, out float depth) && depth > Deep;
+        // The other one where its body is: an interpolated transform lags behind.
+        private static bool Inside(Collider ours, Vector3 at, Quaternion turn, Collider other)
+        {
+            var at2 = other.transform.position;
+            var turn2 = other.transform.rotation;
+            var body = other.attachedRigidbody;
+            if (body)
+            {
+                var d = body.rotation * Quaternion.Inverse(body.transform.rotation);
+                at2 = body.position + d * (at2 - body.transform.position);
+                turn2 = d * turn2;
+            }
+            return Physics.ComputePenetration(ours, at, turn, other, at2, turn2, out _, out float depth) && depth > Deep;
+        }
 
         private static bool Between(Vector3 from, Vector3 to, HashSet<int> ignored)
         {
@@ -253,6 +272,14 @@ namespace WobblyScript
         {
             var movement = vehicle.GetComponent<PlayerVehicleMovement>();
             return movement && movement.IsInWater();
+        }
+
+        /// <summary>How far under the surface; only meant while <see cref="InWater"/>.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static float Depth(GameObject vehicle)
+        {
+            var movement = vehicle.GetComponent<PlayerVehicleMovement>();
+            return movement ? movement.GetDeepInWater() : 0f;
         }
 
         /// <summary>The instance ids of the colliders of everything under it.</summary>

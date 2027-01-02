@@ -23,6 +23,20 @@ namespace WobblyScript.GateTests
             return d;
         }
 
+        // The same call without keep_speed, as for a reset.
+        private static void Again(Driver d, string where) =>
+            d.Run("p:drive('speed_boat', " + where + ", {done = function(_, ok, why) print('second', tostring(ok), tostring(why)) end})");
+
+        // Where a change goes from `was` to `next`; low over the ground unless said.
+        private static string Where(string was, string next, bool inWater, float depth, bool high = false, bool overWater = false)
+        {
+            SpawnRow Row(string id) => new SpawnRow
+            {
+                Id = id, Group = (id == "speed_boat" ? "sea" : id == "sea_plane" || id == "yellow_plane" ? "air" : "land") + " vehicles",
+            };
+            return ChangeRules.Here(Row(was), Row(next), inWater, () => depth, _ => high, null, () => overWater) ? "here" : "place";
+        }
+
         private static void Momentum13(List<GateCase> list)
         {
             Add(list, "MO1", () =>
@@ -277,6 +291,112 @@ namespace WobblyScript.GateTests
                 d.For(1);
                 Check.Equal("prepare 2, let go 2, seat 2 1>2, free 2", d.Calls(), "false: today's drive");
                 return "a boolean";
+            });
+
+            Add(list, "MO14", () =>
+            {
+                // Somebody in the way at a place: never lifted over them, the next place instead.
+                var tries = new List<(float Up, float Along)>();
+                foreach (var along in new[] { 0f, 1.5f, -1.5f })
+                    foreach (var up in new[] { 0f, 0.4f, 0.9f }) tries.Add((up, along));
+                var looked = new List<int>();
+                int found = ChangeRules.Room(tries, i => tries[i].Along == 0f && tries[i].Up == 0f, i =>
+                {
+                    looked.Add(i);
+                    return tries[i].Up > 0f;
+                });
+                Check.Equal("4|3 4", found + "|" + string.Join(" ", looked), "over somebody");
+                // The heights stay for ground and map.
+                Check.Equal(1, ChangeRules.Room(tries, i => false, i => tries[i].Up > 0f), "ground");
+                Check.Equal(-1, ChangeRules.Room(tries, i => tries[i].Up == 0f, i => true), "somebody everywhere");
+                return "not on top of anybody";
+            });
+
+            Add(list, "MO12", () =>
+            {
+                // A reset while a change waits: an ordinary drive takes the waiting one's place, whatever it waits for.
+                var phases = new (string Name, Action<Driver> Before, double Wait, Action<Driver> After)[]
+                {
+                    ("loading", d => d.H.PlaceAnswer = false, 0.2, d => d.H.PlaceAnswer = true),
+                    ("arriving", d => d.H.HoldSpawns = true, 0.2, d =>
+                    {
+                        d.H.HoldSpawns = false;
+                        d.H.AnswerSpawns();
+                    }),
+                    ("settling", d => { }, 0.2, d => { }),
+                    ("moving", d => { }, 1.2, d => { }),
+                };
+                foreach (var (name, before, wait, after) in phases)
+                {
+                    var d = Driven();
+                    d.H.ChangeRule = (place, room) => "no room";
+                    before(d);
+                    Keep(d);
+                    d.For(wait);
+                    Again(d, "at(60)");
+                    after(d);
+                    d.For(3);
+                    Check.Equal("1|1", d.Count("] done false a newer move took its place") + "|" + d.Count("] second true"), name + ": answers");
+                    Check.Equal(1, d.Alive.Split(' ').Length, name + ": vehicles " + d.Alive);
+                    Check.Equal(0, d.H.KeptPlaces.Count, name + ": the map is still held");
+                    Check.That(!d.Rig.S.Moves.Busy(2), name + ": not over");
+                    d.NoneHeld();
+                }
+                return "one vehicle, at the place";
+            });
+
+            Add(list, "MO13", () =>
+            {
+                // Once they change seats, the next drive waits its turn.
+                var d = Driven();
+                d.H.HoldSeats = true;
+                Keep(d);
+                d.For(0.8);
+                Again(d, "at(60)");
+                Check.Equal("0|0", d.Count("] done") + "|" + d.Count("] second"), "nothing answered yet");
+                d.H.HoldSeats = false;
+                d.H.AnswerSeats();
+                d.For(4);
+                Check.Equal("1|1|0", d.Count("] done true") + "|" + d.Count("] second true") + "|" + d.Count("newer move"), "both, in order");
+                Check.Equal("3", d.Alive, "the last one");
+                return "queued behind";
+            });
+
+            Add(list, "MO15", () =>
+            {
+                // A splash isn't water, and a boat is on the water also over a wave.
+                Check.Equal("here", Where("sports_car", "sports_car", true, 0.3f), "car on a ford");
+                Check.Equal("place", Where("sports_car", "speed_boat", true, 0.3f), "a boat needs more than a ford");
+                Check.Equal("place", Where("sports_car", "sports_car", true, 1f), "car under water");
+                Check.Equal("here", Where("sports_car", "speed_boat", true, 1f), "boat under the car");
+                Check.Equal("place", Where("speed_boat", "sports_car", false, 0f), "boat over a wave to car");
+                Check.Equal("here", Where("speed_boat", "speed_boat", false, 0f), "boat over a wave to boat");
+                Check.Equal("place", Where("sea_plane", "sports_car", true, 0.3f), "a sea plane afloat");
+                return "by the depth";
+            });
+
+            Add(list, "MO16", () =>
+            {
+                // A plane low over the sea: nothing that drives can appear there.
+                Check.Equal("place", Where("sea_plane", "sports_car", false, 0f, overWater: true), "to a car over the sea");
+                foreach (var kind in new[] { "hover_craft", "flying_car", "hamster_ball", "speed_boat", "yellow_plane" })
+                    Check.Equal(kind == "speed_boat" ? "place" : "here", Where("sea_plane", kind, false, 0f, overWater: true), kind);
+                Check.Equal("here", Where("yellow_plane", "sports_car", false, 0f), "low over land");
+                Check.Equal("here", Where("sports_car", "sports_car", false, 0f, overWater: true), "a car on a bridge");
+                return "the marker";
+            });
+
+            Add(list, "MO17", () =>
+            {
+                // A car pushed into a wall misses a little every frame: it gets so much in all, not every time.
+                float given = 0;
+                Check.That(ChangeRules.GiveBack(2.5f, ref given), "what a car loses after a change");
+                Check.That(ChangeRules.GiveBack(0f, ref given) && ChangeRules.GiveBack(-1f, ref given) && given == 2.5f, "nothing missing");
+                Check.That(ChangeRules.GiveBack(1.5f, ref given), "4 m/s in all");
+                Check.That(!ChangeRules.GiveBack(0.5f, ref given), "more than 4 m/s in all");
+                float once = 0;
+                Check.That(!ChangeRules.GiveBack(4.5f, ref once), "a hit");
+                return "4 m/s in all";
             });
         }
     }

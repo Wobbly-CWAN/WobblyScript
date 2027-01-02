@@ -306,29 +306,16 @@ namespace WobblyScript
                 Guarded("looking whether a vehicle can change here", () => Fits(old, was.Value, next.Value, place), false);
         }
 
-        // Where the new kind can be, by where the old vehicle is now.
-        private static bool Fits(GameObject old, SpawnRow was, SpawnRow next, Vec3? place)
-        {
-            const float high = 10f;
-            bool air = next.Group == "air vehicles", flying = false, here;
-            if (VehicleRoom.InWater(old))
-                here = next.Group == "sea vehicles" || next.Id == "sea_plane" || next.Id == "hover_craft" ||
-                    next.Id == "flying_car" || next.Id == "hamster_ball";
-            else
+        // What the rules ask the game.
+        private bool Fits(GameObject old, SpawnRow was, SpawnRow next, Vec3? place) =>
+            ChangeRules.Here(was, next, VehicleRoom.InWater(old), () => VehicleRoom.Depth(old), metres =>
             {
-                if (was.Group == "air vehicles")
-                {
-                    var own = new HashSet<int>();
-                    VehicleRoom.Ids(old, own);
-                    flying = VehicleRoom.HighUp(old.transform.position, high, own);
-                }
-                here = flying ? air || next.Id == "flying_car" : next.Group != "sea vehicles";
-            }
-            // From land or water up into the air: where the place is, if that is high.
-            if (here && air && !flying && place.HasValue)
-                here = !VehicleRoom.HighUp(new Vector3(place.Value.X, place.Value.Y, place.Value.Z), high, null);
-            return here;
-        }
+                var own = new HashSet<int>();
+                VehicleRoom.Ids(old, own);
+                return VehicleRoom.HighUp(old.transform.position, metres, own);
+            }, place.HasValue
+                ? metres => VehicleRoom.HighUp(new Vector3(place.Value.X, place.Value.Y, place.Value.Z), metres, null)
+                : (Func<float, bool>)null, () => Ground.Find(old.transform.position, Objects.Arrivals(), out _) == "water");
 
         public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done)
         {

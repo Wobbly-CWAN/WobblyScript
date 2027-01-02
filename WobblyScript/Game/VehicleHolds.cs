@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
-using LogLevel = WobblyScript.Core.LogLevel;
+using WobblyScript.Core;
 
 namespace WobblyScript
 {
@@ -16,9 +16,6 @@ namespace WobblyScript
         private const string New = "new";
         private const float PlaneSpeed = 50f, AirMetres = 10f, LookDegrees = 15f, FlownMetres = 5f;
         private const double SettleSeconds = 0.3, CarrySeconds = 0.25, PassSeconds = 0.3;
-        // More speed than this missing: it hit something, or the game caps this kind.
-        private const float Lost = 4f;
-
         private sealed class Held
         {
             public PlayerVehicle Vehicle;
@@ -39,11 +36,12 @@ namespace WobblyScript
         }
 
         /// <summary>A vehicle whose speed along the way is kept up for a moment.</summary>
-        private struct Carried
+        private sealed class Carried
         {
             public PlayerVehicle Vehicle;
             public Vector3 Way;                                 // level, length 1
             public float Speed;
+            public float Given;                                 // what was set back so far
             public double Until;
         }
 
@@ -346,7 +344,7 @@ namespace WobblyScript
         {
             var main = c.Vehicle.GetComponent<Rigidbody>();
             float missing = c.Speed - Vector3.Dot(main.velocity, c.Way);
-            if (missing > Lost) return false;
+            if (!ChangeRules.GiveBack(missing, ref c.Given)) return false;
             if (missing <= 0.01f) return true;
             var bodies = c.Vehicle.GetComponentsInChildren<Rigidbody>();
             for (int i = 0; i < bodies.Length; i++)
@@ -377,10 +375,25 @@ namespace WobblyScript
             return true;
         }
 
+        // The game ignores the pairs of somebody in a seat itself, until they get out: those are left to it.
         private void Restore(Passing p)
         {
+            if (p.Vehicle && p.Body && host.Guarded("looking who sits in a vehicle", () => SitsIn(p.Vehicle, p.Body), false)) return;
             foreach (var (a, b) in p.Pairs)
                 host.Guarded("letting a driver and a vehicle touch again", () => Touch(a, b), false);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool SitsIn(GameObject vehicle, GameObject body)
+        {
+            var seats = vehicle.GetComponent<PlayerVehicle>().GetActionEnterExitInteract().GetSeats();
+            for (int i = 0; i < seats.Length; i++)
+            {
+                var rider = seats[i] ? seats[i].GetOccupier() : null;
+                var character = rider ? rider.GetPlayerCharacter() : null;
+                if (character && character.gameObject == body) return true;
+            }
+            return false;
         }
 
         // One that is gone or switched off has forgotten the pair already.

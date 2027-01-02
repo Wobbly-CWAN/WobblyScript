@@ -15,12 +15,17 @@ namespace WobblyScript
     {
         private const string New = "new";
         private const float PlaneSpeed = 50f, AirMetres = 10f, LookDegrees = 15f, FlownMetres = 5f;
-        private const double SettleSeconds = 0.3;
+        private const double SettleSeconds = 0.3, CarrySeconds = 0.25, PassSeconds = 0.3;
+        // More speed than this missing: it hit something, or the game caps this kind.
+        private const float Lost = 4f;
 
         private sealed class Held
         {
             public PlayerVehicle Vehicle;
             public long Key;                                    // the spawned object's, for Free
+            public double Since;                                // a new one: when it was prepared
+            public float? Speed;                                // what a plane is sent off with; null: 50 m/s
+            public string Said;                                 // why it didn't change, as last logged
             public readonly HashSet<object> For = new HashSet<object>();
         }
 
@@ -33,6 +38,25 @@ namespace WobblyScript
             public bool Flew;
         }
 
+        /// <summary>A vehicle whose speed along the way is kept up for a moment.</summary>
+        private struct Carried
+        {
+            public PlayerVehicle Vehicle;
+            public Vector3 Way;                                 // level, length 1
+            public float Speed;
+            public double Until;
+        }
+
+        /// <summary>Colliders that ignore each other for a moment.</summary>
+        private struct Passing
+        {
+            public GameObject Vehicle, Body;
+            public List<(Collider A, Collider B)> Pairs;
+            public double Until;
+        }
+
+        private readonly List<Carried> carried = new List<Carried>();
+        private readonly List<Passing> passing = new List<Passing>();
         private readonly GameHost host;
         private readonly Func<GameObject> handle;
         // By instance id: on Game Pass two wrappers of one vehicle aren't the same reference.
@@ -57,6 +81,46 @@ namespace WobblyScript
                 return;
             }
         }
+
+        /// <summary>Of a new vehicle: when it was prepared.</summary>
+        public double? Since(long key) => Of(key)?.Since;
+
+        /// <summary>The speed a held plane is sent off with.</summary>
+        public void SendAt(long key, float speed)
+        {
+            var h = Of(key);
+            if (h != null) h.Speed = speed;
+        }
+
+        /// <summary>True when this isn't what was said of this vehicle last.</summary>
+        public bool News(long key, string why)
+        {
+            var h = Of(key);
+            if (h == null) return true;
+            if (h.Said == why) return false;
+            h.Said = why;
+            return true;
+        }
+
+        private Held Of(long key)
+        {
+            foreach (var h in held.Values)
+                if (h.Key == key) return h;
+            return null;
+        }
+
+        /// <summary>The speed over the ground is set back while only a little of it is missing.</summary>
+        public void Carry(GameObject vehicle, Vector3 velocity)
+        {
+            var level = new Vector3(velocity.x, 0f, velocity.z);
+            float speed = level.magnitude;
+            if (speed < 0.5f) return;
+            host.Guarded("keeping a vehicle's speed", () => AddCarried(vehicle, level / speed, speed), false);
+        }
+
+        /// <summary>The body's colliders and the vehicle's ignore each other for a moment.</summary>
+        public void LetPass(GameObject vehicle, GameObject body) =>
+            host.Guarded("letting a driver and a vehicle pass", () => Ignore(vehicle, body), false);
 
         public string Hold(uint id)
         {
@@ -107,6 +171,20 @@ namespace WobblyScript
             if (gone != null)
                 foreach (int key in gone) held.Remove(key);
 
+            for (int i = carried.Count - 1; i >= 0; i--)
+            {
+                var c = carried[i];
+                if (!c.Vehicle || host.RealTime >= c.Until || !host.Guarded("keeping a vehicle's speed", () => GiveBack(c), false))
+                    carried.RemoveAt(i);
+            }
+            for (int i = passing.Count - 1; i >= 0; i--)
+            {
+                var p = passing[i];
+                if (p.Vehicle && p.Body && host.RealTime < p.Until) continue;
+                passing.RemoveAt(i);
+                Restore(p);
+            }
+
             List<int> due = null;
             foreach (var entry in freed)
                 if (!entry.Value.Vehicle || host.RealTime >= entry.Value.Until) (due ?? (due = new List<int>())).Add(entry.Key);
@@ -125,6 +203,9 @@ namespace WobblyScript
         /// <summary>The world or the plugin is going: everything back on what still exists.</summary>
         public void Clear()
         {
+            foreach (var p in passing) Restore(p);
+            passing.Clear();
+            carried.Clear();
             foreach (var h in held.Values)
             {
                 if (!h.Vehicle) continue;
@@ -164,7 +245,7 @@ namespace WobblyScript
             if (!v) return;
             host.Guarded("unlocking a vehicle", () => Unlock(v), false);
             var from = host.Guarded("reading a vehicle's place", () => v.transform.position, default);
-            if (fly) host.Guarded("sending a plane off", () => Push(v), false);
+            if (fly) host.Guarded("sending a plane off", () => Push(v, h.Speed ?? PlaneSpeed), false);
             freed[key] = new Freed { Vehicle = v, Until = host.RealTime + SettleSeconds, From = from, Flew = fly };
         }
 
@@ -174,6 +255,7 @@ namespace WobblyScript
             var v = vehicle.GetComponent<PlayerVehicle>();
             if (!v || !Add(v, New)) return "not a vehicle";
             held[v.GetInstanceID()].Key = key;
+            held[v.GetInstanceID()].Since = host.RealTime;
             v.SetIndestructable(handle(), true);
             v.GetActionEnterExitInteract().SetShouldKnockoutbPlayerIfGoingFast(false);
             return null;
@@ -234,11 +316,11 @@ namespace WobblyScript
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool Push(PlayerVehicle v)
+        private static bool Push(PlayerVehicle v, float speed)
         {
             if (!v.GetComponent<PlayerPlaneInput>()) return false;
             var main = v.GetComponent<Rigidbody>();
-            var velocity = main.rotation * Vector3.forward * PlaneSpeed;
+            var velocity = main.rotation * Vector3.forward * speed;
             var bodies = v.GetComponentsInChildren<Rigidbody>();
             for (int i = 0; i < bodies.Length; i++)
                 if (!bodies[i].isKinematic) bodies[i].velocity = velocity;
@@ -246,6 +328,67 @@ namespace WobblyScript
             // A plane takes its speed from the body when it's switched on: the other order starts at 0.
             v.SetVehicleEnabled(false);
             v.SetVehicleEnabled(true);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool AddCarried(GameObject vehicle, Vector3 way, float speed)
+        {
+            var v = vehicle.GetComponent<PlayerVehicle>();
+            if (!v) return false;
+            carried.Add(new Carried { Vehicle = v, Way = way, Speed = speed, Until = host.RealTime + CarrySeconds });
+            return true;
+        }
+
+        // False: nothing more is given back.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool GiveBack(Carried c)
+        {
+            var main = c.Vehicle.GetComponent<Rigidbody>();
+            float missing = c.Speed - Vector3.Dot(main.velocity, c.Way);
+            if (missing > Lost) return false;
+            if (missing <= 0.01f) return true;
+            var bodies = c.Vehicle.GetComponentsInChildren<Rigidbody>();
+            for (int i = 0; i < bodies.Length; i++)
+                if (!bodies[i].isKinematic) bodies[i].velocity += c.Way * missing;
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool Ignore(GameObject vehicle, GameObject body)
+        {
+            var ours = vehicle.GetComponentsInChildren<Collider>();
+            var theirs = body.GetComponentsInChildren<Collider>();
+            var pairs = new List<(Collider, Collider)>();
+            // Listed first, so that a throw half way leaves nothing ignored for good.
+            passing.Add(new Passing { Vehicle = vehicle, Body = body, Pairs = pairs, Until = host.RealTime + PassSeconds });
+            for (int i = 0; i < theirs.Length; i++)
+            {
+                var a = theirs[i];
+                if (!a.enabled || a.isTrigger) continue;
+                for (int j = 0; j < ours.Length; j++)
+                {
+                    var b = ours[j];
+                    if (!b.enabled || b.isTrigger || Physics.GetIgnoreCollision(a, b)) continue;
+                    Physics.IgnoreCollision(a, b, true);
+                    pairs.Add((a, b));
+                }
+            }
+            return true;
+        }
+
+        private void Restore(Passing p)
+        {
+            foreach (var (a, b) in p.Pairs)
+                host.Guarded("letting a driver and a vehicle touch again", () => Touch(a, b), false);
+        }
+
+        // One that is gone or switched off has forgotten the pair already.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Touch(Collider a, Collider b)
+        {
+            if (a && b && a.enabled && b.enabled && a.gameObject.activeInHierarchy && b.gameObject.activeInHierarchy)
+                Physics.IgnoreCollision(a, b, false);
             return true;
         }
 

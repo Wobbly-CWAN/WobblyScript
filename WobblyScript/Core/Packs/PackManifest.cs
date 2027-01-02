@@ -12,12 +12,23 @@ namespace WobblyScript.Core
         public string ShortName;
         public int? From, To;
         public bool WithoutMap;
-        /// <summary>Read and checked only: no effect yet.</summary>
+        /// <summary>Toolkit features that stay on during the mode.</summary>
         public List<string> LeaveOn = new List<string>();
         /// <summary>null: the manifest has none.</summary>
         public List<NeedDecl> Needs;
         /// <summary>The maps the pack brings along; null: the manifest has none.</summary>
         public List<MapDecl> Maps;
+
+        /// <summary>What <see cref="LeaveOn"/> says, for the host; null when it's empty.</summary>
+        public string LeavesOn()
+        {
+            if (LeaveOn.Count == 0) return null;
+            var names = LeaveOn.ConvertAll(n => n == "vehicle-handling" ? "Vehicle Handling"
+                : n == "building" ? "Build Mode and the Map Editor" : n);
+            var last = names[names.Count - 1];
+            names.RemoveAt(names.Count - 1);
+            return Name + " leaves " + (names.Count == 0 ? last : string.Join(", ", names) + " and " + last) + " on.";
+        }
     }
 
     /// <summary>What a mode's map has to have. One of <see cref="Tag"/> and <see cref="Name"/> is set.</summary>

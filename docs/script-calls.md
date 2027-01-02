@@ -130,6 +130,8 @@ Call it at the top of `main.lua`, before the first `task.wait`. The manifest's `
 
 `on_start` gets a table. Its `map` is the map that a script asked for with `modes.start`, or nil when the host picked the mode. What the text means is up to your pack, such as the name of a field. A function without a parameter works too.
 
+When no game mode ran before, `on_start` runs two frames after the mode is on, so that cheats and disasters are off by then.
+
 `on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. So don't end `on_start` with `return players.banner(...)` or another call that can answer false. Vanilla players see the mode end in both cases; the reason goes to the host's feed.
 
 The mode runs for every player, and only the host's first player or a script can switch it. After a change of map, packs start again, but a running mode doesn't.
@@ -1079,7 +1081,7 @@ end)
 
 True only when the host has given this player that permission.
 
-These are the permissions a player has under the host's rules, not the ones your pack asks for. The name is 1 to 64 characters of a-z, 0-9, `_`, `.` and `-`. For a player who left it is false.
+These are the permissions a player has under the host's rules, not the ones your pack asks for. The name is 1 to 64 characters of a-z, 0-9, `_`, `.` and `-`. For a player who left it is false. While a game mode runs, permissions that need cheats are false.
 
 Limits: a pack can ask about 32 different names; further new ones are false.
 
@@ -1736,6 +1738,8 @@ end
 - works for: host
 
 Whether cheats are on in the game right now.
+
+It stays true during a game mode: players' cheats are off then, your script's aren't.
 
 #### Example
 

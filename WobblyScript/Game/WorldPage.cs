@@ -33,7 +33,7 @@ namespace WobblyScript
             keys.AddRange(modes.Keys.Where(k => k != "none").OrderBy(k => modes[k], StringComparer.CurrentCultureIgnoreCase));
 
             page.Choice("Game mode", plugin.ModeSetting, keys, key => modes.TryGetValue(key, out var text) ? text : key);
-            page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Scripts that run in any game mode keep running.");
+            page.Note("One game mode runs at a time. Switching ends the current one and removes what it made. Scripts that run in any game mode keep running. Players' cheats are off while one runs.");
 
             page.Header("Script packs");
             var reg = plugin.Scheduler.Modules;
@@ -47,6 +47,7 @@ namespace WobblyScript
                 foreach (var info in packs.Where(p => plugin.SessionPicks.Packs.Contains(p.Id)))
                 {
                     page.Note(Name(info) + ": " + State(plugin, info));
+                    LeftOn(page, info);
                     Options(plugin, page, info);
                     Permissions(plugin, page, info);
                 }
@@ -60,6 +61,7 @@ namespace WobblyScript
                 if (info.State != PackState.Duplicate) page.Toggle(Name(info), plugin.PackSettings[info.Id]);
                 var state = State(plugin, info);
                 if (state != "Off") page.Note(state);       // the switch already says Off
+                LeftOn(page, info);
                 Options(plugin, page, info);
                 Permissions(plugin, page, info);
             }
@@ -68,6 +70,12 @@ namespace WobblyScript
         }
 
         private static string Name(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
+
+        private static void LeftOn(SettingsPage page, PackInfo info)
+        {
+            if (info.State == PackState.Duplicate || info.Manifest == null) return;
+            foreach (var note in info.Manifest.Modes.Select(m => m.LeavesOn()).Where(n => n != null)) page.Note(note);
+        }
 
         private static void Options(WobblyScriptPlugin plugin, SettingsPage page, PackInfo info)
         {

@@ -245,7 +245,7 @@ end }
 | `short_name` | a short form of the name, for tight places | 1 to 16 characters | nil |
 | `players` | how many players the mode is made for | `from`, `to` or both, 1 to 16 | any number |
 | `without_map` | the mode can be played with no map | `true` or `false` | `false` |
-| `leave_on` | mods a mode wants left on. It has no effect yet | up to 16 names | empty |
+| `leave_on` | what stays on while the mode runs: `disasters`, `vehicle-handling`, `building` (Build Mode and the Map Editor) or a name another mod gives. Players' cheats are always off | up to 16 names | empty |
 | `needs` | what a map has to have for this mode | up to 32 entries | nil |
 | `maps` | the maps your pack brings along | up to 16 entries | nil |
 

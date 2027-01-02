@@ -77,6 +77,7 @@ namespace WobblyScript
                 ? "main thread stack: " + (high - low) / 1024 + " KB, " + StackInfo.Remaining() / 1024 + " KB left"
                 : "main thread stack: unknown");
 
+            ModGameMode.CarriesOn(this);
             Host = new GameHost(this);
             Scheduler = new Scheduler(Host, Clock.Real(), new Options
             {
@@ -224,6 +225,8 @@ namespace WobblyScript
             {
                 if (updateErrors.Add(e.GetType())) Logger.LogError("update failed: " + e);
             }
+            // Also after a failed update: a mode that is gone has to let go.
+            finally { if (Scheduler != null) ModSafe.Run(this, "game mode control", Scheduler.ApplyControl); }
             // Outside every script and switch, so a listener may start or stop a mode.
             if (Scheduler != null) ScriptModes.Tell(Scheduler.News, e => Logger.LogError("a listener of ScriptModes failed: " + e));
         }

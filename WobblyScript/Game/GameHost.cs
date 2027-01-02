@@ -18,6 +18,7 @@ namespace WobblyScript
         private readonly OwnSeats seats;
         private readonly PlaceHolds places;
         private readonly Arrivals arrivals = new Arrivals();
+        private readonly ModeHold modeHold;
 
         public GameHost(WobblyScriptPlugin plugin)
         {
@@ -30,6 +31,8 @@ namespace WobblyScript
             Objects = new WorldObjects(Log);
             Pieces = new WorldPieces(Log);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
+            modeHold = new ModeHold(new ToolkitControl(plugin), Feed, () => RealTime);
+            ModGameMode.Changed += Heard;
         }
 
         /// <summary>The spawned things.</summary>
@@ -316,6 +319,8 @@ namespace WobblyScript
         /// <summary>With the plugin.</summary>
         public void Destroy()
         {
+            ModGameMode.Changed -= Heard;
+            modeHold.Want(null, null);
             places.Clear();
             holding.Destroy();
         }
@@ -493,8 +498,9 @@ namespace WobblyScript
             else call.Reply(text);
         }
 
-        // The toolkit's switch isn't connected yet.
-        public void Control(ModeDecl mode, string pack) { }
+        public void Control(ModeDecl mode, string pack) => modeHold.Want(mode, pack);
+
+        private void Heard() => modeHold.Heard();
 
         public void ModeChanged(string key)
         {

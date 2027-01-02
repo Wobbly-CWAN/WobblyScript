@@ -96,6 +96,7 @@ namespace WobblyScript
                 box.Help = info.Manifest.Modes.Count > 0
                     ? "Game modes: " + string.Join(", ", info.Manifest.Modes.Select(m => m.Name))
                     : "Runs in any game mode";
+                foreach (var note in info.Manifest.Modes.Select(m => m.LeavesOn()).Where(n => n != null)) page.AddNote(note);
                 foreach (var setting in info.Manifest.Settings) Option(plugin, page, info.Id, setting);
                 foreach (var (grant, label) in Grants.Asked(info.Manifest, plugin.Scheduler.Modules))
                 {

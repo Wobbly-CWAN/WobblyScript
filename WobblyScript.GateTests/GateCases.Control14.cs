@@ -371,25 +371,6 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
-            Add(list, "CT14", () =>
-            {
-                var rig = new Rig();
-                Started12(rig, "game", SaysMap("a"),
-                    ", \"modes\": [{ \"id\": \"a\", \"name\": \"a\", \"leave_on\": [\"disasters\", \"building\"] }]");
-                SwitchTo(rig, "game:a");
-                Check.Equal("disasters,building", string.Join(",", rig.Host.Controls.Single().Mode.LeaveOn), "leave_on");
-                string Sentence(params string[] on) => new ModeDecl { Name = "Race", LeaveOn = on.ToList() }.LeavesOn();
-                Check.Equal(null, Sentence(), "none");
-                Check.Equal("Race leaves disasters on.", Sentence("disasters"), "one");
-                Check.Equal("Race leaves disasters and Vehicle Handling on.", Sentence("disasters", "vehicle-handling"), "two");
-                Check.Equal("Race leaves disasters, Vehicle Handling and Build Mode and the Map Editor on.",
-                    Sentence("disasters", "vehicle-handling", "building"), "three");
-                Check.Equal("Race leaves my.thing on.", Sentence("my.thing"), "unknown");
-                var kept = new ModeDecl { Name = "Race", LeaveOn = { "disasters", "building" } };
-                Check.Equal(kept.LeavesOn(), kept.LeavesOn(), "the list is left as it was");
-                return "";
-            });
-
             // A mod's start while its on_start waits: the mode is on, so it ends as any running one does.
             Add(list, "CT15", () =>
             {

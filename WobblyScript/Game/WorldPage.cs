@@ -47,7 +47,6 @@ namespace WobblyScript
                 foreach (var info in packs.Where(p => plugin.SessionPicks.Packs.Contains(p.Id)))
                 {
                     page.Note(Name(info) + ": " + State(plugin, info));
-                    LeftOn(page, info);
                     Options(plugin, page, info);
                     Permissions(plugin, page, info);
                 }
@@ -61,7 +60,6 @@ namespace WobblyScript
                 if (info.State != PackState.Duplicate) page.Toggle(Name(info), plugin.PackSettings[info.Id]);
                 var state = State(plugin, info);
                 if (state != "Off") page.Note(state);       // the switch already says Off
-                LeftOn(page, info);
                 Options(plugin, page, info);
                 Permissions(plugin, page, info);
             }
@@ -70,12 +68,6 @@ namespace WobblyScript
         }
 
         private static string Name(PackInfo info) => ((info.Manifest?.Name ?? info.Id) + " " + info.Manifest?.Version).TrimEnd();
-
-        private static void LeftOn(SettingsPage page, PackInfo info)
-        {
-            if (info.State == PackState.Duplicate || info.Manifest == null) return;
-            foreach (var note in info.Manifest.Modes.Select(m => m.LeavesOn()).Where(n => n != null)) page.Note(note);
-        }
 
         private static void Options(WobblyScriptPlugin plugin, SettingsPage page, PackInfo info)
         {

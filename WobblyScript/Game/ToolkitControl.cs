@@ -41,6 +41,6 @@ namespace WobblyScript
         }
 
         private static ModGameModeOptions Options(ModeDecl mode, string pack) =>
-            new ModGameModeOptions { Pack = pack, Mode = mode.Id, Name = mode.Name, LeaveOn = mode.LeaveOn };
+            new ModGameModeOptions { Pack = pack, Mode = mode.Id, Name = mode.Name };
     }
 }

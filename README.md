@@ -217,7 +217,6 @@ These fields of a mode in `modes` are new in 1.3.0. All are optional. A pack tha
     "short_name": "RACE",
     "players": { "from": 1, "to": 16 },
     "without_map": false,
-    "leave_on": [ "vehicle-handling" ],
     "needs": [
       { "tag": "start", "kind": "marker_start", "numbered": true, "inside": "track", "about": "Where racers begin",
         "values": [ { "name": "vehicle", "type": "text", "default": "jeep", "about": "What they drive" } ] },
@@ -245,7 +244,6 @@ end }
 | `short_name` | a short form of the name, for tight places | 1 to 16 characters | nil |
 | `players` | how many players the mode is made for | `from`, `to` or both, 1 to 16 | any number |
 | `without_map` | the mode can be played with no map | `true` or `false` | `false` |
-| `leave_on` | what stays on while the mode runs, of the mods that step back for game modes: `disasters`, `vehicle-handling`, `building` (Build Mode and the Map Editor) or a name another mod gives. Players' cheats are always off | up to 16 names | empty |
 | `needs` | what a map has to have for this mode | up to 32 entries | nil |
 | `maps` | the maps your pack brings along | up to 16 entries | nil |
 

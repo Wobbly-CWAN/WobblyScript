@@ -5,7 +5,7 @@
 ### For players
 
 - Needs ModdingToolkit 0.9.0 or newer.
-- While a game mode runs, players' cheats are off, and Cheats Menu steps back until it ends. Scripts can still use cheats. Other mods follow with their own updates: they step back once they have a version that listens to ModdingToolkit's game mode switch, and until then they carry on. A mode can ask for some of them to stay on, such as disasters; the host sees which ones under the pack. Build Mode closes during a game mode from Build Mode 0.6.0 on.
+- While a game mode runs, players' cheats are off, and Cheats Menu steps back until it ends. Scripts can still use cheats. Other mods follow with their own updates: they step back once they have a version that listens to ModdingToolkit's game mode switch, and until then they carry on. Build Mode closes during a game mode from Build Mode 0.6.0 on.
 - Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit 0.9.0 or newer they are at the top of your view and the clock counts every second. Vanilla players (vanilla, the game without mods) see the time left in banners: when the text changes, at 1 minute and at 10 seconds. Friends with an older ModdingToolkit see banners until they update.
 - Vote Kick: everyone, vanilla players too, can start a vote with two thumbs down. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
 - Vote Kick: when you vote with an emote, a banner says "Your vote counted."
@@ -27,7 +27,7 @@
 - There is a new kind, `game_2`, a small cassette.
 - `world.ground(place)` gives the same place on the ground, or says why there is none there, such as water. Inside a house you get its floor, and floors built with Build Mode count. It reads the world on the host's PC and changes nothing for vanilla players.
 - When a game mode that changed the time of day ends, putting the clock back no longer starts a new day, and neither does `world.set_hour(nil)`. Before, a mode that made day out of the night reset the daily missions at its end. Hours that a script sets itself still start a new day as before.
-- The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on`. `modes.all()` gives them back, except `leave_on`, which says what stays on while the mode runs: `disasters`, `vehicle-handling`, `building` or a name another mod gives.
+- The manifest's modes take `short_name`, `players`, `without_map`, `needs` and `maps`. `modes.all()` gives them back.
 - An entry of `needs` can also say `most`, `numbered` and `inside`. `modes.all()` and `ScriptModes` give them back. They are for the host's scripts, and change nothing for vanilla players.
 - In the game's empty world, `world.ground` answers `no ground` far from the middle, not `the area isn't there yet`. It changes nothing for vanilla players.
 - `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Vanilla players see only what your mode does with it.

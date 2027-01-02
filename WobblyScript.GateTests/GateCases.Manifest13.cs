@@ -27,7 +27,7 @@ namespace WobblyScript.GateTests
         private static string Json(string text) => text.Replace('\'', '"');
 
         private static readonly string Everything = Json(
-            "'short_name': 'RACE', 'players': { 'from': 2, 'to': 16 }, 'without_map': true, 'leave_on': ['vehicle-handling', 'a.b:c_d'], " +
+            "'short_name': 'RACE', 'players': { 'from': 2, 'to': 16 }, 'without_map': true, " +
             "'needs': [ { 'tag': 'start', 'kind': 'marker_start', 'about': 'Where racers begin', " +
             "'values': [ { 'name': 'vehicle', 'type': 'text', 'default': 'jeep', 'about': 'What they drive' }, " +
             "{ 'name': 'laps', 'type': 'number', 'default': 3 }, { 'name': 'back', 'type': 'toggle', 'default': false }, " +
@@ -61,7 +61,6 @@ namespace WobblyScript.GateTests
             {
                 const string Bad = ", without line breaks or other control characters";
                 const string Players = "players must have from, to or both, whole numbers from 1 to 16";
-                const string Leave = "leave_on must be a list of at most 16 names of 1 to 32 characters (letters, digits and _ . : -)";
                 string Many(int n, string item) => "[" + string.Join(",", Enumerable.Range(0, n).Select(i => item.Replace("#", "" + i))) + "]";
                 string Need(string fields) => "'needs': [ { 'tag': 'a' }, { " + fields + " } ]";
                 string Value(string fields) => Need("'tag': 'b', 'values': [ { " + fields + " } ]");
@@ -76,9 +75,6 @@ namespace WobblyScript.GateTests
                     W("'players': " + v, Players);
                 W("'players': { 'from': 3, 'to': 2 }", "players: from is more than to");
                 foreach (var v in new[] { "1", "'true'", "null" }) W("'without_map': " + v, "without_map must be true or false");
-                foreach (var v in new[] { "'a'", "[1]", "['']", "['a b']", "['" + new string('a', 33) + "']", Many(17, "'a#'") })
-                    W("'leave_on': " + v, Leave);
-                W("'leave_on': ['a', 'cheats']", "leave_on can't have cheats");
                 W("'needs': {}", "needs must be a list of at most 32");
                 W("'needs': " + Many(33, "{ 'tag': 'a' }"), "needs must be a list of at most 32");
                 W(Need("'tag': 'a', 'name': 'b'"), "needs 2: give a tag or a name, and not both");
@@ -129,7 +125,7 @@ namespace WobblyScript.GateTests
                 foreach (var fields in new[]
                 {
                     "'short_name': '" + new string('a', 16) + "'", "'players': { 'from': 16, 'to': 16 }", "'players': { 'to': 1 }",
-                    "'leave_on': " + Many(16, "'" + new string('a', 30) + "#'"), "'leave_on': []", "'needs': " + Many(32, "{ 'tag': 'a' }"),
+                    "'needs': " + Many(32, "{ 'tag': 'a' }"),
                     Need("'name': '" + new string('a', 64) + "', 'part': '" + new string('a', 32) + "', 'least': 100, 'about': '" +
                         new string('a', 100) + "'"),
                     Value("'name': 'a', 'type': 'text', 'default': ''"),
@@ -205,7 +201,7 @@ namespace WobblyScript.GateTests
                 Check.Equal("{id='case:m',is_running=false,name='M',pack='case',without_map=false}",
                     rig.Eval(pack, Dump + "return dump(modes.all()[1])").String, "a 1.2 mode");
                 var decl = pack.Info.Manifest.Modes[0];
-                Check.That(decl.ShortName == null && decl.From == null && decl.To == null && !decl.WithoutMap && decl.LeaveOn.Count == 0
+                Check.That(decl.ShortName == null && decl.From == null && decl.To == null && !decl.WithoutMap
                     && decl.Needs == null && decl.Maps == null, "something was filled in");
                 return "";
             });
@@ -214,7 +210,6 @@ namespace WobblyScript.GateTests
             {
                 var (rig, pack) = Everything13(Everything);
                 Check.Equal(EverythingBack, rig.Eval(pack, Dump + "return dump(modes.all()[1])").String, "modes.all");
-                Check.Equal("vehicle-handling|a.b:c_d", string.Join("|", pack.Info.Manifest.Modes[0].LeaveOn), "leave_on");
                 return "";
             });
 
@@ -260,7 +255,8 @@ namespace WobblyScript.GateTests
 
             Add(list, "MD7", () =>
             {
-                var (rig, pack) = Everything13("\"leave_on\": [\"vehicle-handling\"]");
+                // An entry the manifest doesn't have, here one of a wrong form: the pack loads and the mode has nothing of it.
+                var (rig, pack) = Everything13("\"leave_on\": \"cheats\"");
                 Check.That(rig.Eval(pack, "return modes.all()[1].leave_on == nil").Boolean, "leave_on is there");
                 return "";
             });

@@ -142,8 +142,8 @@ namespace WobblyScript.Core
         /// <summary>Linked changes in one call: the game stands still until it returns, and nothing can interrupt C#.</summary>
         public const int MaxLinkedSets = 4_096;
         public const int MaxModes = 16;
-        /// <summary>What a manifest says about a mode: its short name, players, leave_on, needs and maps.</summary>
-        public const int MaxShortName = 16, MaxModePlayers = 16, MaxLeaveOn = 16, MaxFeatureName = 32;
+        /// <summary>What a manifest says about a mode: its short name, players, needs and maps.</summary>
+        public const int MaxShortName = 16, MaxModePlayers = 16;
         public const int MaxNeeds = 32, MaxNeedText = 64, MaxNeedPart = 32, MaxNeedLeast = 100, MaxAbout = 100, MaxNeedValues = 16;
         /// <summary>The maps a pack brings along for one mode, and the characters of a map's id there.</summary>
         public const int MaxModeMaps = 16, MaxMapIdText = 32;

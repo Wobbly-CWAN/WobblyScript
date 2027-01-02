@@ -12,23 +12,10 @@ namespace WobblyScript.Core
         public string ShortName;
         public int? From, To;
         public bool WithoutMap;
-        /// <summary>Toolkit features that stay on during the mode.</summary>
-        public List<string> LeaveOn = new List<string>();
         /// <summary>null: the manifest has none.</summary>
         public List<NeedDecl> Needs;
         /// <summary>The maps the pack brings along; null: the manifest has none.</summary>
         public List<MapDecl> Maps;
-
-        /// <summary>What <see cref="LeaveOn"/> says, for the host; null when it's empty.</summary>
-        public string LeavesOn()
-        {
-            if (LeaveOn.Count == 0) return null;
-            var names = LeaveOn.ConvertAll(n => n == "vehicle-handling" ? "Vehicle Handling"
-                : n == "building" ? "Build Mode and the Map Editor" : n);
-            var last = names[names.Count - 1];
-            names.RemoveAt(names.Count - 1);
-            return Name + " leaves " + (names.Count == 0 ? last : string.Join(", ", names) + " and " + last) + " on.";
-        }
     }
 
     /// <summary>What a mode's map has to have. One of <see cref="Tag"/> and <see cref="Name"/> is set.</summary>
@@ -101,7 +88,6 @@ namespace WobblyScript.Core
         internal static readonly Regex GrantRule = new Regex("^[a-z0-9_.-]{1,64}\\z");
 
         private static readonly Regex LuaName = new Regex("^[a-z][a-z0-9_]{0,63}\\z");
-        private static readonly Regex FeatureRule = new Regex("^[A-Za-z0-9_.:-]{1," + Limits.MaxFeatureName + "}\\z");
         private static readonly Regex KindRule = new Regex("^[a-z0-9_]{1," + Limits.MaxNeedText + "}\\z");
         private static readonly Regex MapIdRule = new Regex("^[a-z0-9_]{1," + Limits.MaxMapIdText + "}\\z");
         private const int MaxMapNameText = 32, MaxMapFitText = 64;
@@ -245,15 +231,6 @@ namespace WobblyScript.Core
             {
                 if (!(without is bool on)) return "without_map must be true or false";
                 mode.WithoutMap = on;
-            }
-            if (o.TryGetValue("leave_on", out var leave))
-            {
-                if (!(leave is List<object> names) || names.Count > Limits.MaxLeaveOn
-                    || !names.TrueForAll(n => n is string s && FeatureRule.IsMatch(s)))
-                    return "leave_on must be a list of at most " + Limits.MaxLeaveOn + " names of 1 to " + Limits.MaxFeatureName +
-                        " characters (letters, digits and _ . : -)";
-                if (names.Contains("cheats")) return "leave_on can't have cheats";
-                mode.LeaveOn = names.ConvertAll(n => (string)n);
             }
             if (o.TryGetValue("needs", out var needs))
             {

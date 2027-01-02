@@ -63,6 +63,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | `player:teleport` | they are moved | tried, 1.1.0 |
 | `players.teleport` | they are moved, each to their own place | tried, 1.2.0 |
 | `player:drive` | they are put at the wheel, also of a vehicle far away, which can take some seconds | tried, 1.2.0 |
+| `player:drive` with `keep_speed` | the new vehicle takes over with the speed they had, and their camera turns with it | read from the code, not tried with this call |
 | `player:anchor`, `player:release` | they are held on foot or in a vehicle and their own controls do nothing, until released | tried, 1.2.0 |
 | `player:set_camera` | their camera looks from the place you give, or follows another player, and comes back | tried, 1.2.0 |
 | `player:respawn` | they are respawned | tried, 1.2.0 |

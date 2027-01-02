@@ -35,6 +35,7 @@
 - In a pack that says `"wobblyscript": "1.3"`, `on_start` can also refuse with `return false, "why"` after a wait. Vanilla players see the mode end.
 - `world.spawn` and `player:drive` can answer `the area isn't there yet` while that part of the map is loading.
 - `world.map` answers `empty` in the empty world, where scripts run with ModdingToolkit 0.9.0 or newer.
+- `player:drive` has the option `keep_speed`: a player who drives changes into the new vehicle at the speed they had, and only where there's room for it. The hovercraft and hamster ball stop at 20 m/s, bumper boats at 10, and helicopters start from 0.
 
 ### For mod authors
 

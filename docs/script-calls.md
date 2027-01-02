@@ -862,7 +862,7 @@ commands.register{ id = "free", run = function(player)
 end }
 ```
 
-### player:drive(kind: string, place?: position, options?: {done?: function(player: player, ok: boolean, why?: string)}) -> boolean, string?
+### player:drive(kind: string, place?: position, options?: {done?: function(player: player, ok: boolean, why?: string), keep_speed?: boolean}) -> boolean, string?
 - since: 1.2.0
 - works for: everyone
 - needs: players.control, world.spawn
@@ -875,9 +875,23 @@ A player has one vehicle of your pack from this call: the earlier one goes. So d
 
 `done` runs when the player sits, or with false and the reason, such as `blocked`, `gone`, `seat taken` or `the area isn't there yet` (that part of the map is still loading).
 
+With `keep_speed = true`, a player who drives a vehicle of your pack changes into the new one without stopping. They drive on while it's made, and about 0.7 seconds later it takes over where they are, with their speed and direction. Passengers come along while there are seats. Somebody on foot, dead, in a passenger seat, in another vehicle or held with `player:anchor` gets the drive described above, also when that happens during the wait.
+
+The new vehicle takes over where the old one is if it can be there:
+
+- In water: boats, the sea plane, the hovercraft, the flying car and the hamster ball.
+- From a plane or another air vehicle, 10 metres or more up: air vehicles and the flying car.
+- Anywhere else, also in a jump: land vehicles (the hovercraft, flying car and hamster ball among them) and air vehicles.
+
+Otherwise it goes to `place`, with the speed they had, going the way the place faces: a boat that you ask for on land, for example. An air vehicle asked for from land or water also goes there when the place is 10 metres or more over the ground. A plane put in the air gets at least 50 m/s, unless they come from a plane.
+
+The new vehicle is only put where there's room for it. Without room they drive on in the old one, and it's tried again. After 3 seconds it goes to `place`, or beside it. The call gives up with `blocked` after 8 seconds, or after 3 without a `place`, and they keep the old vehicle.
+
+Some vehicles can't keep all of the speed, because the game limits them: the hovercraft and the hamster ball go at most 20 m/s, bumper boats at most 10, and helicopters start from 0.
+
 Limits: the vehicle counts toward your pack's 32 vehicles and 150 things, and toward 48 and 300 for all packs.
 
-Vanilla players: they are put into the vehicle and can drive it.
+Vanilla players: they are put into the vehicle and can drive it. `keep_speed` works for them too.
 
 Why it can fail: `not allowed`, `not the host`, `player left`, `the mode or script has ended`, `not in this game version`, `no position`, `position out of range`, `too many at once`, `still busy, try again in a moment`, `not available right now`.
 

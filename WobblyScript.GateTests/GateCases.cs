@@ -108,6 +108,7 @@ namespace WobblyScript.GateTests
             ScriptModes13(list);
             World13Cases(list);
             Pieces13Cases(list);
+            Columns13Cases(list);
             TrafficSwitch(list);
             Cheats13Cases(list);
             Icons13Cases(list);

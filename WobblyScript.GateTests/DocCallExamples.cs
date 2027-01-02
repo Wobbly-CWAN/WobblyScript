@@ -270,6 +270,7 @@ namespace WobblyScript.GateTests
                 ["player_data:set"] = Player + ".data:set('x', 1)",
                 ["world.spawn"] = "world.spawn('flag', " + Here + ")",
                 ["world.pieces"] = "world.pieces('flag', { " + Here + " })",
+                ["world.light_column"] = "world.light_column(" + Here + ")",
                 ["world.set_hour"] = "world.set_hour(9)",
                 ["world.set_weather"] = "world.set_weather(nil)",
                 ["world.set_traffic"] = "world.set_traffic(false)",

@@ -270,6 +270,7 @@ namespace WobblyScript.GateTests
             Members("area", "areas.circle(position.new(0, 0, 0), 5)", AreaDescriptor.Names);
             Members("object", "world.spawn('number_board_red', position.new(0, 0, 0))", ObjectDescriptor.Names);     // the one kind with all of them
             Members("pieces", "world.pieces('flag', {})", PiecesDescriptor.Names);
+            Members("light_column", "world.light_column(position.new(0, 0, 0))", LightColumnDescriptor.Names);
             Members("position", "position.new(1, 2, 3)", PositionDescriptor.Names);
             Members("color", "color.red", ColorDescriptor.Names);
             Members("task", "task.delay(1, function() end)", TaskDescriptor.Names);

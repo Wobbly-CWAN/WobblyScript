@@ -30,6 +30,11 @@ fact pieces.places PI1
 fact pieces.color PI1
 fact pieces.is_valid PI4
 method pieces.remove PI4
+call world.light_column LC1
+fact world.light_columns_free LC5
+fact light_column.is_valid LC7
+method light_column.remove LC1
+method light_column.set_look LC2
 call world.ground GD1
 call world.set_hour WH1
 call world.weathers WW1

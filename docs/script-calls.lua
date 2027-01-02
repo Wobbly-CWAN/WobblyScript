@@ -346,6 +346,7 @@ function area:remove() end
 ---@field once fun(self: event.area.object_left, fn: (fun(object: object): any?, any?)): connection
 
 ---@class world_library
+---@field light_columns_free number How many more light columns there can be now, for all mods together; never below 0. (read-only)
 ---@field hour number? The hour of the game's day, from 0 up to 24, or nil where there's no clock. (read-only)
 ---@field weather string? The name of the weather now, or nil where there's none to read. (read-only)
 ---@field is_cheats_on boolean Whether cheats are on in the game right now. (read-only)
@@ -367,6 +368,13 @@ function world.spawn(kind, place, options) end
 ---@return pieces?
 ---@return string? why
 function world.pieces(kind, places, options) end
+
+--- Puts up one of the game's columns of light, with its foot at `place`, and returns it, or nil and why.
+---@param place position
+---@param options? { look?: string }
+---@return light_column?
+---@return string? why
+function world.light_column(place, options) end
 
 --- Lists the things your pack spawned that are in the world now, oldest first.
 ---@return object[]
@@ -416,6 +424,21 @@ local pieces = {}
 
 --- Removes all the pieces, over a few frames.
 function pieces:remove() end
+
+--- One column of light, from `world.light_column`.
+---@class light_column
+---@field is_valid boolean True until the column is removed, its mode or script ends, or the game takes it away for good. (read-only)
+local light_column = {}
+
+--- Changes what the column looks like, for everybody or for one player; returns true, or false and why.
+---@param look string|nil
+---@param player? player
+---@return boolean
+---@return string? why
+function light_column:set_look(look, player) end
+
+--- Takes the column down.
+function light_column:remove() end
 
 --- One thing that your pack spawned: a prop, a vehicle or a number board.
 ---@class object

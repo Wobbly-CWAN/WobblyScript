@@ -1580,6 +1580,50 @@ if not ring then return warn("no ring: " .. why) end
 task.delay(5, function() ring.color = color.yellow end)
 ```
 
+### world.light_column(place: position, options?: {look?: string}) -> light_column?, string?
+- since: 1.3.0
+- works for: everyone
+- needs: world.spawn
+
+Puts up one of the game's columns of light, with its foot at `place`, and returns it, or nil and why.
+
+The column is 24 m wide and 26 m high, and shows where to go: it is clear to about 150 m. It isn't solid, and it doesn't notice who goes through, so use an area for that. It can't be moved: remove it and make another.
+
+`look` is `"green"` (the default), `"yellow"`, `"red"`, `"finish"` (chequered) or `"hidden"`. Any other word is an error. `light_column:set_look` changes it later, also for one player.
+
+What a mode put up goes when the mode ends. `light_column:remove()` takes a column down earlier.
+
+Limits: ModdingToolkit sets how many there can be at once, for all mods together. `world.light_columns_free` says how many are left. A joined player's commands can have 8 things of a pack in the world, columns among them.
+
+Vanilla players: each of them sees the column, with their own look.
+
+Why it can fail: `not allowed`, `not the host`, `no position`, `position out of range`, `too many at once`, `not in this game version`, `not available right now`, `the area isn't there yet`, `the game didn't do it`, `the mode or script has ended`.
+
+#### Example
+
+```lua
+local place = position.new(300, 32, -11)
+local column, why = world.light_column(place, { look = "yellow" })
+if not column then return warn("no column: " .. why) end
+areas.circle(place, 5).entered:connect(function() column:remove() end)
+```
+
+### world.light_columns_free -> number
+- since: 1.3.0
+- works for: host
+
+How many more light columns there can be now, for all mods together; never below 0.
+
+It goes down when your script or another mod puts one up, and hidden ones count too.
+
+#### Example
+
+```lua
+if world.light_columns_free == 0 then
+  print("no room for another light column")
+end
+```
+
 ### world.objects() -> object[]
 - since: 1.1.0
 - works for: host
@@ -1867,6 +1911,64 @@ Vanilla players: the pieces disappear for them too.
 local line = world.pieces("game_2", { position.new(300, 32, -11) })
 if not line then return end
 task.delay(5, function() line:remove() end)
+```
+
+### class light_column
+- since: 1.3.0
+
+One column of light, from `world.light_column`.
+
+It prints as `light_column`. Methods are called with `:`. Reading a name that it doesn't have is an error.
+
+### light_column:set_look(look: string | nil, player?: player) -> boolean, string?
+- since: 1.3.0
+- works for: everyone
+
+Changes what the column looks like, for everybody or for one player; returns true, or false and why.
+
+`look` is `"green"`, `"yellow"`, `"red"`, `"finish"` (chequered) or `"hidden"`. Without `player` it is what everybody sees who has no look of their own, players who join later too. With `player` it is only theirs, and with `nil` and a player they see what everybody sees again. `nil` without a player is an error.
+
+Vanilla players: each of them sees the look set for them.
+
+Why it can fail: `it's gone`, `player left`, `not available right now`, `the mode or script has ended`.
+
+#### Example
+
+```lua
+local column = world.light_column(position.new(300, 32, -11), { look = "hidden" })
+local player = players.all()[1]
+if column and player then column:set_look("green", player) end
+```
+
+### light_column.is_valid -> boolean
+- since: 1.3.0
+- works for: host
+
+True until the column is removed, its mode or script ends, or the game takes it away for good.
+
+#### Example
+
+```lua
+local column = world.light_column(position.new(300, 32, -11))
+if column then print(column.is_valid) end
+```
+
+### light_column:remove()
+- since: 1.3.0
+- works for: everyone
+
+Takes the column down.
+
+Calling it again does nothing.
+
+Vanilla players: the column disappears for them too.
+
+#### Example
+
+```lua
+local column = world.light_column(position.new(300, 32, -11))
+if not column then return end
+task.delay(5, function() column:remove() end)
 ```
 
 ### class object

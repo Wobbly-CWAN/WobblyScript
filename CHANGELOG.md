@@ -14,7 +14,8 @@
 
 ### For script writers
 
-- `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string---boolean-string).
+- `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string-banner-boolean---boolean-string).
+- `banner = false` on those two calls: a new text comes without a banner for friends without mods. They still get the ones at 1 minute and 10 seconds.
 - Setting the same status text again no longer moves it in front of another pack's text.
 - `world.set_traffic(on)` turns the game's traffic off and back on. It works for friends without mods too.
 - `world.pieces(kind, places)` builds up to 600 props without collision and handles them as one thing, to write a sign or to draw a line on the ground. Friends without mods see them; whether they can walk through them on their own screen isn't tried in a game.

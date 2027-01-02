@@ -547,6 +547,8 @@ namespace WobblyScript.GateTests
                 No("{ ends_at = math.huge }", "ends_at is more than 24 hours away; it is a moment, such as time.now() + 60");
                 No("{ ends_at = 1, started_at = 1 }", "ends_at and started_at can't both be set");
                 No("{ details = 5 }", "details must be a string");
+                No("{ banner = 1 }", "banner must be true or false");
+                No("{ banner = 'no' }", "banner must be true or false");
                 No("{ details = '' }", "details is empty; leave it out for none");
                 No("{ details = string.rep('x', 81) }", "details has 81 characters, at most 80. Shorten it");
                 Refuses(rig, pack, "players.status(nil, { details = 'd' })", "players.status: a text is missing, options need one");
@@ -606,6 +608,64 @@ namespace WobblyScript.GateTests
                 Check.Equal(33, lines.Count, "messages of a 3-minute round: 1 at the start, 12 to one minute, 10 to ten seconds, 10 more");
                 Check.Equal(66, rig.Host.StatusCalls, "calls for two players");
                 return lines.Count + " messages";
+            });
+
+            Add(list, "CLK16", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('Gate 1', { banner = false })");
+                Play(rig, 12);
+                Check.Equal("1:Gate 1 / ", Drawn(rig) + " / " + Sent(rig), "the line, and no banner");
+                In(rig, pack, s, "players.status('Gate 5', { banner = true })");
+                Play(rig, 12);
+                Check.Equal("2:Gate 5", Sent(rig), "the next one that wants a banner");
+                return "";
+            });
+
+            Add(list, "CLK17", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "ends = time.now() + 100 players.status('Gate 1', { ends_at = ends, banner = false })");
+                Play(rig, 20);
+                Check.Equal("", Texts3(Got(rig, 2)), "nothing for the text");
+                In(rig, pack, s, "players.status('Gate 2', { ends_at = ends, banner = false })");
+                Play(rig, 90);
+                Check.Equal("Gate 2\n1 minute left | Gate 2\n10 seconds left", Texts3(Got(rig, 2)), "the two warnings");
+                return "";
+            });
+
+            Add(list, "CLK18", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                void Say(string text, string options = "")
+                {
+                    In(rig, pack, s, "players.status('" + text + "'" + options + ")");
+                    Play(rig, 12);
+                }
+                Say("Go", ", { banner = false }");
+                Say("Go");
+                Check.Equal("Go", Texts3(Got(rig, 2)), "first quiet, then loud");
+                rig.Host.Banners.Clear();
+                Say("A");
+                Say("B", ", { banner = false }");
+                Say("A");
+                Check.Equal("A | A", Texts3(Got(rig, 2)), "the same again after a quiet one");
+                return "";
+            });
+
+            // A quiet text of one player on a PC is no banner that the other has seen.
+            Add(list, "CLK19", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.NoToolkit.Add(3);
+                rig.Host.OnPc(2, 7);
+                rig.Host.OnPc(3, 7);
+                Play(rig, 6);
+                In(rig, pack, s, "players.find('2'):status('x', { banner = false }) players.find('3'):status('x')");
+                Play(rig, 12);
+                Check.Equal("3:x", Sent(rig), "one banner");
+                return "";
             });
         }
     }

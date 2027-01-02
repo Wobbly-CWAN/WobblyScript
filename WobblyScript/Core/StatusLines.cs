@@ -16,6 +16,8 @@ namespace WobblyScript.Core
         {
             public string Details;
             public double? EndsAt, StartedAt;
+            /// <summary>A new text brings no banner; the warnings of a countdown still come.</summary>
+            public bool Quiet;
         }
 
         private sealed class Entry { public Scope Scope; public uint? Id; public string Text; public Options With; }
@@ -132,7 +134,7 @@ namespace WobblyScript.Core
             a.HasValue == b.HasValue && (!a.HasValue || Math.Abs(a.Value - b.Value) <= within);
 
         private static bool Same(Options a, Options b) =>
-            a.Details == b.Details && Same(a.EndsAt, b.EndsAt, Limits.StatusSameMomentSeconds)
+            a.Details == b.Details && a.Quiet == b.Quiet && Same(a.EndsAt, b.EndsAt, Limits.StatusSameMomentSeconds)
             && Same(a.StartedAt, b.StartedAt, Limits.StatusSameMomentSeconds);
 
         // Whether what should show has changed. Only a new text is news for a banner.
@@ -193,7 +195,9 @@ namespace WobblyScript.Core
                 case "PeerTooOld":
                     line.Drawn = null;
                     line.Route = Route.Banner;
-                    line.BannerDue = line.Text != null && line.Text != line.LastBanner;
+                    line.BannerDue = line.Text != null && !with.Quiet && line.Text != line.LastBanner;
+                    // Nobody saw this one as a banner, so the one before is news again.
+                    if (with.Quiet) line.LastBanner = null;
                     break;
                 default:
                     line.NextLine = now + Limits.StatusRetrySeconds;
@@ -217,7 +221,7 @@ namespace WobblyScript.Core
         private void Banner(uint id, Line line)
         {
             var wanted = Wanted(id);
-            if (OnSameScreen(id, wanted))
+            if (OnSameScreen(id, wanted, newText: true))
             {
                 line.BannerDue = false;
                 line.LastBanner = line.Text;
@@ -252,7 +256,7 @@ namespace WobblyScript.Core
             bool ten = !line.TenDone && left <= Limits.TenBanner && left >= Limits.TenBannerLast;
             if (!ten && (line.MinuteDone || left > Limits.MinuteBanner || left < Limits.MinuteBannerLast)) return;
             var wanted = Wanted(id);
-            if (!OnSameScreen(id, wanted))
+            if (!OnSameScreen(id, wanted, newText: false))
             {
                 var why = banners.Banner(wanted.Scope, id, BannerText(wanted, now, null), "status");
                 if (why != null)
@@ -278,7 +282,7 @@ namespace WobblyScript.Core
         }
 
         // A banner is the whole PC's: split-screen players get the same text once, through the first of them.
-        private bool OnSameScreen(uint id, Entry wanted)
+        private bool OnSameScreen(uint id, Entry wanted, bool newText)
         {
             var pc = host.PlayerById(id)?.Pc;
             if (pc == null) return false;
@@ -286,6 +290,8 @@ namespace WobblyScript.Core
             {
                 if (p.Pc != pc || p.Id >= id) continue;
                 var other = Wanted(p.Id);
+                // A quiet text was never shown to them as a banner.
+                if (newText && other != null && other.With.Quiet) continue;
                 if (other == wanted || other != null && wanted != null && other.Text == wanted.Text
                     && Same(other.With.EndsAt, wanted.With.EndsAt, Limits.StatusNewEndSeconds)) return true;
             }

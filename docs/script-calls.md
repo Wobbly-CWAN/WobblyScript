@@ -326,7 +326,7 @@ local ok, why = players.banner("The round starts soon", { replace = "round" })
 if not ok then print("no banner: " .. why) end
 ```
 
-### players.status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string}) -> boolean, string?
+### players.status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string, banner?: boolean}) -> boolean, string?
 - since: 1.3.0
 - works for: everyone-less
 
@@ -339,6 +339,7 @@ Put things here that change now and then, such as the score. For a clock, use th
 - `ends_at` is a moment of `time.now()`. A clock counts down to it and stays at 0:00. The clock at 0:00 does nothing by itself: your script ends the round.
 - `started_at` is a moment of `time.now()`. A clock counts up from it.
 - `details` is a second line below it. Put what a player needs into `text`: `details` is for what is nice to know, and players without mods don't see it.
+- `banner`: false shows this text without a banner for players without mods. Use it for a text that changes often, and only when they can do without it. The banners at 1 minute and 10 seconds still come.
 
 Give a moment, not a number of seconds. You can then make the same call again at any time, for example in a loop, without starting the clock again:
 
@@ -742,7 +743,7 @@ players.joined:connect(function(player)
 end)
 ```
 
-### player:status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string}) -> boolean, string?
+### player:status(text: string | nil, options?: {ends_at?: number, started_at?: number, details?: string, banner?: boolean}) -> boolean, string?
 - since: 1.3.0
 - works for: everyone-less
 

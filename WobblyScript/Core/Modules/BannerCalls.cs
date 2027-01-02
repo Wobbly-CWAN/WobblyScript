@@ -52,7 +52,7 @@ namespace WobblyScript.Core
             return why == null ? DynValue.True : DynValue.NewTuple(DynValue.False, DynValue.NewString(why));
         }
 
-        // The status line's options: ends_at or started_at, and details.
+        // The status line's options: ends_at or started_at, details and banner.
         private static StatusLines.Options StatusOptions(CallCtx c)
         {
             var with = default(StatusLines.Options);
@@ -62,6 +62,11 @@ namespace WobblyScript.Core
                 if (key == "ends_at") with.EndsAt = Moment(c, key, pair.Value);
                 else if (key == "started_at") with.StartedAt = Moment(c, key, pair.Value);
                 else if (key == "details") with.Details = Details(c, pair.Value);
+                else if (key == "banner")
+                {
+                    if (pair.Value.Type != DataType.Boolean) throw new ScriptRuntimeException(c.Name + ": banner must be true or false");
+                    with.Quiet = !pair.Value.Boolean;
+                }
                 else throw new ScriptRuntimeException(c.Name + ": unknown option " + Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
             }
             if (with.EndsAt.HasValue && with.StartedAt.HasValue)

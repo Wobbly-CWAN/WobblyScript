@@ -46,7 +46,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `players.banner`, `player:banner` | they see the game's banner | tried, 1.1.0 |
-| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. With `ends_at` the banner has the time left, and two more come at 1 minute and 10 seconds. `details` and the clock itself stay away. Somebody who joins later gets it after loading | banners tried, 1.2.0. The time left: not tried in the game |
+| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. With `banner = false` a new text brings none. With `ends_at` the banner has the time left, and two more come at 1 minute and 10 seconds. `details` and the clock itself stay away. Somebody who joins later gets it after loading | banners tried, 1.2.0. The time left: not tried in the game |
 | `object.number` | they see the number on the board | tried, 1.2.0 |
 | `player:tint` | they see every coloured body | tried, 1.1.0 |
 | `player:hide_outfit` | they see the clothes come off | tried, 1.1.0 |

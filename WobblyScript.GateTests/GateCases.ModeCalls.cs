@@ -360,10 +360,10 @@ namespace WobblyScript.GateTests
                 Action<uint> listeners = heard.Add;
                 listeners += id => throw new InvalidOperationException("a mod's fault");
                 listeners += id => heard.Add(id + 1);
-                ModListeners.Each(listeners, 7, e => failed.Add(e.Message));
+                ModListeners.Each(listeners, 7u, e => failed.Add(e.Message));
                 Check.Equal("7 8", string.Join(" ", heard), "heard");
                 Check.Equal("a mod's fault", string.Join(" ", failed), "failed");
-                ModListeners.Each(null, 7, e => failed.Add(e.Message));
+                ModListeners.Each(null, 7u, e => failed.Add(e.Message));
                 return "";
             });
         }

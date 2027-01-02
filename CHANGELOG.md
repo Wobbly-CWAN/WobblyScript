@@ -27,6 +27,10 @@
 - `world.spawn` and `player:drive` can answer `the area isn't there yet` while that part of the map is loading.
 - `world.map` answers `empty` in the empty world, where scripts run with ModdingToolkit 0.9.0 or newer.
 
+### For mod authors
+
+- Mods can list the installed game modes and start and stop one, and hear how each one ended, with `ScriptModes`. See [Starting a game mode from a mod](README.md#starting-a-game-mode-from-a-mod). Friends without mods see only what the mode does.
+
 ### Changes to make
 
 - A script that checks `world.map == "other"` to find the empty world has to check for `"empty"`.

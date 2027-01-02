@@ -16,6 +16,18 @@ namespace WobblyScript.Core
                 .OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.Id, StringComparer.Ordinal).ToList();
         }
 
+        /// <summary>Reads the packs again; other mods are told only when the list is different, or the world is new.</summary>
+        public static void Scan(PackRegistry registry, ModeNews news, bool newWorld)
+        {
+            var before = Seen(registry);
+            registry.Scan(newWorld);
+            // Not on every scan: our windows scan when they open, and a page that redraws on Changed would go round.
+            if (newWorld || Seen(registry) != before) news.Moved();
+        }
+
+        private static string Seen(PackRegistry registry) =>
+            string.Join("\n", registry.Packs.Select(p => p.Id + " " + p.Manifest?.Version + " " + p.State));
+
         /// <summary>The mode that runs, or null.</summary>
         public static ScriptModeInfo Running(Scheduler scheduler)
         {

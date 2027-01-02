@@ -31,6 +31,7 @@ namespace WobblyScript.ApiCheck
                 return 1;
             }
             Run("API1", Api1);
+            Run("API2", Api2);
             Run("HT1", Ht1);
             Run("HT2", Ht2);
             Console.WriteLine("RESULT apicheck fail=" + failed);
@@ -77,6 +78,68 @@ namespace WobblyScript.ApiCheck
             Equal("thing light True", t.Name + " " + string.Join(",", t.Parts) + " " + t.HasPosition, "the thing");
             Equal("light color True", p.Name + " " + string.Join(",", p.Members.Select(m => m.Name + " " + m.CanSet)), "the part");
             Equal("", string.Join(",", module.Problems), "problems");
+            return "";
+        }
+
+        private sealed class Heard
+        {
+            public string Id;
+            public void Hear(object end) => Id = (string)end.GetType().GetProperty("Id").GetValue(end);
+        }
+
+        // What other mods use to start game modes: the members by name and type, and Ended heard by reflection.
+        private static string Api2()
+        {
+#if NET6_0_OR_GREATER
+            const string plugin = "ModdingToolkit.UnityPlugin";
+#else
+            const string plugin = "BepInEx.BaseUnityPlugin";
+#endif
+            const string list = "System.Collections.Generic.IReadOnlyList`1<WobblyScript.", action = "System.Action";
+            const string end = action + "`1<WobblyScript.ScriptModeEnd>";
+            var has = Built();
+            void Members(string type, params string[] members)
+            {
+                var prefix = "method WobblyScript." + type + "::";
+                var found = has.Where(l => (l.StartsWith(prefix) || l.StartsWith("static " + prefix)) && !l.Contains("::.ctor("))
+                    .Select(l => l.Substring(l.IndexOf("::") + 2));
+                Equal(string.Join(" ", members.OrderBy(m => m, StringComparer.Ordinal)),
+                    string.Join(" ", found.OrderBy(m => m, StringComparer.Ordinal)), type);
+                if (has.Any(l => l.StartsWith("field WobblyScript." + type + "::")))
+                    throw new InvalidOperationException(type + " has a public field");
+            }
+            string[] Get(string type, string names) => names.Split(' ').Select(n => "get_" + n + "():" + type).ToArray();
+
+            Members("ScriptModes",
+                "get_All():" + list + "ScriptModeInfo>", "get_Running():WobblyScript.ScriptModeInfo",
+                "Start(" + plugin + ",String,String,String&):Boolean", "Stop(" + plugin + ",String):Boolean",
+                "add_Changed(" + action + "):Void", "remove_Changed(" + action + "):Void",
+                "add_Ended(" + end + "):Void", "remove_Ended(" + end + "):Void");
+            Members("ScriptModeEnd", Get("String", "Id Name Map How Why"));
+            Members("ScriptModeInfo", Get("String", "Id Name ShortName Pack")
+                .Concat(Get("System.Nullable`1<Int32>", "PlayersFrom PlayersTo"))
+                .Concat(Get("Boolean", "WithoutMap HasMaps IsOn"))
+                .Concat(Get(list + "ScriptModeNeed>", "Needs")).ToArray());
+            Members("ScriptModeNeed", Get("String", "Tag Name Part Kind About Inside")
+                .Concat(Get("Int32", "Least")).Concat(Get("System.Nullable`1<Int32>", "Most"))
+                .Concat(Get("Boolean", "Numbered")).Concat(Get(list + "ScriptModeValue>", "Values")).ToArray());
+            Members("ScriptModeValue", Get("String", "Name Type About").Concat(Get("Object", "Default")).ToArray());
+
+            var ended = typeof(ScriptModes).GetEvent("Ended");
+            var heard = new Heard();
+            var listener = Delegate.CreateDelegate(ended.EventHandlerType, heard, typeof(Heard).GetMethod("Hear"));
+            ended.AddEventHandler(null, listener);
+            var newsType = typeof(ScriptModes).Assembly.GetType("WobblyScript.Core.ModeNews", true);
+            var news = Activator.CreateInstance(newsType, true);
+            var told = Activator.CreateInstance(typeof(ScriptModeEnd));
+            typeof(ScriptModeEnd).GetProperty("Id").SetValue(told, "race:race");
+            newsType.GetMethod("Ended").Invoke(news, new[] { told });
+            Exception failure = null;
+            typeof(ScriptModes).GetMethod("Tell", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new[] { news, (object)(Action<Exception>)(e => failure = e) });
+            ended.RemoveEventHandler(null, listener);
+            if (failure != null) throw failure;
+            Equal("race:race", heard.Id, "heard");
             return "";
         }
 

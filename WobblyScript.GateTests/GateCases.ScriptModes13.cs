@@ -59,6 +59,20 @@ namespace WobblyScript.GateTests
             public void Ends(string expected, string what) => Check.Equal(expected, News(), what + "; " + Rig.LastErrors());
         }
 
+        // A folder whose packs come and go.
+        private sealed class Folder : IPackSource
+        {
+            private readonly List<PackDir> dirs;
+            public Folder(List<PackDir> dirs) => this.dirs = dirs;
+            public string Describe => "scripts";
+
+            public IEnumerable<PackDir> List()
+            {
+                foreach (var d in dirs) d.Where = Describe + "/" + d.Id;
+                return dirs;
+            }
+        }
+
         private static PackDir Pack13(string id, string main, string extra = "", string runtime = "1.3") =>
             Rig.Dir(id, main, extra, runtime);
 
@@ -467,6 +481,81 @@ namespace WobblyScript.GateTests
                 Play(m.Rig, 8);
                 Check.Equal("none", m.Mode, "after Stop");
                 Check.Equal(rounds, Lines(m.Rig, "[manager] round "), "a round after Stop");
+                return "";
+            });
+
+            Add(list, "SM16", () =>
+            {
+                var m = new Modded(Pack13("game", SaysMap("a") + Body("no", "return false, 'nobody'"), Manifest13Modes("a", "no")))
+                    .Loaded("game");
+                m.Go("game:a");
+                m.Rig.Idle();
+                m.News();
+                var heard = new List<string>();
+                var failures = 0;
+                var again = true;
+                Action<ScriptModeEnd> bad = e => throw new InvalidOperationException("listener");
+                Action<ScriptModeEnd> ended = e =>
+                {
+                    heard.Add(e.Id + " " + e.How);
+                    if (!again) return;
+                    again = false;
+                    // An end right here: a start that is taken back at once.
+                    Check.Equal("true", m.Go("game:a"), "a start inside Ended");
+                    Check.That(m.Stop(), "and its stop");
+                };
+                Action badChange = () => throw new InvalidOperationException("listener");
+                Action changed = () => heard.Add("changed");
+                void Tell() => ScriptModes.Tell(m.S.News, e => failures++);
+                ScriptModes.Ended += bad;
+                ScriptModes.Ended += ended;
+                ScriptModes.Changed += badChange;
+                ScriptModes.Changed += changed;
+                try
+                {
+                    m.Go("game:no");
+                    m.Rig.Idle();
+                    Check.Equal("", string.Join("|", heard), "nobody is called from inside a switch");
+                    Tell();
+                    Check.Equal("game:a switched|game:no refused|changed", string.Join("|", heard), "in order, Changed once and last");
+                    Check.Equal(3, failures, "each failure told");
+                    heard.Clear();
+                    Tell();
+                    Check.That(string.Join("|", heard).EndsWith("changed", StringComparison.Ordinal) && heard.Contains("game:a refused"),
+                        "what a listener caused comes at the next one: " + string.Join("|", heard));
+                    heard.Clear();
+                    Tell();
+                    Check.Equal("", string.Join("|", heard), "nothing told twice");
+                }
+                finally
+                {
+                    ScriptModes.Ended -= bad;
+                    ScriptModes.Ended -= ended;
+                    ScriptModes.Changed -= badChange;
+                    ScriptModes.Changed -= changed;
+                }
+                return "";
+            });
+
+            Add(list, "SM17", () =>
+            {
+                var m = Games();
+                var dirs = new List<PackDir> { Pack13("game", SaysMap("a"), Manifest13Modes("a")) };
+                var registry = new PackRegistry(m.Rig.Host, new Folder(dirs));
+                var news = new ModeNews();
+                bool Moved(bool newWorld = false)
+                {
+                    ModeStarts.Scan(registry, news, newWorld);
+                    return news.Take(out _);
+                }
+                Check.That(Moved(), "the first scan");
+                Check.That(!Moved() && !Moved(), "nothing changed on disk");
+                Check.That(Moved(newWorld: true), "a new world");
+                dirs.Add(Pack13("more", SaysMap("b"), Manifest13Modes("b")));
+                Check.That(Moved(), "a pack more");
+                dirs.RemoveAt(1);
+                Check.That(Moved(), "a pack less");
+                Check.That(!Moved(), "and then quiet again");
                 return "";
             });
         }

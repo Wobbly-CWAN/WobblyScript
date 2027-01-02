@@ -587,6 +587,45 @@ It runs inside the script that uses the module, with that script's permissions, 
 
 `Register` never throws; check `Registered` and `Problem`. A function's arguments and results are copies, and it runs on the game's main thread: a call over 50 ms is reported, and ten in a minute fault the pack. `call.Require(capability)` is false, and the script gets "not allowed", when it acts for a player who doesn't have the capability: return then. Never offer file, network or process access, reflection, running code or giving permissions. The XML docs cover handles (`ScriptHandles.Kind`), things and parts, script functions, undo (`OnEnd`, `Quota`) and per-pack state. To run Lua against your module without the game, import `testing/WobblyScript.Testing.props` into a test project.
 
+#### Starting a game mode from a mod
+
+A mod can list the installed game modes, start one and stop it, with `ScriptModes`. Your plugin declares `[BepInDependency("cwan.wobblyscript")]` and calls it from the game's main thread.
+
+```csharp
+ScriptModes.Ended += end =>
+{
+    if (end.Id == "race:race" && (end.How == "refused" || end.How == "failed"))
+        Logger.LogInfo("Race didn't start: " + end.Why);
+};
+
+// This player has to be allowed to change the host's rules: ask first.
+if (canChangeHostRules && !ScriptModes.Start(this, "race:race", "file:Harbour", out var whyNot))
+    Logger.LogInfo(whyNot);
+```
+
+| Member | What it does |
+|---|---|
+| `All` | every mode of every installed pack, by name, also of packs that are off. `IsOn`: its pack runs in this world, so it can be started |
+| `Running` | the mode that runs, or null |
+| `Start(mod, id, map, out whyNot)` | asks for a mode. `map` is what the script gets as `options.map`, or null |
+| `Stop(mod, why)` | ends the mode that runs and takes back an accepted start |
+| `Ended` | a mode ended or didn't start, whoever asked: `Id`, `Name`, `Map`, `How`, `Why` |
+| `Changed` | a mode started or ended, a pack loaded or stopped, or the list of packs is different |
+
+**Who may.** Only the host can start and stop. WobblyScript can't tell which player pressed your button, so ask your own check first, such as `CanChangeHostRules`. What the host allowed a pack to do still counts: a pack that loads maps without that permission hears "not allowed", whoever started it.
+
+**`true` means accepted.** The mode is switched on in the next update. After that it shows up as `Running`, or `Ended` comes for it. `Running` begins with the mode's `on_start`, before its map is built, so keep listening to `Ended`. The mode that already runs is refused, also with another map: call `Stop` first, in the same frame is fine.
+
+| `How` | When |
+|---|---|
+| `refused` | it didn't start: `on_start` answered `false, "why"`, the pack was gone, or another choice came first |
+| `failed` | `on_start` ran into an error, or the pack was stopped for using too much |
+| `finished` | the script called `modes.stop("why")` |
+| `switched` | another mode was chosen |
+| `stopped` | by `Stop`, the console or the Mods window, or the world was left |
+
+A script error after `on_start`, in a timer or an event, doesn't end the mode, so no `Ended` comes. A pack that refuses after a wait has to say `"wobblyscript": "1.3"`.
+
 ### Limits and faults
 
 - One call gets 2,000,000 instructions, 64 MB of allocations and 100 ms per frame (250 ms for a pack's main chunk and a mode's `on_start`), and recursion has a stack limit. Going over aborts it. The time is looked at before every instruction, so a call is cut at the first one after its time is up; a single instruction or built-in call that is slow by itself still runs to its end first. A long handler pauses every 50,000 instructions and goes on in the next frame.

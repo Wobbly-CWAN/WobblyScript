@@ -224,6 +224,8 @@ namespace WobblyScript
             {
                 if (updateErrors.Add(e.GetType())) Logger.LogError("update failed: " + e);
             }
+            // Outside every script and switch, so a listener may start or stop a mode.
+            if (Scheduler != null) ScriptModes.Tell(Scheduler.News, e => Logger.LogError("a listener of ScriptModes failed: " + e));
         }
 
         private void PollPlayers()
@@ -236,7 +238,7 @@ namespace WobblyScript
         /// <summary>Looks for packs again and binds the switch of every new id.</summary>
         internal void Rescan(bool newWorld = false)
         {
-            Registry.Scan(newWorld);
+            ModeStarts.Scan(Registry, Scheduler.News, newWorld);
             foreach (var info in Registry.Packs)
                 if (!PackSettings.ContainsKey(info.Id))
                     PackSettings[info.Id] = World.Bind("Packs", info.Id, BundledSource.DefaultOn(info), "Run the script pack '" + info.Id + "'");

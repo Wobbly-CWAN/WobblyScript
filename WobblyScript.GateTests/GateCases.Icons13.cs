@@ -241,6 +241,11 @@ namespace WobblyScript.GateTests
                 mark = r.Mark;
                 r.Wait(20);
                 Check.Equal(0, r.Count(mark, "link") + r.Count(mark, "name"), "resent while hidden again");
+                r.Wait(20);
+                mark = r.Mark;
+                r.Run(a, "p1:show_icon()");
+                r.Wait(3);
+                Check.Equal(1, r.Count(mark, "link"), "a resend from before the second hiding");
                 r.StampsRise();
                 return "ok";
             });

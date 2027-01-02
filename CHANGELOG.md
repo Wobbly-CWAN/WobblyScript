@@ -14,6 +14,7 @@
 
 ### For script writers
 
+- `player:hide_icon()` and `player:show_icon()` take a player's icon off the map and the minimap, with the picture over them from far away and their name, and bring them back. It works from the player's next body, so call `player:respawn(place)` after hiding. For about 6 seconds the place the player left is still marked, and after that the full map shows one icon at the centre of the world that doesn't move. Friends without mods: the same for them. Everybody can still see the player.
 - `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string---boolean-string).
 - Setting the same status text again no longer moves it in front of another pack's text.
 - `world.set_traffic(on)` turns the game's traffic off and back on. It works for friends without mods too.

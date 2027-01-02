@@ -264,6 +264,8 @@ namespace WobblyScript.GateTests
                 ["player:tint"] = Player + ":tint(color.red)",
                 ["player:hide_outfit"] = Player + ":hide_outfit()",
                 ["player:show_outfit"] = Player + ":show_outfit()",
+                ["player:hide_icon"] = Player + ":hide_icon()",
+                ["player:show_icon"] = Player + ":show_icon()",
                 ["player:shake"] = Player + ":shake(1, 0.2)",
                 ["player_data:set"] = Player + ".data:set('x', 1)",
                 ["world.spawn"] = "world.spawn('flag', " + Here + ")",

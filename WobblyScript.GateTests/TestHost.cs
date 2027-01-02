@@ -767,6 +767,54 @@ namespace WobblyScript.GateTests
             if (Bodies.ContainsKey(id) && Outfits.TryGetValue(id, out var o)) o.Worn = o.Saved;
         }
 
+        // player:hide_icon. Every message is noted: "block", "link", "name", "unname", "forget", "putback", "host off", "host on".
+        public readonly List<(double At, string What, uint Id, uint Pc, ulong Stamp)> IconSends =
+            new List<(double, string, uint, uint, ulong)>();
+        /// <summary>False as on a game version without one of the messages.</summary>
+        public bool IconsOk = true;
+        /// <summary>Every send to one of these PCs throws.</summary>
+        public readonly HashSet<uint> IconThrows = new HashSet<uint>();
+        /// <summary>How many more LinkIcon calls with a body return false.</summary>
+        public int LinkFails;
+
+        private void IconSend(string what, uint id, uint pc = 0, ulong stamp = 0)
+        {
+            if (IconThrows.Contains(pc)) throw new InvalidOperationException("no line to PC " + pc);
+            IconSends.Add((Time, what, id, pc, stamp));
+        }
+
+        public bool IconsAvailable(uint id) => IconsOk;
+        public List<IconViewer> IconViewers(uint id) => Icons.ViewersOf(PlayerList.Select(p => (p.Id, p.IsLocal ? null : p.Pc)), id);
+        public ulong NetClock() => 1_000_000 + (ulong)Math.Round(Time * 1000);
+
+        public bool BlockIcon(uint id, uint pc, ulong stamp)
+        {
+            IconSend("block", id, pc, stamp);
+            return true;
+        }
+
+        public bool LinkIcon(uint id, uint pc, ulong stamp)
+        {
+            if (!BodyIds.ContainsKey(id)) return false;
+            if (LinkFails > 0)
+            {
+                LinkFails--;
+                return false;
+            }
+            IconSend("link", id, pc, stamp);
+            return true;
+        }
+
+        public bool SendName(uint id, uint pc, bool shown)
+        {
+            IconSend(shown ? "name" : "unname", id, pc);
+            return true;
+        }
+
+        public void ForgetLink(uint id) => IconSend("forget", id);
+        public void PutBackLink(uint id) => IconSend("putback", id);
+        public void IconOnHost(uint id, bool visible) => IconSend(visible ? "host on" : "host off", id);
+
         /// <summary>The stored settings, by &lt;pack&gt;/&lt;id&gt;.</summary>
         public readonly Dictionary<string, string> Settings = new Dictionary<string, string>();
         public string Setting(string pack, string id) => Settings.TryGetValue(pack + "/" + id, out var v) ? v : null;

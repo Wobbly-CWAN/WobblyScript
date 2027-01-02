@@ -182,6 +182,8 @@ namespace WobblyScript.Core
         public readonly Tints Tints;
         public readonly StatusLines Statuses;
         public readonly Outfits Outfits;
+        /// <summary>Not cleared by <see cref="StopAll"/>: after a show it watches for new bodies. The world's end clears it.</summary>
+        public readonly Icons Icons;
         public readonly MoveQueue Moves;
         public readonly Drives Drives;
         public readonly Anchors Anchors;
@@ -277,6 +279,7 @@ namespace WobblyScript.Core
             Tints = new Tints(host, Once);
             Statuses = new StatusLines(host, Banners, Once);
             Outfits = new Outfits(host, Once);
+            Icons = new Icons(host, Once);
             Moves = new MoveQueue(host);
             Areas = new AreaTable(this);
             Anchors = new Anchors(host, Once, Moves);
@@ -485,6 +488,7 @@ namespace WobblyScript.Core
             Tints.Tick();
             Statuses.Tick();
             Outfits.Tick();
+            Icons.Tick();
             Moves.Tick();
             Drives.Tick();
             Anchors.Tick();

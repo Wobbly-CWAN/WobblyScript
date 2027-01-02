@@ -213,6 +213,18 @@ namespace WobblyScript.Core
             return why == null ? DynValue.True : No(Reasons.FromGame(why));
         }
 
+        internal static DynValue IconTo(PlayerRef p, CallCtx c, bool shown)
+        {
+            if (!p.Host.IsAuthority) return No(Reasons.NotHost);
+            if (c.Scope.Ended) return No(Reasons.Stopped);
+            if (p.Host.PlayerById(p.Id) == null) return No(Reasons.PlayerLeft);
+            var icons = c.Pack.Scheduler.Icons;
+            // Showing never asks: it only lets go of what was hidden.
+            if (!shown && !icons.Available(p.Id)) return No(Reasons.NotNow);
+            icons.Set(c.Scope, p.Id, shown);
+            return DynValue.True;
+        }
+
         // A number argument clamped to the range; NaN throws.
         internal static float Number(CallCtx c, int i, float min, float max)
         {

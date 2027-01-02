@@ -15,9 +15,9 @@ namespace WobblyScript.Core
 
         internal static readonly string[] Names =
         {
-            "anchor", "banner", "body_position", "data", "died", "distance_to", "drive", "free_spots", "has_permission", "hide_outfit", "id", "is_dead", "is_host",
+            "anchor", "banner", "body_position", "data", "died", "distance_to", "drive", "free_spots", "has_permission", "hide_icon", "hide_outfit", "id", "is_dead", "is_host",
             "is_in_water", "is_knocked_out", "is_on_host_pc", "is_seated", "is_valid", "left", "name", "position", "release", "respawn", "respawned", "seated",
-            "set_camera", "shake", "show_outfit", "status", "teleport", "tint", "unseated",
+            "set_camera", "shake", "show_icon", "show_outfit", "status", "teleport", "tint", "unseated",
         };
 
         public string Name => "player";
@@ -60,6 +60,10 @@ namespace WobblyScript.Core
                     return Method(p, "player.hide_outfit", "player:hide_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, false));
                 case "show_outfit":
                     return Method(p, "player.show_outfit", "player:show_outfit()", 0, (t, c) => PlayerActions.OutfitTo(t, c, true));
+                case "hide_icon":
+                    return Method(p, "player.hide_icon", "player:hide_icon()", 0, (t, c) => PlayerActions.IconTo(t, c, false));
+                case "show_icon":
+                    return Method(p, "player.show_icon", "player:show_icon()", 0, (t, c) => PlayerActions.IconTo(t, c, true));
                 case "anchor": return Method(p, "player.anchor", "player:anchor(position)", 1, Arguments.Anchor);
                 case "drive": return Method(p, "player.drive", "player:drive(kind, place, options)", ModuleFn.ByReader, Arguments.Drive);
                 case "release": return Method(p, "player.release", "player:release()", 0, PlayerActions.Release);

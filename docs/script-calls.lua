@@ -218,6 +218,16 @@ function player:hide_outfit() end
 ---@return string? why
 function player:show_outfit() end
 
+--- Hides a player's map and minimap icon, far-away picture and name; returns true, or false and why.
+---@return boolean
+---@return string? why
+function player:hide_icon() end
+
+--- Shows the player's icon, picture and name again; returns true, or false and why.
+---@return boolean
+---@return string? why
+function player:show_icon() end
+
 --- Shakes the player's camera for a moment; returns true, or false and why.
 ---@param seconds number
 ---@param strength number

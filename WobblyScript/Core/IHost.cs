@@ -75,6 +75,14 @@ namespace WobblyScript.Core
         public bool Parachute;
     }
 
+    /// <summary>A PC that is neither the host's nor the hidden player's own.</summary>
+    internal struct IconViewer
+    {
+        public uint Pc;
+        /// <summary>The lowest player id on that PC: PC numbers are used again.</summary>
+        public uint FirstPlayer;
+    }
+
     /// <summary>How somebody who may be held looks right now.</summary>
     internal struct HoldLook
     {
@@ -133,6 +141,22 @@ namespace WobblyScript.Core
         void TakeOffOutfit(uint id);
         /// <summary>Loads the player's saved outfit onto the body, as the game does at a spawn. Nothing without a body.</summary>
         void GiveBackOutfit(uint id);
+        /// <summary>Whether this game version has both messages behind <c>player:hide_icon</c>.</summary>
+        bool IconsAvailable(uint id);
+        List<IconViewer> IconViewers(uint id);
+        /// <summary>The session clock in milliseconds.</summary>
+        ulong NetClock();
+        /// <summary>Tells one PC that the player has no character, as of <paramref name="stamp"/>.</summary>
+        bool BlockIcon(uint id, uint pc, ulong stamp);
+        /// <summary>Tells one PC the player's character. False without a body.</summary>
+        bool LinkIcon(uint id, uint pc, ulong stamp);
+        /// <summary>The player's name, or an empty one, to one PC.</summary>
+        bool SendName(uint id, uint pc, bool shown);
+        /// <summary>Takes the spawned message out of what joiners get.</summary>
+        void ForgetLink(uint id);
+        void PutBackLink(uint id);
+        /// <summary>The same on the host's own screen, for its other players.</summary>
+        void IconOnHost(uint id, bool visible);
         /// <summary>Whether this game version has the prefab (32 hex digits). False before a world is up.</summary>
         bool PrefabKnown(string prefab);
         /// <summary>False when the toolkit's world objects are off on this game version.</summary>

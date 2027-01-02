@@ -399,6 +399,16 @@ namespace WobblyScript
         public void TakeOffOutfit(uint id) => Clothes.TakeOff(Net.PlayerById(id));
         public void GiveBackOutfit(uint id) => Clothes.GiveBack(Net.PlayerById(id));
 
+        public bool IconsAvailable(uint id) => PlayerIcons.Available(Net.PlayerById(id));
+        public List<IconViewer> IconViewers(uint id) => PlayerIcons.Viewers(id);
+        public ulong NetClock() => PlayerIcons.Clock();
+        public bool BlockIcon(uint id, uint pc, ulong stamp) => PlayerIcons.Block(Net.PlayerById(id), pc, stamp);
+        public bool LinkIcon(uint id, uint pc, ulong stamp) => PlayerIcons.Link(Net.PlayerById(id), pc, stamp);
+        public bool SendName(uint id, uint pc, bool shown) => PlayerIcons.SendName(Net.PlayerById(id), pc, shown);
+        public void ForgetLink(uint id) => PlayerIcons.Forget(Net.PlayerById(id));
+        public void PutBackLink(uint id) => PlayerIcons.PutBack(Net.PlayerById(id));
+        public void IconOnHost(uint id, bool visible) => PlayerIcons.OnHost(Net.PlayerById(id), visible);
+
         public string Banner(uint? target, string text) =>
             (target.HasValue ? ModNotify.Banner(plugin, Net.PlayerById(target.Value), text) : ModNotify.BannerToAll(plugin, text)).ToString();
 

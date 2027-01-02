@@ -362,6 +362,12 @@ function world.pieces(kind, places, options) end
 ---@return object[]
 function world.objects() end
 
+--- Gives you the same place on the ground, or nil and why.
+---@param place position
+---@return position?
+---@return string? why
+function world.ground(place) end
+
 --- Lists what can be spawned in this game version, sorted by kind.
 ---@param filter? string
 ---@return { kind: string, is_vehicle: boolean, group: string, label: string }[]

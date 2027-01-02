@@ -180,8 +180,10 @@ namespace WobblyScript.Core
         bool Shake(uint id, float seconds, float strength);
         /// <summary>0 up to 24; null where there's no clock.</summary>
         double? Hour();
+        /// <summary>Without <paramref name="newDay"/> the change starts no day, also where it goes past midnight: what is put
+        /// back was already there.</summary>
         /// <returns>False when the game couldn't set it.</returns>
-        bool SetHour(double hour);
+        bool SetHour(double hour, bool newDay = true);
         /// <summary>The game's day number, which goes up at every new day; null where there's no clock.</summary>
         int? Day();
         /// <summary>The game's weathers in its order, as ids (<see cref="WorldChanges.Ids"/>); empty where there are none.</summary>
@@ -228,6 +230,10 @@ namespace WobblyScript.Core
         void LeavePlace(long place);
         /// <summary>The height of the ground at or just under a point, without players and vehicles; null where there is none.</summary>
         float? GroundAt(float x, float y, float z);
+        /// <summary>The height of the highest ground from 20 m above a point to 30 m below it, for <c>world.ground</c>:
+        /// players, vehicles, loose things and spawned things are looked through.</summary>
+        /// <returns>null, "no ground", "water", "loading", or "unavailable".</returns>
+        string FindGround(float x, float y, float z, out float height);
         /// <summary>The key of the spawned vehicle this player drives; null when they drive none of ours.</summary>
         long? Drives(uint id);
         /// <summary>A vehicle that has just arrived: held still by us and made indestructible.</summary>

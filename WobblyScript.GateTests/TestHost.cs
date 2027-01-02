@@ -294,6 +294,15 @@ namespace WobblyScript.GateTests
         public Func<float, float, float, float?> Ground;
         private long places;
 
+        /// <summary>What <c>world.ground</c> finds at a point; unset: no ground anywhere.</summary>
+        public Func<float, float, float, (string Why, float Height)> GroundRule;
+        public string FindGround(float x, float y, float z, out float height)
+        {
+            var found = GroundRule?.Invoke(x, y, z) ?? ("no ground", 0f);
+            height = found.Height;
+            return found.Why;
+        }
+
         /// <summary>The places kept loaded and not left yet.</summary>
         public readonly Dictionary<long, Vec3> KeptPlaces = new Dictionary<long, Vec3>();
         public long KeepPlace(float x, float y, float z)
@@ -410,12 +419,12 @@ namespace WobblyScript.GateTests
         public double ClockRateNow = 0.01;
         public int? Day() => HourNow.HasValue && DayReads ? DayNow : (int?)null;
         private static bool Late(double hour) => (hour + 18) % 24 >= 18;
-        public bool SetHour(double hour)
+        public bool SetHour(double hour, bool newDay = true)
         {
             if (!HourNow.HasValue || HourFails) return false;
             HourSets.Add(hour);
             if (HourLocked) return true;
-            if (Late(hour) && !Late(HourNow.Value)) DayNow++;
+            if (newDay && Late(hour) && !Late(HourNow.Value)) DayNow++;
             HourNow = hour;
             return true;
         }

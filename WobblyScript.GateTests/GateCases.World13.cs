@@ -35,6 +35,95 @@ namespace WobblyScript.GateTests
 
         private static void World13Cases(List<GateCase> list)
         {
+            Add(list, "GD1", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var looked = new List<string>();
+                rig.Host.GroundRule = (x, y, z) => { looked.Add(x + " " + y + " " + z); return (null, 7.5f); };
+                Says(rig, pack, "(function() local p = world.ground(position.new(1, 30, 3, 90)) return p.x, p.y, p.z, p.yaw end)()",
+                    "1 7.5 3 90");
+                Says(rig, pack, "(function() local p = world.ground(position.new(4, -2, 6)) return p.y, tostring(p.yaw) end)()", "7.5 nil");
+                Says(rig, pack, "select('#', world.ground(position.new(1, 30, 3)))", "1");
+                Check.Equal("1 30 3", looked.First(), "the place looked at");
+                return "";
+            });
+
+            Add(list, "GD2", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "print('none', world.ground(nil))");
+                rig.Idle();
+                var h = rig.Host;
+                const string At = "world.ground(position.new(1, 2, 3))";
+                var words = new[] { ("no ground", "no ground"), ("water", "water"), ("loading", "the area isn't there yet"),
+                    ("unavailable", "not available right now") };
+                foreach (var (game, told) in words)
+                {
+                    h.GroundRule = (x, y, z) => (game, 0f);
+                    Says(rig, pack, At, "nil " + told);
+                }
+                h.GroundRule = (x, y, z) => (null, 1f);
+                Logged(rig, "none nil no position");
+                Says(rig, pack, "world.ground(position.new(1e9, 0, 0))", "nil position out of range");
+                Errors(rig, pack, "world.ground(5)", "a position like player.position");
+                h.IsAuthority = false;
+                Says(rig, pack, At, "nil not the host");
+                return "";
+            });
+
+            Add(list, "HR1", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                foreach (var byNil in new[] { false, true })
+                {
+                    h.HourNow = 1;
+                    h.DayNow = 3;
+                    var mode = Show(pack, byNil ? "nil" : "end");
+                    In(rig, pack, mode, "world.set_hour(10)");
+                    if (byNil) In(rig, pack, mode, "print('back', world.set_hour(nil))");
+                    else End(pack, mode);
+                    var how = byNil ? "set_hour(nil)" : "the mode's end";
+                    Check.Equal(1.0, h.HourNow.Value, how + ": the hour");
+                    Check.Equal(3, h.DayNow, how + ": days");
+                }
+                Logged(rig, "back true");
+                return "";
+            });
+
+            Add(list, "HR2", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                h.HourNow = 23;
+                var mode = Show(pack);
+                In(rig, pack, mode, "world.set_hour(1)");
+                Check.Equal(1.0, h.HourNow.Value, "the hour");
+                Check.Equal(1, h.DayNow, "days");
+                return "";
+            });
+
+            Add(list, "HR3", () =>
+            {
+                var (rig, pack) = Sky();
+                var h = rig.Host;
+                foreach (var byNil in new[] { false, true })
+                {
+                    h.HourFails = false;
+                    h.HourNow = 1;
+                    var mode = Show(pack, byNil ? "nil" : "end");
+                    In(rig, pack, mode, "world.set_hour(10)");
+                    h.HourFails = true;
+                    if (byNil) In(rig, pack, mode, "print('back', world.set_hour(nil))");
+                    else End(pack, mode);
+                    Check.Equal(10.0, h.HourNow.Value, "the clock stays");
+                }
+                Logged(rig, "back false not available right now");
+                Check.That(!rig.Host.Logs.Any(l => l.StartsWith("Error")), "an error: " + rig.LastErrors());
+                return "";
+            });
+
             Add(list, "TF1", () =>
             {
                 var endings = new (string What, string Then, Action<Rig, PackRuntime> End)[]

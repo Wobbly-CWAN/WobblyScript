@@ -61,14 +61,14 @@ namespace WobblyScript.GateTests
             }
             Check.Equal(2, h.LogCount("night true"), "both starts");
 
-            // What is put back may go past midnight: the day starts.
+            // What is put back may go past midnight: no day starts.
             h.HourNow = 1;
             var scope = Show(c);
             In(rig, c, scope, "world.set_hour(10)");
             int days = h.DayNow;
             End(c, scope);
             Check.Equal(1.0, h.HourNow.Value, "put back past midnight");
-            Days(days + 1, "of putting back");
+            Days(days, "of putting back");
             return "";
         }
 

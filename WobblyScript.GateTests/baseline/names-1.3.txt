@@ -30,6 +30,7 @@ fact pieces.places PI1
 fact pieces.color PI1
 fact pieces.is_valid PI4
 method pieces.remove PI4
+call world.ground GD1
 call world.set_hour WH1
 call world.weathers WW1
 call world.set_weather WW1

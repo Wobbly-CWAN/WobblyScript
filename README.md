@@ -505,7 +505,7 @@ What a game mode sets goes back by itself when the mode ends, unless somebody el
 
 `world.set_traffic(false)` sends the game's own cars away until your mode ends, and then they come back. It needs no permission. Players without mods see the cars disappear and return too.
 
-A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. Turning the clock back never starts one. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
+A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. Turning the clock back never starts one, and neither does putting it back when a mode ends or with `world.set_hour(nil)`. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 
 ### Saving
 

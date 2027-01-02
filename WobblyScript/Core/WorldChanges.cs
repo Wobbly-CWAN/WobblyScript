@@ -95,7 +95,7 @@ namespace WobblyScript.Core
                 throw new ScriptRuntimeException(c.Name + ": 0 to 24, 24 not included, got " + hour.Value.ToString(CultureInfo.InvariantCulture));
             var refused = Refused(c);
             if (refused != null) return No(refused);
-            if (!hour.HasValue) return PutBackNow(c, ref heldHour, Host.SetHour);
+            if (!hour.HasValue) return PutBackNow(c, ref heldHour, before => Host.SetHour(before, false));
             Look();
             var before = Host.Hour();
             if (!before.HasValue || !Host.Day().HasValue) return No(Reasons.NotNow);
@@ -208,7 +208,7 @@ namespace WobblyScript.Core
             Look();
             var hour = Release(ref heldHour, scope);
             var weather = (int?)Release(ref heldWeather, scope);
-            if (hour.HasValue) Host.SetHour(hour.Value);
+            if (hour.HasValue) Host.SetHour(hour.Value, false);
             if (weather.HasValue) Host.SetWeather(weather.Value);
         }
 

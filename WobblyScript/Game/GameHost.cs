@@ -252,6 +252,14 @@ namespace WobblyScript
         public void LeavePlace(long place) => places.Leave(place);
         public float? GroundAt(float x, float y, float z) => places.GroundAt(new Vector3(x, y, z));
 
+        public string FindGround(float x, float y, float z, out float height)
+        {
+            float found = 0f;
+            var why = Guarded("finding the ground", () => Ground.Find(new Vector3(x, y, z), out found), "unavailable");
+            height = found;
+            return why;
+        }
+
         public long? Drives(uint id)
         {
             var vehicle = holding.Vehicles.Driven(id);
@@ -336,7 +344,7 @@ namespace WobblyScript
 
         // The clock and the weather: WorldClock's calls.
         public double? Hour() => Guarded("reading the hour", WorldClock.Hour, null);
-        public bool SetHour(double hour) => Guarded("setting the hour", () => WorldClock.SetHour(hour), false);
+        public bool SetHour(double hour, bool newDay = true) => Guarded("setting the hour", () => WorldClock.SetHour(hour, newDay), false);
         public int? Day() => Guarded("reading the day", WorldClock.Day, null);
         public IReadOnlyList<string> Weathers() => Guarded("reading the weathers", WorldClock.Weathers, Array.Empty<string>());
         public int Weather() => Guarded("reading the weather", WorldClock.Weather, -1);

@@ -1550,6 +1550,29 @@ task.delay(2, function()
 end)
 ```
 
+### world.ground(place: position) -> position?, string?
+- since: 1.3.0
+- works for: host
+
+Gives you the same place on the ground, or nil and why.
+
+The returned position has the x, z and direction of `place` and the height of the ground there. The game looks from 20 m above the place to 30 m below it and takes the highest ground, so a roof or a bridge counts. Players, vehicles, loose things and spawned things don't.
+
+Water more than 0.5 m above the ground answers `water`. So does a dry room below the level of the sea, such as a tunnel under it.
+
+Why it can fail: `no ground`, `water`, `the area isn't there yet` (that part of the map isn't loaded on the host's PC), `no position`, `position out of range`, `not the host`, `not available right now`.
+
+#### Example
+
+```lua
+local spot, why = world.ground(position.new(300, 32, -11))
+if spot then
+  world.spawn("flag", spot)
+else
+  warn("no flag: " .. why)
+end
+```
+
 ### world.kinds(filter?: string) -> {kind: string, is_vehicle: boolean, group: string, label: string}[]
 - since: 1.2.0
 - works for: host
@@ -1607,7 +1630,7 @@ Sets the hour of the game's day for everybody; returns true, or false and why.
 
 What a mode changes goes back by itself when the mode ends, unless the clock was changed by someone else since. `keep = true` leaves your hour in place. `world.set_hour(nil)` puts your mode's change back right away. Outside a mode nothing is put back. While a mode holds a change, the game saves the hour from before it.
 
-Turning the clock back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
+Turning the clock back never starts a new day. Putting it back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
 
 Players without mods: they see the new time of day.
 

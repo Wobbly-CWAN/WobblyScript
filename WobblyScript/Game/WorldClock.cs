@@ -29,11 +29,13 @@ namespace WobblyScript
         private static float Degrees(double hour) => (float)(((hour - 6) % 24 + 24) % 24 * 15);
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool SetHour(double hour)
+        internal static bool SetHour(double hour, bool newDay)
         {
             if (!DayNightCycle.InstanceExists) return false;
             var d = DayNightCycle.Instance;
             float degrees = Degrees(hour);
+            // Before the clock is touched: where it can't be done, the clock stays and no day starts.
+            if (!newDay && degrees >= 270f) NoNewDay(d);
             // SetTimeOfDay starts a new day when the new time is behind the clock or past midnight. Shown the new time first, it
             // finds neither, so the only new day left is the game's own when the clock is past midnight (its Update).
             d.UpdateTimeOfDay(degrees, true);
@@ -44,6 +46,11 @@ namespace WobblyScript
             if (Math.Abs(holds - degrees) > 0.01f) d.UpdateTimeOfDay(holds, true);
             return true;
         }
+
+        // The game's Update starts a day at the first look past midnight, unless this is set; it clears it itself at every
+        // look before midnight. So it is as it was that night, and the next midnight counts.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void NoNewDay(DayNightCycle d) => d.bNextDaySent = true;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static int? Day() => DayNightCycle.InstanceExists ? DayNightCycle.Instance.GetDayNum() : (int?)null;

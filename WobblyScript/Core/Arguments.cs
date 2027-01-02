@@ -56,6 +56,49 @@ namespace WobblyScript.Core
             return c.Pack.Scheduler.Pieces.Make(c, id, places, refusal, color, done);
         }
 
+        // world.light_column(place, options?)
+        public static DynValue LightColumn(CallCtx c)
+        {
+            Places.Read(c, 0, out var spot, out var refusal);
+            var look = ColumnLook.Green;
+            if (!c.Args[1].IsNil())
+                foreach (var pair in c.ArgTable(1).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "look") look = Look(c.Name + ": look", pair.Value);
+                    else throw Unknown(c, pair.Key);
+                }
+            c.NoMore(2, true);
+            return c.Pack.Scheduler.Columns.Make(c, spot.At, refusal, look);
+        }
+
+        // light_column:set_look(look or nil, player?)
+        internal static DynValue SetColumnLook(LightColumnRef column, CallCtx c)
+        {
+            ColumnLook? look = c.Args[0].IsNil() ? (ColumnLook?)null : Look(c.Name, c.Args[0]);
+            var player = c.Args[1].IsNil() ? null : c.ArgPlayer(1);
+            if (look == null && player == null)
+                throw new ScriptRuntimeException(c.Name + ": nil needs a player, who then sees what everybody sees");
+            return c.Pack.Scheduler.Columns.SetLook(column, look, player);
+        }
+
+        private const string Looks = "\"green\", \"yellow\", \"red\", \"finish\" or \"hidden\"";
+
+        private static ColumnLook Look(string what, DynValue v)
+        {
+            switch (v.Type == DataType.String ? v.String : null)
+            {
+                case "green": return ColumnLook.Green;
+                case "yellow": return ColumnLook.Yellow;
+                case "red": return ColumnLook.Red;
+                case "finish": return ColumnLook.Finish;
+                case "hidden": return ColumnLook.Hidden;
+                default:
+                    throw new ScriptRuntimeException(what + " is " + Looks + ", not " + (v.Type == DataType.String
+                        ? "\"" + Texts.Cut(v.String, Limits.TraceNameChars) + "\"" : ColorDescriptor.What(v)));
+            }
+        }
+
         internal static ScriptColor PieceColor(string what, DynValue v) => v.UserData?.Object is ColorRef color
             ? color.Color
             : throw new ScriptRuntimeException(what + " takes a color like color.red, not " + ColorDescriptor.What(v));

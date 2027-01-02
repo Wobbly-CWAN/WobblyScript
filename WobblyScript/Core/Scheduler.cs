@@ -191,6 +191,7 @@ namespace WobblyScript.Core
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
         public readonly PieceTable Pieces;
+        internal readonly LightColumnTable Columns;
         public readonly WorldChanges World;
         internal readonly TrafficHolds Traffic;
         public readonly PropertyHolds Holds;
@@ -300,6 +301,7 @@ namespace WobblyScript.Core
             };
             Objects = new ObjectTable(this);
             Pieces = new PieceTable(this);
+            Columns = new LightColumnTable(this);
             World = new WorldChanges(this);
             host.BeforeSave += World.Saving;
             Traffic = new TrafficHolds(this);
@@ -403,6 +405,7 @@ namespace WobblyScript.Core
                 Drives.Clear();
                 Objects.Clear();
                 Pieces.Clear();
+                Columns.Clear();
                 World.Clear();
                 Traffic.Clear();
                 Holds.Clear();

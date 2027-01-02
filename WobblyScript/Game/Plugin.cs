@@ -370,6 +370,7 @@ namespace WobblyScript
             Host.ClearVehicles();
             Host.Objects.Clear();
             Host.Pieces.Clear();
+            Host.Columns.Clear();
             Host.Cameras.Clear();
             reloadRequested = false;
             Host.DropFeed();

@@ -44,6 +44,20 @@ namespace WobblyScript.Core
             }
         }
 
+        /// <summary>Why the toolkit has no light column: its result name, as a script is told it.</summary>
+        public static string FromMarker(string result)
+        {
+            switch (result)
+            {
+                case "NotAuthority": return NotHost;
+                case "Unavailable": return OtherVersion;
+                case "TooMany": return TooMany;
+                case "AreaNotLoaded": return AreaLoading;
+                case "Failed": return GameRefused;
+                default: return NotNow;     // NoWorld too
+            }
+        }
+
         /// <summary>Why the toolkit didn't send something: its word, as a script is told it.</summary>
         public static string FromSend(string result)
         {

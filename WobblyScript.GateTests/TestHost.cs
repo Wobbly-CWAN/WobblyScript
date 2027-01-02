@@ -729,6 +729,59 @@ namespace WobblyScript.GateTests
 
         public bool HasPiece(long key) => LivePiece(key) != null;
 
+        public sealed class TestColumn
+        {
+            public long Key;
+            public Vec3 At;
+            public ColumnLook Look;
+            public readonly Dictionary<uint, ColumnLook> Own = new Dictionary<uint, ColumnLook>();
+            public bool Alive = true;
+            public Action<string> Gone;
+        }
+
+        /// <summary>On purpose not the toolkit's number.</summary>
+        public int MostColumns = 20;
+        /// <summary>How many other mods have up.</summary>
+        public int OtherColumns;
+        /// <summary>Every column AddColumn made, gone ones included.</summary>
+        public readonly Dictionary<long, TestColumn> Columns = new Dictionary<long, TestColumn>();
+        public readonly Queue<string> ColumnRefusals = new Queue<string>();
+        public List<TestColumn> AliveColumns => Columns.Values.Where(c => c.Alive).OrderBy(c => c.Key).ToList();
+
+        public long AddColumn(Vec3 at, ColumnLook look, Action<string> gone, out string why)
+        {
+            why = ColumnRefusals.Count > 0 ? ColumnRefusals.Dequeue() : ColumnsFree == 0 ? "TooMany" : null;
+            if (why != null) return 0;
+            var column = new TestColumn { Key = ++keys, At = at, Look = look, Gone = gone };
+            Columns[column.Key] = column;
+            return column.Key;
+        }
+
+        public bool SetColumnLook(long key, uint? player, ColumnLook? look)
+        {
+            if (!Columns.TryGetValue(key, out var column) || !column.Alive) return false;
+            if (!player.HasValue) column.Look = look.Value;
+            else if (InSession(player.Value) == null) return false;
+            else if (look.HasValue) column.Own[player.Value] = look.Value;
+            else column.Own.Remove(player.Value);
+            return true;
+        }
+
+        public void RemoveColumn(long key)
+        {
+            if (Columns.TryGetValue(key, out var column)) column.Alive = false;
+        }
+
+        public int ColumnsFree => Math.Max(0, MostColumns - OtherColumns - AliveColumns.Count);
+
+        /// <summary>The game takes one for good.</summary>
+        public void EndColumn(long key, string why)
+        {
+            var column = Columns[key];
+            column.Alive = false;
+            column.Gone(why);
+        }
+
         public bool RemovePiece(long key)
         {
             PieceCall();

@@ -30,6 +30,7 @@ namespace WobblyScript
             places = new PlaceHolds(this);
             Objects = new WorldObjects(Log);
             Pieces = new WorldPieces(Log);
+            Columns = new WorldLightColumns(plugin);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
             modeHold = new ModeHold(new ToolkitControl(plugin), Feed, () => RealTime);
             ModGameMode.Changed += Heard;
@@ -38,6 +39,7 @@ namespace WobblyScript
         /// <summary>The spawned things.</summary>
         internal WorldObjects Objects { get; }
         internal WorldPieces Pieces { get; }
+        internal WorldLightColumns Columns { get; }
 
         public void Log(LogLevel l, string msg)
         {
@@ -235,6 +237,10 @@ namespace WobblyScript
         public bool PaintPiece(long key, Rgb color) => Pieces.Paint(key, color);
         public bool HasPiece(long key) => Pieces.Has(key);
         public bool RemovePiece(long key) => Pieces.Remove(key);
+        public long AddColumn(Vec3 at, ColumnLook look, Action<string> gone, out string why) => Columns.Add(at, look, gone, out why);
+        public bool SetColumnLook(long key, uint? player, ColumnLook? look) => Columns.SetLook(key, player, look);
+        public void RemoveColumn(long key) => Columns.Remove(key);
+        public int ColumnsFree => Columns.Free;
 
         public string KeysOff(uint id) => holding.KeysOff(id);
         public string Stand(uint id, float? yaw) => holding.Stand(id, yaw);

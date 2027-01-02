@@ -631,7 +631,8 @@ namespace WobblyScript.Core
             live.Count(o => !vehicles || o.Vehicle) + leaving.Count(l => !vehicles || l.Ref.Vehicle);
 
         internal int CountRemote(PackRuntime pack, uint player) =>
-            live.Count(o => o.Pack == pack && o.RemoteFrom == player) + scheduler.Pieces.CountRemote(pack, player);
+            live.Count(o => o.Pack == pack && o.RemoteFrom == player) + scheduler.Pieces.CountRemote(pack, player)
+            + scheduler.Columns.CountRemote(pack, player);
 
         // False for NaN.
         private static bool Fits(double v) => Math.Abs(v) <= Limits.MaxCoordinate;

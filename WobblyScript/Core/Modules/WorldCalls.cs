@@ -9,6 +9,7 @@ namespace WobblyScript.Core
         {
             world.Functions["spawn"] = new ModuleFn(Arguments.Spawn, max: ModuleFn.ByReader);
             world.Functions["pieces"] = new ModuleFn(Arguments.Pieces, max: ModuleFn.ByReader);
+            world.Functions["light_column"] = new ModuleFn(Arguments.LightColumn, max: ModuleFn.ByReader);
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
             world.Functions["ground"] = new ModuleFn(Ground, max: 1);
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
@@ -18,6 +19,7 @@ namespace WobblyScript.Core
             world.Functions["kinds"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Spawnables(c), max: 1);
             world.Facts["hour"] = p => p.Scheduler.World.Hour();
             world.Facts["weather"] = p => p.Scheduler.World.Weather();
+            world.Facts["light_columns_free"] = p => p.Scheduler.Columns.Free(p);
             world.Facts["map"] = p => DynValue.NewString(MapName(p.Host.Map));
             world.Facts["is_cheats_on"] = p => DynValue.NewBoolean(p.Host.CheatsOn);
         }

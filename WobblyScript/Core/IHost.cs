@@ -95,6 +95,9 @@ namespace WobblyScript.Core
     /// <summary>Which of the game's maps is loaded; Other is one this version doesn't know.</summary>
     internal enum MapKind { Island, Space, ArcadeLobby, Arcade, Empty, Other }
 
+    /// <summary>What one of the game's light columns shows.</summary>
+    internal enum ColumnLook { Hidden, Green, Yellow, Red, Finish }
+
     /// <summary>What the runtime needs from the game.</summary>
     internal interface IHost
     {
@@ -201,6 +204,17 @@ namespace WobblyScript.Core
         bool HasPiece(long key);
         /// <returns>False: not yet, ask again (the frame it appeared).</returns>
         bool RemovePiece(long key);
+        // Light columns: the toolkit's race markers, under their own keys.
+        /// <returns>The key (over 0), or 0 when refused, with the toolkit's result name in <paramref name="why"/>.
+        /// <paramref name="gone"/> runs only when it ended by itself, with the reason's name; never inside this call.</returns>
+        long AddColumn(Vec3 at, ColumnLook look, Action<string> gone, out string why);
+        /// <summary>For everybody without a look of their own (<paramref name="player"/> null), or for one player; a null
+        /// look gives that player everybody's again.</summary>
+        /// <returns>False when it's gone or the player left.</returns>
+        bool SetColumnLook(long key, uint? player, ColumnLook? look);
+        void RemoveColumn(long key);
+        /// <summary>How many more there can be now, all mods together; never below 0.</summary>
+        int ColumnsFree { get; }
         /// <summary>The body's identity, changing with every new body; null without one or when it can't be read.</summary>
         int? BodyId(uint id);
         /// <summary>Whether the body they had at the last call is gone and had died. Takes note of the one they have now;

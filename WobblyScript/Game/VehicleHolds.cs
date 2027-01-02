@@ -377,10 +377,25 @@ namespace WobblyScript
             return true;
         }
 
+        // The game ignores the pairs of somebody in a seat itself, until they get out: those are left to it.
         private void Restore(Passing p)
         {
+            if (p.Vehicle && p.Body && host.Guarded("looking who sits in a vehicle", () => SitsIn(p.Vehicle, p.Body), false)) return;
             foreach (var (a, b) in p.Pairs)
                 host.Guarded("letting a driver and a vehicle touch again", () => Touch(a, b), false);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool SitsIn(GameObject vehicle, GameObject body)
+        {
+            var seats = vehicle.GetComponent<PlayerVehicle>().GetActionEnterExitInteract().GetSeats();
+            for (int i = 0; i < seats.Length; i++)
+            {
+                var rider = seats[i] ? seats[i].GetOccupier() : null;
+                var character = rider ? rider.GetPlayerCharacter() : null;
+                if (character && character.gameObject == body) return true;
+            }
+            return false;
         }
 
         // One that is gone or switched off has forgotten the pair already.

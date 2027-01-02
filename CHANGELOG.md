@@ -23,6 +23,8 @@
 - `world.ground(place)` gives the same place on the ground, or says why there is none there, such as water. Inside a house you get its floor, and floors built with Build Mode count. It reads the world on the host's PC and changes nothing for vanilla players.
 - When a game mode that changed the time of day ends, putting the clock back no longer starts a new day, and neither does `world.set_hour(nil)`. Before, a mode that made day out of the night reset the daily missions at its end. Hours that a script sets itself still start a new day as before.
 - The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on` (no effect yet). `modes.all()` gives them back, except `leave_on`. They are for the host's scripts, and change nothing for friends without mods.
+- An entry of `needs` can also say `most`, `numbered` and `inside`. `modes.all()` and `ScriptModes` give them back. They are for the host's scripts, and change nothing for vanilla players.
+- In the game's empty world, `world.ground` answers `no ground` far from the middle, not `the area isn't there yet`. It changes nothing for vanilla players.
 - `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Friends without mods see only what your mode does with it.
 - In a pack that says `"wobblyscript": "1.3"`, `on_start` can also refuse with `return false, "why"` after a wait. Friends without mods see the mode end.
 - `world.spawn` and `player:drive` can answer `the area isn't there yet` while that part of the map is loading.

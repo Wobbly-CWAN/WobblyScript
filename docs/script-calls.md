@@ -162,7 +162,7 @@ From WobblyScript 1.3.0 an entry also has what the mode's manifest says:
 - `short_name`
 - `players`, with `from` and `to`
 - `without_map`: false when the manifest doesn't have it; the others are nil then.
-- `needs`: a list of `{ tag or name, part, least, kind, about, values }`, with `least` filled in as 1 if you left it out.
+- `needs`: a list of `{ tag or name, part, least, most, numbered, inside, kind, about, values }`, with `least` filled in as 1 if you left it out. `numbered` is always true or false; `most` and `inside` are nil without them in the manifest.
 - `maps`: a list of `{ id, name, short_name, players, world, game }`. WobblyScript doesn't leave out a map because of its `world` or `game`, so your script checks those itself.
 - `map`: only on the mode that runs, if it was started with one.
 
@@ -2312,7 +2312,7 @@ Reads a value your pack saved in this world, or `default` when there is none.
 
 Without `default`, a missing value is nil. A table comes back as a fresh copy, so changing it saves nothing until you call `storage.set`.
 
-Saved values belong to one pack and one world save. The island and Space of a save share them. At the start, your script waits up to 5 seconds for them to load.
+Saved values belong to one pack and one world save. The island and Space of a save share them. In the game's empty world nothing is saved: values last until you leave it, and the ones saved on the island aren't there. At the start, your script waits up to 5 seconds for them to load.
 
 Limits: a name is 1 to 100 characters.
 

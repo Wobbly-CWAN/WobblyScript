@@ -31,6 +31,8 @@ namespace WobblyScript.Core
             if (!host.IsAuthority) return NoGround(Reasons.NotHost);
             var at = spot.At;
             var why = host.FindGround((float)at.X, (float)at.Y, (float)at.Z, out float height);
+            // The empty world has no map to load beyond its floor: far from the middle a script would wait for ever.
+            if (why == "loading" && host.Map == MapKind.Empty) why = "no ground";
             return why != null ? NoGround(Reasons.FromGame(why))
                 : PositionRef.Make(c.Pack, new ScriptPosition(at.X, height, at.Z, at.Yaw), faces: spot.Faces);
         }

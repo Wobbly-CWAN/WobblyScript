@@ -414,7 +414,7 @@ namespace WobblyScript.GateTests
             {
                 var full = "\"id\": \"full\", \"name\": \"Alpha\", \"short_name\": \"Al\", \"players\": { \"from\": 2, \"to\": 4 }, " +
                     "\"without_map\": true, \"maps\": [], \"needs\": [ { \"tag\": \"start\", \"part\": \"area\", \"least\": 2, \"kind\": \"box\", " +
-                    "\"about\": \"The start\", \"values\": [ { \"name\": \"s\", \"type\": \"text\", \"default\": \"x\", \"about\": \"S\" }, " +
+                    "\"most\": 5, \"numbered\": true, \"inside\": \"field\", \"about\": \"The start\", \"values\": [ { \"name\": \"s\", \"type\": \"text\", \"default\": \"x\", \"about\": \"S\" }, " +
                     "{ \"name\": \"n\", \"type\": \"number\", \"default\": 2 }, { \"name\": \"b\", \"type\": \"toggle\", \"default\": true } ] } ]";
                 var m = new Modded(
                     Pack13("case", "", ", \"modes\": [ { " + full + " }, { \"id\": \"bare\", \"name\": \"Zulu\" }, " +
@@ -441,6 +441,7 @@ namespace WobblyScript.GateTests
                 Check.That(all[1].Needs != null && all[1].Needs.Count == 0 && all[1].HasMaps, "empty needs, one map");
                 var need = a.Needs.Single();
                 Check.Equal("start - area box The start 2", string.Join(" ", need.Tag, need.Name ?? "-", need.Part, need.Kind, need.About, need.Least), "the need");
+                Check.Equal("5 True field", string.Join(" ", need.Most, need.Numbered, need.Inside), "the need's most, numbered and inside");
                 Check.Equal("String x|Double 2|Boolean True", string.Join("|", need.Values.Select(v => v.Default.GetType().Name + " " + v.Default)), "defaults");
                 Check.That(ModeStarts.Running(m.S) == null, "none runs");
                 Check.That(a.Needs is System.Collections.ObjectModel.ReadOnlyCollection<ScriptModeNeed> &&

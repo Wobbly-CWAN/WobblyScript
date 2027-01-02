@@ -112,6 +112,9 @@ namespace WobblyScript.Core
             t["name"] = need.Name;
             t["part"] = need.Part;
             t["least"] = need.Least;
+            t["most"] = need.Most;
+            t["numbered"] = need.Numbered;
+            t["inside"] = need.Inside;
             t["kind"] = need.Kind;
             t["about"] = need.About;
             if (need.Values != null) t["values"] = List(script, need.Values, Value);

@@ -102,7 +102,6 @@ namespace WobblyScript.Core
             Needs = decl.Needs?.Select(Need).ToList().AsReadOnly(),
         };
 
-        // Most, Numbered and Inside stay empty until the manifest has them.
         private static ScriptModeNeed Need(NeedDecl need) => new ScriptModeNeed
         {
             Tag = need.Tag,
@@ -111,6 +110,9 @@ namespace WobblyScript.Core
             Kind = need.Kind,
             About = need.About,
             Least = need.Least,
+            Most = need.Most,
+            Numbered = need.Numbered,
+            Inside = need.Inside,
             Values = need.Values?.Select(v => new ScriptModeValue { Name = v.Name, Type = v.Type, About = v.About, Default = v.Default })
                 .ToList().AsReadOnly(),
         };

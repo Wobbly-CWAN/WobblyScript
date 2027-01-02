@@ -76,6 +76,23 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "EG1", () =>
+            {
+                var rig = new Rig();
+                var pack = rig.Load("case", "");
+                var h = rig.Host;
+                h.GroundRule = (x, y, z) => ("loading", 0f);
+                const string At = "world.ground(position.new(1600, 2, 0))";
+                foreach (var map in new[] { MapKind.Island, MapKind.Space })
+                {
+                    h.Map = map;
+                    Says(rig, pack, At, "nil the area isn't there yet");
+                }
+                h.Map = MapKind.Empty;
+                Says(rig, pack, At, "nil no ground");
+                return "";
+            });
+
             Add(list, "GD3", () =>
             {
                 var cases = new (float[] Ground, float At, string Answer)[]

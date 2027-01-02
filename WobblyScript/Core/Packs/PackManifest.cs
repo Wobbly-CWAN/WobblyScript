@@ -23,8 +23,10 @@ namespace WobblyScript.Core
     /// <summary>What a mode's map has to have. One of <see cref="Tag"/> and <see cref="Name"/> is set.</summary>
     internal sealed class NeedDecl
     {
-        public string Tag, Name, Part, Kind, About;
+        public string Tag, Name, Part, Kind, About, Inside;
         public int Least = 1;
+        public int? Most;
+        public bool Numbered;
         public List<ValueDecl> Values;
     }
 
@@ -284,6 +286,20 @@ namespace WobblyScript.Core
                 if (!Whole(o, "least", out need.Least) || need.Least < 0 || need.Least > Limits.MaxNeedLeast)
                     return "least must be a whole number from 0 to " + Limits.MaxNeedLeast;
             }
+            if (o.ContainsKey("most"))
+            {
+                if (!Whole(o, "most", out int most) || most < 1 || most > Limits.MaxNeedLeast)
+                    return "most must be a whole number from 1 to " + Limits.MaxNeedLeast;
+                if (most < need.Least) return "most is less than least";
+                need.Most = most;
+            }
+            if (o.TryGetValue("numbered", out var numbered))
+            {
+                if (!(numbered is bool yes)) return "numbered must be true or false";
+                need.Numbered = yes;
+            }
+            problem = ReadText(o, "inside", Limits.MaxNeedText, out need.Inside);
+            if (problem != null) return problem;
             if (o.TryGetValue("kind", out var kind))
             {
                 need.Kind = kind as string;

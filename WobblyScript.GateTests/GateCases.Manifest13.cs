@@ -39,10 +39,10 @@ namespace WobblyScript.GateTests
             "{id='case:m',is_running=false," +
             "maps={1={game={1='1.2',2='1.3'},id='large_field',name='Large Field',players={from=2},short_name='LARGE',world='island'}," +
             "2={id='here',name='Here'}},name='M'," +
-            "needs={1={about='Where racers begin',kind='marker_start',least=1,tag='start'," +
+            "needs={1={about='Where racers begin',kind='marker_start',least=1,numbered=false,tag='start'," +
             "values={1={about='What they drive',default='jeep',name='vehicle',type='text'},2={default=3,name='laps',type='number'}," +
             "3={default=false,name='back',type='toggle'},4={name='note',type='text'}}}," +
-            "2={least=2,part='area',tag='checkpoint'},3={least=0,name='Podium'}}," +
+            "2={least=2,numbered=false,part='area',tag='checkpoint'},3={least=0,name='Podium',numbered=false}}," +
             "pack='case',players={from=2,to=16},short_name='RACE',without_map=true}";
 
         private static (Rig, PackRuntime) Everything13(string fields)
@@ -140,6 +140,63 @@ namespace WobblyScript.GateTests
                 return "";
             });
 
+            Add(list, "NF1", () =>
+            {
+                var wrong = new List<(string Field, string Error)>();
+                foreach (var v in new[] { "0", "-1", "101", "1.5", "'1'", "null" })
+                    wrong.Add(("'most': " + v, "most must be a whole number from 1 to 100"));
+                foreach (var v in new[] { "1", "'true'", "null" }) wrong.Add(("'numbered': " + v, "numbered must be true or false"));
+                foreach (var v in new[] { "''", "5", "null", "'" + new string('a', 65) + "'", "'a\\nb'" })
+                    wrong.Add(("'inside': " + v, "inside must be 1 to 64 characters, without line breaks or other control characters"));
+                foreach (var (field, expected) in wrong)
+                    Check.Equal("modes: m: needs 2: " + expected,
+                        ManifestError(Json("'needs': [ { 'tag': 'a' }, { 'tag': 'b', " + field + " } ]"), out _), field);
+                foreach (var field in new[] { "'most': 1", "'most': 100", "'numbered': true", "'numbered': false",
+                    "'inside': '" + new string('a', 64) + "'" })
+                    Check.Equal<string>(null, ManifestError(Json("'needs': [ { 'tag': 'b', " + field + " } ]"), out _), field);
+                return "";
+            });
+
+            Add(list, "NF2", () =>
+            {
+                const string Less = "modes: m: needs 1: most is less than least";
+                foreach (var (fields, expected) in new[]
+                {
+                    ("'least': 3, 'most': 2", Less), ("'most': 2, 'least': 3", Less), ("'least': 2, 'most': 2", null),
+                    ("'most': 1", null), ("'least': 0, 'most': 1", null), ("'most': 1, 'least': 0", null),
+                })
+                    Check.Equal(expected, ManifestError(Json("'needs': [ { 'tag': 'a', " + fields + " } ]"), out _), fields);
+                return "";
+            });
+
+            Add(list, "NF3", () =>
+            {
+                var (rig, pack) = Everything13(Json("'needs': [ { 'tag': 'a', 'most': 4, 'numbered': true, 'inside': 'field' }, " +
+                    "{ 'tag': 'b' } ]"));
+                Check.Equal("{1={inside='field',least=1,most=4,numbered=true,tag='a'},2={least=1,numbered=false,tag='b'}}",
+                    rig.Eval(pack, Dump + "return dump(modes.all()[1].needs)").String, "modes.all");
+                return "";
+            });
+
+            // As many needs with all three as a manifest's 16 KB hold.
+            Add(list, "NF4", () =>
+            {
+                var modes = new StringBuilder();
+                for (int i = 0; i < Limits.MaxModes; i++)
+                    modes.Append(i > 0 ? "," : "").Append(Json("{'id':'m" + i + "','name':'M" + i + "','needs':[" +
+                        string.Join(",", Enumerable.Range(0, 16).Select(n => "{'tag':'t','most':9,'numbered':true,'inside':'f'}")) + "]}"));
+                var rig = new Rig();
+                var script = "for i = 0, 15 do modes.register{ id = 'm' .. i, on_start = function() end } end";
+                var pack = Started12(rig, "many", script, ", \"modes\": [" + modes + "]");
+                int bytes = pack.Info.Dir.Memory[PackManifest.FileName].Length;
+                Check.That(bytes > 12_000 && bytes <= 16_384, "the manifest has " + bytes + " bytes");
+                var result = rig.Eval(pack, "local all = modes.all() return #all .. ' ' .. #all[16].needs .. ' ' .. all[16].needs[16].most");
+                Check.That(result != null, "modes.all failed: " + rig.LastErrors());
+                Check.Equal("16 16 9", result.String, "modes.all");
+                Running(rig, pack);
+                return bytes + " bytes";
+            });
+
             Add(list, "MD2", () =>
             {
                 var rig = new Rig();
@@ -196,7 +253,7 @@ namespace WobblyScript.GateTests
                     "'needs': [ { 'tag': 'a', 'x': 1, 'values': [ { 'name': 'v', 'type': 'text', 'x': 1 } ] } ], " +
                     "'maps': [ { 'id': 'a', 'name': 'A', 'x': 1, 'players': { 'to': 2, 'x': 1 } } ]"));
                 Check.Equal("{id='case:m',is_running=false,maps={1={id='a',name='A',players={to=2}}},name='M'," +
-                    "needs={1={least=1,tag='a',values={1={name='v',type='text'}}}},pack='case',players={from=1},without_map=false}",
+                    "needs={1={least=1,numbered=false,tag='a',values={1={name='v',type='text'}}}},pack='case',players={from=1},without_map=false}",
                     rig.Eval(pack, Dump + "return dump(modes.all()[1])").String, "unknown keys");
                 return "";
             });

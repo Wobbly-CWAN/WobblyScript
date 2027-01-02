@@ -219,10 +219,11 @@ These fields of a mode in `modes` are new in 1.3.0. All are optional. A pack tha
     "without_map": false,
     "leave_on": [ "vehicle-handling" ],
     "needs": [
-      { "tag": "start", "kind": "marker_start", "about": "Where racers begin",
+      { "tag": "start", "kind": "marker_start", "numbered": true, "inside": "track", "about": "Where racers begin",
         "values": [ { "name": "vehicle", "type": "text", "default": "jeep", "about": "What they drive" } ] },
-      { "tag": "checkpoint", "part": "area", "least": 2 },
-      { "name": "Podium", "least": 0 }
+      { "tag": "checkpoint", "part": "area", "least": 2, "numbered": true },
+      { "tag": "track", "part": "area" },
+      { "tag": "podium", "least": 0, "most": 1 }
     ],
     "maps": [
       { "id": "harbour", "name": "Harbour", "short_name": "HARBOUR", "players": { "from": 2, "to": 8 },
@@ -252,6 +253,9 @@ Each entry of `needs` has exactly one of `tag` (a tag that things on the map car
 
 - `part`: which part of the thing you mean, such as `"area"`.
 - `least`: how many there must be. 1 if you leave it out, 0 for something the map may do without.
+- `most`: at most how many there may be, 1 to 100 and not below `least`.
+- `numbered`: `true` when the things are numbered 1, 2, 3 without a gap or a double, such as checkpoints. The number is the thing's `index` value if it has one, else its marker's Number.
+- `inside`: the tag of an area that these things have to stand in.
 - `kind`: what sort of thing it is, such as `"marker_start"`.
 - `about`: one line that tells a map maker what it's for.
 - `values`: up to 16 values the thing carries, each with a `name` (letters, digits and `_`), a `type` (`text`, `number` or `toggle`), and if you like a `default` and an `about`.
@@ -509,7 +513,7 @@ A new day resets daily missions. A new day starts when the clock passes midnight
 
 ### Saving
 
-`storage.get`, `storage.set` and `storage.remove` keep values with the world on the host's PC. `player.data` does the same for one person, so their values are there when they come back. A value can be text, a number, true or false, a table, a position or a colour.
+`storage.get`, `storage.set` and `storage.remove` keep values with the world on the host's PC. `player.data` does the same for one person, so their values are there when they come back. A value can be text, a number, true or false, a table, a position or a colour. In the game's empty world nothing is saved: values last until you leave it, and the ones saved on the island aren't there.
 
 The saved file holds no names. It keeps a code made from the account and the day the person was last there, so it does show who has played in the world. A joined player is recognised only when the game gives the host their Steam or Epic account; nobody has tried that in a game yet. Others, such as players who joined by IP address, are not, and in the arcade nothing is saved: those values last until the pack stops. One person's values can take 262,144 characters, and all of a pack's in one world 8,388,608. The host can look at and remove what was saved with `ws data`, see [Dev mode](#dev-mode). `ws data <pack> prune <days>` doesn't count somebody who is still loading as here.
 

@@ -3,8 +3,8 @@
 -- How to play: walk the course and type `cmd gate` at each checkpoint, in order. Then switch the mode on under pause > Mods,
 -- standing away from the first gate.
 --
--- Players without mods see the flags and the banners, and are brought back to their last gate when they respawn. Only the
--- host needs mods; `cmd gate` is the host's alone.
+-- Vanilla players (vanilla, the game without mods) see the flags and the banners, and are brought back to their last
+-- gate when they respawn. Only the host needs mods; `cmd gate` is the host's alone.
 
 -- One entry per gate, with its position.
 local gates = {}

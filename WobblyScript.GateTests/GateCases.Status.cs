@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using WobblyScript.Core;
 
 namespace WobblyScript.GateTests
@@ -767,6 +768,82 @@ namespace WobblyScript.GateTests
                 Check.Equal("Go | nil", Texts3(Lines(rig, 2)), "the card goes");
                 Check.Equal("2:Go", Sent(rig), "then the banner");
                 return "";
+            });
+
+            // Random orders of status lines, takings away, toolkits that stop and start answering and ended scripts: each player
+            // has their line on the display or, without it, banners; never both, never neither.
+            Add(list, "CLK25", () =>
+            {
+                const int seeds = 60;
+                int checks = 0;
+                for (int seed = 0; seed < seeds; seed++)
+                {
+                    var random = new Random(seed);
+                    var rig = With(2, 3);
+                    var host = rig.Host;
+                    var pack = rig.Load("case", "");
+                    var scopes = new[] { Open(pack, "x"), Open(pack, "y") };
+                    var log = new List<string>();
+                    int sets = 0;
+                    var lines = new Dictionary<(int Scope, uint To), (string Text, bool Quiet, int At)>();     // To 0: everyone's
+                    for (int step = 0; step < 25; step++)
+                    {
+                        int what = random.Next(6), c = random.Next(2);
+                        uint id = (uint)random.Next(1, 4);
+                        if (what <= 2)
+                        {
+                            uint to = random.Next(2) == 0 ? 0u : id;
+                            var text = "T" + ++sets;
+                            bool quiet = random.Next(4) == 0;
+                            string time = random.Next(3) == 0 ? "ends_at = time.now() + " + random.Next(5, 90) + "," :
+                                random.Next(3) == 0 ? "started_at = time.now() + " + random.Next(-5, 8) + "," : "";
+                            In(rig, pack, scopes[c], (to == 0 ? "players.status(" : "players.find('" + to + "'):status(") +
+                                "'" + text + "', {" + time + (quiet ? "banner = false" : "") + "})");
+                            lines[(c, to)] = (text, quiet, sets);
+                            log.Add("set " + to + " " + text + " " + time + (quiet ? " quiet" : ""));
+                        }
+                        else if (what == 3)
+                        {
+                            uint to = random.Next(2) == 0 ? 0u : id;
+                            In(rig, pack, scopes[c], to == 0 ? "players.status(nil)" : "players.find('" + to + "'):status(nil)");
+                            lines.Remove((c, to));
+                            log.Add("nil " + to);
+                        }
+                        else if (what == 4)
+                        {
+                            if (!host.NoToolkit.Remove(id)) host.NoToolkit.Add(id);
+                            host.NotReady.Remove(id);
+                            log.Add("toolkit " + id + " " + !host.NoToolkit.Contains(id));
+                        }
+                        else
+                        {
+                            foreach (var key in lines.Keys.Where(k => k.Scope == c).ToList()) lines.Remove(key);
+                            pack.EndScope(scopes[c], "end", false);
+                            scopes[c] = Open(pack, "z" + step);
+                            log.Add("end");
+                        }
+                        double wait = random.Next(2) == 0 ? 0.1 : 25;
+                        Play(rig, wait);
+                        if (wait < 20) continue;
+                        for (uint p = 1; p <= 3; p++)
+                        {
+                            checks++;
+                            // the player's own line, else everyone's; the newest of the two scripts'
+                            var own = lines.Where(l => l.Key.To == p).OrderBy(l => l.Value.At).Select(l => l.Value).LastOrDefault();
+                            var want = own.Text != null ? own
+                                : lines.Where(l => l.Key.To == 0).OrderBy(l => l.Value.At).Select(l => l.Value).LastOrDefault();
+                            var screen = host.Screen(p);
+                            bool card = !host.NoToolkit.Contains(p);
+                            var banner = host.Banners.LastOrDefault(b => b.Target == p).Text;
+                            bool ok = want.Text == null ? screen == null
+                                : card ? screen != null && Regex.IsMatch(screen, "\\b" + want.Text + "\\b")
+                                : screen == null && (want.Quiet || (banner ?? "").Split('\n')[0] == want.Text || (banner ?? "").EndsWith("left"));
+                            Check.That(ok, "seed " + seed + ", player " + p + ", display " + card + ": wants " + want.Text + ", screen " +
+                                screen + ", banner " + banner + ": " + string.Join("; ", log.Skip(Math.Max(0, log.Count - 8))));
+                        }
+                    }
+                }
+                return checks + " checks";
             });
         }
     }

@@ -19,6 +19,8 @@ namespace WobblyScript.Core
             /// <summary>The highest time sent to this PC for this player; they only ever rise.</summary>
             public ulong Stamp;
             public bool Blocked;
+            /// <summary>Somebody on this PC had appeared in the world at the last look.</summary>
+            public bool There;
             /// <summary>Name and character haven't reached this PC since they were due.</summary>
             public bool Owed;
             /// <summary>The name went out while there was no body to send.</summary>
@@ -41,6 +43,9 @@ namespace WobblyScript.Core
             /// <summary>Empty while the player is only watched.</summary>
             public readonly List<Scope> Holders = new List<Scope>();
             public readonly Dictionary<uint, Viewer> Viewers = new Dictionary<uint, Viewer>();
+            /// <summary>The PCs of <see cref="Viewers"/> that are there, and which list of players that was made from.</summary>
+            public readonly List<Viewer> Pcs = new List<Viewer>();
+            public int Version;
             public int? Body;
             public double NextBlock;
             /// <summary>When the empty name goes out again after a new body.</summary>
@@ -52,6 +57,9 @@ namespace WobblyScript.Core
         private readonly Dictionary<uint, Hidden> players = new Dictionary<uint, Hidden>();
         /// <summary>When each PC was first looked at, by its number and first player; numbers are used again.</summary>
         private readonly Dictionary<(uint, uint), double> seen = new Dictionary<(uint, uint), double>();
+        /// <summary>Everybody in the session at the last look, and a number that goes up when that changes.</summary>
+        private List<(uint Id, uint? Pc, bool There)> all;
+        private int version;
         private readonly IHost host;
         private readonly LogOnce once;
 
@@ -63,16 +71,17 @@ namespace WobblyScript.Core
 
         /// <summary>
         /// The PCs that are neither the host's nor the player's own, each with its lowest player id. <paramref name="all"/> has
-        /// everyone in the session, with the PC number of a joined one and null for the host's own.
+        /// everyone in the session, with the PC number of a joined one and null for the host's own, and whether they have appeared
+        /// in the world. A PC is there once one of its players has.
         /// </summary>
-        public static List<IconViewer> ViewersOf(IEnumerable<(uint Id, uint? Pc)> all, uint id)
+        public static List<IconViewer> ViewersOf(IEnumerable<(uint Id, uint? Pc, bool There)> all, uint id)
         {
             var list = all.ToList();
             int at = list.FindIndex(p => p.Id == id);
             if (at < 0) return new List<IconViewer>();
             var own = list[at].Pc;
             return list.Where(p => p.Pc.HasValue && p.Pc != own).GroupBy(p => p.Pc.Value)
-                .Select(g => new IconViewer { Pc = g.Key, FirstPlayer = g.Min(p => p.Id) }).ToList();
+                .Select(g => new IconViewer { Pc = g.Key, FirstPlayer = g.Min(p => p.Id), There = g.Any(p => p.There) }).ToList();
         }
 
         /// <summary>Whether this game version can hide this player's icon.</summary>
@@ -121,10 +130,12 @@ namespace WobblyScript.Core
             h.Names.Clear();
             h.PutBack = false;
             h.Body = BodyOf(h.Id);
-            h.NextBlock = host.RealTime + Limits.IconBlockSeconds;
+            // Only the first interval is shorter: players hidden together aren't all blocked again in one frame.
+            h.NextBlock = host.RealTime + Limits.IconBlockSeconds - (h.Id % 8) * 0.25;
             if (!host.IsAuthority) return;
             Try(() => host.ForgetLink(h.Id));
             Try(() => host.IconOnHost(h.Id, false));
+            if (!ReadPlayers()) return;
             foreach (var v in Look(h)) Block(h, v);
         }
 
@@ -134,7 +145,7 @@ namespace WobblyScript.Core
             h.Body = BodyOf(h.Id);
             if (!host.IsAuthority) return;
             double now = host.RealTime;
-            foreach (var v in Look(h))
+            foreach (var v in ReadPlayers() ? Look(h, true) : new List<Viewer>())
             {
                 Owe(v);
                 SendShow(h, v, now);
@@ -153,29 +164,59 @@ namespace WobblyScript.Core
             v.Tries = 0;
         }
 
-        // Who is there now. A PC with the same number and another first player is a new one.
-        private List<Viewer> Look(Hidden h)
+        private bool ReadPlayers()
         {
-            var there = new List<Viewer>();
-            List<IconViewer> now;
-            try { now = host.IconViewers(h.Id); }
+            List<(uint Id, uint? Pc, bool There)> now;
+            try { now = host.IconPlayers(); }
             catch (Exception e)
             {
                 Failed(e);
-                return there;
+                return false;
             }
-            foreach (var pc in now)
+            if (!Same(all, now)) version++;
+            all = now;
+            return true;
+        }
+
+        private static bool Same(List<(uint Id, uint? Pc, bool There)> a, List<(uint Id, uint? Pc, bool There)> b)
+        {
+            if (a == null || a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (a[i].Id != b[i].Id || a[i].Pc != b[i].Pc || a[i].There != b[i].There) return false;
+            return true;
+        }
+
+        // Who is there now; worked out again only when the players changed. A PC with the same number and another first player
+        // is a new one. In a show, a PC not looked at before that is there already has not just arrived.
+        private List<Viewer> Look(Hidden h, bool showing = false)
+        {
+            if (h.Version != version)
             {
-                if (!seen.ContainsKey((pc.Pc, pc.FirstPlayer))) seen[(pc.Pc, pc.FirstPlayer)] = host.RealTime;
-                if (!h.Viewers.TryGetValue(pc.Pc, out var v)) h.Viewers[pc.Pc] = v = new Viewer { Pc = pc.Pc, First = pc.FirstPlayer };
-                else if (v.First != pc.FirstPlayer)
+                h.Version = version;
+                h.Pcs.Clear();
+                foreach (var pc in ViewersOf(all, h.Id))
                 {
-                    v.First = pc.FirstPlayer;
-                    v.Settle();
+                    if (!seen.ContainsKey((pc.Pc, pc.FirstPlayer))) seen[(pc.Pc, pc.FirstPlayer)] = host.RealTime;
+                    if (!h.Viewers.TryGetValue(pc.Pc, out var v))
+                        h.Viewers[pc.Pc] = v = new Viewer { Pc = pc.Pc, First = pc.FirstPlayer, There = showing && pc.There };
+                    else if (v.First != pc.FirstPlayer)
+                    {
+                        v.First = pc.FirstPlayer;
+                        v.There = showing && pc.There;
+                        v.Settle();
+                    }
+                    bool came = pc.There && !v.There;
+                    v.There = pc.There;
+                    // What it was sent while it loaded may be gone.
+                    if (came && h.Holders.Count == 0)
+                    {
+                        v.Resends.Add(host.RealTime);
+                        v.Resends.Add(host.RealTime + Limits.IconResendSeconds[0]);
+                    }
+                    h.Pcs.Add(v);
                 }
-                there.Add(v);
             }
-            return there;
+            return h.Pcs;
         }
 
         private void Block(Hidden h, Viewer v)
@@ -189,6 +230,9 @@ namespace WobblyScript.Core
                 host.SendName(h.Id, v.Pc, false);
             });
         }
+
+        // Apart from Tick: a lambda there would be allocated for each PC in each frame.
+        private void Unname(uint id, uint pc) => Try(() => host.SendName(id, pc, false));
 
         // The name, then the character. Without a body the name goes once, and the rest waits for one.
         private void SendShow(Hidden h, Viewer v, double now)
@@ -228,7 +272,7 @@ namespace WobblyScript.Core
 
         public void Tick()
         {
-            if (players.Count == 0) return;
+            if (players.Count == 0 || !ReadPlayers()) return;
             foreach (var h in players.Values.ToList())
             {
                 try { Tick(h); }
@@ -265,7 +309,7 @@ namespace WobblyScript.Core
                 foreach (var v in there)
                 {
                     if (fresh || due || !v.Blocked) Block(h, v);
-                    else if (name) Try(() => host.SendName(h.Id, v.Pc, false));
+                    else if (name) Unname(h.Id, v.Pc);
                 }
                 return;
             }
@@ -280,7 +324,7 @@ namespace WobblyScript.Core
             {
                 if (v.Resends.RemoveAll(at => now >= at) > 0) Owe(v);
                 if (v.Owed && (fresh || now >= v.NextTry)) SendShow(h, v, now);
-                waiting |= v.Owed || v.Resends.Count > 0;
+                waiting |= v.Owed || v.Resends.Count > 0 || !v.There;
                 if (v.Stamp > last) last = v.Stamp;
             }
             PutBack(h);

@@ -81,6 +81,8 @@ namespace WobblyScript.Core
         public uint Pc;
         /// <summary>The lowest player id on that PC: PC numbers are used again.</summary>
         public uint FirstPlayer;
+        /// <summary>One of that PC's players has appeared in the world.</summary>
+        public bool There;
     }
 
     /// <summary>How somebody who may be held looks right now.</summary>
@@ -147,7 +149,9 @@ namespace WobblyScript.Core
         void GiveBackOutfit(uint id);
         /// <summary>Whether this game version has both messages behind <c>player:hide_icon</c>.</summary>
         bool IconsAvailable(uint id);
-        List<IconViewer> IconViewers(uint id);
+        /// <summary>Everybody in the session: the id, the number of a joined player's PC (null for the host's), and whether they
+        /// have appeared in the world.</summary>
+        List<(uint Id, uint? Pc, bool There)> IconPlayers();
         /// <summary>The session clock in milliseconds.</summary>
         ulong NetClock();
         /// <summary>Tells one PC that the player has no character, as of <paramref name="stamp"/>.</summary>

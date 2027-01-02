@@ -4,7 +4,7 @@ Format: 2
 
 ## core 1
 
-These are the calls every pack can use with WobblyScript alone. Only the host needs WobblyScript. Friends can join without any mods.
+These are the calls every pack can use with WobblyScript alone. Only the host needs WobblyScript. Vanilla players (vanilla, the game without mods) can join.
 
 A pack is a folder with your script, `server/main.lua`, and a manifest, the file `wobblyscript.json`, which holds the pack's name, its permissions and its game modes. A game mode is a part of the pack that the host starts and stops, such as a race. [Writing a pack](../README.md#writing-a-pack) shows both files. While you work on a pack, `ws reload` in the console (F6) starts the packs again with your changes; it needs [dev mode](../README.md#dev-mode).
 
@@ -16,7 +16,7 @@ Some calls to start with, by kind of game:
 - Hide and seek: `player:anchor` while the others hide, `area:players` for the place to play in, `players.status` for who is left.
 - Roleplaying: `player.data` for each person's job and points, `area.entered` for shops and houses, `player:banner` for messages.
 
-Calls that a player without mods notices differently say so in their last paragraph. Calls marked `works for: modkit-only` reach only players who have ModdingToolkit.
+Calls that a vanilla player notices differently say so in their last paragraph. Calls marked `works for: modkit-only` reach only players who have ModdingToolkit.
 
 Many calls return true when they worked. When they didn't, they return false (or nil) and why, as a short text that you can print or show. A mistake in the script, such as a wrong kind of value, is an error instead.
 
@@ -71,7 +71,7 @@ Gives you the module another mod offers, or nil and why.
 
 The manifest must name the module under `uses`, or under `optional` when your pack can do without it. The version number stands there too, so the call takes the name only. Core libraries such as `players` are there already, and asking for one is an error. So is a name that the manifest doesn't list.
 
-What the module's calls do for players without mods is on that mod's own page.
+What the module's calls do for vanilla players is on that mod's own page.
 
 Why it can fail: `hosttools isn't installed`, `hosttools needs the permission … in permissions`, `…: not allowed by the host`. These carry the name of the module or its permission.
 
@@ -130,7 +130,7 @@ Call it at the top of `main.lua`, before the first `task.wait`. The manifest's `
 
 `on_start` gets a table. Its `map` is the map that a script asked for with `modes.start`, or nil when the host picked the mode. What the text means is up to your pack, such as the name of a field. A function without a parameter works too.
 
-`on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. So don't end `on_start` with `return players.banner(...)` or another call that can answer false. Players without mods see the mode end in both cases; the reason goes to the host's feed.
+`on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. So don't end `on_start` with `return players.banner(...)` or another call that can answer false. Vanilla players see the mode end in both cases; the reason goes to the host's feed.
 
 The mode runs for every player, and only the host's first player or a script can switch it. After a change of map, packs start again, but a running mode doesn't.
 
@@ -166,7 +166,7 @@ From WobblyScript 1.3.0 an entry also has what the mode's manifest says:
 - `maps`: a list of `{ id, name, short_name, players, world, game }`. WobblyScript doesn't leave out a map because of its `world` or `game`, so your script checks those itself.
 - `map`: only on the mode that runs, if it was started with one.
 
-[Writing a pack](../README.md#writing-a-pack) explains the fields. Only the host's scripts see them, so players without mods are not affected.
+[Writing a pack](../README.md#writing-a-pack) explains the fields. Only the host's scripts see them, so vanilla players are not affected.
 
 No permission is needed. Other packs may not be there while your script loads, so the call is an error then. Use it in a function that runs later.
 
@@ -195,7 +195,7 @@ The started mode has only the permissions of its own pack. The host reads who st
 
 Limits: starts by scripts are at least 2 seconds apart, over all packs; a later one waits. `map` has 1 to 80 characters.
 
-Players without mods: it's the same as when the host switches a mode. There's no message of its own, so say in `on_start` what begins, and which map, if that matters to them.
+Vanilla players: it's the same as when the host switches a mode. There's no message of its own, so say in `on_start` what begins, and which map, if that matters to them.
 
 Why it can fail: `not allowed`, `not the host`, `the mode or script has ended`, `still busy, try again in a moment`, `that game mode is running already`, `unknown game mode race`, or a text that says more than one pack has that id.
 
@@ -219,7 +219,7 @@ The mode ends once the function that called this ends or waits, so the lines aft
 
 Limits: `text` is cut at 300 characters.
 
-Players without mods: they see the mode end. `text` is for the host, so show a banner if everyone should know who won.
+Vanilla players: they see the mode end. `text` is for the host, so show a banner if everyone should know who won.
 
 Why it can fail: `no game mode of this pack is running`.
 
@@ -268,7 +268,7 @@ Returns every player in the world, as a new list.
 
 Somebody who is still loading isn't in it yet. The host's own players come first, then the others by id.
 
-Players without mods: they are in the list like everyone else.
+Vanilla players: they are in the list like everyone else.
 
 #### Example
 
@@ -286,7 +286,7 @@ Returns the player with this id or name, or nil and why.
 
 The id is tried first. Names are compared without regard to capitals. When two players have the name, you get nil and why, so ask by id then. If you already have the player, keep it and check `player.is_valid` instead of looking them up again.
 
-Players without mods: they are found like everyone else.
+Vanilla players: they are found like everyone else.
 
 Why it can fail: `no player called Sam`, `2 players are called Sam`. The texts carry the name you asked for.
 
@@ -315,7 +315,7 @@ When 3 banners wait already, your pack's oldest waiting one is dropped to make r
 
 Limits: 200 characters, not counting colour tags; longer text is cut. A banner that is over 200 characters with its colour tags is shown without colours. Over 1,000 bytes with the tags is an error. One banner every 4 seconds, and 3 can wait. The same text again within 10 seconds is refused. `replace` is 1 to 32 characters.
 
-Players without mods: they see the banner.
+Vanilla players: they see the banner.
 
 Why it can fail: `not the host`, `that banner was just shown`, `too many banners are waiting`.
 
@@ -332,14 +332,14 @@ if not ok then print("no banner: " .. why) end
 
 Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
 
-Players with ModdingToolkit see it on the toolkit's display at the top of their view, and it stays until you change it. It is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that uses the toolkit's display can replace your line until you change it. Your line goes away when your mode or pack ends.
+Players with ModdingToolkit 0.9.0 or newer see it on the toolkit's display at the top of their view, and it stays until you change it. It is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that uses the toolkit's display can replace your line until you change it. Your line goes away when your mode or pack ends.
 
 Put things here that change now and then, such as the score. For a clock, use the options, which came with WobblyScript 1.3.0:
 
 - `ends_at` is a moment of `time.now()`. A clock counts down to it and stays at 0:00. The clock at 0:00 does nothing by itself: your script ends the round.
 - `started_at` is a moment of `time.now()`. A clock counts up from it.
-- `details` is a second line below it. Put what a player needs into `text`: `details` is for what is nice to know, and players without mods don't see it.
-- `banner`: false shows this text without a banner for players without mods. Use it for a text that changes often, and only when they can do without it. The banners at 1 minute and 10 seconds still come.
+- `details` is a second line below it. Put what a player needs into `text`: `details` is for what is nice to know, and vanilla players don't see it.
+- `banner`: false shows this text without a banner for vanilla players. Use it for a text that changes often, and only when they can do without it. The banners at 1 minute and 10 seconds still come.
 
 Give a moment, not a number of seconds. You can then make the same call again at any time, for example in a loop, without starting the clock again:
 
@@ -354,11 +354,11 @@ players.status(nil)
 
 An `ends_at` in the past shows 0:00. With a `started_at` that is still to come, there is no clock until that moment. The options belong to that one call. If the next call has no `ends_at`, the clock is gone. `players.status(nil)` takes away text, clock and details.
 
-With ModdingToolkit the clock stands beside the text, such as "2:10 left  Find the flag", and counts every second by itself. `details` is a smaller line below. Your script sends nothing while the clock runs. If a player's PC stops answering, they get banners as vanilla players do until it answers again.
+With ModdingToolkit the clock stands beside the text, such as "2:10 left  Find the flag", and counts every second by itself. `details` is a smaller line below. Your script sends nothing while the clock runs. If a player's PC stops answering, they get banners as vanilla players do until it answers again. Players with an older ModdingToolkit get banners too.
 
 Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error. `details` has 80 characters, without colours. `ends_at` and `started_at` can't both be set, and neither can be more than 24 hours away. An option that isn't listed here is an error, and so are options without a text.
 
-Players without mods: they see the new text as a banner for 3 seconds each time it changes. With `ends_at`, a second line on that banner says the time left, such as "2 minutes left". They also get one banner at 1 minute and one at 10 seconds before the end. Neither comes if less than 75 or 15 seconds were left when the clock first appeared, and one that has to wait for other banners says the time left then, or is left out. Nothing else is sent when only `details` or the clock changes, so they never get a banner each second. They don't see `details` or a clock that counts up. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner about a second after they appear. With split screen, the players on that PC see the same text once.
+Vanilla players: they see the new text as a banner for 3 seconds each time it changes. With `ends_at`, a second line on that banner says the time left, such as "2 minutes left". They also get one banner at 1 minute and one at 10 seconds before the end. Neither comes if less than 75 or 15 seconds were left when the clock first appeared, and one that has to wait for other banners says the time left then, or is left out. Nothing else is sent when only `details` or the clock changes, so they never get a banner each second. They don't see `details` or a clock that counts up. If the text changes faster than banners can be shown, they see the newest one. A player who has only now joined gets their first banner about a second after they appear. With split screen, the players on that PC see the same text once.
 
 Why it can fail: `not the host`.
 
@@ -383,7 +383,7 @@ Moves everyone, or the players in `who`, to the places; returns true, or false a
 
 Limits: 64 moves of your pack can wait at once.
 
-Players without mods: they are moved too. Their PC loads the new place a little slower.
+Vanilla players: they are moved too. Their PC loads the new place a little slower.
 
 Why it can fail: `no position`, `position out of range`, `not the host`, `too many at once`, `not available right now`.
 
@@ -404,7 +404,7 @@ Somebody who joins is loading first, often for 7 to 15 seconds. The event comes 
 
 So one connection is enough for all players. The handler runs once your function pauses or ends. A connection made with `once` runs for the first player only.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -424,7 +424,7 @@ You can still read `player.id` and `player.name`, and use `player.data`. `player
 
 Somebody who leaves while still loading was never counted: neither event runs.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -442,7 +442,7 @@ A player has died.
 
 After some deaths, like falling out of the map, the new body is there at once: `players.respawned` then comes right after this, and `is_dead` is already false.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -458,7 +458,7 @@ end)
 
 A player has a new body: after they died, after a respawn from the menu, or when a door or a job moves them.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -474,7 +474,7 @@ end)
 
 A player has sat down, such as in a vehicle.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -492,7 +492,7 @@ A player has got up from their seat.
 
 Moving from seat to seat with `player:drive` doesn't count.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -519,7 +519,7 @@ The player's number in this game, as text.
 
 It changes each time they join. Use it to tell players apart now, and `player.data` to remember them.
 
-Players without mods: they have one like everyone else.
+Vanilla players: they have one like everyone else.
 
 #### Example
 
@@ -538,7 +538,7 @@ The player's name.
 
 The characters `<` and `>` and control characters are taken out, so a name can't change how a banner looks. A name with nothing left is `Player`.
 
-Players without mods: their name is read like any other.
+Vanilla players: their name is read like any other.
 
 #### Example
 
@@ -554,7 +554,7 @@ end
 
 True for the host's first player.
 
-Players without mods: it is false for them, since they joined the game.
+Vanilla players: it is false for them, since they joined the game.
 
 #### Example
 
@@ -570,7 +570,7 @@ end)
 
 True for a player who plays on the host's PC, split-screen players included.
 
-Players without mods: it is false for them.
+Vanilla players: it is false for them.
 
 #### Example
 
@@ -588,7 +588,7 @@ True while the player is in the world.
 
 Check it when you kept a player for later.
 
-Players without mods: it works the same for them.
+Vanilla players: it works the same for them.
 
 #### Example
 
@@ -605,7 +605,7 @@ end)
 
 True while the player is dead; nil when the game can't say or they left.
 
-Players without mods: it is read for them too.
+Vanilla players: it is read for them too.
 
 #### Example
 
@@ -621,7 +621,7 @@ end
 
 True while the player is knocked out; nil when the game can't say or they left.
 
-Players without mods: it is read for them too.
+Vanilla players: it is read for them too.
 
 #### Example
 
@@ -639,7 +639,7 @@ end)
 
 True while the player sits, such as in a vehicle; nil when the game can't say or they left.
 
-Players without mods: it is read for them too.
+Vanilla players: it is read for them too.
 
 #### Example
 
@@ -655,7 +655,7 @@ end
 
 True while the player is in water; nil when the game can't say or they left.
 
-Players without mods: it is read for them too.
+Vanilla players: it is read for them too.
 
 #### Example
 
@@ -675,7 +675,7 @@ Where the player's feet are and the way they face; nil when they have no body.
 
 It is a new value each time you read it. It doesn't change when the player walks on.
 
-Players without mods: it is read for them too.
+Vanilla players: it is read for them too.
 
 #### Example
 
@@ -693,7 +693,7 @@ Where the middle of the player's body is; nil when they have no body.
 
 It has no direction. Areas count players by this point.
 
-Players without mods: it is read for them too.
+Vanilla players: it is read for them too.
 
 #### Example
 
@@ -730,7 +730,7 @@ It works like `players.banner`, for one player. With split screen, everyone on t
 
 Limits: as for `players.banner`. Each player has their own queue.
 
-Players without mods: they see the banner.
+Vanilla players: they see the banner.
 
 Why it can fail: `not the host`, `player left`, `that banner was just shown`, `too many banners are waiting`.
 
@@ -753,7 +753,7 @@ It works like `players.status`, for one player, with the same options. Their own
 
 Limits: 200 characters, not counting colour tags, and 1,000 bytes with them, and for the options as in `players.status`. Longer text is an error, and so is an empty one.
 
-Players without mods: as for `players.status`. They see a banner each time the text changes, and with `ends_at` the time left on it, at 1 minute and at 10 seconds.
+Vanilla players: as for `players.status`. They see a banner each time the text changes, and with `ends_at` the time left on it, at 1 minute and at 10 seconds.
 
 Why it can fail: `not the host`, `player left`.
 
@@ -777,7 +777,7 @@ A player is moved once at a time. When another mod is moving them, your move wai
 
 Limits: 8 moves can wait for one player, and 64 for your pack. A new teleport replaces one of yours that still waits for the same player.
 
-Players without mods: they are moved too. Their PC loads the new place a little slower.
+Vanilla players: they are moved too. Their PC loads the new place a little slower.
 
 Why it can fail: `no position`, `position out of range`, `not the host`, `player left`, `too many at once`, `still busy, try again in a moment`, `not available right now`.
 
@@ -801,7 +801,7 @@ Without a position, the game chooses where they appear. `done` runs when the gam
 
 Limits: once a second per player.
 
-Players without mods: they respawn like everyone else.
+Vanilla players: they respawn like everyone else.
 
 Why it can fail: `not allowed`, `not the host`, `player left`, `no position`, `position out of range`, `too soon`, `too many at once`, `still busy, try again in a moment`, `not available right now`.
 
@@ -825,7 +825,7 @@ With a position, they are moved there first. With no position, or nil, they are 
 
 After a minute, the host reads in the feed that your pack still holds players.
 
-Players without mods: they are held the same way.
+Vanilla players: they are held the same way.
 
 Why it can fail: `not allowed`, `not the host`, `player left`, `position out of range`, `the mode or script has ended`, `too many at once`, `seated`, `not available right now`.
 
@@ -847,7 +847,7 @@ Ends your pack's hold on the player; returns true, or false and why.
 
 It returns true also when your pack didn't hold them. Another pack's hold stays.
 
-Players without mods: they can walk again.
+Vanilla players: they can walk again.
 
 Why it can fail: `not the host`, `player left`.
 
@@ -875,7 +875,7 @@ A player has one vehicle of your pack from this call: the earlier one goes. So d
 
 Limits: the vehicle counts toward your pack's 32 vehicles and 150 things, and toward 48 and 300 for all packs.
 
-Players without mods: they are put into the vehicle and can drive it.
+Vanilla players: they are put into the vehicle and can drive it.
 
 Why it can fail: `not allowed`, `not the host`, `player left`, `the mode or script has ended`, `not in this game version`, `no position`, `position out of range`, `too many at once`, `still busy, try again in a moment`, `not available right now`.
 
@@ -901,7 +901,7 @@ After a respawn, or after getting in or out of a seat, your view is set again. I
 
 Limits: `from` and `at` must be at least 0.1 metres apart. A pack can use 5 different places a second.
 
-Players without mods: their view changes the same way.
+Vanilla players: their view changes the same way.
 
 Why it can fail: `not allowed`, `not the host`, `player left`, `no position`, `position out of range`, `the mode or script has ended`, `too fast`, `not available right now`.
 
@@ -947,7 +947,7 @@ Colours the player's body, or takes your colour away with nil; returns true, or 
 
 Use a colour such as `color.red`, or make one with `color.rgb`. Your colour goes when your mode ends.
 
-Players without mods: they see the colours too.
+Vanilla players: they see the colours too.
 
 Why it can fail: `not the host`, `player left`, `the mode or script has ended`, `not available right now`.
 
@@ -968,7 +968,7 @@ Takes the player's clothes off for now; returns true, or false and why.
 
 Their saved outfit doesn't change. The clothes come back with `player:show_outfit`, or when your mode ends.
 
-Players without mods: they see the clothes come off.
+Vanilla players: they see the clothes come off.
 
 Why it can fail: `not the host`, `player left`, `the mode or script has ended`, `not available right now`.
 
@@ -990,7 +990,7 @@ Gives the player their clothes back; returns true, or false and why.
 
 It ends what `player:hide_outfit` did in your mode or script. If another mode or pack hid the outfit too, it stays hidden until that one ends.
 
-Players without mods: they see the clothes go back on.
+Vanilla players: they see the clothes go back on.
 
 Why it can fail: `not the host`, `player left`, `the mode or script has ended`, `not available right now`.
 
@@ -1009,9 +1009,9 @@ end }
 
 Hides a player's map and minimap icon, far-away picture and name; returns true, or false and why.
 
-It works from the player's next body, so call `player:respawn(place)` right after it. For about 6 seconds the others still see the icon and the picture at the place the player left. After that the full map shows one icon at the centre of the world that doesn't move. Everybody can still see the player, and so can anyone playing on the same PC as they do. The icon comes back with `player:show_icon`, or when your mode ends.
+It works from the player's next body, so call `player:respawn(place)` right after it. For about 6 seconds the others still see the icon and the picture at the place the player left. After that the full map shows one icon at the centre of the world that doesn't move. Everybody can still see the player. Somebody who plays on the same joined PC also still sees the icon; on the host's PC they don't. The icon comes back with `player:show_icon`, or when your mode ends.
 
-Players without mods: the same for them.
+Vanilla players: the same for them.
 
 Why it can fail: `not the host`, `player left`, `the mode or script has ended`, `not available right now`.
 
@@ -1034,7 +1034,7 @@ Shows the player's icon, picture and name again; returns true, or false and why.
 
 It ends what `player:hide_icon` did in your mode or script, and needs no new body. If another mode or pack hid the icon too, it stays hidden until that one ends.
 
-Players without mods: the same for them.
+Vanilla players: the same for them.
 
 Why it can fail: `not the host`, `player left`, `the mode or script has ended`.
 
@@ -1058,7 +1058,7 @@ It ends by itself, and shakes don't add up.
 
 Limits: `seconds` is kept between 0.1 and 5, and `strength` between 0 and 0.5.
 
-Players without mods: their camera shakes too.
+Vanilla players: their camera shakes too.
 
 Why it can fail: `not allowed`, `not the host`, `player left`, `not available right now`.
 
@@ -1099,7 +1099,7 @@ Returns how far the player's feet are from the target, in metres.
 
 When the player or the target has no place, for example because it's gone, the answer is `math.huge`.
 
-Players without mods: it works the same for them.
+Vanilla players: it works the same for them.
 
 #### Example
 
@@ -1118,7 +1118,7 @@ This player has died.
 
 After some deaths, like falling out of the map, the new body is there at once: `player.respawned` then comes right after this, and `is_dead` is already false.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -1134,7 +1134,7 @@ end)
 
 This player has left the game.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -1150,7 +1150,7 @@ end)
 
 This player has a new body: after they died, after a respawn from the menu, or when a door or a job moves them.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -1166,7 +1166,7 @@ end)
 
 This player has sat down.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -1182,7 +1182,7 @@ end)
 
 This player has got up from their seat.
 
-Players without mods: it runs for them too.
+Vanilla players: it runs for them too.
 
 #### Example
 
@@ -1286,7 +1286,7 @@ A `radius` or `height` outside its limits is an error.
 
 Limits: `radius` is 0.5 to 2,000 metres and `height` 0.5 to 4,000. 128 areas per pack, circles and boxes together.
 
-Players without mods: they see nothing of the area itself, and it counts them like everyone else.
+Vanilla players: they see nothing of the area itself, and it counts them like everyone else.
 
 Why it can fail: `not the host`, `no position`, `position out of range`, `too many at once`, `the mode or script has ended`.
 
@@ -1312,7 +1312,7 @@ A size outside its limits is an error.
 
 Limits: `width`, `height` and `depth` are each 0.5 to 4,000 metres. 128 areas per pack, circles and boxes together.
 
-Players without mods: they see nothing of the area itself, and it counts them like everyone else.
+Vanilla players: they see nothing of the area itself, and it counts them like everyone else.
 
 Why it can fail: `not the host`, `no position`, `position out of range`, `too many at once`, `the mode or script has ended`.
 
@@ -1343,7 +1343,7 @@ False for nil, for a dead player, one without a body or one who left, for a thin
 
 A player in a seat counts by their hips, so a box on a road holds the people in cars. A vehicle counts by its own position, which can be right at road level, so let a box for vehicles start a little below the road.
 
-Players without mods: it answers about them like about everyone else.
+Vanilla players: it answers about them like about everyone else.
 
 #### Example
 
@@ -1363,7 +1363,7 @@ A list of the players inside the area right now, in the order of `players.all()`
 
 It is worked out when you call it. Dead players aren't in it, and a removed area has nobody.
 
-Players without mods: they are in the list like everyone else.
+Vanilla players: they are in the list like everyone else.
 
 #### Example
 
@@ -1416,7 +1416,7 @@ The host looks ten times a second. A player who is already inside when the area 
 
 A player who crossed the area between two looks raises `entered` and then `left`, so they may be out again while your function runs. A teleport or a respawn doesn't count as crossing. A pack with too much waiting misses events. `area:players()` is always right.
 
-Players without mods: it works the same for them.
+Vanilla players: it works the same for them.
 
 #### Example
 
@@ -1436,7 +1436,7 @@ A player who was inside this area is no longer in it.
 
 That happens when they go out, die inside it, or leave the game while inside. For a player who left the game, `id` and `name` still work. Removing the area raises nothing. A pack with too much waiting misses events.
 
-Players without mods: it works the same for them.
+Vanilla players: it works the same for them.
 
 #### Example
 
@@ -1460,7 +1460,7 @@ What counts is one point, the thing's `object.position`. For a ball that is its 
 
 Things that your pack didn't spawn raise nothing. A thing moved into the area with `object:teleport` does, and so does one spawned inside it. A thing that already lay there when you connected does not.
 
-Players without mods: it works the same for what they throw, push or kick.
+Vanilla players: it works the same for what they throw, push or kick.
 
 #### Example
 
@@ -1483,7 +1483,7 @@ A prop or number board that was inside this area has gone out of it.
 
 It counts the same things as `area.object_entered`, by the same point. Picking a thing up inside the area changes nothing; it leaves when it is carried out. A thing that is removed or lost raises nothing here: `object.gone` tells you that.
 
-Players without mods: it works the same for what they carry, push or kick out.
+Vanilla players: it works the same for what they carry, push or kick out.
 
 #### Example
 
@@ -1514,7 +1514,7 @@ An anchored thing can still be taken away by the game, so a flag for a race need
 
 Limits: 150 things per pack, at most 32 of them vehicles. For all packs together it is 300 and 48. 32 things at once, then 10 a second. A joined player's commands can have 8 things of a pack in the world.
 
-Players without mods: they see the thing and can touch, carry and drive it like any other in the game.
+Vanilla players: they see the thing and can touch, carry and drive it like any other in the game.
 
 Why it can fail: `not allowed`, `not the host`, `no position`, `position out of range`, `vehicles can't be anchored`, `too many at once`, `too soon`, `still busy, try again in a moment`, `not in this game version`, `not available right now`, `the mode or script has ended`. `done` can get `blocked` (something is in the way), `the area isn't there yet` (that part of the map is still loading: try again in a moment) or `the game didn't do it`, for example when no player is near or somebody has only now got there.
 
@@ -1561,7 +1561,7 @@ Pieces appear over a few frames, also after a change. They aren't objects: `worl
 
 Limits: 600 pieces for all packs together. From a joined player's command each place counts among the 8 things that player's commands can have.
 
-Players without mods: they see the pieces. Collision is switched off on the host's PC, and whether friends can walk through the pieces on their own screen isn't tried in a game.
+Vanilla players: they see the pieces. Collision is switched off on the host's PC, and whether vanilla players can walk through the pieces on their own screen isn't tried in a game.
 
 Why it can fail: `not allowed`, `not the host`, `position out of range`, `too many at once`, `not in this game version`, `not available right now`, `still busy, try again in a moment`, `the mode or script has ended`. `done` can get `the area isn't there yet` or `the game didn't do it`.
 
@@ -1679,7 +1679,7 @@ What a mode changes goes back by itself when the mode ends, unless the clock was
 
 Turning the clock back never starts a new day. Putting it back never starts a new day. A new day starts as it does in the game: when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. A new day resets daily missions and completes "come back tomorrow" mission steps for everybody.
 
-Players without mods: they see the new time of day.
+Vanilla players: they see the new time of day.
 
 Why it can fail: `not allowed`, `not the host`, `the mode or script has ended`, `not available right now`, `the game didn't do it` (the clock didn't take it, as when another mod holds the time).
 
@@ -1703,7 +1703,7 @@ What a mode changes goes back by itself when the mode ends, unless the weather w
 
 On PC Game Pass, a weather held by HostTools answers true and is put back within half a second.
 
-Players without mods: they see the new weather.
+Vanilla players: they see the new weather.
 
 Why it can fail: `not allowed`, `not the host`, `the mode or script has ended`, `not available right now`, `the game didn't do it` (another mod holds the weather).
 
@@ -1773,7 +1773,7 @@ With `false` no new cars come, and the ones driving around disappear. A car that
 
 The traffic comes back by itself when your mode ends, or when your pack stops if you called this outside a mode. `world.set_traffic(true)` brings it back earlier. While another pack has the traffic off too, it stays off. Cars come back one by one, where nobody is looking.
 
-Players without mods: the cars disappear and come back for them too.
+Vanilla players: the cars disappear and come back for them too.
 
 Why it can fail: `not the host`, `the mode or script has ended`, `not available right now` (this map has no traffic).
 
@@ -1803,7 +1803,7 @@ Where the pieces belong; reading gives a copy, and setting moves, adds and remov
 
 Set a whole list, in the same shape as for `world.pieces`. A piece that already stands on one of the new places stays, the nearest others are moved, and only what is left over is removed or built. If the new list would be more than the limit allows, or has a place outside the world, the pieces stay as they were and the log says so. Setting it after the pieces are gone is an error.
 
-Players without mods: they see the pieces move, appear and disappear.
+Vanilla players: they see the pieces move, appear and disappear.
 
 #### Example
 
@@ -1822,7 +1822,7 @@ The colour of the pieces, or nil if none was set; setting it paints them all.
 
 Setting it after the pieces are gone is an error.
 
-Players without mods: they see the new colour. Not tried in a game.
+Vanilla players: they see the new colour. Not tried in a game.
 
 #### Example
 
@@ -1855,7 +1855,7 @@ Removes all the pieces, over a few frames.
 
 Calling it again does nothing. `done` doesn't run after it.
 
-Players without mods: the pieces disappear for them too.
+Vanilla players: the pieces disappear for them too.
 
 #### Example
 
@@ -1899,7 +1899,7 @@ Only the `number_board_...` kinds have one. Reading or setting it on anything el
 
 Limits: a board shows -128 to 127. A number beyond that shows as the nearest end, the script still reads what it set, and the log says so once per line. The board changes at most 5 times a second and shows the newest number.
 
-Players without mods: they see the number, also when they join later.
+Vanilla players: they see the number, also when they join later.
 
 #### Example
 
@@ -1981,7 +1981,7 @@ If the position has a direction, the thing turns that way, otherwise it keeps it
 
 Limits: 16 moves a second per pack. Moving a vehicle counts as spawning one instead.
 
-Players without mods: they see the thing at its new place.
+Vanilla players: they see the thing at its new place.
 
 Why it can fail: `not allowed`, `it's gone`, `still busy, try again in a moment`, `no position`, `position out of range`, `too soon`, `the mode or script has ended`, `blocked` (it stays where it was), `the game didn't do it`.
 
@@ -2006,7 +2006,7 @@ Holds a prop where it is, so that it can't be pushed or dragged; returns true, o
 
 It answers true when the prop is anchored already. A number board always stands where it is, so it answers true and nothing changes. Vehicles can't be anchored.
 
-Players without mods: they can't move it either.
+Vanilla players: they can't move it either.
 
 Why it can fail: `not allowed`, `it's gone`, `vehicles can't be anchored`, `still busy, try again in a moment`, `the game didn't do it`.
 
@@ -2027,7 +2027,7 @@ Lets an anchored prop go, so that it can be pushed again; returns true, or false
 
 It answers true when the prop is loose already. A number board always stands where it is, so it answers true and nothing changes. Vehicles are never anchored.
 
-Players without mods: they can push and carry it again.
+Vanilla players: they can push and carry it again.
 
 Why it can fail: `not allowed`, `it's gone`, `vehicles can't be anchored`, `still busy, try again in a moment`, `the game didn't do it`.
 
@@ -2047,7 +2047,7 @@ Takes the thing out of the world.
 
 It returns nothing and needs no permission. Calling it again does nothing. For your script the thing is gone at once. A vehicle that somebody sits in leaves the world once it is empty. A thing removed before it arrived never appears, and its `done` doesn't run.
 
-Players without mods: the thing disappears for them too.
+Vanilla players: the thing disappears for them too.
 
 #### Example
 
@@ -2442,7 +2442,7 @@ Call it at the top of `main.lua`, before the first `task.wait`. `who` is `"host"
 
 Limits: 32 commands per pack. `id` is 1 to 32 characters of a-z, 0-9, `_` and `-`. `help` is cut at 200 characters, and so is an answer. 16 words of 200 characters each.
 
-Players without mods: they have no console, so they can't type commands. Don't make the game depend on one.
+Vanilla players: they have no console, so they can't type commands. Don't make the game depend on one.
 
 #### Example
 

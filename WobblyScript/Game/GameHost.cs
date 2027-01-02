@@ -397,7 +397,7 @@ namespace WobblyScript
         public void GiveBackOutfit(uint id) => Clothes.GiveBack(Net.PlayerById(id));
 
         public bool IconsAvailable(uint id) => PlayerIcons.Available(Net.PlayerById(id));
-        public List<IconViewer> IconViewers(uint id) => PlayerIcons.Viewers(id);
+        public List<(uint Id, uint? Pc, bool There)> IconPlayers() => PlayerIcons.Players(arrivals);
         public ulong NetClock() => PlayerIcons.Clock();
         public bool BlockIcon(uint id, uint pc, ulong stamp) => PlayerIcons.Block(Net.PlayerById(id), pc, stamp);
         public bool LinkIcon(uint id, uint pc, ulong stamp) => PlayerIcons.Link(Net.PlayerById(id), pc, stamp);

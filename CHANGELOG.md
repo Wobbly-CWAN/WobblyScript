@@ -5,36 +5,36 @@
 ### For players
 
 - Needs ModdingToolkit 0.9.0 or newer.
-- Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit they are at the top of your view and the clock counts every second. Vanilla players see the time left in banners: when the text changes, at 1 minute and at 10 seconds.
-- Vote Kick: everyone can start a vote with two thumbs down, also without mods. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
+- Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit 0.9.0 or newer they are at the top of your view and the clock counts every second. Vanilla players (vanilla, the game without mods) see the time left in banners: when the text changes, at 1 minute and at 10 seconds. Friends with an older ModdingToolkit see banners until they update.
+- Vote Kick: everyone, vanilla players too, can start a vote with two thumbs down. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
 - Vote Kick: when you vote with an emote, a banner says "Your vote counted."
 - Vote Kick: a thumbs down from whoever started the vote doesn't count as a No in the first 4 seconds.
-- A race or another game mode can turn the game's own traffic off. It comes back when the mode ends. Friends without mods see the cars disappear and come back too.
-- Two building site fences can be spawned: Hard Hat Fence and Building Fence with Sign. Friends without mods see them too.
+- A race or another game mode can turn the game's own traffic off. It comes back when the mode ends. Vanilla players see the cars disappear and come back too.
+- Two building site fences can be spawned: Hard Hat Fence and Building Fence with Sign. Vanilla players see them too.
 - When a newer copy of Tag or Vote Kick is in `CWAN/scripts`, you see one row for it, without the greyed-out built-in one.
 
 ### For script writers
 
-- `player:hide_icon()` and `player:show_icon()` take a player's icon off the map and the minimap, with the picture over them from far away and their name, and bring them back. It works from the player's next body, so call `player:respawn(place)` after hiding. For about 6 seconds the place the player left is still marked, and after that the full map shows one icon at the centre of the world that doesn't move. Friends without mods: the same for them. Everybody can still see the player.
+- `player:hide_icon()` and `player:show_icon()` take a player's icon off the map and the minimap, with the picture over them from far away and their name, and bring them back. It works from the player's next body, so call `player:respawn(place)` after hiding. For about 6 seconds the place the player left is still marked, and after that the full map shows one icon at the centre of the world that doesn't move. Vanilla players: the same for them. Everybody can still see the player. Somebody who plays on the same joined PC also still sees the icon; on the host's PC they don't.
 - `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string-banner-boolean---boolean-string).
-- `banner = false` on those two calls: a new text comes without a banner for friends without mods. They still get the ones at 1 minute and 10 seconds.
+- `banner = false` on those two calls: a new text comes without a banner for vanilla players. They still get the ones at 1 minute and 10 seconds.
 - Setting the same status text again no longer moves it in front of another pack's text.
-- `world.set_traffic(on)` turns the game's traffic off and back on. It works for friends without mods too.
-- `world.pieces(kind, places)` builds up to 600 props without collision and handles them as one thing, to write a sign or to draw a line on the ground. Friends without mods see them; whether they can walk through them on their own screen isn't tried in a game.
+- `world.set_traffic(on)` turns the game's traffic off and back on. It works for vanilla players too.
+- `world.pieces(kind, places)` builds up to 600 props without collision and handles them as one thing, to write a sign or to draw a line on the ground. Vanilla players see them; whether they can walk through them on their own screen isn't tried in a game.
 - There is a new kind, `game_2`, a small cassette.
 - `world.ground(place)` gives the same place on the ground, or says why there is none there, such as water. Inside a house you get its floor, and floors built with Build Mode count. It reads the world on the host's PC and changes nothing for vanilla players.
 - When a game mode that changed the time of day ends, putting the clock back no longer starts a new day, and neither does `world.set_hour(nil)`. Before, a mode that made day out of the night reset the daily missions at its end. Hours that a script sets itself still start a new day as before.
-- The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on` (no effect yet). `modes.all()` gives them back, except `leave_on`. They are for the host's scripts, and change nothing for friends without mods.
+- The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on` (no effect yet). `modes.all()` gives them back, except `leave_on`. They are for the host's scripts, and change nothing for vanilla players.
 - An entry of `needs` can also say `most`, `numbered` and `inside`. `modes.all()` and `ScriptModes` give them back. They are for the host's scripts, and change nothing for vanilla players.
 - In the game's empty world, `world.ground` answers `no ground` far from the middle, not `the area isn't there yet`. It changes nothing for vanilla players.
-- `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Friends without mods see only what your mode does with it.
-- In a pack that says `"wobblyscript": "1.3"`, `on_start` can also refuse with `return false, "why"` after a wait. Friends without mods see the mode end.
+- `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Vanilla players see only what your mode does with it.
+- In a pack that says `"wobblyscript": "1.3"`, `on_start` can also refuse with `return false, "why"` after a wait. Vanilla players see the mode end.
 - `world.spawn` and `player:drive` can answer `the area isn't there yet` while that part of the map is loading.
 - `world.map` answers `empty` in the empty world, where scripts run with ModdingToolkit 0.9.0 or newer.
 
 ### For mod authors
 
-- Mods can list the installed game modes and start and stop one, and hear how each one ended, with `ScriptModes`. See [Starting a game mode from a mod](README.md#starting-a-game-mode-from-a-mod). Friends without mods see only what the mode does.
+- Mods can list the installed game modes and start and stop one, and hear how each one ended, with `ScriptModes`. See [Starting a game mode from a mod](README.md#starting-a-game-mode-from-a-mod). Vanilla players see only what the mode does.
 
 ### Changes to make
 

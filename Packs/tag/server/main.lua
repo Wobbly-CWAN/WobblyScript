@@ -1,6 +1,7 @@
 -- server/main.lua
 -- Tag: one player glows green, plays without an outfit and is "it". Touch someone and they're "it" instead. After the round, whoever was free the
--- longest wins. The host simulates every player, so friends without mods can play.
+-- longest wins. The host simulates every player, so vanilla players (vanilla, the game
+-- without mods) can play.
 local rules = require("shared/rules")
 
 local TICK = 0.1

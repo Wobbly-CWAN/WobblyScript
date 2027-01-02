@@ -7,7 +7,8 @@ using WobblyScript.Core;
 namespace WobblyScript.GateTests
 {
     // world.light_column: LC1 made and each look, LC2 one player's look, LC3 what goes with an end, LC4 the toolkit's
-    // refusals, LC5 how many there can be, LC6 the permission, LC7 one the game took, LC8 a joined player's share.
+    // refusals, LC5 how many there can be, LC6 the permission, LC7 one the game took, LC8 a joined player's share,
+    // LC9 a ding for one player, LC10 why there's none, LC11 a wrong call.
     internal static partial class GateCases
     {
         private const string ColumnRows =
@@ -240,6 +241,64 @@ namespace WobblyScript.GateTests
                 Cmd(2, "up(8, 1)");
                 In(rig, pack, scope, "up(2, 2)");
                 Check.Equal(17, rig.Host.AliveColumns.Count, "the other player's and the pack's own");
+                return "";
+            });
+
+            Add(list, "LC9", () =>
+            {
+                var (rig, pack, scope) = Road();
+                Ids(rig, 2);
+                rig.Run(3);
+                In(rig, pack, scope, "h = world.light_column(position.new(0, 0, 0), { look = 'hidden' }) " +
+                    "g = world.light_column(position.new(1, 0, 0)) a, b = players.all()[1], players.all()[2]");
+                var made = rig.Host.AliveColumns;
+                Says(rig, pack, "h:ding(b)", "true");
+                Says(rig, pack, "g:ding(a)", "true");
+                Check.Equal(made[0].Key + ">1 " + made[1].Key + ">0",
+                    string.Join(" ", rig.Host.Dings.Select(d => d.Key + ">" + d.Player)), "sent; " + rig.LastErrors());
+                Check.Equal("Hidden 0 Green 0", made[0].Look + " " + made[0].Own.Count + " " + made[1].Look + " " + made[1].Own.Count,
+                    "looks unchanged");
+                return "";
+            });
+
+            Add(list, "LC10", () =>
+            {
+                var (rig, pack, scope) = Road();
+                Ids(rig, 2);
+                rig.Run(3);
+                In(rig, pack, scope, "c = world.light_column(position.new(0, 0, 0)) a, b = players.all()[1], players.all()[2]");
+                rig.Host.RefuseDings = true;
+                Says(rig, pack, "c:ding(a)", "false not available right now");
+                rig.Host.RefuseDings = false;
+                // One that wasn't sent doesn't count; each player and each column has its own 0.2 s.
+                Says(rig, pack, "c:ding(a)", "true");
+                Says(rig, pack, "c:ding(a)", "false too soon");
+                Says(rig, pack, "c:ding(b)", "true");
+                rig.Host.Time += 0.25;
+                Says(rig, pack, "c:ding(a)", "true");
+                Check.Equal(3, rig.Host.Dings.Count, "sent");
+                rig.Host.RemovePlayer(1);
+                Says(rig, pack, "c:ding(b)", "false player left");
+                In(rig, pack, scope, "c:remove()");
+                Says(rig, pack, "c:ding(a)", "false it's gone");
+                In(rig, pack, scope, "d = world.light_column(position.new(0, 0, 0))");
+                rig.Host.EndColumn(rig.Host.AliveColumns.Single().Key, "Failed");
+                Says(rig, pack, "d:ding(a)", "false it's gone");
+                return "";
+            });
+
+            Add(list, "LC11", () =>
+            {
+                var (rig, pack, scope) = Road();
+                Ids(rig, 1);
+                rig.Run(3);
+                In(rig, pack, scope, "c = world.light_column(position.new(0, 0, 0)) a = players.all()[1]");
+                Errors(rig, pack, "c:ding()", "light_column.ding");
+                Errors(rig, pack, "c:ding(nil)", "light_column.ding");
+                Errors(rig, pack, "c:ding(5)", "light_column.ding");
+                Errors(rig, pack, "c:ding(a, a)", "light_column.ding takes 1 argument");
+                Errors(rig, pack, "c.ding(a)", "light_column:ding(player)");
+                Check.Equal(0, rig.Host.Dings.Count, "none sent");
                 return "";
             });
         }

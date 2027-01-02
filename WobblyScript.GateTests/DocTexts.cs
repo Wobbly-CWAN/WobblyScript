@@ -211,6 +211,7 @@ namespace WobblyScript.GateTests
                 ["world.pieces"] = new[] { N(Limits.MaxPieces) + " pieces for all packs together",
                     "among the " + N(Limits.RemoteObjects) + " things" },
                 ["world.light_column"] = new string[0],
+                ["light_column:ding"] = new[] { N(Limits.DingSeconds) + " seconds" },
                 ["object.number"] = new[] { sbyte.MinValue + " to " + sbyte.MaxValue,
                     N(1 / Limits.BoardNumberSeconds) + " times a second" },
                 ["object:teleport"] = new[] { N(Limits.MovesPerSecond) + " moves a second" },

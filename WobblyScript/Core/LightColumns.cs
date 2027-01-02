@@ -13,6 +13,8 @@ namespace WobblyScript.Core
         /// <summary>The host's name for it.</summary>
         public long Key;
         public DynValue Handle;
+        /// <summary>When each player last got this column's ding; null before the first.</summary>
+        public Dictionary<uint, double> Dinged;
         /// <summary>The joined player whose cmd made it, or null.</summary>
         public uint? RemoteFrom;
         public bool Gone;
@@ -89,6 +91,31 @@ namespace WobblyScript.Core
             catch (Exception e)
             {
                 Failed(pack, "light_column:set_look", e);
+                return No(Reasons.NotNow);
+            }
+            finally { PlayerActions.Excuse(pack, began); }
+        }
+
+        /// <summary>That player hears the game's checkpoint sound. The column keeps its look.</summary>
+        internal DynValue Ding(LightColumnRef column, PlayerRef player)
+        {
+            if (column.Gone) return No(Reasons.Gone);
+            if (column.Scope.Ended) return No(Reasons.Stopped);
+            var pack = column.Pack;
+            long began = pack.Clock.Ticks();
+            try
+            {
+                if (!Host.InSession(player.Id).HasValue) return No(Reasons.PlayerLeft);
+                double now = Host.RealTime;
+                if (column.Dinged != null && column.Dinged.TryGetValue(player.Id, out var last) && now - last < Limits.DingSeconds)
+                    return No(Reasons.TooSoon);
+                if (!Host.DingColumn(column.Key, player.Id)) return No(column.Gone ? Reasons.Gone : Reasons.NotNow);
+                (column.Dinged ??= new Dictionary<uint, double>())[player.Id] = now;     // only a ding that was sent counts
+                return DynValue.True;
+            }
+            catch (Exception e)
+            {
+                Failed(pack, "light_column:ding", e);
                 return No(Reasons.NotNow);
             }
             finally { PlayerActions.Excuse(pack, began); }

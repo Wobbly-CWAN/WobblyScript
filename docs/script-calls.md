@@ -1954,6 +1954,30 @@ local player = players.all()[1]
 if column and player then column:set_look("green", player) end
 ```
 
+### light_column:ding(player: player) -> boolean, string?
+- since: 1.3.0
+- works for: everyone
+
+Plays the checkpoint sound of the game's own races for that player; returns true, or false and why.
+
+Only the player you name hears it. In split screen the players on one PC share the speakers, so they all hear it. The column keeps its look, and a hidden one works too. Right after `world.light_column`, while the game still makes the column, it answers `not available right now`.
+
+Limits: one column dings one player at most once in 0.2 seconds.
+
+Vanilla players: they hear it too, and only the one you name.
+
+Why it can fail: `it's gone`, `player left`, `the mode or script has ended`, `too soon`, `not available right now`.
+
+#### Example
+
+```lua
+local bell = world.light_column(position.new(300, 32, -11), { look = "hidden" })
+local area = areas.circle(position.new(300, 32, -11), 5)
+area.entered:connect(function(player)
+    if bell then bell:ding(player) end
+end)
+```
+
 ### light_column.is_valid -> boolean
 - since: 1.3.0
 - works for: host

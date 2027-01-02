@@ -272,6 +272,7 @@ namespace WobblyScript.GateTests
                 ["world.pieces"] = "world.pieces('flag', { " + Here + " })",
                 ["world.light_column"] = "world.light_column(" + Here + ")",
                 ["light_column:set_look"] = "column:set_look('red')",
+                ["light_column:ding"] = "column:ding(" + Player + ")",
                 ["world.set_hour"] = "world.set_hour(9)",
                 ["world.set_weather"] = "world.set_weather(nil)",
                 ["world.set_traffic"] = "world.set_traffic(false)",

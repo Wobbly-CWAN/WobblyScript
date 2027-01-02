@@ -35,6 +35,7 @@ fact world.light_columns_free LC5
 fact light_column.is_valid LC7
 method light_column.remove LC1
 method light_column.set_look LC2
+method light_column.ding LC9
 call world.ground GD1
 call world.set_hour WH1
 call world.weathers WW1

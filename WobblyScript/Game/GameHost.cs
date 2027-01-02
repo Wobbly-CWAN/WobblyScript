@@ -30,7 +30,7 @@ namespace WobblyScript
             places = new PlaceHolds(this);
             Objects = new WorldObjects(Log);
             Pieces = new WorldPieces(Log);
-            Columns = new WorldLightColumns(plugin);
+            Columns = new WorldLightColumns(plugin, Log);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
             modeHold = new ModeHold(new ToolkitControl(plugin), Feed, () => RealTime);
             ModGameMode.Changed += Heard;
@@ -239,6 +239,7 @@ namespace WobblyScript
         public bool RemovePiece(long key) => Pieces.Remove(key);
         public long AddColumn(Vec3 at, ColumnLook look, Action<string> gone, out string why) => Columns.Add(at, look, gone, out why);
         public bool SetColumnLook(long key, uint? player, ColumnLook? look) => Columns.SetLook(key, player, look);
+        public bool DingColumn(long key, uint player) => Columns.Ding(key, player);
         public void RemoveColumn(long key) => Columns.Remove(key);
         public int ColumnsFree => Columns.Free;
 

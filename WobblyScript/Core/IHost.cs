@@ -212,6 +212,10 @@ namespace WobblyScript.Core
         /// look gives that player everybody's again.</summary>
         /// <returns>False when it's gone or the player left.</returns>
         bool SetColumnLook(long key, uint? player, ColumnLook? look);
+        /// <summary>That player alone hears the game's checkpoint sound, sent from the column.</summary>
+        /// <returns>False when it couldn't be sent: the column is gone or still being made, the player left, or the
+        /// toolkit or the game doesn't have what it takes.</returns>
+        bool DingColumn(long key, uint player);
         void RemoveColumn(long key);
         /// <summary>How many more there can be now, all mods together; never below 0.</summary>
         int ColumnsFree { get; }

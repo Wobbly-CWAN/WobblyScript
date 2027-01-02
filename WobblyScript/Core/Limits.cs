@@ -376,6 +376,9 @@ namespace WobblyScript.Core
         /// <summary>Between two numbers sent to one number board.</summary>
         public const double BoardNumberSeconds = 0.2;
 
+        /// <summary>Between two dings of one light column for one player.</summary>
+        public const double DingSeconds = 0.2;
+
         // player:hide_icon. The lead is what was measured in the game: don't shorten it.
         /// <summary>How far ahead of the session clock the "no character" message is stamped.</summary>
         public const ulong IconLeadMs = 30_000;

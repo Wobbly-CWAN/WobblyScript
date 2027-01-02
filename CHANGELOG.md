@@ -25,6 +25,7 @@
 - `world.set_traffic(on)` turns the game's traffic off and back on. It works for vanilla players too.
 - `world.pieces(kind, places)` builds up to 600 props without collision and handles them as one thing, to write a sign or to draw a line on the ground. Vanilla players see them; whether they can walk through them on their own screen isn't tried in a game.
 - `world.light_column(place)` puts up one of the game's columns of light, to show where to go. Its look can be different for each player, and `world.light_columns_free` says how many more there can be. Vanilla players see them.
+- `light_column:ding(player)` plays the checkpoint sound of the game's own races for one player. Vanilla players hear it too.
 - There is a new kind, `game_2`, a small cassette.
 - `world.ground(place)` gives the same place on the ground, or says why there is none there, such as water. Inside a house you get its floor, and floors built with Build Mode count. It reads the world on the host's PC and changes nothing for vanilla players.
 - When a game mode that changed the time of day ends, putting the clock back no longer starts a new day, and neither does `world.set_hour(nil)`. Before, a mode that made day out of the night reset the daily missions at its end. Hours that a script sets itself still start a new day as before.

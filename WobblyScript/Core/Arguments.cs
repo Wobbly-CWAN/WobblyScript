@@ -82,6 +82,10 @@ namespace WobblyScript.Core
             return c.Pack.Scheduler.Columns.SetLook(column, look, player);
         }
 
+        // light_column:ding(player)
+        internal static DynValue DingColumn(LightColumnRef column, CallCtx c) =>
+            c.Pack.Scheduler.Columns.Ding(column, c.ArgPlayer(0));
+
         private const string Looks = "\"green\", \"yellow\", \"red\", \"finish\" or \"hidden\"";
 
         private static ColumnLook Look(string what, DynValue v)

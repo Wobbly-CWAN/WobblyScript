@@ -4,12 +4,12 @@ using MoonSharp.Interpreter.Interop;
 
 namespace WobblyScript.Core
 {
-    /// <summary>What Lua sees of one <c>world.light_column</c>: <c>is_valid</c>, <c>:remove()</c> and <c>:set_look()</c>. Strict.</summary>
+    /// <summary>What Lua sees of one <c>world.light_column</c>: <c>is_valid</c>, <c>:remove()</c>, <c>:set_look()</c> and <c>:ding()</c>. Strict.</summary>
     internal sealed class LightColumnDescriptor : IUserDataDescriptor
     {
         public static readonly LightColumnDescriptor Instance = new LightColumnDescriptor();
 
-        internal static readonly string[] Names = { "is_valid", "remove", "set_look" };
+        internal static readonly string[] Names = { "is_valid", "remove", "set_look", "ding" };
 
         public string Name => "light_column";
         public Type Type => typeof(LightColumnRef);
@@ -29,6 +29,8 @@ namespace WobblyScript.Core
                     });
                 case "set_look":
                     return Method(column, "light_column.set_look", "light_column:set_look(look)", 2, Arguments.SetColumnLook);
+                case "ding":
+                    return Method(column, "light_column.ding", "light_column:ding(player)", 1, Arguments.DingColumn);
                 default: throw Members.Unknown("light_column", index, Names);
             }
         }

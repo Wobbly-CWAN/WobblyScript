@@ -437,6 +437,12 @@ local light_column = {}
 ---@return string? why
 function light_column:set_look(look, player) end
 
+--- Plays the checkpoint sound of the game's own races for that player; returns true, or false and why.
+---@param player player
+---@return boolean
+---@return string? why
+function light_column:ding(player) end
+
 --- Takes the column down.
 function light_column:remove() end
 

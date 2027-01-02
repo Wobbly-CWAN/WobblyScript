@@ -806,6 +806,17 @@ namespace WobblyScript.GateTests
             return true;
         }
 
+        /// <summary>Every ding sent, and a switch that makes DingColumn refuse.</summary>
+        public readonly List<(long Key, uint Player)> Dings = new List<(long Key, uint Player)>();
+        public bool RefuseDings;
+
+        public bool DingColumn(long key, uint player)
+        {
+            if (RefuseDings || !Columns.TryGetValue(key, out var column) || !column.Alive || InSession(player) == null) return false;
+            Dings.Add((key, player));
+            return true;
+        }
+
         public void RemoveColumn(long key)
         {
             if (Columns.TryGetValue(key, out var column)) column.Alive = false;

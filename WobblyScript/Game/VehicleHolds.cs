@@ -70,6 +70,12 @@ namespace WobblyScript
         public string Prepare(GameObject vehicle, long key) =>
             host.Guarded("preparing a vehicle", () => PrepareNew(vehicle, key), "not a vehicle");
 
+        public void Turn(long key, float yaw)
+        {
+            var h = Of(key);
+            if (h != null && h.Vehicle) host.Guarded("turning a vehicle that waits", () => TurnTo(h.Vehicle, yaw), false);
+        }
+
         public void Free(long key, bool fly)
         {
             foreach (var entry in held)
@@ -288,6 +294,18 @@ namespace WobblyScript
         {
             var v = Entered(p);
             return v && v.GetDriverPlayerController() == (PlayerController)p.GameController ? v.gameObject : null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TurnTo(PlayerVehicle v, float yaw)
+        {
+            v.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            foreach (var body in v.GetComponentsInChildren<Rigidbody>())
+            {
+                body.position = body.transform.position;
+                body.rotation = body.transform.rotation;
+            }
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

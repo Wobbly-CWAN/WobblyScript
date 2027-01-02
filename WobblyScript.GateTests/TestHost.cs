@@ -447,6 +447,15 @@ namespace WobblyScript.GateTests
 
         public bool FitsHere(long from, long to, Vec3? place) => Fits;
 
+        /// <summary>Every turn of a waiting vehicle: "turn 2 90".</summary>
+        public readonly List<string> Turns = new List<string>();
+
+        public void Turn(long key, float yaw)
+        {
+            Turns.Add("turn " + key + " " + Inv(yaw));
+            Objects[key].Yaw = yaw;
+        }
+
         public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done)
         {
             var where = place.HasValue ? "at " + Inv(place.Value.X) + " " + Inv(place.Value.Y) + " " + Inv(place.Value.Z) : "here";

@@ -291,6 +291,8 @@ namespace WobblyScript.Core
         /// <summary>A vehicle that has just arrived: held still by us and made indestructible.</summary>
         /// <returns>null, "gone", or "not a vehicle".</returns>
         string Prepare(long key);
+        /// <summary>Turns a vehicle we hold, on the spot.</summary>
+        void Turn(long key, float yaw);
         /// <summary>A plane more than 10 m over the ground.</summary>
         bool InTheAir(long key);
         /// <summary>Puts them at the wheel. With <paramref name="from"/>, everybody in it changes over in this frame.</summary>

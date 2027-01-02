@@ -398,6 +398,31 @@ namespace WobblyScript.GateTests
                 Check.That(!ChangeRules.GiveBack(4.5f, ref once), "a hit");
                 return "4 m/s in all";
             });
+
+            Add(list, "MO18", () =>
+            {
+                // A joined player's camera reads the direction in the frame of the change, so it's turned while it waits.
+                var d = Driven();
+                d.H.Fits = false;
+                Keep(d, "position.new(60, 0, 0, 90)");
+                d.For(0.2);
+                Check.Equal("90|0", d.H.Objects[2].Yaw + "|" + d.H.ChangeTries.Count, "to the place: turned 0.3 s before the change");
+                d.For(0.5);
+                Check.Equal(1, d.H.ChangeTries.Count, "the change");
+
+                var here = Driven();
+                Keep(here);
+                here.For(0.2);
+                here.H.Objects[1].Yaw = 40;
+                here.For(0.5);
+                Check.Equal("40|1", here.H.Objects[2].Yaw + "|" + here.H.ChangeTries.Count, "on the spot: as the old one");
+
+                var plain = Driven();
+                Again(plain, "position.new(60, 0, 0, 90)");
+                plain.For(1);
+                Check.Equal(0, plain.H.Turns.Count, "without keep_speed");
+                return "turned before the change";
+            });
         }
     }
 }

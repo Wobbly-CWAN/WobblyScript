@@ -274,6 +274,8 @@ namespace WobblyScript
             return key == 0 ? (long?)null : key;
         }
 
+        public void Turn(long key, float yaw) => holding.Vehicles.Turn(key, yaw);
+
         public string Prepare(long key)
         {
             var vehicle = Objects.GameObjectOf(key);

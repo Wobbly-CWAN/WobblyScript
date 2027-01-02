@@ -41,6 +41,8 @@ namespace WobblyScript.Core
             /// <summary>The host's number for the loaded map at the asked place, 0 for none.</summary>
             public long There;
             public double MovingFrom;
+            /// <summary>When the waiting vehicle is turned next.</summary>
+            public double AimAt;
             /// <summary>The next of <see cref="Around"/> to try at the asked place.</summary>
             public int Beside;
         }
@@ -193,6 +195,7 @@ namespace WobblyScript.Core
                 case Phase.Waiting:
                     if (job.New.State == ObjectRef.Life.Gone) return Again(id, job, "gone");
                     if (scheduler.Moves.NoBody(id)) return BackToWaiting(id, job);
+                    Aim(id, job);
                     if (now < job.Until) return false;
                     if (!job.Keep)
                     {
@@ -204,6 +207,7 @@ namespace WobblyScript.Core
                     job.Beside = 0;
                     return true;
                 case Phase.Moving:
+                    Aim(id, job);
                     if (now < job.Until) return false;
                     job.Until = now + Limits.DriveChangeEvery;
                     return Change(id, job);
@@ -234,6 +238,20 @@ namespace WobblyScript.Core
                     End(id, job);
                     return false;
             }
+        }
+
+        // A joined player's camera takes the new vehicle's direction when they change, before its new place has reached them.
+        private void Aim(uint id, Job job)
+        {
+            if (!job.Keep || !job.Prepared || Host.RealTime < job.AimAt) return;
+            job.AimAt = Host.RealTime + Limits.DriveChangeEvery;
+            var old = Driven(id, job.Move.Pack);
+            if (old == null) return;
+            var asked = job.Move.At;
+            bool here = !asked.HasValue || Host.FitsHere(old.Key, job.New.Key, At(asked.Value.At));
+            float? yaw = here ? Host.ObjectYaw(old.Key)
+                : asked.Value.Faces ? (float?)asked.Value.At.Yaw : (float?)Places.Feet(job.Move.Pack, id)?.Yaw;
+            if (yaw.HasValue) Host.Turn(job.New.Key, yaw.Value);
         }
 
         // They drive once they have a body.

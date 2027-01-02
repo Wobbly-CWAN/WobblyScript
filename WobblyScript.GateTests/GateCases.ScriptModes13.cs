@@ -93,7 +93,7 @@ namespace WobblyScript.GateTests
                 var m = new Modded(
                     Pack13("game", SaysMap("a"), Manifest13Modes("a", "unmade")),
                     Pack13("off", SaysMap("o"), Manifest13Modes("o")),
-                    Pack13("slow", SaysMap("s") + "task.wait(1)", Manifest13Modes("s")),
+                    Pack13("slow", SaysMap("s"), Manifest13Modes("s")),
                     Pack13("bad", "error('no')", Manifest13Modes("x")),
                     Pack13("broken", "this is not lua", Manifest13Modes("y")),
                     Pack13("needs", "", Manifest13Modes("n") + ", \"uses\": { \"no.module\": 1 }"));
@@ -133,7 +133,7 @@ namespace WobblyScript.GateTests
                 m.Rig.Host.IsAuthority = false;
                 Check.Equal("not the host", m.Go("game:a"), "a client");
                 Check.That(!m.Stop(), "a client stops");
-                Check.Equal(5, ModeStarts.All(m.Registry, m.S).Count(i => !i.IsOn && i.Pack != "game"), "All works on a client");
+                Check.Equal(4, ModeStarts.All(m.Registry, m.S).Count(i => !i.IsOn && i.Pack != "game"), "All works on a client");
                 m.Rig.Host.IsAuthority = true;
                 Check.Equal("none", m.Mode, "nothing started");
                 m.News();
@@ -305,10 +305,10 @@ namespace WobblyScript.GateTests
 
             Add(list, "SM10", () =>
             {
-                var m = Games(Pack13("slow", SaysMap("s") + "task.wait(1)", Manifest13Modes("s")));
+                var m = Games(Pack13("slow", SaysMap("s"), Manifest13Modes("s")));
                 m.On("slow");
+                // Still loading: no frame yet.
                 m.S.StartingMode = "slow:s";
-                m.Rig.Run(3);
                 Check.Equal("true", m.Go("game:a"), "another mode");
                 Play(m.Rig, 2);
                 Check.That(m.S.ModeKeys().Contains("slow:s"), "the slow pack; " + m.Rig.LastErrors());

@@ -23,6 +23,7 @@ namespace WobblyScript
             public Vector3 Position;
             public Quaternion Rotation;
             public bool Vehicle, Board, WantFixed, Cancelled;
+            public SpawnRow Row;
             /// <summary>The map there was on its way when the spawn was asked for.</summary>
             public bool Loading;
             public Action<string> Done;
@@ -55,7 +56,7 @@ namespace WobblyScript
             long key = ++next;
             var entry = new Entry
             {
-                Position = new Vector3(x, y, z), Rotation = Quaternion.Euler(0f, yaw, 0f),
+                Row = row, Position = new Vector3(x, y, z), Rotation = Quaternion.Euler(0f, yaw, 0f),
                 Vehicle = row.Kind == SpawnRow.VehicleKind, Board = row.Kind == SpawnRow.BoardKind, WantFixed = fixedInPlace, Done = done,
             };
             entries[key] = entry;
@@ -220,6 +221,9 @@ namespace WobblyScript
         }
 
         /// <summary>The key of what this is; 0 for anything nobody spawned.</summary>
+        /// <summary>The kind it was spawned as; null once it's gone.</summary>
+        internal SpawnRow? RowOf(long key) => entries.TryGetValue(key, out var entry) ? entry.Row : (SpawnRow?)null;
+
         internal long KeyOf(GameObject g)
         {
             try

@@ -33,6 +33,10 @@ namespace WobblyScript.GateTests
             Check.Equal(calls, Looks(h), what + ": still looked at");
         }
 
+        // The highest of these heights from a height down, over so many metres, as the look into the game answers.
+        private static Func<float, float, float?> Looks(float[] ground) => (from, depth) =>
+            ground.Where(g => g <= from && g >= from - depth).Select(g => (float?)g).Max();
+
         private static void World13Cases(List<GateCase> list)
         {
             Add(list, "GD1", () =>
@@ -69,6 +73,61 @@ namespace WobblyScript.GateTests
                 Errors(rig, pack, "world.ground(5)", "a position like player.position");
                 h.IsAuthority = false;
                 Says(rig, pack, At, "nil not the host");
+                return "";
+            });
+
+            Add(list, "GD3", () =>
+            {
+                var cases = new (float[] Ground, float At, string Answer)[]
+                {
+                    (new[] { 0f, 3.2f }, 0, "0"),       // in a house
+                    (new[] { 0f, 3.2f }, 3.2f, "3.2"),  // upstairs
+                    (new[] { 0f, 2f }, 2, "2"),         // a built floor over grass
+                    (new[] { 6f }, 10, "6"),            // above a roof
+                    (new[] { -10f, 3f }, 0, "3"),       // in a slope over a sewer
+                    (new[] { -10f }, 0, "-10"),
+                    (new[] { 12f }, 0, "12"),
+                    (new float[0], 0, "no ground"),
+                };
+                foreach (var c in cases)
+                {
+                    var why = GroundSearch.Find(c.At, Looks(c.Ground), (from, ground) => false, out float height);
+                    Check.Equal(c.Answer, why ?? height.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        "ground " + string.Join(" and ", c.Ground) + ", place " + c.At);
+                }
+                return "";
+            });
+
+            Add(list, "GD4", () =>
+            {
+                Check.That(GroundSearch.Counts(false, false, false, false, false), "no body");
+                Check.That(GroundSearch.Counts(false, false, false, true, true), "held");
+                Check.That(!GroundSearch.Counts(false, false, false, true, false), "loose");
+                foreach (var held in new[] { false, true })
+                {
+                    Check.That(!GroundSearch.Counts(true, false, false, held, held), "a player");
+                    Check.That(!GroundSearch.Counts(false, true, false, held, held), "a vehicle");
+                    Check.That(!GroundSearch.Counts(false, false, true, held, held), "a spawned thing");
+                }
+                return "";
+            });
+
+            Add(list, "GD5", () =>
+            {
+                var asked = new List<(float From, float Ground)>();
+                string Find(float at, params float[] ground)
+                {
+                    asked.Clear();
+                    return GroundSearch.Find(at, Looks(ground), (from, to) => { asked.Add((from, to)); return true; }, out _);
+                }
+                Check.Equal("water", Find(0, 0f), "with ground");
+                Check.Equal((1.5f, 0f), asked.Single(), "the floor's step");
+                Check.Equal("water", Find(0), "without ground");
+                Check.Equal((1.5f, -30f), asked.Single(), "nothing found");
+                Find(0, -10f, 3f);
+                Check.Equal((4f, 3f), asked.Single(), "the slope's step");
+                Find(0, 12f);
+                Check.Equal((20f, 12f), asked.Single(), "the step from high up");
                 return "";
             });
 

@@ -230,8 +230,8 @@ namespace WobblyScript.Core
         void LeavePlace(long place);
         /// <summary>The height of the ground at or just under a point, without players and vehicles; null where there is none.</summary>
         float? GroundAt(float x, float y, float z);
-        /// <summary>The height of the highest ground from 20 m above a point to 30 m below it, for <c>world.ground</c>:
-        /// players, vehicles, loose things and spawned things are looked through.</summary>
+        /// <summary>The ground at a point, for <c>world.ground</c>, as <c>GroundSearch</c> picks it. Players, vehicles, loose
+        /// things and things from <c>world.spawn</c> are looked through.</summary>
         /// <returns>null, "no ground", "water", "loading", or "unavailable".</returns>
         string FindGround(float x, float y, float z, out float height);
         /// <summary>The key of the spawned vehicle this player drives; null when they drive none of ours.</summary>

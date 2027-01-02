@@ -65,6 +65,8 @@ namespace WobblyScript.Core
         public string LastWhy;
         /// <summary>The joined player whose cmd made it or last set its places, or null.</summary>
         public uint? RemoteFrom;
+        /// <summary>How many places that command gave it.</summary>
+        public int RemoteCount;
         public bool Gone;
     }
 
@@ -130,6 +132,7 @@ namespace WobblyScript.Core
             var set = new PiecesRef
             {
                 Pack = pack, Scope = scope, Row = row, Color = color, Since = Host.RealTime, RemoteFrom = remote,
+                RemoteCount = places.Count,
             };
             set.Handle = UserData.Create(set, PiecesDescriptor.Instance);
             if (done != null) set.Done = Answer(set, done, c);
@@ -176,7 +179,7 @@ namespace WobblyScript.Core
                     refusal = "too many pieces: " + total + " would be wanted, " + Limits.MaxPieces + " is the most";
                 else if (remote.HasValue)
                 {
-                    int theirs = scheduler.Objects.CountRemote(pack, remote.Value) - (set.RemoteFrom == remote ? set.Wanted.Count : 0) + places.Count;
+                    int theirs = scheduler.Objects.CountRemote(pack, remote.Value) - (set.RemoteFrom == remote ? Math.Min(set.RemoteCount, set.Wanted.Count) : 0) + places.Count;
                     if (theirs > Limits.RemoteObjects)
                         refusal = "too many for one joined player's command: " + theirs + " would be wanted, " + Limits.RemoteObjects +
                             " is the most";
@@ -189,7 +192,11 @@ namespace WobblyScript.Core
                     "[" + pack.Info.Id + "] " + line + ": " + why + ". The pieces stay as they were"));
                 return;
             }
-            if (remote.HasValue) set.RemoteFrom = remote;
+            if (remote.HasValue)
+            {
+                set.RemoteFrom = remote;
+                set.RemoteCount = places.Count;
+            }
             sets.Remove(set);
             sets.Add(set);
             Change(set, places);
@@ -523,7 +530,7 @@ namespace WobblyScript.Core
         {
             int n = 0;
             foreach (var set in sets)
-                if (set.Pack == pack && set.RemoteFrom == player) n += set.Wanted.Count;
+                if (set.Pack == pack && set.RemoteFrom == player) n += Math.Min(set.RemoteCount, set.Wanted.Count);
             return n;
         }
 

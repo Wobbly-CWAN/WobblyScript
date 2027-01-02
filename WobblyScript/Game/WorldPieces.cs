@@ -163,7 +163,7 @@ namespace WobblyScript
             try
             {
                 var o = Valid(key);
-                return o != null && Fix(o, Position(at), Rotation(at));
+                return o != null && MoveTo(o, Position(at), Rotation(at));
             }
             catch (Exception e)
             {
@@ -172,8 +172,20 @@ namespace WobblyScript
             }
         }
 
+        // Within its square Fix is enough. In another one PutDown also moves it to that one's scene, or it would go with the old one.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool Fix(ModWorldObject o, Vector3 position, Quaternion rotation) => o.Fix(position, rotation);
+        private static bool MoveTo(ModWorldObject o, Vector3 position, Quaternion rotation)
+        {
+            var area = ModWorld.AreaAt(position);
+            if (area == null) return false;
+            if (area == ModWorld.AreaAt(o.GameObject.transform.position)) return o.Fix(position, rotation);
+            if (!o.Hold()) return false;
+            var result = ModRespawnResult.Failed;
+            o.PutDown(position, rotation, r => result = r);      // answers inside the call
+            if (result == ModRespawnResult.Done) return true;
+            o.CancelHold();      // back where it was; a held one could never be moved again
+            return false;
+        }
 
         /// <returns>False when it takes no colour, or is gone.</returns>
         public bool Paint(long key, Rgb colour)

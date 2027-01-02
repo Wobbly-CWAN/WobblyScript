@@ -20,7 +20,7 @@
 - `world.set_traffic(on)` turns the game's traffic off and back on. It works for friends without mods too.
 - `world.pieces(kind, places)` builds up to 600 props without collision and handles them as one thing, to write a sign or to draw a line on the ground. Friends without mods see them; whether they can walk through them on their own screen isn't tried in a game.
 - There is a new kind, `game_2`, a small cassette.
-- `world.ground(place)` gives the same place on the ground, or says why there is none there, such as water. It reads the world on the host's PC and changes nothing for friends without mods.
+- `world.ground(place)` gives the same place on the ground, or says why there is none there, such as water. Inside a house you get its floor, and floors built with Build Mode count. It reads the world on the host's PC and changes nothing for vanilla players.
 - When a game mode that changed the time of day ends, putting the clock back no longer starts a new day, and neither does `world.set_hour(nil)`. Before, a mode that made day out of the night reset the daily missions at its end. Hours that a script sets itself still start a new day as before.
 - The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on` (no effect yet). `modes.all()` gives them back, except `leave_on`. They are for the host's scripts, and change nothing for friends without mods.
 - `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Friends without mods see only what your mode does with it.

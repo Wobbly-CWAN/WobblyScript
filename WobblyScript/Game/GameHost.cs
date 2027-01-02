@@ -255,7 +255,7 @@ namespace WobblyScript
         public string FindGround(float x, float y, float z, out float height)
         {
             float found = 0f;
-            var why = Guarded("finding the ground", () => Ground.Find(new Vector3(x, y, z), out found), "unavailable");
+            var why = Guarded("finding the ground", () => Ground.Find(new Vector3(x, y, z), Objects.Arrivals(), out found), "unavailable");
             height = found;
             return why;
         }

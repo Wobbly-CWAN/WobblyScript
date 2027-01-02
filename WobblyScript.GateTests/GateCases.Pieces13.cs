@@ -203,6 +203,11 @@ namespace WobblyScript.GateTests
                 Cmd(2, "assert(world.pieces('flag', row(8, 2)))");
                 In(r, pack, scope, "ring.places = row(20)");
                 Says(r, pack, "#ring.places", "20");
+                // What the pack adds by itself isn't the player's.
+                Cmd(3, "mine = assert(world.pieces('flag', row(5, 3)))");
+                In(r, pack, scope, "mine.places = row(12, 3)");
+                Cmd(3, "print('after', world.spawn('flag', position.new(0, 0, 9)) ~= nil)");
+                Check.That(r.Host.Logged("] after true"), "the pack's own places count for the player: " + r.LastErrors());
                 return "";
             });
 

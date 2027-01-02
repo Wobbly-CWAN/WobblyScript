@@ -1557,9 +1557,11 @@ end)
 
 Gives you the same place on the ground, or nil and why.
 
-The returned position has the x, z and direction of `place` and the height of the ground there. The game looks from 20 m above the place to 30 m below it and takes the highest ground, so a roof or a bridge counts. Players, vehicles, loose things and spawned things don't.
+The returned position has the x, z and direction of `place` and the height of the ground there. The floor at the place, or up to 3 m under it, comes first, so inside a house you get its floor and not its roof. Without one, the game looks from 4 m above the place, then to 30 m below it, and last from 20 m above it. Floors, roofs, ramps and other things that were built with Build Mode or come from a map file count when they're solid and stay in place. They exist only near players. Players, vehicles, loose things and things from `world.spawn` don't count.
 
 Water more than 0.5 m above the ground answers `water`. So does a dry room below the level of the sea, such as a tunnel under it.
+
+Vanilla players don't see floors built from Build Mode's own shapes, but they stand on them like everybody else.
 
 Why it can fail: `no ground`, `water`, `the area isn't there yet` (that part of the map isn't loaded on the host's PC), `no position`, `position out of range`, `not the host`, `not available right now`.
 

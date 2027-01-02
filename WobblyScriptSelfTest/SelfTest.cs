@@ -502,13 +502,13 @@ namespace WobblyScriptSelfTest
 
         private readonly List<double> cycleMs = new List<double>();
 
-        // One request, then three frames; the time to the first frame with the new mode live.
+        // One request, then five frames, so that on_start has run; the time to the first frame with the new mode live.
         private IEnumerator Switch(string target, Action request)
         {
             var watch = Stopwatch.StartNew();
             request();
             bool live = false;
-            for (int i = 0; i < 30 && !(i >= 3 && live); i++)
+            for (int i = 0; i < 30 && !(i >= 5 && live); i++)
             {
                 yield return null;
                 if (!live && (Ws.Scheduler.ActiveMode?.Key ?? "none") == target)

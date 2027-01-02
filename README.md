@@ -20,7 +20,7 @@ A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0 or newer. The reaso
 
 ### What was tested
 
-What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, clocks on status lines, starting a vote with two thumbs down, the two building site fences) is checked outside the game only. None of it has been tried in a game.
+What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, clocks on status lines, starting a vote with two thumbs down, the two building site fences, the clock on the toolkit's display, `banner = false`, `player:hide_icon`, `world.ground`, `world.pieces`, starting a mode from another mod) is checked outside the game only. None of it has been tried in a game.
 
 1.2.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
 
@@ -622,7 +622,7 @@ if (canChangeHostRules && !ScriptModes.Start(this, "race:race", "file:Harbour", 
 
 | `How` | When |
 |---|---|
-| `refused` | it didn't start: `on_start` answered `false, "why"`, the pack was gone, or another choice came first |
+| `refused` | it didn't start: `on_start` answered `false, "why"`, the pack was gone, another choice came first, or `Stop` took it back |
 | `failed` | `on_start` ran into an error, or the pack was stopped for using too much |
 | `finished` | the script called `modes.stop("why")` |
 | `switched` | another mode was chosen |

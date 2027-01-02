@@ -5,7 +5,7 @@
 ### For players
 
 - Needs ModdingToolkit 0.9.0 or newer.
-- Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit they are at the top of your view and the clock counts every second. Vanilla players see the time left in banners: when the text changes, at 1 minute and at 10 seconds.
+- Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit 0.9.0 or newer they are at the top of your view and the clock counts every second. Vanilla players see the time left in banners: when the text changes, at 1 minute and at 10 seconds. Friends with an older ModdingToolkit see banners until they update.
 - Vote Kick: everyone can start a vote with two thumbs down, also without mods. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
 - Vote Kick: when you vote with an emote, a banner says "Your vote counted."
 - Vote Kick: a thumbs down from whoever started the vote doesn't count as a No in the first 4 seconds.
@@ -15,7 +15,7 @@
 
 ### For script writers
 
-- `player:hide_icon()` and `player:show_icon()` take a player's icon off the map and the minimap, with the picture over them from far away and their name, and bring them back. It works from the player's next body, so call `player:respawn(place)` after hiding. For about 6 seconds the place the player left is still marked, and after that the full map shows one icon at the centre of the world that doesn't move. Friends without mods: the same for them. Everybody can still see the player.
+- `player:hide_icon()` and `player:show_icon()` take a player's icon off the map and the minimap, with the picture over them from far away and their name, and bring them back. It works from the player's next body, so call `player:respawn(place)` after hiding. For about 6 seconds the place the player left is still marked, and after that the full map shows one icon at the centre of the world that doesn't move. Friends without mods: the same for them. Everybody can still see the player. Somebody who plays on the same joined PC also still sees the icon; on the host's PC they don't.
 - `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string-banner-boolean---boolean-string).
 - `banner = false` on those two calls: a new text comes without a banner for friends without mods. They still get the ones at 1 minute and 10 seconds.
 - Setting the same status text again no longer moves it in front of another pack's text.

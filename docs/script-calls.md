@@ -332,7 +332,7 @@ if not ok then print("no banner: " .. why) end
 
 Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
 
-Players with ModdingToolkit see it on the toolkit's display at the top of their view, and it stays until you change it. It is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that uses the toolkit's display can replace your line until you change it. Your line goes away when your mode or pack ends.
+Players with ModdingToolkit 0.9.0 or newer see it on the toolkit's display at the top of their view, and it stays until you change it. It is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that uses the toolkit's display can replace your line until you change it. Your line goes away when your mode or pack ends.
 
 Put things here that change now and then, such as the score. For a clock, use the options, which came with WobblyScript 1.3.0:
 
@@ -354,7 +354,7 @@ players.status(nil)
 
 An `ends_at` in the past shows 0:00. With a `started_at` that is still to come, there is no clock until that moment. The options belong to that one call. If the next call has no `ends_at`, the clock is gone. `players.status(nil)` takes away text, clock and details.
 
-With ModdingToolkit the clock stands beside the text, such as "2:10 left  Find the flag", and counts every second by itself. `details` is a smaller line below. Your script sends nothing while the clock runs. If a player's PC stops answering, they get banners as vanilla players do until it answers again.
+With ModdingToolkit the clock stands beside the text, such as "2:10 left  Find the flag", and counts every second by itself. `details` is a smaller line below. Your script sends nothing while the clock runs. If a player's PC stops answering, they get banners as vanilla players do until it answers again. Players with an older ModdingToolkit get banners too.
 
 Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error. `details` has 80 characters, without colours. `ends_at` and `started_at` can't both be set, and neither can be more than 24 hours away. An option that isn't listed here is an error, and so are options without a text.
 
@@ -1009,7 +1009,7 @@ end }
 
 Hides a player's map and minimap icon, far-away picture and name; returns true, or false and why.
 
-It works from the player's next body, so call `player:respawn(place)` right after it. For about 6 seconds the others still see the icon and the picture at the place the player left. After that the full map shows one icon at the centre of the world that doesn't move. Everybody can still see the player, and so can anyone playing on the same PC as they do. The icon comes back with `player:show_icon`, or when your mode ends.
+It works from the player's next body, so call `player:respawn(place)` right after it. For about 6 seconds the others still see the icon and the picture at the place the player left. After that the full map shows one icon at the centre of the world that doesn't move. Everybody can still see the player. Somebody who plays on the same joined PC also still sees the icon; on the host's PC they don't. The icon comes back with `player:show_icon`, or when your mode ends.
 
 Players without mods: the same for them.
 

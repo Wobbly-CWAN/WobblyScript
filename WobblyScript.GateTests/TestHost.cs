@@ -818,7 +818,8 @@ namespace WobblyScript.GateTests
         }
 
         public bool IconsAvailable(uint id) => IconsOk;
-        public List<IconViewer> IconViewers(uint id) => Icons.ViewersOf(PlayerList.Select(p => (p.Id, p.IsLocal ? null : p.Pc)), id);
+        public List<(uint Id, uint? Pc, bool There)> IconPlayers() =>
+            PlayerList.Select(p => (p.Id, p.IsLocal ? null : p.Pc, !Loading.Contains(p.Id))).ToList();
         public ulong NetClock() => 1_000_000 + (ulong)Math.Round(Time * 1000);
 
         public bool BlockIcon(uint id, uint pc, ulong stamp)

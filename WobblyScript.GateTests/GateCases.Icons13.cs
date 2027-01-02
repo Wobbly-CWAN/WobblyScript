@@ -375,6 +375,245 @@ namespace WobblyScript.GateTests
                 Errors(r.Rig, r.Pack, "players.find('1').hide_icon()", "call it with ':' like player:hide_icon()");
                 return "ok";
             });
+
+            // Hidden together: no list of the PCs for each player in each frame, and not all blocked again in one.
+            Add(list, "HI8", () =>
+            {
+                var rig = new Rig();
+                rig.Host.PlayerList.Clear();
+                for (uint i = 0; i < 16; i++)
+                {
+                    rig.Host.AddPlayer(i, "P" + i, i == 0, primary: true);
+                    if (i > 0) rig.Host.OnPc(i, i);
+                    rig.Host.BodyIds[i] = (int)i + 1;
+                }
+                var pack = rig.Load("case", "");
+                var scope = Open(pack, "x");
+                In(rig, pack, scope, "for _, p in ipairs(players.all()) do if p.id ~= '0' then p:hide_icon() end end");
+                int mark = rig.Host.IconSends.Count;
+                Play(rig, 10);
+                var frames = rig.Host.IconSends.Skip(mark).Where(s => s.Pc > 0).GroupBy(s => s.At).ToList();
+                double first = frames.Min(g => g.Key);
+                int most = frames.Where(g => g.Key > first + 2).Max(g => g.Count());
+                Check.That(most <= 75, "sends in one frame: " + most);
+#if NET6_0_OR_GREATER
+                for (int i = 0; i < 300; i++) rig.S.Icons.Tick();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 2000; i++) rig.S.Icons.Tick();
+                long each = (GC.GetAllocatedBytesForCurrentThread() - before) / 2000;
+                Check.That(each < 8192, each + " B per tick");
+                return most + " sends, " + each + " B per tick";
+#else
+                return most + " sends";
+#endif
+            });
+
+            // A PC still loading at the show gets name and character again when its player appears, and once more.
+            Add(list, "HI9", () =>
+            {
+                var r = new IconRig();
+                var a = r.Scope();
+                r.Run(a, "p1:hide_icon()");
+                r.Rig.Host.AddPlayer(4, "P4", false, primary: true);
+                r.Rig.Host.OnPc(4, 7);
+                r.Rig.Host.Loading.Add(4);
+                r.Wait(35);
+                r.Run(a, "p1:show_icon()");
+                r.Wait(30);
+                int mark = r.Mark;
+                double from = r.Now;
+                r.Rig.Host.Loading.Remove(4);
+                r.Rig.Frame();
+                Check.Equal(1, r.Count(mark, "link", 7), "within a frame of the arrival");
+                r.Wait(20);
+                var late = r.Since(mark).Where(s => s.What == "link" && s.Pc == 7).Select(s => Math.Round(s.At - from)).ToList();
+                Check.Equal("0 6", string.Join(" ", late), "to the PC that arrived");
+                Check.Equal(2, r.Count(mark, "name", 7), "the name with each");
+                Check.Equal(0, r.Count(mark, "link", 6), "again to a PC that was there");
+                r.Wait(20);
+                mark = r.Mark;
+                r.NewBody(1);
+                r.Wait(1);
+                Check.Equal(0, r.Since(mark).Count, "the watch didn't end");
+
+                // a PC first looked at in the show, there already, hasn't just arrived: only a joiner's usual two more
+                r.Run(a, "p1:hide_icon()");
+                r.Wait(35);
+                r.Rig.Host.AddPlayer(5, "P5", false, primary: true);
+                r.Rig.Host.OnPc(5, 8);
+                mark = r.Mark;
+                from = r.Now;
+                r.Run(a, "p1:show_icon()");
+                r.Wait(20);
+                late = r.Since(mark).Where(s => s.What == "link" && s.Pc == 8).Select(s => Math.Round(s.At - from)).ToList();
+                Check.Equal("0 6 15", string.Join(" ", late), "to a PC first seen in the show");
+                r.StampsRise();
+                return "ok";
+            });
+
+            // What the other PCs make of the messages, in random orders of hiding, showing, two holders, new bodies, no body and
+            // PCs that come and go: nobody stays hidden and nobody is seen while hidden. HI11: with players of one PC.
+            Add(list, "HI10", () => RandomIcons(false));
+            Add(list, "HI11", () => RandomIcons(true));
+        }
+
+        // One player as one other PC has them.
+        private sealed class SeenIcon
+        {
+            public ulong Stamp;
+            public int Body;
+            public bool Named = true;
+
+            // The game takes a message with a newer stamp only; a body below 0 is none.
+            public void Get(ulong stamp, int body)
+            {
+                if (Stamp >= stamp) return;
+                Stamp = stamp;
+                if (body >= 0) Body = body;
+            }
+        }
+
+        private static string RandomIcons(bool shared)
+        {
+            const int seeds = 60;
+            for (int seed = 0; seed < seeds; seed++)
+            {
+                var random = new Random(seed);
+                var r = new IconRig();
+                var a = r.Scope();
+                var b = r.Scope();
+                var host = r.Rig.Host;
+                var log = new List<string>();
+                // by PC number and how often a PC has had it
+                var pcs = new Dictionary<(uint Pc, int Use), Dictionary<uint, SeenIcon>>();
+                var use = new Dictionary<uint, int> { [5] = 1, [6] = 1 };
+                // what the game repeats to whoever joins, for each player
+                var buffer = new Dictionary<uint, List<(ulong Stamp, int Body)>>();
+                for (uint i = 0; i < 4; i++) buffer[i] = new List<(ulong, int)> { (1000, host.BodyIds[i]) };
+                Dictionary<uint, SeenIcon> Joined()
+                {
+                    var players = new Dictionary<uint, SeenIcon>();
+                    foreach (var id in buffer.Keys)
+                    {
+                        players[id] = new SeenIcon();
+                        foreach (var m in buffer[id]) players[id].Get(m.Stamp, m.Body);
+                    }
+                    return players;
+                }
+                pcs[(5, 1)] = Joined();
+                pcs[(6, 1)] = Joined();
+                int mark = 0;
+                uint nextId = 10;
+                var held = new HashSet<(string Scope, uint Id)>();
+                var newBody = new HashSet<uint>();     // bodies that came while their player was hidden
+                void Deliver()
+                {
+                    foreach (var s in host.IconSends.Skip(mark).ToList())
+                    {
+                        if (s.What == "forget") buffer[s.Id].Clear();
+                        else if (s.What == "putback")
+                        {
+                            buffer[s.Id].Add((1, host.BodyIds[s.Id]));
+                            foreach (var p in pcs.Values) p[s.Id].Get(1, host.BodyIds[s.Id]);
+                        }
+                        else if (s.Pc != 0 && use.TryGetValue(s.Pc, out var n) && pcs.TryGetValue((s.Pc, n), out var there) &&
+                            there.TryGetValue(s.Id, out var v))
+                        {
+                            if (s.What == "block") v.Get(s.Stamp, -1);
+                            if (s.What == "link") v.Get(s.Stamp, host.BodyIds[s.Id]);
+                            if (s.What == "name") v.Named = true;
+                            if (s.What == "unname") v.Named = false;
+                        }
+                    }
+                    mark = host.IconSends.Count;
+                }
+                for (int step = 0; step < 40; step++)
+                {
+                    uint id = (uint)random.Next(2);     // p0 on the host's PC, p1 on PC 5
+                    int what = random.Next(shared ? 8 : 6);
+                    bool first = random.Next(2) == 0;
+                    var scope = first ? a : b;
+                    var tag = first ? "a" : "b";
+                    if (what <= 1)
+                    {
+                        r.Run(scope, "p" + id + ":hide_icon()");
+                        if (!held.Any(h => h.Id == id)) newBody.Remove(id);
+                        held.Add((tag, id));
+                        log.Add("hide " + tag + id);
+                    }
+                    else if (what == 2)
+                    {
+                        r.Run(scope, "p" + id + ":show_icon()");
+                        held.Remove((tag, id));
+                        log.Add("show " + tag + id);
+                    }
+                    else if (what == 3)
+                    {
+                        int body = host.BodyIds.TryGetValue(id, out var old) ? old + 10 : 1000 + step * 10;
+                        host.BodyIds[id] = body;
+                        buffer[id].Clear();
+                        buffer[id].Add((host.NetClock(), body));
+                        foreach (var p in pcs.Values) p[id].Get(host.NetClock(), body);
+                        newBody.Add(id);
+                        log.Add("body " + id);
+                    }
+                    else if (what == 4)
+                    {
+                        host.BodyIds.Remove(id);
+                        log.Add("nobody " + id);
+                    }
+                    else if (what == 5)
+                    {
+                        foreach (var p in host.PlayerList.Where(p => p.Pc == 6).Select(p => p.Id).ToList()) host.RemovePlayer(p);
+                        uint n = nextId++;
+                        host.AddPlayer(n, "J" + n, false, primary: true);
+                        host.OnPc(n, 6);
+                        pcs.Remove((6, use[6]));
+                        use[6]++;
+                        pcs[(6, use[6])] = Joined();
+                        log.Add("PC 6 joins again");
+                    }
+                    else if (what == 6)
+                    {
+                        uint n = nextId++;
+                        host.AddPlayer(n, "S" + n, false);
+                        host.OnPc(n, 6);
+                        log.Add("another player on PC 6");
+                    }
+                    else
+                    {
+                        var on = host.PlayerList.Where(p => p.Pc == 6).Select(p => p.Id).OrderBy(x => x).ToList();
+                        if (on.Count > 1)
+                        {
+                            host.RemovePlayer(on[0]);
+                            log.Add("the first leaves PC 6");
+                        }
+                    }
+                    Deliver();
+                    double wait = random.Next(3) == 0 ? 0.05 : random.Next(1, 12);
+                    for (double t = 0; t < wait; t += Rig.FrameSeconds)
+                    {
+                        r.Rig.Frame();
+                        Deliver();
+                    }
+                    if (wait < 1) continue;
+                    foreach (uint player in new uint[] { 0, 1 })
+                    {
+                        if (!host.BodyIds.TryGetValue(player, out var body)) continue;
+                        bool hidden = held.Any(h => h.Id == player);
+                        foreach (var pc in pcs)
+                        {
+                            if (player == 1 && pc.Key.Pc == 5) continue;
+                            var s = pc.Value[player];
+                            bool ok = hidden ? !s.Named && (!newBody.Contains(player) || s.Body != body) : s.Named && s.Body == body;
+                            Check.That(ok, "seed " + seed + ", player " + player + " on PC " + pc.Key.Pc +
+                                (hidden ? " seen while hidden" : " stays hidden") + ", body " + s.Body + " of " + body + ", named " + s.Named +
+                                ", at " + r.Now.ToString("0.0") + ": " + string.Join(", ", log.Skip(Math.Max(0, log.Count - 9))));
+                        }
+                    }
+                }
+            }
+            return seeds + " orders";
         }
     }
 }

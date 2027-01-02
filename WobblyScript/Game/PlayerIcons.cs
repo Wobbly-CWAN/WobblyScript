@@ -24,8 +24,8 @@ namespace WobblyScript
             return c != null && ModRpc.NumberOf(c, Spawned) >= 0 && ModRpc.NumberOf(c, Named) >= 0;
         }
 
-        public static List<IconViewer> Viewers(uint id) => Icons.ViewersOf(
-            Net.Players.Where(p => p.IsValid).Select(p => (p.NetworkId, p.IsLocal ? (uint?)null : p.ConnectionId)), id);
+        public static List<(uint Id, uint? Pc, bool There)> Players(Arrivals arrivals) => Net.Players.Where(p => p.IsValid)
+            .Select(p => (p.NetworkId, p.IsLocal ? (uint?)null : p.ConnectionId, arrivals.Has(p.NetworkId))).ToList();
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static ulong Clock() => HawkNetworkManager.DefaultInstance.GetTimestep();

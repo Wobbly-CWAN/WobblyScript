@@ -220,10 +220,10 @@ namespace WobblyScript
             return null;
         }
 
-        /// <summary>The key of what this is; 0 for anything nobody spawned.</summary>
         /// <summary>The kind it was spawned as; null once it's gone.</summary>
         internal SpawnRow? RowOf(long key) => entries.TryGetValue(key, out var entry) ? entry.Row : (SpawnRow?)null;
 
+        /// <summary>The key of what this is; 0 for anything nobody spawned.</summary>
         internal long KeyOf(GameObject g)
         {
             try

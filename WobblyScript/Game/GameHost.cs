@@ -299,13 +299,12 @@ namespace WobblyScript
             else seats.Enter(p, to, done);
         }
 
-        public bool FitsHere(long from, long to, Vec3? place)
+        public bool FitsHere(long from, SpawnRow next, Vec3? place)
         {
             var old = Objects.GameObjectOf(from);
             var was = Objects.RowOf(from);
-            var next = Objects.RowOf(to);
-            return old && was.HasValue && next.HasValue &&
-                Guarded("looking whether a vehicle can change here", () => Fits(old, was.Value, next.Value, place), false);
+            return old && was.HasValue &&
+                Guarded("looking whether a vehicle can change here", () => Fits(old, was.Value, next, place), false);
         }
 
         // What the rules ask the game.

@@ -301,7 +301,7 @@ namespace WobblyScript.Core
         void Seat(uint id, long? from, long key, Action<string> done);
         /// <summary>Whether a vehicle of the new one's kind can be where the old one is now; if not, it goes to
         /// <paramref name="place"/> (null: none was given).</summary>
-        bool FitsHere(long from, long to, Vec3? place);
+        bool FitsHere(long from, SpawnRow next, Vec3? place);
         /// <summary>The driver of <paramref name="from"/> and everybody in it go over to <paramref name="to"/> in this frame, with the
         /// speed they have. A null <paramref name="place"/> means where the old one is, and then <paramref name="yaw"/> isn't used.
         /// <paramref name="room"/> asks for 0.3 m of air to other vehicles and players.</summary>

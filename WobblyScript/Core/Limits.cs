@@ -362,6 +362,8 @@ namespace WobblyScript.Core
         /// whole change; how often; and how long it asks for air around it.</summary>
         public const float DriveParkMeters = 40;
         public const double DriveHereSeconds = 3, DriveMovingSeconds = 8, DriveChangeEvery = 0.1, DriveRoomSeconds = 1;
+        /// <summary>How far off a waiting vehicle may face before it's turned.</summary>
+        public const double DriveAimDegrees = 15;
 
         // Saved data.
         /// <summary>Characters of one value as JSON, of one person's keys and values, and of a whole pack's in a world.</summary>

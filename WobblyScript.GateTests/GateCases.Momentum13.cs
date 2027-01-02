@@ -401,27 +401,37 @@ namespace WobblyScript.GateTests
 
             Add(list, "MO18", () =>
             {
-                // A joined player's camera reads the direction in the frame of the change, so it's turned while it waits.
+                // A joined player's camera reads the direction in the frame of the change, so it's made facing that way.
                 var d = Driven();
                 d.H.Fits = false;
                 Keep(d, "position.new(60, 0, 0, 90)");
                 d.For(0.2);
-                Check.Equal("90|0", d.H.Objects[2].Yaw + "|" + d.H.ChangeTries.Count, "to the place: turned 0.3 s before the change");
+                Check.Equal("90|0", d.H.Objects[2].Yaw + "|" + d.H.ChangeTries.Count, "to the place: made that way");
                 d.For(0.5);
-                Check.Equal(1, d.H.ChangeTries.Count, "the change");
+                Check.Equal("1|", d.H.ChangeTries.Count + "|" + string.Join(", ", d.H.Turns), "the change, without a turn");
 
-                var here = Driven();
-                Keep(here);
-                here.For(0.2);
-                here.H.Objects[1].Yaw = 40;
-                here.For(0.5);
-                Check.Equal("40|1", here.H.Objects[2].Yaw + "|" + here.H.ChangeTries.Count, "on the spot: as the old one");
+                foreach (var (to, turns) in new[] { (10, ""), (40, "turn 2 40"), (350, ""), (320, "turn 2 320") })
+                {
+                    var here = Driven();
+                    Keep(here);
+                    here.For(0.2);
+                    here.H.Objects[1].Yaw = to;
+                    here.For(0.5);
+                    Check.Equal(turns + "|1", string.Join(", ", here.H.Turns) + "|" + here.H.ChangeTries.Count, "on the spot, driven to " + to);
+                }
+
+                // Made as the old one faces, not as the driver stands.
+                var turned = Driven();
+                turned.H.Objects[1].Yaw = 70;
+                Keep(turned);
+                turned.For(0.2);
+                Check.Equal("70|", turned.H.Objects[2].Yaw + "|" + string.Join(", ", turned.H.Turns), "on the spot: as the old one");
 
                 var plain = Driven();
                 Again(plain, "position.new(60, 0, 0, 90)");
                 plain.For(1);
                 Check.Equal(0, plain.H.Turns.Count, "without keep_speed");
-                return "turned before the change";
+                return "made in its final direction";
             });
         }
     }

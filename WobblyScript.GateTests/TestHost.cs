@@ -445,7 +445,7 @@ namespace WobblyScript.GateTests
         /// <summary>Every try: "2 1>3 here room", or "2 1>3 at 20 0 0".</summary>
         public readonly List<string> ChangeTries = new List<string>();
 
-        public bool FitsHere(long from, long to, Vec3? place) => Fits;
+        public bool FitsHere(long from, SpawnRow next, Vec3? place) => Fits;
 
         /// <summary>Every turn of a waiting vehicle: "turn 2 90".</summary>
         public readonly List<string> Turns = new List<string>();

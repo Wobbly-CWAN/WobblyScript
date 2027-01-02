@@ -247,11 +247,19 @@ namespace WobblyScript.Core
             job.AimAt = Host.RealTime + Limits.DriveChangeEvery;
             var old = Driven(id, job.Move.Pack);
             if (old == null) return;
+            float? yaw = FinalYaw(id, job, old), now = Host.ObjectYaw(job.New.Key);
+            // Any turn costs the friend's camera its short wait for the new place, so a small difference stays.
+            if (yaw.HasValue && now.HasValue && Math.Abs(Math.IEEERemainder(yaw.Value - now.Value, 360)) > Limits.DriveAimDegrees)
+                Host.Turn(job.New.Key, yaw.Value);
+        }
+
+        // The direction the new vehicle will have once they've changed out of the old one.
+        private float? FinalYaw(uint id, Job job, ObjectRef old)
+        {
             var asked = job.Move.At;
-            bool here = !asked.HasValue || Host.FitsHere(old.Key, job.New.Key, At(asked.Value.At));
-            float? yaw = here ? Host.ObjectYaw(old.Key)
+            bool here = !asked.HasValue || Host.FitsHere(old.Key, job.Move.Row, At(asked.Value.At));
+            return here ? Host.ObjectYaw(old.Key)
                 : asked.Value.Faces ? (float?)asked.Value.At.Yaw : (float?)Places.Feet(job.Move.Pack, id)?.Yaw;
-            if (yaw.HasValue) Host.Turn(job.New.Key, yaw.Value);
         }
 
         // They drive once they have a body.
@@ -278,7 +286,7 @@ namespace WobblyScript.Core
                 return false;
             }
             var place = asked.HasValue ? At(asked.Value.At) : (Vec3?)null;
-            bool here = !late && Host.FitsHere(old.Key, job.New.Key, place);
+            bool here = !late && Host.FitsHere(old.Key, job.Move.Row, place);
             float yaw = 0;
             if (!here)
             {
@@ -443,6 +451,9 @@ namespace WobblyScript.Core
             var from = asked?.At ?? feet.Value;
             double yaw = asked?.Faces == true || !feet.HasValue ? from.Yaw : feet.Value.Yaw;
             var (side, back, _) = Spacing(job);
+            // With keep_speed it's made facing the way it will go.
+            var old = job.Keep ? Driven(id, job.Move.Pack) : null;
+            var facing = old == null ? null : FinalYaw(id, job, old);
             job.Asked = At(from);
             if (job.Keep) job.Asked.Y += Limits.DriveParkMeters;
             for (; job.Place < Around.Length; job.Place++)
@@ -450,7 +461,7 @@ namespace WobblyScript.Core
                 var at = Offset(job.Asked, yaw, Around[job.Place].Right * side, Around[job.Place].Back * back);
                 if (!Free(id, job, at, yaw, side, back)) continue;
                 job.At = at;
-                job.Yaw = (float)yaw;
+                job.Yaw = facing ?? (float)yaw;
                 // Somebody standing there goes up first, so that the vehicle doesn't appear inside them.
                 if (!job.Keep && feet.HasValue && Host.State(id, PlayerState.Seated) != true && Standing(At(feet.Value), at, yaw, side, back))
                 {

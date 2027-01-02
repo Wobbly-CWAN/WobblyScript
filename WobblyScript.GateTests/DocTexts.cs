@@ -13,7 +13,7 @@ namespace WobblyScript.GateTests
     // in-game self-test, which has no docs, doesn't compile it.
     internal static partial class GateCases
     {
-        private const string LimitsOpening = "Limits:", UnmoddedOpening = "Players without mods:", WhyOpening = "Why it can fail:";
+        private const string LimitsOpening = "Limits:", UnmoddedOpening = "Vanilla players:", WhyOpening = "Why it can fail:";
 
         // The text of an entry before its example, one string per paragraph.
         private static List<string> Paragraphs(CallsEntry e) =>

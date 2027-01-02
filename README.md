@@ -1,6 +1,6 @@
 # WobblyScript
 
-Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and other additions that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so friends without the mod can join. [What was tested](#what-was-tested) says how far that has been checked. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
+Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and other additions that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so vanilla players can join (vanilla, the game without mods). [What was tested](#what-was-tested) says how far that has been checked. [Vanilla players](docs/players-without-mods.md) says what they see and can't do.
 
 Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.9.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.3.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.3.0.zip` instead. Tag and Vote Kick are built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
@@ -99,13 +99,13 @@ One player turns green, loses their outfit for the time being and is "it". Touch
 
 A changed round length or play area counts from the next round; gathering and the outfit setting from the next time the mode starts.
 
-Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Friends without the mod see the green, the outfit coming off and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place, unless it was made for an older WobblyScript.
+Clothes don't turn green, so whoever is "it" plays without their outfit and gets it back when someone else is "it" or the game ends. Gadgets you wear (a jetpack, moon boots) go with it; while you wear a parachute you keep your whole outfit. Your saved outfit isn't touched, with one exception we know of: if an ice cream scoop lands on your head or a mission dresses you while you're "it", the game saves what you wear at that moment. Pick your outfit again at a wardrobe; nothing you unlocked is lost. The "It plays without an outfit" setting turns all of this off. The messages at the top left of the screen name who's "it". Vanilla players see the green, the outfit coming off and the messages too. A copy of the pack in `CWAN/scripts/tag/` takes its place, unless it was made for an older WobblyScript.
 
 ## Vote Kick
 
 Vote Kick comes inside WobblyScript. It lets the players vote someone out of a hosted custom game, and it needs [Host Tools](https://github.com/Wobbly-CWAN/HostTools) 0.4.0 or newer on the host's PC. Without Host Tools it isn't listed. The window says "Vote Kick needs Host Tools." instead. One known limit: if Vote Kick is ticked and Host Tools is removed later, the feed gets a line each game and there is no box to untick.
 
-**Friends without mods** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`: they start a vote with two thumbs down, unless the host picks "Host only". A vote by emote is answered with the banner "Your vote counted."
+**Vanilla players** see every vote banner and vote with the emote wheel: thumbs up is yes, thumbs down is no. They have no console, so they can't type `votekick`: they start a vote with two thumbs down, unless the host picks "Host only". A vote by emote is answered with the banner "Your vote counted."
 
 The pack is off until the host ticks it in the Custom Multiplayer Game window and allows "Kick joined players (they can come back)". The answer is remembered for this pack on this PC, updates included.
 
@@ -141,7 +141,7 @@ On PC Game Pass the pack was listed, could be allowed and refused a vote against
 
 Not tested in the game: a person using the emote wheel (the test plugin played the emotes), a vote that two thumbs down really start, and a game with three or more PCs.
 
-What each Host Tools call does for players without mods is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
+What each Host Tools call does for vanilla players is on [its script calls page](https://github.com/Wobbly-CWAN/HostTools/blob/main/docs/script-calls.md).
 
 ## Example packs
 
@@ -203,7 +203,7 @@ A mode runs while it's the active one, and the timers, connections and tasks it 
 
 ### What a game mode says about itself
 
-These fields of a mode in `modes` are new in 1.3.0. All are optional. A pack that uses them says `"wobblyscript": "1.3"`. Other scripts on the host read them with `modes.all()`; players without mods see none of it, and the game runs for them as before.
+These fields of a mode in `modes` are new in 1.3.0. All are optional. A pack that uses them says `"wobblyscript": "1.3"`. Other scripts on the host read them with `modes.all()`; vanilla players see none of it, and the game runs for them as before.
 
 ```json
 {
@@ -275,7 +275,7 @@ Build Mode, which map makers use, allows shorter texts than the manifest does. A
 ]
 ```
 
-WobblyScript doesn't load a map, and doesn't hide one for another world or game version. Your mode gets the id in `on_start` when a script passes it to `modes.start`. `modes.start` passes on any text of 1 to 80 characters, so refuse a map you don't know with `return false, "why"`. Players without mods play whatever your mode builds with the game's own things.
+WobblyScript doesn't load a map, and doesn't hide one for another world or game version. Your mode gets the id in `on_start` when a script passes it to `modes.start`. `modes.start` passes on any text of 1 to 80 characters, so refuse a map you don't know with `return false, "why"`. Vanilla players play whatever your mode builds with the game's own things.
 
 ### Coming from 1.1
 
@@ -283,7 +283,7 @@ A pack for 1.2.0 says `"wobblyscript": "1.2"` in its manifest. Many names and fo
 
 ### The core API
 
-Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). They work with players who have no mods, except where it says modkit-only. [Players without mods](docs/players-without-mods.md) says what such players see. In short:
+Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). They work with vanilla players, except where it says modkit-only. [Vanilla players](docs/players-without-mods.md) says what they see. In short:
 
 - `print` and `warn`, `time.now`, `task`, `settings`, `commands`, `require` and `use`
 - `players` and each `player`: moving, holding, driving, the camera, looks and banners
@@ -292,7 +292,7 @@ Every call, event and value is in [docs/script-calls.md](docs/script-calls.md). 
 
 A banner has room for about four lines of 25 characters; the rest of a longer text isn't seen. It shows for a few seconds, one at a time, at most one every 4 s to everyone (`players.banner`) and one every 4 s to each player (`player:banner`). The two queues are separate, so a pack that uses both can fill a player's screen faster than it empties. The same text to the same target is refused for 10 s. With `{ replace = "key" }` a banner of yours that is still waiting under that key is replaced, and the text may repeat. A banner you sent just before your mode ended still shows.
 
-`players.status(text)` and `player:status(text)` keep a line of text on screens until you change it. Players without mods see each change as a banner.
+`players.status(text)` and `player:status(text)` keep a line of text on screens until you change it. Vanilla players see each change as a banner.
 
 The host's settings for your pack are declared in the manifest, at most 12:
 
@@ -406,7 +406,7 @@ modes.register{ on_start = function() print("race on") end }
 - A joined player's next command to your pack is refused while their last one is still waiting to run. Their whole line is at most 300 characters.
 - Connect events at the top of `main.lua` or in `on_start`, not inside a command: a command that connects each time piles up connections, whoever types it.
 - Each player has half a second between commands. What goes wrong in a joined player's command, or in a task it started, doesn't count against your pack; after three commands that run out of time, memory or stack, or ten slow module calls, in a minute that player is refused for a minute. A Lua error alone doesn't count. A `task.every` or connection it started counts as usual. Joined players' commands together can have 128 functions waiting and 128 timers.
-- Friends who play without mods have no console, so don't make the game depend on a command. [Players without mods](docs/players-without-mods.md) says what they see and can't do.
+- Vanilla players have no console, so don't make the game depend on a command. [Vanilla players](docs/players-without-mods.md) says what they see and can't do.
 
 ### Permissions
 
@@ -507,7 +507,7 @@ modes.register{
 
 What a game mode sets goes back by itself when the mode ends, unless somebody else changed it since. With `{ keep = true }` it stays. While a mode holds a change, the game saves the value from before it.
 
-`world.set_traffic(false)` sends the game's own cars away until your mode ends, and then they come back. It needs no permission. Players without mods see the cars disappear and return too.
+`world.set_traffic(false)` sends the game's own cars away until your mode ends, and then they come back. It needs no permission. Vanilla players see the cars disappear and return too.
 
 A new day resets daily missions. A new day starts when the clock passes midnight, by itself or because you set an hour from 0:00 to 6:00 while it was between 6:00 and midnight, or when everybody sleeps. Turning the clock back never starts one, and neither does putting it back when a mode ends or with `world.set_hour(nil)`. There is no limit on how often a script starts a new day: the host allows or refuses it with the `world.weather` permission.
 

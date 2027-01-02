@@ -1,6 +1,6 @@
 # Things from other mods
 
-A mod can add things of its own to WobblyScript, such as the lamps and gates of a map. A thing is made of parts: a lamp has a `light`, a gate has a `door` and a `button`. Each mod's page lists its things, their parts, and what players without mods see of them.
+A mod can add things of its own to WobblyScript, such as the lamps and gates of a map. A thing is made of parts: a lamp has a `light`, a gate has a `door` and a `button`. Each mod's page lists its things, their parts, and what vanilla players (vanilla, the game without mods) see of them.
 
 A pack uses a mod's things through its module. List the module and its version number under `uses` in `wobblyscript.json`, then call `use` with the name. The examples here use a made-up module, `mymod.things`, with a lamp and a gate:
 

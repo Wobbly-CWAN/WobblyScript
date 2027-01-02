@@ -8,7 +8,7 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// The core Lua API. Every call acts on the host only, or reaches players through the game's own replication or a
-    /// vanilla-visible channel, so friends without mods can play.
+    /// vanilla-visible channel, so vanilla players can play.
     /// </summary>
     internal static class CoreApi
     {

@@ -4,7 +4,8 @@
 -- This is not a mode: it runs for as long as the pack is on. It doesn't change the weather itself; wait for a
 -- storm or make one (with another mod, or a pack of your own that calls world.set_weather).
 --
--- Players without mods see and can push the balls, and their cameras shake too. Only the host needs mods.
+-- Vanilla players (vanilla, the game without mods) see and can push the balls, and their cameras shake too. Only the
+-- host needs mods.
 
 -- Weather ids come from the game, so look for the word instead of guessing the whole id.
 local function is_storm(id)

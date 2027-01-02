@@ -2,7 +2,8 @@
 --
 -- How to play: switch the mode on under pause > Mods. The host should be on foot, on dry and fairly flat ground.
 --
--- Players without mods see the flag in the middle of the hill, the banners, and who is king (that player is tinted gold).
+-- Vanilla players (vanilla, the game without mods) see the flag in the middle of the hill, the banners, and who is king
+-- (that player is tinted gold).
 -- The edge of the hill can't be seen: it is 8 m around the flag.
 
 local GOLD = color.rgb(1, 0.8, 0)

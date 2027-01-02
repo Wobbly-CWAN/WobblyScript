@@ -506,6 +506,7 @@ namespace WobblyScript.Core
             var what = (state == PackState.NotLoaded ? "not loaded: " : "refused: ") + reason;
             Scheduler.KeepError(Info.Id, what);
             Host.Log(LogLevel.Warning, "[" + Info.Id + "] " + what);
+            Scheduler.News.Moved();
             return false;
         }
 
@@ -519,6 +520,7 @@ namespace WobblyScript.Core
             }
             Phase = Phase.Loaded;
             Info.State = PackState.Running;
+            Scheduler.News.Moved();
             CheckDeclaredModes();
         }
 
@@ -593,7 +595,18 @@ namespace WobblyScript.Core
             if (active != null && active.Pack == this)
             {
                 Scheduler.ActiveMode = null;
+                // A fault tells the end itself, unless it only comes from this on_stop: it found no mode then.
+                bool faulted = Info.State == PackState.Faulted;
                 EndScope(active.Scope, why, runLua);
+                if (!faulted)
+                {
+                    bool now = Info.State == PackState.Faulted;
+                    Scheduler.News.Ended(new ScriptModeEnd
+                    {
+                        Id = active.Key, Name = active.Mode.Name, Map = active.Map, How = now ? "failed" : "stopped",
+                        Why = now ? Info.Reason : why,
+                    });
+                }
             }
             foreach (var scope in Scopes.Where(s => s != LoadScope).ToList()) EndScope(scope, why, false);
             if (LoadScope != null) EndScope(LoadScope, why, false);
@@ -621,6 +634,7 @@ namespace WobblyScript.Core
             NilParts = null;
             Guard = null;
             if (Info.State != PackState.Faulted) Info.State = PackState.Stopped;
+            Scheduler.News.Moved();
             Host.Log(LogLevel.Info, "[" + Info.Id + "] stopped: " + why);
         }
 

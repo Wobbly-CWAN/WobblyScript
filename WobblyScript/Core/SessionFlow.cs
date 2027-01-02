@@ -26,6 +26,8 @@ namespace WobblyScript.Core
         /// <summary>This is the custom session's first started world.</summary>
         public bool FirstWorld { get; private set; }
         public string StopReason { get; private set; }
+        /// <summary>Nothing more starts in this world.</summary>
+        public bool Blocked => blocked;
         /// <summary>The main menu loaded, or this PC became a client.</summary>
         public Action SessionEnded;
 

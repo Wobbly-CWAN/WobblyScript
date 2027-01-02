@@ -105,6 +105,7 @@ namespace WobblyScript.GateTests
             OldPacks(list);
             Manifest13Cases(list);
             Modes13Cases(list);
+            ScriptModes13(list);
             World13Cases(list);
             Pieces13Cases(list);
             TrafficSwitch(list);

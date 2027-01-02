@@ -23,7 +23,10 @@ namespace WobblyScript.Core
     internal sealed class PendingStart
     {
         public string Key;
+        /// <summary>The pack whose script asked; null when a mod did.</summary>
         public PackRuntime Pack;
+        /// <summary>The mod that asked, by name; null when a script did.</summary>
+        public string By;
         public double At;
         public string Map;
     }
@@ -34,9 +37,56 @@ namespace WobblyScript.Core
         /// <summary>From the page or the console; applied at the start of the next Tick.</summary>
         public void RequestMode(string key)
         {
+            DropNoted(Replaced);
             pendingMode = key;
-            pendingStart = null;
+            stopWhy = null;
             StartingMode = null;
+        }
+
+        private const string Replaced = "another game mode was chosen";
+
+        /// <summary>
+        /// A mod's start of a mode that a Running pack has. It takes the place of any other wish and is switched on in the next
+        /// Tick.
+        /// </summary>
+        /// <returns>null, or why not.</returns>
+        public string RequestHostStart(string by, string key, string map)
+        {
+            // With "none" still to come, the same mode ends first and starts again.
+            if (key == ActiveMode?.Key && pendingMode != "none") return Reasons.ModeRunning;
+            DropNoted(Replaced);
+            StartingMode = null;
+            if (pendingMode != "none") pendingMode = null;
+            pendingStart = new PendingStart { Key = key, By = by, Map = map, At = Host.RealTime };
+            return null;
+        }
+
+        /// <summary>A mod's stop: the running mode ends, and a start that waits is taken back.</summary>
+        /// <returns>False when no mode runs and none is wanted.</returns>
+        public bool RequestHostStop(string by, string why)
+        {
+            var wanted = pendingStart?.Key ?? Wish(pendingMode) ?? Wish(StartingMode);
+            var key = ActiveMode?.Key ?? wanted;
+            if (key == null) return false;
+            why = string.IsNullOrEmpty(why) ? null : Texts.Cut(why, Limits.ReasonChars);
+            DropNoted(why);
+            RequestMode("none");
+            stopWhy = why;
+            Host.Log(LogLevel.Info, "[" + by + "] ended " + key + (why == null ? "" : ": " + why));
+            return true;
+        }
+
+        private static string Wish(string key) => key == "none" ? null : key;
+
+        // Empties the slot. A mod is waiting to hear about its start; a script isn't.
+        private void DropNoted(string why)
+        {
+            var noted = pendingStart;
+            pendingStart = null;
+            if (noted?.By == null) return;
+            var pack = noted.Key.Substring(0, noted.Key.IndexOf(':'));
+            var name = Asked(pack)?.Manifest?.Modes.Find(m => pack + ":" + m.Id == noted.Key)?.Name;
+            News.Ended(new ScriptModeEnd { Id = noted.Key, Name = name ?? noted.Key, Map = noted.Map, How = "refused", Why = why });
         }
 
         /// <summary>
@@ -68,16 +118,17 @@ namespace WobblyScript.Core
             if (pendingStart?.Pack == pack) pendingStart = null;
         }
 
-        private void StartNoted()
+        // <paramref name="waiting"/> is what was noted before this Tick: a mod's start that came during it waits for the next.
+        private void StartNoted(PendingStart waiting)
         {
             var noted = pendingStart;
-            if (noted == null || Host.RealTime < noted.At) return;
+            if (noted == null || Host.RealTime < noted.At || (noted.By != null && noted != waiting)) return;
             pendingStart = null;
-            lastScriptStart = Host.RealTime;
+            if (noted.By == null) lastScriptStart = Host.RealTime;
             SwitchMode(noted.Key, noted.Map);
             if (ActiveMode?.Key != noted.Key) return;
-            Host.Feed(noted.Pack.Name + " started " + ActiveMode.Mode.Name);
-            if (noted.Map != null) Host.Log(LogLevel.Info, "[" + noted.Pack.Info.Id + "] started " + noted.Key + ", map " + noted.Map);
+            Host.Feed((noted.By ?? noted.Pack.Name) + " started " + ActiveMode.Mode.Name);
+            if (noted.Map != null) Host.Log(LogLevel.Info, "[" + (noted.By ?? noted.Pack.Info.Id) + "] started " + noted.Key + ", map " + noted.Map);
         }
 
         /// <summary>Every mode in a Running pack.</summary>
@@ -85,17 +136,21 @@ namespace WobblyScript.Core
             Packs.Where(p => p.Live && p.Info.State == PackState.Running)
                 .SelectMany(p => p.Modes.Select(m => (p, m)));
 
-        public void ModeEnded(ActiveMode ended, string how, string why) =>
-            ModeEnded(ended.Key, ended.Mode.Name, ended.Pack.Info.Id, ended.Mode.Decl, ended.Map, how, why);
+        public void ModeEnded(ActiveMode ended, string how, string why, string kept = null) =>
+            ModeEnded(ended.Key, ended.Mode.Name, ended.Pack.Info.Id, ended.Mode.Decl, ended.Map, how, why, kept);
 
         // Raises modes.ended. Call it once the mode's scope has ended, so that its own connections don't hear it.
-        private void ModeEnded(string key, string name, string pack, ModeDecl decl, string map, string how, string why) =>
+        // <paramref name="kept"/> is a reason for other mods only.
+        private void ModeEnded(string key, string name, string pack, ModeDecl decl, string map, string how, string why, string kept = null)
+        {
+            News.Ended(new ScriptModeEnd { Id = key, Name = name, Map = map, How = how, Why = kept ?? why });
             RaiseCore("modes.ended", null, null, null, null, listener => new[]
             {
                 ModeCalls.ModeEntry(listener.Script, key, name, pack, decl, false, map),
                 DynValue.NewString(how),
                 why == null ? DynValue.Nil : DynValue.NewString(why),
             }, false);
+        }
 
         /// <summary>The keys of every mode in a Running pack.</summary>
         public IEnumerable<string> ModeKeys() => RunningModes().Select(m => m.Pack.Info.Id + ":" + m.Mode.Id);
@@ -116,7 +171,7 @@ namespace WobblyScript.Core
         /// <summary>The note of <see cref="ModeNotes"/> in brackets, or nothing.</summary>
         public string ModeNote(string key) => ModeNotes.TryGetValue(key, out var why) ? " (" + why + ")" : "";
 
-        public void SwitchMode(string key, string map = null)
+        public void SwitchMode(string key, string map = null, string stopped = null)
         {
             string activeKey = ActiveMode?.Key ?? "none";
             if (key == activeKey) return;
@@ -140,7 +195,7 @@ namespace WobblyScript.Core
                 if (ActiveMode == old)
                 {
                     ActiveMode = null;
-                    ModeEnded(old, key == "none" ? "stopped" : "switched", null);
+                    ModeEnded(old, key == "none" ? "stopped" : "switched", null, key == "none" ? stopped : null);
                 }
             }
             if (mode != null)
@@ -169,9 +224,13 @@ namespace WobblyScript.Core
             Host.Log(LogLevel.Warning, text);
             Host.Feed(text);
             Host.ModeChanged(ActiveMode?.Key ?? "none");
-            // With a mode still on, nothing ended: a script would take this for the end of that one.
-            if (ActiveMode != null) return;
             var decl = info?.Manifest?.Modes.Find(m => packId + ":" + m.Id == key);
+            // With a mode still on, nothing ended: a script would take this for the end of that one. Other mods hear it.
+            if (ActiveMode != null)
+            {
+                News.Ended(new ScriptModeEnd { Id = key, Name = decl?.Name ?? key, Map = map, How = "refused", Why = reason });
+                return;
+            }
             ModeEnded(key, decl?.Name ?? key, packId, decl, map, "refused", reason);
         }
 
@@ -184,6 +243,7 @@ namespace WobblyScript.Core
             if (map != null) options["map"] = map;
             ActiveMode = active;
             ModeNotes.Remove(active.Key);
+            News.Moved();
             scope.StartItem = new WorkItem
             {
                 Pack = pack, Scope = scope, Fn = mode.OnStart, Args = new[] { DynValue.NewTable(options) }, What = "mode:" + mode.Id + " on_start", IsStart = true,

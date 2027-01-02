@@ -200,6 +200,8 @@ namespace WobblyScript.Core
         public readonly MeterKind MeterKind;
         public readonly List<PackRuntime> Packs = new List<PackRuntime>();
         public ActiveMode ActiveMode;
+        /// <summary>For other mods: the modes that ended, and that something changed.</summary>
+        public readonly ModeNews News = new ModeNews();
         /// <summary>Why a mode refused or ended itself, by its key: shown behind its name until it starts again.</summary>
         public readonly Dictionary<string, string> ModeNotes = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>How far below the resume point a script may take the stack.</summary>
@@ -228,6 +230,7 @@ namespace WobblyScript.Core
         private readonly Dictionary<string, PackInfo> asked = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
         private string pendingMode;
         private PendingStart pendingStart;
+        private string stopWhy;     // what a mod's Stop said: for the record, scripts hear nil
         private double lastScriptStart = double.NegativeInfinity;
         private bool noStack;
         private long token;
@@ -374,6 +377,9 @@ namespace WobblyScript.Core
             return pack;
         }
 
+        /// <summary>The pack as it was last asked to start, or null.</summary>
+        public PackInfo Asked(string id) => asked.TryGetValue(id, out var info) ? info : null;
+
         /// <summary>Stops every pack, the one with the active mode first.</summary>
         public void StopAll(string why, bool runLua)
         {
@@ -396,8 +402,9 @@ namespace WobblyScript.Core
             Storages.Clear();
             People.Clear();
 
+            DropNoted(why);
             pendingMode = null;
-            pendingStart = null;
+            stopWhy = null;
             lastScriptStart = double.NegativeInfinity;
             StartingMode = null;
             ModeNotes.Clear();
@@ -429,6 +436,7 @@ namespace WobblyScript.Core
 
         public void Tick()
         {
+            var waiting = pendingStart;
             if (StartingMode != null && !Packs.Any(p => p.Live && p.Info.State == PackState.Loading))
             {
                 var key = StartingMode;
@@ -438,10 +446,11 @@ namespace WobblyScript.Core
             if (pendingMode != null)
             {
                 var key = pendingMode;
-                pendingMode = null;
-                SwitchMode(key);
+                var why = stopWhy;
+                pendingMode = stopWhy = null;
+                SwitchMode(key, null, why);
             }
-            StartNoted();
+            StartNoted(waiting);
             WakeTasks();       // due sleepers go before timers
             FireTimers();
 

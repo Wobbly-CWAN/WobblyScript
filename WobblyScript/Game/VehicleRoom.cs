@@ -219,9 +219,20 @@ namespace WobblyScript
             return false;
         }
 
-        private static bool Inside(Collider ours, Vector3 at, Quaternion turn, Collider other) =>
-            Physics.ComputePenetration(ours, at, turn, other, other.transform.position, other.transform.rotation,
-                out _, out float depth) && depth > Deep;
+        // The other one where its body is: an interpolated transform lags behind.
+        private static bool Inside(Collider ours, Vector3 at, Quaternion turn, Collider other)
+        {
+            var at2 = other.transform.position;
+            var turn2 = other.transform.rotation;
+            var body = other.attachedRigidbody;
+            if (body)
+            {
+                var d = body.rotation * Quaternion.Inverse(body.transform.rotation);
+                at2 = body.position + d * (at2 - body.transform.position);
+                turn2 = d * turn2;
+            }
+            return Physics.ComputePenetration(ours, at, turn, other, at2, turn2, out _, out float depth) && depth > Deep;
+        }
 
         private static bool Between(Vector3 from, Vector3 to, HashSet<int> ignored)
         {

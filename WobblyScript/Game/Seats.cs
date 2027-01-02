@@ -227,8 +227,9 @@ namespace WobblyScript
             if (!to.activeInHierarchy || shape.Solid.Count == 0 || !body || !body.detectCollisions) return "gone";
 
             var oldShape = VehicleRoom.Of(from);
-            var oldAt = from.transform.position;
-            var oldTurn = from.transform.rotation;
+            // The body's place: the transform is drawn up to a physics step behind it.
+            var oldAt = oldBody.position;
+            var oldTurn = oldBody.rotation;
             var velocity = oldBody.velocity;
             var turning = oldBody.angularVelocity;
             var way = Level(velocity);

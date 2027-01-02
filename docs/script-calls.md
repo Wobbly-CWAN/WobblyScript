@@ -1733,6 +1733,8 @@ Where the pieces belong; reading gives a copy, and setting moves, adds and remov
 
 Set a whole list, in the same shape as for `world.pieces`. A piece that already stands on one of the new places stays, the nearest others are moved, and only what is left over is removed or built. If the new list would be more than the limit allows, or has a place outside the world, the pieces stay as they were and the log says so. Setting it after the pieces are gone is an error.
 
+Players without mods: they see the pieces move, appear and disappear.
+
 #### Example
 
 ```lua
@@ -1749,6 +1751,8 @@ line.places = { position.new(300, 32, -11), position.new(301, 32, -11) }
 The colour of the pieces, or nil if none was set; setting it paints them all.
 
 Setting it after the pieces are gone is an error.
+
+Players without mods: they see the new colour. Not tried in a game.
 
 #### Example
 
@@ -1780,6 +1784,8 @@ if line then print(line.is_valid) end
 Removes all the pieces, over a few frames.
 
 Calling it again does nothing. `done` doesn't run after it.
+
+Players without mods: the pieces disappear for them too.
 
 #### Example
 

@@ -229,6 +229,8 @@ namespace WobblyScript.Core
         IHostScope BeginScope(string name);
         /// <summary>The active mode after a switch or a fault; "none" for none.</summary>
         void ModeChanged(string key);
+        /// <summary>Which mode has control; null: free roam. Called every update, so the same mode again does nothing.</summary>
+        void Control(ModeDecl mode, string pack);
 
         /// <summary>What a pack's command answered, for the player who typed it; <c>error</c> for a refusal.</summary>
         void Answer(uint player, string text, bool error);

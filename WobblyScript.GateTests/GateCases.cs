@@ -111,6 +111,7 @@ namespace WobblyScript.GateTests
             TrafficSwitch(list);
             Cheats13Cases(list);
             Icons13Cases(list);
+            Control14(list);
             return list;
         }
 

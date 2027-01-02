@@ -248,6 +248,12 @@ namespace WobblyScript.Core
         public const int MaxReplaceKey = 32;
         /// <summary>Between two modes that scripts start, over all packs.</summary>
         public const double ModeStartSeconds = 2;
+        /// <summary>How long after a mode's end it keeps control, for the next one.</summary>
+        public const double ControlGapSeconds = 1;
+        /// <summary>How many Ticks a start from free roam waits, so that other mods have stepped back.</summary>
+        public const int ControlTicks = 2;
+        /// <summary>Between two tries to take control that was refused.</summary>
+        public const double ControlRetrySeconds = 5;
         public const double StatusGapSeconds = 0.5, StatusRetrySeconds = 1;
         public const int StatusDetailsChars = 80;
         /// <summary>How far from now a status clock's moment may be.</summary>

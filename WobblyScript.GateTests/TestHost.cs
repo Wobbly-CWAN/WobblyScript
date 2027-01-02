@@ -157,6 +157,20 @@ namespace WobblyScript.GateTests
 
         public void Feed(string text) => Feeds.Add(text);
         public void ModeChanged(string key) => ModeKeys.Add(key);
+
+        /// <summary>The rig's frame, for <see cref="Controls"/>.</summary>
+        public int Frame;
+        /// <summary>Each change of who has control; no mode: free roam.</summary>
+        public readonly List<(double At, int Frame, ModeDecl Mode, string Pack)> Controls = new List<(double, int, ModeDecl, string)>();
+        private ModeDecl control;
+        public Action<ModeDecl> Controlled;
+        public void Control(ModeDecl mode, string pack)
+        {
+            if (mode == control) return;
+            control = mode;
+            Controls.Add((Time, Frame, mode, pack));
+            Controlled?.Invoke(mode);
+        }
         public readonly List<string> Answers = new List<string>();
         public void Answer(uint player, string text, bool error) => Answers.Add(player + (error ? " error: " : ": ") + text);
 

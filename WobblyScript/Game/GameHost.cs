@@ -493,6 +493,9 @@ namespace WobblyScript
             else call.Reply(text);
         }
 
+        // The toolkit's switch isn't connected yet.
+        public void Control(ModeDecl mode, string pack) { }
+
         public void ModeChanged(string key)
         {
             if (plugin.World.CanEdit && plugin.ModeSetting.Value != key) plugin.SetModeSetting(key);

@@ -152,7 +152,9 @@ namespace WobblyScript.GateTests
             Host.Time += FrameSeconds;
             Frames++;
             if (Frames % PollEvery == 0) Diff.Poll(S, Host);
+            Host.Frame = Frames;
             S.Tick();
+            S.ApplyControl();
             Host.PumpViews();
         }
 

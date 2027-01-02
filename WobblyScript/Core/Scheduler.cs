@@ -232,6 +232,9 @@ namespace WobblyScript.Core
         private readonly Dictionary<string, PackInfo> asked = new Dictionary<string, PackInfo>(StringComparer.Ordinal);
         private string pendingMode;
         private PendingStart pendingStart;
+        private WaitingStart waiting;
+        /// <summary>Which mode has control; other mods step back while one has.</summary>
+        public readonly ControlRule Rule = new ControlRule();
         private string stopWhy;     // what a mod's Stop said: for the record, scripts hear nil
         private double lastScriptStart = double.NegativeInfinity;
         private bool noStack;
@@ -386,35 +389,53 @@ namespace WobblyScript.Core
         /// <summary>Stops every pack, the one with the active mode first.</summary>
         public void StopAll(string why, bool runLua)
         {
-            foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
-            Banners.Clear();
-            Tints.Clear();
-            Statuses.Clear();
-            Outfits.Clear();
-            Anchors.Clear();
-            Cameras.Clear();
-            Moves.Clear();
-            Areas.Clear();
-            Drives.Clear();
-            Objects.Clear();
-            Pieces.Clear();
-            World.Clear();
-            Traffic.Clear();
-            Holds.Clear();
+            try
+            {
+                foreach (var p in Packs.OrderByDescending(p => ActiveMode?.Pack == p).ToList()) p.Stop(why, runLua);
+                Banners.Clear();
+                Tints.Clear();
+                Statuses.Clear();
+                Outfits.Clear();
+                Anchors.Clear();
+                Cameras.Clear();
+                Moves.Clear();
+                Areas.Clear();
+                Drives.Clear();
+                Objects.Clear();
+                Pieces.Clear();
+                World.Clear();
+                Traffic.Clear();
+                Holds.Clear();
 
-            Storages.Clear();
-            People.Clear();
+                Storages.Clear();
+                People.Clear();
 
-            DropNoted(why);
-            pendingMode = null;
-            stopWhy = null;
-            lastScriptStart = double.NegativeInfinity;
-            StartingMode = null;
-            ModeNotes.Clear();
-            heapBase = -1;
-            lastForced = double.NegativeInfinity;
-            forcedLogged = false;
-            Once.Clear();
+                DropNoted(why);
+                DropWaiting(why);
+                pendingMode = null;
+                stopWhy = null;
+                lastScriptStart = double.NegativeInfinity;
+                StartingMode = null;
+                ModeNotes.Clear();
+                heapBase = -1;
+                lastForced = double.NegativeInfinity;
+                forcedLogged = false;
+                Once.Clear();
+            }
+            // Free roam again, after the mode's own changes are put back.
+            finally
+            {
+                waiting = null;
+                Rule.LetGo();
+                Host.Control(null, null);
+            }
+        }
+
+        /// <summary>Tells the host which mode has control. Call it once per frame, after <see cref="Tick"/>.</summary>
+        public void ApplyControl()
+        {
+            Rule.Update(ActiveMode, waiting, pendingStart != null, Host.RealTime);
+            Host.Control(Rule.Mode, Rule.Pack);
         }
 
         /// <summary>
@@ -439,21 +460,7 @@ namespace WobblyScript.Core
 
         public void Tick()
         {
-            var waiting = pendingStart;
-            if (StartingMode != null && !Packs.Any(p => p.Live && p.Info.State == PackState.Loading))
-            {
-                var key = StartingMode;
-                StartingMode = null;
-                if (key != "none") SwitchMode(key);
-            }
-            if (pendingMode != null)
-            {
-                var key = pendingMode;
-                var why = stopWhy;
-                pendingMode = stopWhy = null;
-                SwitchMode(key, null, why);
-            }
-            StartNoted(waiting);
+            StartModes();
             WakeTasks();       // due sleepers go before timers
             FireTimers();
 

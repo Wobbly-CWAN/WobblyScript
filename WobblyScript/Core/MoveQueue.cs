@@ -19,6 +19,8 @@ namespace WobblyScript.Core
             /// <summary>A drive's vehicle, and the joined player whose cmd asked for it.</summary>
             public SpawnRow Row;
             public uint? Remote;
+            /// <summary>A drive that keeps the speed of the vehicle they drive now.</summary>
+            public bool KeepSpeed;
             /// <summary>The call's name, for the log.</summary>
             public string Name;
             /// <summary>The one answer: why not, or null.</summary>

@@ -53,7 +53,7 @@ namespace WobblyScript.Core
 
         // ---------------------------------------------------------------- the call
 
-        public DynValue Drive(PlayerRef p, CallCtx c, string kind, Spot? place, string refusal, DynValue done)
+        public DynValue Drive(PlayerRef p, CallCtx c, string kind, Spot? place, string refusal, DynValue done, bool keepSpeed)
         {
             var pack = c.Pack;
             var denied = CorePermissions.Check(pack, CorePermissions.Spawn, c.Name)
@@ -76,7 +76,7 @@ namespace WobblyScript.Core
             why = scheduler.Moves.Add(p.Id, new MoveQueue.Move
             {
                 Pack = pack, Scope = c.Scope, Kind = MoveQueue.MoveKind.Drive, At = place, Row = row.Value, Remote = pack.CurrentRemote,
-                Name = c.Name, Done = PlayerActions.Answer(c, p.Id, done),
+                Name = c.Name, Done = PlayerActions.Answer(c, p.Id, done), KeepSpeed = keepSpeed,
             });
             PlayerActions.Excuse(pack, began);
             return why == null ? DynValue.True : No(why);

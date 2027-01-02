@@ -358,6 +358,10 @@ namespace WobblyScript.Core
         /// <summary>The room a player takes from a place, and the height above or below it from which they don't.</summary>
         public const double DrivePlayerMeters = 0.5, DriveHeightMeters = 3;
         public const float DriveAboveMeters = 5;
+        /// <summary>A drive that keeps the speed: how far over the driver the new vehicle waits; how long "here" is tried and the
+        /// whole change; how often; and how long it asks for air around it.</summary>
+        public const float DriveParkMeters = 40;
+        public const double DriveHereSeconds = 3, DriveMovingSeconds = 8, DriveChangeEvery = 0.1, DriveRoomSeconds = 1;
 
         // Saved data.
         /// <summary>Characters of one value as JSON, of one person's keys and values, and of a whole pack's in a world.</summary>

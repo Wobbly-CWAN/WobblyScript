@@ -293,6 +293,15 @@ namespace WobblyScript.Core
         /// <remarks>done once: null when the host sees them drive, else "seat taken", "gone", "dead", "no character",
         /// "player left", "failed".</remarks>
         void Seat(uint id, long? from, long key, Action<string> done);
+        /// <summary>Whether a vehicle of the new one's kind can be where the old one is now; if not, it goes to
+        /// <paramref name="place"/> (null: none was given).</summary>
+        bool FitsHere(long from, long to, Vec3? place);
+        /// <summary>The driver of <paramref name="from"/> and everybody in it go over to <paramref name="to"/> in this frame, with the
+        /// speed they have. A null <paramref name="place"/> means where the old one is, and then <paramref name="yaw"/> isn't used.
+        /// <paramref name="room"/> asks for 0.3 m of air to other vehicles and players.</summary>
+        /// <returns>null: changed, and <paramref name="done"/> comes as with <see cref="Seat"/>. Else "not here", "no room",
+        /// "gone" or "not driving", and nothing was changed. A vehicle changed over is let go of, except a plane in the air.</returns>
+        string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done);
         /// <summary>Whether the pilot's camera looks where the plane points; true for anything that isn't a plane.</summary>
         bool LooksAhead(long key);
         /// <summary>Ends our hold from Prepare; <paramref name="fly"/>: off at 50 m/s.</summary>

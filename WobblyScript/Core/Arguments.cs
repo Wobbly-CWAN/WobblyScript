@@ -285,16 +285,18 @@ namespace WobblyScript.Core
                 if (!place.HasValue) refusal = Reasons.NoPosition;
             }
             DynValue done = null;
+            bool keep = false;
             if (!c.Args[2].IsNil())
                 foreach (var pair in c.ArgTable(2).Pairs)
                 {
                     var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
                     if (key == "done") done = Done(c, pair.Value);
+                    else if (key == "keep_speed") keep = Flag(c, key, pair.Value);
                     else if (key == "yaw") throw Yaw(c);
                     else throw Unknown(c, pair.Key);
                 }
             c.NoMore(3, true);
-            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal, done);
+            return c.Pack.Scheduler.Drives.Drive(p, c, kind, place, refusal, done, keep);
         }
 
         // respawn(position?, options?). A position is never a table, so a table in first place is the options.

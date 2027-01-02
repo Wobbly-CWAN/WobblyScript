@@ -296,6 +296,10 @@ namespace WobblyScript
             else seats.Enter(p, to, done);
         }
 
+        // The change itself isn't built yet: every drive that should keep the speed is an ordinary one.
+        public bool FitsHere(long from, long to, Vec3? place) => false;
+        public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done) => "not driving";
+
         public bool LooksAhead(long key)
         {
             var vehicle = Objects.GameObjectOf(key);

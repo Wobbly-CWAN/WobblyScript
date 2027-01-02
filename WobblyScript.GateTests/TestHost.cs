@@ -438,6 +438,45 @@ namespace WobblyScript.GateTests
             foreach (var answer in due) answer();
         }
 
+        /// <summary>Whether the new kind can be where the old vehicle is.</summary>
+        public bool Fits = true;
+        /// <summary>The answer to a change, by the place (null: here) and whether air is asked for; unset: it works.</summary>
+        public Func<Vec3?, bool, string> ChangeRule;
+        /// <summary>Every try: "2 1>3 here room", or "2 1>3 at 20 0 0".</summary>
+        public readonly List<string> ChangeTries = new List<string>();
+
+        public bool FitsHere(long from, long to, Vec3? place) => Fits;
+
+        public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done)
+        {
+            var where = place.HasValue ? "at " + Inv(place.Value.X) + " " + Inv(place.Value.Y) + " " + Inv(place.Value.Z) : "here";
+            ChangeTries.Add(id + " " + from + ">" + to + " " + where + (room ? " room" : ""));
+            var why = ChangeRule?.Invoke(place, room);
+            if (why != null) return why;
+            VehicleCalls.Add("change " + id + " " + from + ">" + to + " " + where);
+            var at = place ?? new Vec3 { X = (float)Objects[from].X, Y = (float)Objects[from].Y, Z = (float)Objects[from].Z };
+            var v = Objects[to];
+            v.X = at.X;
+            v.Y = at.Y;
+            v.Z = at.Z;
+            var answer = SeatAnswers.Count > 0 ? SeatAnswers.Dequeue() : null;
+            Action tell = () =>
+            {
+                Sit(id, answer == null);
+                if (answer == null)
+                {
+                    Driving[id] = to;
+                    Place(id, v.X, v.Y + 1, v.Z);
+                }
+                done(answer);
+            };
+            if (HoldSeats) seats.Add(tell);
+            else tell();
+            return null;
+        }
+
+        private static string Inv(float v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         public void Sit(uint id, bool seated)
         {
             States[(id, PlayerState.Seated)] = seated;

@@ -113,6 +113,7 @@ namespace WobblyScript.GateTests
                 host.Dress(id);
             }
             host.TeleportsNow = true;
+            host.GroundRule = (x, y, z) => (null, y);
             for (int i = 0; i < 4; i++) host.RespawnAnswers.Enqueue(null);
             host.FreeSpots.Add(new Vec3 { X = 1, Y = 2, Z = 3 });
 

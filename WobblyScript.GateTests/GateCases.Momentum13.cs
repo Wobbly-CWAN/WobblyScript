@@ -278,6 +278,25 @@ namespace WobblyScript.GateTests
                 Check.Equal("prepare 2, let go 2, seat 2 1>2, free 2", d.Calls(), "false: today's drive");
                 return "a boolean";
             });
+
+            Add(list, "MO14", () =>
+            {
+                // Somebody in the way at a place: never lifted over them, the next place instead.
+                var tries = new List<(float Up, float Along)>();
+                foreach (var along in new[] { 0f, 1.5f, -1.5f })
+                    foreach (var up in new[] { 0f, 0.4f, 0.9f }) tries.Add((up, along));
+                var looked = new List<int>();
+                int found = ChangeRules.Room(tries, i => tries[i].Along == 0f && tries[i].Up == 0f, i =>
+                {
+                    looked.Add(i);
+                    return tries[i].Up > 0f;
+                });
+                Check.Equal("4|3 4", found + "|" + string.Join(" ", looked), "over somebody");
+                // The heights stay for ground and map.
+                Check.Equal(1, ChangeRules.Room(tries, i => false, i => tries[i].Up > 0f), "ground");
+                Check.Equal(-1, ChangeRules.Room(tries, i => tries[i].Up == 0f, i => true), "somebody everywhere");
+                return "not on top of anybody";
+            });
         }
     }
 }

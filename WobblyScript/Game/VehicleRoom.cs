@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using ModdingToolkit;
 using UnityEngine;
+using WobblyScript.Core;
 
 namespace WobblyScript
 {
@@ -162,21 +163,28 @@ namespace WobblyScript
             var near = Physics.OverlapBox((min + max) / 2f, (max - min) / 2f, Quaternion.identity, Physics.AllLayers,
                 QueryTriggerInteraction.Ignore);
             var others = new List<(Collider Collider, bool Mover)>();
+            var movers = new List<(Collider Collider, bool Mover)>();
             for (int i = 0; i < near.Length; i++)
             {
                 var c = near[i];
                 if (ignored.Contains(c.GetInstanceID()) || ModInterop.As<WheelCollider>(c)) continue;
-                others.Add((c, c.GetComponentInParent<PlayerVehicle>() || c.GetComponentInParent<PlayerCharacter>()));
+                bool mover = c.GetComponentInParent<PlayerVehicle>() || c.GetComponentInParent<PlayerCharacter>();
+                others.Add((c, mover));
+                if (mover) movers.Add((c, mover));
             }
 
-            foreach (var (up, a) in tries)
+            Spot Try(int i) => new Spot { At = At(tries[i].Up, tries[i].Along), Turn = wanted.Turn };
+            int found = ChangeRules.Room(tries, i => Touches(shape, Try(i), movers, room), i =>
             {
-                var here = new Spot { At = At(up, a), Turn = wanted.Turn };
-                if (from.HasValue && Between(from.Value, here.At + here.Turn * shape.Middle, ignored)) continue;
-                if (Touches(shape, here, others, room)) continue;
-                spot = here;
-                higher = up;
-                along = a;
+                var here = Try(i);
+                return !(from.HasValue && Between(from.Value, here.At + here.Turn * shape.Middle, ignored)) &&
+                    !Touches(shape, here, others, room);
+            });
+            if (found >= 0)
+            {
+                spot = Try(found);
+                higher = tries[found].Up;
+                along = tries[found].Along;
                 return true;
             }
             spot = wanted;

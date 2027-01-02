@@ -362,6 +362,7 @@ namespace WobblyScript
         private void OnUnloading(WorldKind kind)
         {
             ModSafe.Run(this, "stop packs", () => Scheduler.StopAll("world unloading", true));
+            Scheduler.Icons.Clear();
             Scheduler.Packs.Clear();
             Host.ClearVehicles();
             Host.Objects.Clear();

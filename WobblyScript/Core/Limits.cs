@@ -365,5 +365,16 @@ namespace WobblyScript.Core
 
         /// <summary>Between two numbers sent to one number board.</summary>
         public const double BoardNumberSeconds = 0.2;
+
+        // player:hide_icon. The lead is what was measured in the game: don't shorten it.
+        /// <summary>How far ahead of the session clock the "no character" message is stamped.</summary>
+        public const ulong IconLeadMs = 30_000;
+        public const double IconBlockSeconds = 2, IconTrySeconds = 0.2;
+        public const int IconShowTries = 5;
+        /// <summary>A PC first seen less than this before a show gets it again, after each of the resend times.</summary>
+        public const double IconNewPcSeconds = 30;
+        public static readonly double[] IconResendSeconds = { 6, 15 };
+        /// <summary>After a new body the empty name goes again: the other PC may still have the old body.</summary>
+        public static readonly double[] IconNameSeconds = { 0.25, 0.5, 1 };
     }
 }

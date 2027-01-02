@@ -126,6 +126,8 @@ namespace WobblyScript.Core
         public bool StatusUndo;
         /// <summary>One of <see cref="Ends"/> gives back the outfits this scope holds off.</summary>
         public bool OutfitUndo;
+        /// <summary>One of <see cref="Ends"/> shows the icons this scope hides.</summary>
+        public bool IconUndo;
         /// <summary>One of <see cref="Ends"/> lets go of the players this scope holds.</summary>
         public bool AnchorUndo;
         /// <summary>The host was told that this scope has held players for a minute.</summary>

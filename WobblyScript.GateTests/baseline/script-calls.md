@@ -964,6 +964,50 @@ commands.register{ id = "dress", run = function(player)
 end }
 ```
 
+### player:hide_icon() -> boolean, string?
+- since: 1.3.0
+- works for: everyone
+
+Hides a player's map and minimap icon, far-away picture and name; returns true, or false and why.
+
+It works from the player's next body, so call `player:respawn(place)` right after it. For about 6 seconds the others still see the icon and the picture at the place the player left. After that the full map shows one icon at the centre of the world that doesn't move. Everybody can still see the player, and so can anyone playing on the same PC as they do. The icon comes back with `player:show_icon`, or when your mode ends.
+
+Players without mods: the same for them.
+
+Why it can fail: `not the host`, `player left`, `the mode or script has ended`, `not available right now`.
+
+#### Example
+
+```lua
+commands.register{ id = "vanish", run = function(player)
+  local ok, why = player:hide_icon()
+  if not ok then return print(why) end
+  player:respawn()
+  task.delay(30, function() player:show_icon() end)
+end }
+```
+
+### player:show_icon() -> boolean, string?
+- since: 1.3.0
+- works for: everyone
+
+Shows the player's icon, picture and name again; returns true, or false and why.
+
+It ends what `player:hide_icon` did in your mode or script, and needs no new body. If another mode or pack hid the icon too, it stays hidden until that one ends.
+
+Players without mods: the same for them.
+
+Why it can fail: `not the host`, `player left`, `the mode or script has ended`.
+
+#### Example
+
+```lua
+commands.register{ id = "found", run = function(player)
+  local ok, why = player:show_icon()
+  if not ok then print(why) end
+end }
+```
+
 ### player:shake(seconds: number, strength: number) -> boolean, string?
 - since: 1.1.0
 - works for: everyone

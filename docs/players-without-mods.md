@@ -20,6 +20,7 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 - **Being moved.** A pack can teleport them, put them in a vehicle, hold them in place and move their camera. Their PC loads a new place a little slower than a PC with ModdingToolkit does.
 - **Spawned things, number boards, the time of day and the weather.** These are the game's own, so everyone has them.
 - **Respawns and camera shakes.**
+- **Hidden icons.** A pack can take a player off everyone's map. One icon then stands still at the centre of the world on the full map, and for about 6 seconds the place the player left is still marked. Somebody who joins while the hidden player sits in a vehicle may see a placeholder name over them until they get out.
 - **The game mode itself.** A mode the host switches on runs for them. In Tag they can be "it", get tagged in a seat, and keep the role through a respawn.
 
 ## What they can't do or see
@@ -51,6 +52,8 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | `player:tint` | they see every coloured body | tried, 1.1.0 |
 | `player:hide_outfit` | they see the clothes come off | tried, 1.1.0 |
 | `player:show_outfit` | they see the clothes go back on. The saved outfit coming back was seen on the host's screen only | tried, 1.1.0 |
+| `player:hide_icon` | the hidden player's icon leaves their map and minimap, and the picture and name over the player are gone, from that player's next body on. For about 6 seconds they still see the icon and the picture at the place the player left. Then their full map shows one icon at the centre of the world that doesn't move. They still see the player. The name is also empty in their pause menu | read from the code, not tried with this call |
+| `player:show_icon` | icon, picture and name are back | read from the code, not tried with this call |
 | `player:shake` | their camera shakes | tried, 1.2.0 |
 
 ### Moving and holding players

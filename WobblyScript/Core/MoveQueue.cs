@@ -21,6 +21,8 @@ namespace WobblyScript.Core
             public uint? Remote;
             /// <summary>A drive that keeps the speed of the vehicle they drive now.</summary>
             public bool KeepSpeed;
+            /// <summary>They drive on by themselves: a drive that keeps the speed, until it moves them.</summary>
+            public bool Quiet;
             /// <summary>The call's name, for the log.</summary>
             public string Name;
             /// <summary>The one answer: why not, or null.</summary>
@@ -50,7 +52,7 @@ namespace WobblyScript.Core
         public bool Busy(uint id) => queues.ContainsKey(id);
 
         /// <summary>The game is moving them for a script right now.</summary>
-        public bool Moving(uint id) => queues.TryGetValue(id, out var queue) && queue[0].Started;
+        public bool Moving(uint id) => queues.TryGetValue(id, out var queue) && queue[0].Started && !queue[0].Quiet;
 
         public bool Driving(uint id) => queues.TryGetValue(id, out var queue) && queue.Exists(m => m.Kind == MoveKind.Drive);
 
@@ -189,6 +191,7 @@ namespace WobblyScript.Core
             move.Started = true;
             try
             {
+                move.Quiet = move.Kind == MoveKind.Drive && Drives.Keeps(id, move);
                 Starting?.Invoke(id, move);
                 var at = move.At?.At;
                 if (move.Kind == MoveKind.Drive) Drives.Begin(id, move, Answer);

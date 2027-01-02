@@ -292,12 +292,12 @@ namespace WobblyScript.Core
             Moves.Starting += (id, move) =>
             {
                 Anchors.Starting(id, move);
-                Areas.Moved(id);
+                if (!move.Quiet) Areas.Moved(id);
             };
             Moves.Finished += (id, move, why) =>
             {
                 Anchors.Finished(id, move, why);
-                Areas.Moved(id);
+                if (!move.Quiet) Areas.Moved(id);
             };
             Objects = new ObjectTable(this);
             Pieces = new PieceTable(this);

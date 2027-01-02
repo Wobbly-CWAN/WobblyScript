@@ -26,7 +26,7 @@ namespace WobblyScript
             mover = new OwnMover(plugin, Log);
             holding = new Holding(this);
             Cameras = new CameraSigns(this);
-            seats = new OwnSeats(this, plugin);
+            seats = new OwnSeats(this, plugin, holding.Vehicles);
             places = new PlaceHolds(this);
             Objects = new WorldObjects(Log);
             Pieces = new WorldPieces(Log);
@@ -296,9 +296,57 @@ namespace WobblyScript
             else seats.Enter(p, to, done);
         }
 
-        // The change itself isn't built yet: every drive that should keep the speed is an ordinary one.
-        public bool FitsHere(long from, long to, Vec3? place) => false;
-        public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done) => "not driving";
+        public bool FitsHere(long from, long to, Vec3? place)
+        {
+            var old = Objects.GameObjectOf(from);
+            var was = Objects.RowOf(from);
+            var next = Objects.RowOf(to);
+            return old && was.HasValue && next.HasValue &&
+                Guarded("looking whether a vehicle can change here", () => Fits(old, was.Value, next.Value, place), false);
+        }
+
+        // Where the new kind can be, by where the old vehicle is now.
+        private static bool Fits(GameObject old, SpawnRow was, SpawnRow next, Vec3? place)
+        {
+            const float high = 10f;
+            bool air = next.Group == "air vehicles", flying = false, here;
+            if (VehicleRoom.InWater(old))
+                here = next.Group == "sea vehicles" || next.Id == "sea_plane" || next.Id == "hover_craft" ||
+                    next.Id == "flying_car" || next.Id == "hamster_ball";
+            else
+            {
+                if (was.Group == "air vehicles")
+                {
+                    var own = new HashSet<int>();
+                    VehicleRoom.Ids(old, own);
+                    flying = VehicleRoom.HighUp(old.transform.position, high, own);
+                }
+                here = flying ? air || next.Id == "flying_car" : next.Group != "sea vehicles";
+            }
+            // From land or water up into the air: where the place is, if that is high.
+            if (here && air && !flying && place.HasValue)
+                here = !VehicleRoom.HighUp(new Vector3(place.Value.X, place.Value.Y, place.Value.Z), high, null);
+            return here;
+        }
+
+        public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done)
+        {
+            var p = Net.PlayerById(id);
+            var old = Objects.GameObjectOf(from);
+            var next = Objects.GameObjectOf(to);
+            var since = holding.Vehicles.Since(to);
+            var at = place.HasValue ? new Vector3(place.Value.X, place.Value.Y, place.Value.Z) : (Vector3?)null;
+            string how = null;
+            var why = p == null || !p.IsValid || !old ? "not driving"
+                : !next ? "gone"
+                : seats.Change(p, old, next, to, at, yaw, room, done, out how);
+            // Asked again every 0.1 s: said once until the reason changes.
+            if (why == null || holding.Vehicles.News(to, why))
+                Log(LogLevel.Info, "drive: P" + id + " from " + Objects.RowOf(from)?.Id + " to " + Objects.RowOf(to)?.Id +
+                    (why == null ? " " + how : ": " + why) +
+                    (since.HasValue ? ", after " + (RealTime - since.Value).ToString("0.0", CultureInfo.InvariantCulture) + " s" : ""));
+            return why;
+        }
 
         public bool LooksAhead(long key)
         {

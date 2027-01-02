@@ -36,7 +36,7 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 
 What a vanilla player notices of each call. The last column says how we know:
 
-- **tried, 1.2.0:** seen in a game with a second PC that had none of our mods, using builds of 1.2.0 before its release.
+- **tried, 1.2.0:** seen in a game with a second PC that had none of our mods, using builds of 1.2.0 before its release. **tried, 1.3.0** is the same with builds of 1.3.0.
 - **tried, 1.1.0:** the same, with 1.0.0 or 1.1.0. The call may have had another name or form then.
 - **read from the code, not tried:** nobody has watched it for such a player yet.
 
@@ -47,13 +47,13 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a vanilla player | How we know |
 |---|---|---|
 | `players.banner`, `player:banner` | they see the game's banner | tried, 1.1.0 |
-| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. With `banner = false` a new text brings none. With `ends_at` the banner has the time left, and two more come at 1 minute and 10 seconds. `details` and the clock itself stay away. Somebody who joins later gets it after loading. The same for a player with ModdingToolkit older than 0.9.0 | banners tried, 1.2.0. The time left: not tried in the game |
+| `players.status`, `player:status` | a banner each time the text changes; nothing stays on their screen. With `banner = false` a new text brings none. With `ends_at` the banner has the time left, and two more come at 1 minute and 10 seconds. `details` and the clock itself stay away. Somebody who joins later gets it after loading. The same for a player with ModdingToolkit older than 0.9.0 | banners tried, 1.2.0. The time left: tried, 1.3.0 |
 | `object.number` | they see the number on the board | tried, 1.2.0 |
 | `player:tint` | they see every coloured body | tried, 1.1.0 |
 | `player:hide_outfit` | they see the clothes come off | tried, 1.1.0 |
 | `player:show_outfit` | they see the clothes go back on. The saved outfit coming back was seen on the host's screen only | tried, 1.1.0 |
-| `player:hide_icon` | the hidden player's icon leaves their map and minimap, and the picture and name over the player are gone, from that player's next body on. For about 6 seconds they still see the icon and the picture at the place the player left. Then their full map shows one icon at the centre of the world that doesn't move. They still see the player. The name is also empty in their pause menu | read from the code, not tried with this call |
-| `player:show_icon` | icon, picture and name are back | read from the code, not tried with this call |
+| `player:hide_icon` | the hidden player's icon leaves their map and minimap, and the picture and name over the player are gone, from that player's next body on. For about 6 seconds they still see the icon and the picture at the place the player left. Then their full map shows one icon at the centre of the world that doesn't move. They still see the player. The name is also empty in their pause menu | tried, 1.3.0 |
+| `player:show_icon` | icon, picture and name are back | tried, 1.3.0 |
 | `player:shake` | their camera shakes | tried, 1.2.0 |
 
 ### Moving and holding players
@@ -62,7 +62,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 |---|---|---|
 | `player:teleport` | they are moved | tried, 1.1.0 |
 | `players.teleport` | they are moved, each to their own place | tried, 1.2.0 |
-| `player:drive` | they are put at the wheel, also of a vehicle far away, which can take some seconds. With keep_speed the new vehicle takes over with the speed they had and their camera turns with it; that part is read from the code, not tried with this call | tried, 1.2.0 |
+| `player:drive` | they are put at the wheel, also of a vehicle far away, which can take some seconds. With keep_speed the new vehicle takes over with the speed they had and their camera turns with it; how that looks for them was watched at low speed only | tried, 1.2.0. With keep_speed: tried, 1.3.0 |
 | `player:anchor`, `player:release` | they are held on foot or in a vehicle and their own controls do nothing, until released | tried, 1.2.0 |
 | `player:set_camera` | their camera looks from the place you give, or follows another player, and comes back | tried, 1.2.0 |
 | `player:respawn` | they are respawned | tried, 1.2.0 |
@@ -93,9 +93,9 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a vanilla player | How we know |
 |---|---|---|
 | `world.spawn` | they see the thing, also when they join later. They can push a loose one; an anchored one stays put. Vehicles can't be anchored | tried, 1.2.0. The two building site fences: read from the code, not tried |
-| `world.pieces`, `pieces.places`, `pieces.color`, `pieces:remove` | they see the pieces appear, move, change colour and disappear, also when they join later. Collision is switched off on the host's PC only, so they may bump into a piece on their own screen | read from the code, not tried |
+| `world.pieces`, `pieces.places`, `pieces.color`, `pieces:remove` | they see the pieces appear, move, change colour and disappear, also when they join later. Collision is switched off on the host's PC only, so they may bump into a piece on their own screen | seeing them, also after joining later: tried, 1.3.0. Colour changes and walking through them: read from the code, not tried |
 | `world.light_column`, `light_column:set_look`, `light_column:remove` | they see the column, each with their own look, also when they join later | read from the code, not tried |
-| `light_column:ding` | the one you name hears the game's checkpoint sound, the others nothing | read from the code, not tried |
+| `light_column:ding` | the one you name hears the game's checkpoint sound, the others nothing | tried with a vanilla player in a race |
 | `object:teleport`, `object:remove` | they see the thing move or disappear | tried, 1.2.0 |
 | `object:anchor`, `object:release` | an anchored thing stays put for them; a released one they can push again | read from the code, not tried (things spawned with `anchored = true` were tried) |
 
@@ -151,6 +151,8 @@ WobblyScript has no call that opens a window on a joined PC. These ways use only
 ## What was tested, and what wasn't
 
 Everything that says "tried" was checked with a second PC that had neither ModdingToolkit nor WobblyScript, joining over the local network. That PC still ran BepInEx with small test helpers that join the host and record what the screen shows. A test program moved the players; nobody sat at the controls.
+
+In 1.3.0 a short race changed vehicles between land, sea and air with such a player, and the checkpoint sound played on their PC.
 
 **A PC with no mod loader at all has not been tested yet.** Neither has joining through a Steam or Xbox invite, playing over the internet, PC Game Pass to PC Game Pass, the Crossplay exe, or more than one joined PC. We expect them to work, because the host does all the work and sends only the game's own messages. If something doesn't, please [open an issue](https://github.com/Wobbly-CWAN/WobblyScript/issues).
 

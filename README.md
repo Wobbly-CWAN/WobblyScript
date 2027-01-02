@@ -20,7 +20,13 @@ A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0 or newer. The reaso
 
 ### What was tested
 
-What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, clocks on status lines, starting a vote with two thumbs down, the two building site fences, the clock on the toolkit's display, `banner = false`, `player:hide_icon`, `world.ground`, `world.pieces`, light columns, starting a mode from another mod, players' cheats off and other mods stepping back during a game mode) is checked outside the game only. None of it has been tried in a game.
+1.3.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
+
+- On Steam, with a vanilla player on a second PC who joined by IP address: they got the time left in banners, map icons and names were hidden and came back, a sign built with `world.pieces` appeared on their PC too, and they ended up at the wheel of a vehicle changed with `keep_speed`. How the speed carried over was watched on their screen at low speed only.
+- On PC Game Pass, on one PC: traffic off and back on, the clock on the toolkit's display, and a vehicle change that kept its speed.
+- A short race changed between land, sea and air vehicles and back, and the checkpoint sound played on the vanilla player's PC.
+
+Not tried with a vanilla player: how light columns look, turning the traffic off, and joining through a Steam lobby, the Crossplay exe or PC Game Pass.
 
 1.2.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
 

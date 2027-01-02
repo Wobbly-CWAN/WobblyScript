@@ -41,6 +41,19 @@ namespace WobblyScript.Core
             return here;
         }
 
+        // More speed than this missing: it hit something, or the game caps this kind.
+        private const float Lost = 4f;
+
+        /// <summary>Whether the missing speed is still given back to a changed vehicle.</summary>
+        /// <param name="missing">How much of it is missing now.</param>
+        /// <param name="given">What it has been given so far, which this adds to.</param>
+        internal static bool GiveBack(float missing, ref float given)
+        {
+            if (missing > Lost || given + missing > Lost) return false;
+            if (missing > 0.01f) given += missing;
+            return true;
+        }
+
         /// <summary>The first of the tries for a new vehicle that counts, or -1. They go place by place, each from its lowest
         /// height (<c>Up</c> 0).</summary>
         /// <param name="tries">Each height and place, in the order to try them.</param>

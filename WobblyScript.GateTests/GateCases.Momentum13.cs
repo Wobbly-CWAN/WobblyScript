@@ -385,6 +385,19 @@ namespace WobblyScript.GateTests
                 Check.Equal("here", Where("sports_car", "sports_car", false, 0f, overWater: true), "a car on a bridge");
                 return "the marker";
             });
+
+            Add(list, "MO17", () =>
+            {
+                // A car pushed into a wall misses a little every frame: it gets so much in all, not every time.
+                float given = 0;
+                Check.That(ChangeRules.GiveBack(2.5f, ref given), "what a car loses after a change");
+                Check.That(ChangeRules.GiveBack(0f, ref given) && ChangeRules.GiveBack(-1f, ref given) && given == 2.5f, "nothing missing");
+                Check.That(ChangeRules.GiveBack(1.5f, ref given), "4 m/s in all");
+                Check.That(!ChangeRules.GiveBack(0.5f, ref given), "more than 4 m/s in all");
+                float once = 0;
+                Check.That(!ChangeRules.GiveBack(4.5f, ref once), "a hit");
+                return "4 m/s in all";
+            });
         }
     }
 }

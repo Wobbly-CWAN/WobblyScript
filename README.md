@@ -14,13 +14,13 @@ Packs are off until you choose them.
 
 - **Offline:** switch packs on per world under pause > Mods. A change takes effect the next time the world loads.
 - **Hosting:** on the main menu, open **Play World** and press **Custom Game**. The "Custom Multiplayer Game" window has a "Script packs" section, where you pick the packs and the game mode to start with. It remembers what you hosted with last. A game started with the game's own Host button runs no packs.
-- **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games.
+- **Game modes:** one runs at a time. The host switches it under pause > Mods, or with `mode <name>` and `mode none` in the console (F6), offline and in hosted games. While one runs, players' cheats are off.
 
 A pack made for WobblyScript 1.0 or 1.1 doesn't run in 1.2.0 or newer. The reason is shown, and you can untick the pack. Look for a newer version of it. Tag and Vote Kick come with WobblyScript and are up to date.
 
 ### What was tested
 
-What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, clocks on status lines, starting a vote with two thumbs down, the two building site fences, the clock on the toolkit's display, `banner = false`, `player:hide_icon`, `world.ground`, `world.pieces`, starting a mode from another mod) is checked outside the game only. None of it has been tried in a game.
+What 1.3.0 adds (traffic off, maps for game modes, refusing after a wait, `world.map` in the empty world, clocks on status lines, starting a vote with two thumbs down, the two building site fences, the clock on the toolkit's display, `banner = false`, `player:hide_icon`, `world.ground`, `world.pieces`, starting a mode from another mod, players' cheats off and other mods stepping back during a game mode) is checked outside the game only. None of it has been tried in a game.
 
 1.2.0 was tested on game version 1.2. Test programs moved the players; nobody sat at the controls.
 
@@ -245,7 +245,7 @@ end }
 | `short_name` | a short form of the name, for tight places | 1 to 16 characters | nil |
 | `players` | how many players the mode is made for | `from`, `to` or both, 1 to 16 | any number |
 | `without_map` | the mode can be played with no map | `true` or `false` | `false` |
-| `leave_on` | what stays on while the mode runs: `disasters`, `vehicle-handling`, `building` (Build Mode and the Map Editor) or a name another mod gives. Players' cheats are always off | up to 16 names | empty |
+| `leave_on` | what stays on while the mode runs, of the mods that step back for game modes: `disasters`, `vehicle-handling`, `building` (Build Mode and the Map Editor) or a name another mod gives. Players' cheats are always off | up to 16 names | empty |
 | `needs` | what a map has to have for this mode | up to 32 entries | nil |
 | `maps` | the maps your pack brings along | up to 16 entries | nil |
 
@@ -618,7 +618,7 @@ if (canChangeHostRules && !ScriptModes.Start(this, "race:race", "file:Harbour", 
 
 **Who may.** Only the host can start and stop. WobblyScript can't tell which player pressed your button, so ask your own check first, such as `CanChangeHostRules`. What the host allowed a pack to do still counts: a pack that loads maps without that permission hears "not allowed", whoever started it.
 
-**`true` means accepted.** The mode is switched on in the next update. After that it shows up as `Running`, or `Ended` comes for it. `Running` begins with the mode's `on_start`, before its map is built, so keep listening to `Ended`. The mode that already runs is refused, also with another map: call `Stop` first, in the same frame is fine.
+**`true` means accepted.** The mode is switched on in the next update. After that it shows up as `Running`, or `Ended` comes for it. `Running` begins when the mode is switched on, up to two frames before its `on_start` and before its map is built, so keep listening to `Ended`. The mode that already runs is refused, also with another map: call `Stop` first, in the same frame is fine.
 
 | `How` | When |
 |---|---|

@@ -30,7 +30,7 @@ namespace WobblyScript
             }
         }
 
-        /// <summary>The mode that runs, or null. It counts as running from when its <c>on_start</c> begins.</summary>
+        /// <summary>The mode that runs, or null. It counts as running from when it is switched on, which can be two frames before its <c>on_start</c>.</summary>
         public static ScriptModeInfo Running
         {
             get

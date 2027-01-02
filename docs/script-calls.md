@@ -130,7 +130,7 @@ Call it at the top of `main.lua`, before the first `task.wait`. The manifest's `
 
 `on_start` gets a table. Its `map` is the map that a script asked for with `modes.start`, or nil when the host picked the mode. What the text means is up to your pack, such as the name of a field. A function without a parameter works too.
 
-When no game mode ran before, `on_start` runs two frames after the mode is on, so that cheats and disasters are off by then.
+When no game mode ran before, `on_start` runs two frames after the mode is on. By then players' cheats are off, and the mods that listen to the game mode switch have stepped back.
 
 `on_start` can refuse with `return false, "why"`, also after a wait, for example when the map didn't load. After a wait the mode was running already, so `on_stop` runs then. Refusing after a wait needs `"wobblyscript": "1.3"` in the manifest; in an older pack it does nothing. So don't end `on_start` with `return players.banner(...)` or another call that can answer false. Vanilla players see the mode end in both cases; the reason goes to the host's feed.
 

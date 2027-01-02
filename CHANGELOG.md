@@ -5,7 +5,7 @@
 ### For players
 
 - Needs ModdingToolkit 0.9.0 or newer.
-- While a game mode runs, players' cheats are off, and other mods that listen to ModdingToolkit's game mode switch step back until it ends. Scripts can still use cheats. A mode can leave some things on, such as disasters; the host sees which ones under the pack.
+- While a game mode runs, players' cheats are off, and Cheats Menu steps back until it ends. Scripts can still use cheats. Other mods follow with their own updates: they step back once they have a version that listens to ModdingToolkit's game mode switch, and until then they carry on. A mode can ask for some of them to stay on, such as disasters; the host sees which ones under the pack. Build Mode closes during a game mode from Build Mode 0.6.0 on.
 - Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit 0.9.0 or newer they are at the top of your view and the clock counts every second. Vanilla players (vanilla, the game without mods) see the time left in banners: when the text changes, at 1 minute and at 10 seconds. Friends with an older ModdingToolkit see banners until they update.
 - Vote Kick: everyone, vanilla players too, can start a vote with two thumbs down. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.
 - Vote Kick: when you vote with an emote, a banner says "Your vote counted."
@@ -16,6 +16,8 @@
 
 ### For script writers
 
+- While a game mode runs, `player:has_permission` is false for permissions that need cheats. `world.is_cheats_on` stays as it was.
+- When no game mode ran before, `on_start` runs two frames after the mode is on.
 - `player:hide_icon()` and `player:show_icon()` take a player's icon off the map and the minimap, with the picture over them from far away and their name, and bring them back. It works from the player's next body, so call `player:respawn(place)` after hiding. For about 6 seconds the place the player left is still marked, and after that the full map shows one icon at the centre of the world that doesn't move. Vanilla players: the same for them. Everybody can still see the player. Somebody who plays on the same joined PC also still sees the icon; on the host's PC they don't.
 - `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string-banner-boolean---boolean-string).
 - `banner = false` on those two calls: a new text comes without a banner for vanilla players. They still get the ones at 1 minute and 10 seconds.

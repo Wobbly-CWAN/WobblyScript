@@ -881,7 +881,7 @@ The new vehicle takes over where the old one is if it can be there:
 
 - In water: boats, the sea plane, the hovercraft, the flying car and the hamster ball. A car that's less than 0.7 metres under the surface, as on a ford, isn't in water. A boat counts as in water all the time.
 - From a plane or another air vehicle, 10 metres or more up: air vehicles and the flying car.
-- Anywhere else, also in a jump: land vehicles (the hovercraft, flying car and hamster ball among them) and air vehicles.
+- Anywhere else, also in a jump: land vehicles (the hovercraft, flying car and hamster ball among them) and air vehicles. From an air vehicle low over water, the only land vehicles are those three.
 
 Otherwise it goes to `place`, with the speed they had, going the way the place faces: a boat that you ask for on land, for example. An air vehicle asked for from land or water also goes there when the place is 10 metres or more over the ground. A plane put in the air gets at least 50 m/s, unless they come from a plane.
 

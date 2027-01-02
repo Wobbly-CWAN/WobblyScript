@@ -306,7 +306,7 @@ namespace WobblyScript
         }
 
         // What the rules ask the game.
-        private static bool Fits(GameObject old, SpawnRow was, SpawnRow next, Vec3? place) =>
+        private bool Fits(GameObject old, SpawnRow was, SpawnRow next, Vec3? place) =>
             ChangeRules.Here(was, next, VehicleRoom.InWater(old), () => VehicleRoom.Depth(old), metres =>
             {
                 var own = new HashSet<int>();
@@ -314,7 +314,7 @@ namespace WobblyScript
                 return VehicleRoom.HighUp(old.transform.position, metres, own);
             }, place.HasValue
                 ? metres => VehicleRoom.HighUp(new Vector3(place.Value.X, place.Value.Y, place.Value.Z), metres, null)
-                : (Func<float, bool>)null);
+                : (Func<float, bool>)null, () => Ground.Find(old.transform.position, Objects.Arrivals(), out _) == "water");
 
         public string Change(uint id, long from, long to, Vec3? place, float yaw, bool room, Action<string> done)
         {

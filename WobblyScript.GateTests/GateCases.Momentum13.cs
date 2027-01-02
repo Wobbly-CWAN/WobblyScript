@@ -28,13 +28,13 @@ namespace WobblyScript.GateTests
             d.Run("p:drive('speed_boat', " + where + ", {done = function(_, ok, why) print('second', tostring(ok), tostring(why)) end})");
 
         // Where a change goes from `was` to `next`; low over the ground unless said.
-        private static string Where(string was, string next, bool inWater, float depth, bool high = false)
+        private static string Where(string was, string next, bool inWater, float depth, bool high = false, bool overWater = false)
         {
             SpawnRow Row(string id) => new SpawnRow
             {
                 Id = id, Group = (id == "speed_boat" ? "sea" : id == "sea_plane" || id == "yellow_plane" ? "air" : "land") + " vehicles",
             };
-            return ChangeRules.Here(Row(was), Row(next), inWater, () => depth, _ => high, null) ? "here" : "place";
+            return ChangeRules.Here(Row(was), Row(next), inWater, () => depth, _ => high, null, () => overWater) ? "here" : "place";
         }
 
         private static void Momentum13(List<GateCase> list)
@@ -373,6 +373,17 @@ namespace WobblyScript.GateTests
                 Check.Equal("here", Where("speed_boat", "speed_boat", false, 0f), "boat over a wave to boat");
                 Check.Equal("place", Where("sea_plane", "sports_car", true, 0.3f), "a sea plane afloat");
                 return "by the depth";
+            });
+
+            Add(list, "MO16", () =>
+            {
+                // A plane low over the sea: nothing that drives can appear there.
+                Check.Equal("place", Where("sea_plane", "sports_car", false, 0f, overWater: true), "to a car over the sea");
+                foreach (var kind in new[] { "hover_craft", "flying_car", "hamster_ball", "speed_boat", "yellow_plane" })
+                    Check.Equal(kind == "speed_boat" ? "place" : "here", Where("sea_plane", kind, false, 0f, overWater: true), kind);
+                Check.Equal("here", Where("yellow_plane", "sports_car", false, 0f), "low over land");
+                Check.Equal("here", Where("sports_car", "sports_car", false, 0f, overWater: true), "a car on a bridge");
+                return "the marker";
             });
         }
     }

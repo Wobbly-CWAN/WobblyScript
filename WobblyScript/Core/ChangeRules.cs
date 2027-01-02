@@ -10,12 +10,15 @@ namespace WobblyScript.Core
 
         /// <summary>Where the new kind can be, by where the old vehicle is now: true, it changes there; false, at the asked
         /// place.</summary>
+        /// <param name="was">The old vehicle's kind.</param>
+        /// <param name="next">The new one's.</param>
         /// <param name="inWater">The game says the old one is in water.</param>
         /// <param name="depth">How far the old one is under the surface, in metres.</param>
         /// <param name="high">Nothing within so many metres below the old one.</param>
         /// <param name="placeHigh">The same for the asked place; null without one.</param>
+        /// <param name="overWater">Water lies under the old one.</param>
         internal static bool Here(SpawnRow was, SpawnRow next, bool inWater, Func<float> depth, Func<float, bool> high,
-            Func<float, bool> placeHigh)
+            Func<float, bool> placeHigh, Func<bool> overWater)
         {
             bool air = next.Group == "air vehicles", flying = false, here;
             // A boat is on the water also while it's over a wave. Else a splash, as on a ford, doesn't count.
@@ -28,6 +31,10 @@ namespace WobblyScript.Core
             {
                 flying = was.Group == "air vehicles" && high(HighMeters);
                 here = flying ? air || next.Id == "flying_car" : next.Group != "sea vehicles";
+                // Low over water an air vehicle may have nothing under it that a land vehicle can drive on.
+                if (!flying && was.Group == "air vehicles" && next.Group == "land vehicles" && next.Id != "hover_craft" &&
+                    next.Id != "flying_car" && next.Id != "hamster_ball" && overWater())
+                    here = false;
             }
             // From land or water up into the air: where the place is, if that is high.
             if (here && air && !flying && placeHigh != null) here = !placeHigh(HighMeters);

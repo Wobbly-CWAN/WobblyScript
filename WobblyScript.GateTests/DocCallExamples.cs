@@ -271,6 +271,7 @@ namespace WobblyScript.GateTests
                 ["world.spawn"] = "world.spawn('flag', " + Here + ")",
                 ["world.pieces"] = "world.pieces('flag', { " + Here + " })",
                 ["world.light_column"] = "world.light_column(" + Here + ")",
+                ["light_column:set_look"] = "column:set_look('red')",
                 ["world.set_hour"] = "world.set_hour(9)",
                 ["world.set_weather"] = "world.set_weather(nil)",
                 ["world.set_traffic"] = "world.set_traffic(false)",
@@ -302,7 +303,7 @@ namespace WobblyScript.GateTests
                     rig.Approved.Add("case/world.spawn");
                     var pack = rig.Load("case", "", Permits(all) + ", \"modes\": [ { \"id\": \"round\", \"name\": \"Round\" } ]");
                     var scope = Open(pack, "yard");
-                    In(rig, pack, scope, "thing = world.spawn('flag', " + Here + ")");
+                    In(rig, pack, scope, "thing = world.spawn('flag', " + Here + ") column = world.light_column(" + Here + ")");
                     rig.Approved.Clear();
                     foreach (var permission in allowed) rig.Approved.Add("case/" + permission);
                     int from = rig.Host.Logs.Count;

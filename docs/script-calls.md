@@ -1607,7 +1607,7 @@ The column is 24 m wide and 26 m high, and shows where to go: it is clear to abo
 
 What a mode put up goes when the mode ends. `light_column:remove()` takes a column down earlier.
 
-Limits: ModdingToolkit sets how many there can be at once, for all mods together. `world.light_columns_free` says how many are left. A joined player's commands can have 8 things of a pack in the world, columns among them.
+Limits: ModdingToolkit sets how many there can be at once, for all mods together. `world.light_columns_free` says how many are left.
 
 Vanilla players: each of them sees the column, with their own look.
 

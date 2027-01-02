@@ -27,6 +27,16 @@ namespace WobblyScript.GateTests
         private static void Again(Driver d, string where) =>
             d.Run("p:drive('speed_boat', " + where + ", {done = function(_, ok, why) print('second', tostring(ok), tostring(why)) end})");
 
+        // Where a change goes from `was` to `next`; low over the ground unless said.
+        private static string Where(string was, string next, bool inWater, float depth, bool high = false)
+        {
+            SpawnRow Row(string id) => new SpawnRow
+            {
+                Id = id, Group = (id == "speed_boat" ? "sea" : id == "sea_plane" || id == "yellow_plane" ? "air" : "land") + " vehicles",
+            };
+            return ChangeRules.Here(Row(was), Row(next), inWater, () => depth, _ => high, null) ? "here" : "place";
+        }
+
         private static void Momentum13(List<GateCase> list)
         {
             Add(list, "MO1", () =>
@@ -350,6 +360,19 @@ namespace WobblyScript.GateTests
                 Check.Equal("1|1|0", d.Count("] done true") + "|" + d.Count("] second true") + "|" + d.Count("newer move"), "both, in order");
                 Check.Equal("3", d.Alive, "the last one");
                 return "queued behind";
+            });
+
+            Add(list, "MO15", () =>
+            {
+                // A splash isn't water, and a boat is on the water also over a wave.
+                Check.Equal("here", Where("sports_car", "sports_car", true, 0.3f), "car on a ford");
+                Check.Equal("place", Where("sports_car", "speed_boat", true, 0.3f), "a boat needs more than a ford");
+                Check.Equal("place", Where("sports_car", "sports_car", true, 1f), "car under water");
+                Check.Equal("here", Where("sports_car", "speed_boat", true, 1f), "boat under the car");
+                Check.Equal("place", Where("speed_boat", "sports_car", false, 0f), "boat over a wave to car");
+                Check.Equal("here", Where("speed_boat", "speed_boat", false, 0f), "boat over a wave to boat");
+                Check.Equal("place", Where("sea_plane", "sports_car", true, 0.3f), "a sea plane afloat");
+                return "by the depth";
             });
         }
     }

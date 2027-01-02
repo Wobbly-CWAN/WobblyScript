@@ -879,7 +879,7 @@ The call came with WobblyScript 1.2.0, and `keep_speed` with 1.3.0. With `keep_s
 
 The new vehicle takes over where the old one is if it can be there:
 
-- In water: boats, the sea plane, the hovercraft, the flying car and the hamster ball.
+- In water: boats, the sea plane, the hovercraft, the flying car and the hamster ball. A car that's less than 0.7 metres under the surface, as on a ford, isn't in water. A boat counts as in water all the time.
 - From a plane or another air vehicle, 10 metres or more up: air vehicles and the flying car.
 - Anywhere else, also in a jump: land vehicles (the hovercraft, flying car and hamster ball among them) and air vehicles.
 

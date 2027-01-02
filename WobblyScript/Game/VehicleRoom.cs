@@ -274,6 +274,14 @@ namespace WobblyScript
             return movement && movement.IsInWater();
         }
 
+        /// <summary>How far under the surface; only meant while <see cref="InWater"/>.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static float Depth(GameObject vehicle)
+        {
+            var movement = vehicle.GetComponent<PlayerVehicleMovement>();
+            return movement ? movement.GetDeepInWater() : 0f;
+        }
+
         /// <summary>The instance ids of the colliders of everything under it.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void Ids(GameObject go, HashSet<int> into)

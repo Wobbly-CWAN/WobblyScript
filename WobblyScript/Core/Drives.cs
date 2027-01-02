@@ -64,6 +64,17 @@ namespace WobblyScript.Core
         /// got out during that wait.</summary>
         public bool Under(uint id) => jobs.TryGetValue(id, out var job) && (job.Phase >= Phase.Seating || !job.Keep && !job.Out);
 
+        /// <summary>A drive that keeps the speed still waits to change the two vehicles.</summary>
+        public bool Waits(uint id) => jobs.TryGetValue(id, out var job) && job.Keep && job.Phase < Phase.Seating;
+
+        /// <summary>Ends such a wait without an answer: <see cref="MoveQueue"/> gives it.</summary>
+        public void Stop(uint id)
+        {
+            var job = jobs[id];
+            jobs.Remove(id);
+            Abandon(job, true);
+        }
+
         /// <summary>Whether this drive keeps the speed: they drive a vehicle of this pack, and nobody holds them.</summary>
         public bool Keeps(uint id, MoveQueue.Move move) =>
             move.KeepSpeed && !move.Scope.Ended && Driven(id, move.Pack) != null;

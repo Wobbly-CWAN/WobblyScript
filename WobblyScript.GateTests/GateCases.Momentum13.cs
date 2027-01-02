@@ -23,6 +23,10 @@ namespace WobblyScript.GateTests
             return d;
         }
 
+        // The same call without keep_speed, as for a reset.
+        private static void Again(Driver d, string where) =>
+            d.Run("p:drive('speed_boat', " + where + ", {done = function(_, ok, why) print('second', tostring(ok), tostring(why)) end})");
+
         private static void Momentum13(List<GateCase> list)
         {
             Add(list, "MO1", () =>
@@ -296,6 +300,56 @@ namespace WobblyScript.GateTests
                 Check.Equal(1, ChangeRules.Room(tries, i => false, i => tries[i].Up > 0f), "ground");
                 Check.Equal(-1, ChangeRules.Room(tries, i => tries[i].Up == 0f, i => true), "somebody everywhere");
                 return "not on top of anybody";
+            });
+
+            Add(list, "MO12", () =>
+            {
+                // A reset while a change waits: an ordinary drive takes the waiting one's place, whatever it waits for.
+                var phases = new (string Name, Action<Driver> Before, double Wait, Action<Driver> After)[]
+                {
+                    ("loading", d => d.H.PlaceAnswer = false, 0.2, d => d.H.PlaceAnswer = true),
+                    ("arriving", d => d.H.HoldSpawns = true, 0.2, d =>
+                    {
+                        d.H.HoldSpawns = false;
+                        d.H.AnswerSpawns();
+                    }),
+                    ("settling", d => { }, 0.2, d => { }),
+                    ("moving", d => { }, 1.2, d => { }),
+                };
+                foreach (var (name, before, wait, after) in phases)
+                {
+                    var d = Driven();
+                    d.H.ChangeRule = (place, room) => "no room";
+                    before(d);
+                    Keep(d);
+                    d.For(wait);
+                    Again(d, "at(60)");
+                    after(d);
+                    d.For(3);
+                    Check.Equal("1|1", d.Count("] done false a newer move took its place") + "|" + d.Count("] second true"), name + ": answers");
+                    Check.Equal(1, d.Alive.Split(' ').Length, name + ": vehicles " + d.Alive);
+                    Check.Equal(0, d.H.KeptPlaces.Count, name + ": the map is still held");
+                    Check.That(!d.Rig.S.Moves.Busy(2), name + ": not over");
+                    d.NoneHeld();
+                }
+                return "one vehicle, at the place";
+            });
+
+            Add(list, "MO13", () =>
+            {
+                // Once they change seats, the next drive waits its turn.
+                var d = Driven();
+                d.H.HoldSeats = true;
+                Keep(d);
+                d.For(0.8);
+                Again(d, "at(60)");
+                Check.Equal("0|0", d.Count("] done") + "|" + d.Count("] second"), "nothing answered yet");
+                d.H.HoldSeats = false;
+                d.H.AnswerSeats();
+                d.For(4);
+                Check.Equal("1|1|0", d.Count("] done true") + "|" + d.Count("] second true") + "|" + d.Count("newer move"), "both, in order");
+                Check.Equal("3", d.Alive, "the last one");
+                return "queued behind";
             });
         }
     }

@@ -42,7 +42,17 @@ namespace WobblyScript
         private static readonly MethodInfo InformTransform =
             ModInterop.Method(typeof(PlayerController), "ServerInformPlayerTransform");
 
+        // Seat and camera reach a joined PC before the new vehicle's place does (0.13 to 0.15 s measured): the view waits.
+        private const double ViewSeconds = 0.2;
+
         private enum Step { Moving, Out, Entering }
+
+        private sealed class View
+        {
+            public GameObject From, To;
+            public readonly List<(PlayerController Rider, CameraFocus Old)> Riders = new List<(PlayerController, CameraFocus)>();
+            public double At;
+        }
 
         private sealed class Job
         {
@@ -58,6 +68,7 @@ namespace WobblyScript
         private readonly WobblyScriptPlugin plugin;
         private readonly VehicleHolds vehicles;
         private readonly Dictionary<uint, Job> jobs = new Dictionary<uint, Job>();
+        private readonly List<View> views = new List<View>();
 
         public OwnSeats(GameHost host, WobblyScriptPlugin plugin, VehicleHolds vehicles)
         {
@@ -96,12 +107,24 @@ namespace WobblyScript
 
         public void Tick()
         {
+            for (int i = views.Count - 1; i >= 0; i--)
+            {
+                var view = views[i];
+                if (host.RealTime < view.At) continue;
+                views.RemoveAt(i);
+                host.Guarded("moving a view to the new vehicle", () => Follow(view), false);
+                host.Guarded("switching a changed vehicle off", () => SwitchOff(view.From), false);
+            }
             if (jobs.Count == 0) return;
             foreach (var job in jobs.Values.ToList()) Run(job, () => Next(job));
         }
 
         /// <summary>The world is going: nobody is waiting for an answer any more.</summary>
-        public void Clear() => jobs.Clear();
+        public void Clear()
+        {
+            jobs.Clear();
+            views.Clear();
+        }
 
         private Job Start(ModPlayer player, GameObject vehicle, Action<string> done)
         {
@@ -287,7 +310,11 @@ namespace WobblyScript
                 putOut.Add(riders[i]);
             }
             ActionEnterExitInteract.Transfer(old, next);
-            from.GetComponent<PlayerVehicle>().ServerSetGameObjectActive(false);
+            var view = new View { From = from, To = to, At = host.RealTime + ViewSeconds };
+            views.Add(view);
+            host.Guarded("keeping a view on the old vehicle", () => Stay(view), false);
+            // Off here at once. The other PCs hear it together with the view, or nothing would be there for a moment.
+            from.SetActive(false);
 
             var job = Start(driver, to, done);
             job.Step = Step.Entering;
@@ -310,6 +337,43 @@ namespace WobblyScript
         }
 
         private static Vector3 Level(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        // The riders of the new vehicle on other PCs look at the old one a little longer.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Stay(View v)
+        {
+            var old = SeatsOf(v.From).GetCameraFocus();
+            if (!old) return false;
+            foreach (var rider in Riders(SeatsOf(v.To)))
+            {
+                if (rider.networkObject.IsOwner()) continue;          // the host's own players see it at once
+                v.Riders.Add((rider, old));
+                rider.SetOwnerCameraFocus(old, false);
+            }
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Follow(View v)
+        {
+            var next = v.To ? SeatsOf(v.To).GetCameraFocus() : null;
+            foreach (var (rider, old) in v.Riders)
+            {
+                // Something else has the view by now: they got out, a reset, a script's camera.
+                if (!rider || rider.GetCurrentCameraFocus() != old) continue;
+                var character = rider.GetPlayerCharacter();
+                var focus = next ? next : character ? character.GetCameraFocus() : null;
+                if (focus) rider.SetOwnerCameraFocus(focus, false);
+            }
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool SwitchOff(GameObject vehicle)
+        {
+            if (vehicle) vehicle.GetComponent<PlayerVehicle>().ServerSetGameObjectActive(false);
+            return true;
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void Move(GameObject vehicle, VehicleRoom.Spot spot)

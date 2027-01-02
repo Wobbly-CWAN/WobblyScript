@@ -28,11 +28,13 @@ namespace WobblyScript
             seats = new OwnSeats(this, plugin);
             places = new PlaceHolds(this);
             Objects = new WorldObjects(Log);
+            Pieces = new WorldPieces(Log);
             Guarded("hooking the game's save", () => WorldClock.OnSave(Saving), false);
         }
 
         /// <summary>The spawned things.</summary>
         internal WorldObjects Objects { get; }
+        internal WorldPieces Pieces { get; }
 
         public void Log(LogLevel l, string msg)
         {
@@ -228,6 +230,11 @@ namespace WobblyScript
         public string MoveObject(long key, float x, float y, float z, float? yaw) => Objects.Move(key, x, y, z, yaw);
         public string FixObject(long key, bool fix) => Objects.Fix(key, fix);
         public bool RemoveObject(long key) => Objects.Remove(key);
+        public long SpawnPiece(SpawnRow row, PieceAt at, Rgb? color, Action<string> done) => Pieces.Spawn(row, at, color, done);
+        public bool MovePiece(long key, PieceAt at) => Pieces.Move(key, at);
+        public bool PaintPiece(long key, Rgb color) => Pieces.Paint(key, color);
+        public bool HasPiece(long key) => Pieces.Has(key);
+        public bool RemovePiece(long key) => Pieces.Remove(key);
 
         public string KeysOff(uint id) => holding.KeysOff(id);
         public string Stand(uint id, float? yaw) => holding.Stand(id, yaw);

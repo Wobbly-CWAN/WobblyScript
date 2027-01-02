@@ -188,6 +188,7 @@ namespace WobblyScript.Core
         public readonly Cameras Cameras;
         public readonly AreaTable Areas;
         public readonly ObjectTable Objects;
+        public readonly PieceTable Pieces;
         public readonly WorldChanges World;
         internal readonly TrafficHolds Traffic;
         public readonly PropertyHolds Holds;
@@ -289,6 +290,7 @@ namespace WobblyScript.Core
                 Areas.Moved(id);
             };
             Objects = new ObjectTable(this);
+            Pieces = new PieceTable(this);
             World = new WorldChanges(this);
             host.BeforeSave += World.Saving;
             Traffic = new TrafficHolds(this);
@@ -386,6 +388,7 @@ namespace WobblyScript.Core
             Areas.Clear();
             Drives.Clear();
             Objects.Clear();
+            Pieces.Clear();
             World.Clear();
             Traffic.Clear();
             Holds.Clear();
@@ -478,6 +481,7 @@ namespace WobblyScript.Core
             Anchors.Tick();
             Cameras.Tick();
             Objects.Tick();
+            Pieces.Tick();
             Areas.Tick();
             World.Tick();
             Traffic.Tick();

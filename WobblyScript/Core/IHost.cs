@@ -158,6 +158,17 @@ namespace WobblyScript.Core
         string FixObject(long key, bool fix);
         /// <returns>True when it's gone now (or was). False: not yet, ask again (a vehicle in use, or the frame it appeared).</returns>
         bool RemoveObject(long key);
+        // Pieces: props without collision, under their own keys.
+        /// <summary>Starts a spawn; the key (over 0) names the piece from now on. <paramref name="done"/> runs once, maybe
+        /// before this returns: null when it stands, else "loading" or "failed", and then the piece is already gone.</summary>
+        long SpawnPiece(SpawnRow row, PieceAt at, Rgb? color, Action<string> done);
+        /// <returns>False when it's gone or the game refused.</returns>
+        bool MovePiece(long key, PieceAt at);
+        /// <returns>False when it takes no colour, or is gone.</returns>
+        bool PaintPiece(long key, Rgb color);
+        bool HasPiece(long key);
+        /// <returns>False: not yet, ask again (the frame it appeared).</returns>
+        bool RemovePiece(long key);
         /// <summary>The body's identity, changing with every new body; null without one or when it can't be read.</summary>
         int? BodyId(uint id);
         /// <summary>Whether the body they had at the last call is gone and had died. Takes note of the one they have now;

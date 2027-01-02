@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using MoonSharp.Interpreter;
 
@@ -33,6 +34,86 @@ namespace WobblyScript.Core
                 return None(refusal);
             }
             return c.Pack.Scheduler.Objects.Spawn(c, id, spot.At, anchored, respawns, done);
+        }
+
+        // world.pieces(kind, places, options?)
+        public static DynValue Pieces(CallCtx c)
+        {
+            var id = c.ArgString(0);
+            if (c.Args[1].Type != DataType.Table) c.ArgTable(1);
+            var places = PlaceList(c.Name + ": places", c.Args[1], out var refusal);
+            ScriptColor? color = null;
+            DynValue done = null;
+            if (!c.Args[2].IsNil())
+                foreach (var pair in c.ArgTable(2).Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key == "color") color = PieceColor(c.Name + ": color", pair.Value);
+                    else if (key == "done") done = Done(c, pair.Value);
+                    else throw Unknown(c, pair.Key);
+                }
+            c.NoMore(3, true);
+            return c.Pack.Scheduler.Pieces.Make(c, id, places, refusal, color, done);
+        }
+
+        internal static ScriptColor PieceColor(string what, DynValue v) => v.UserData?.Object is ColorRef color
+            ? color.Color
+            : throw new ScriptRuntimeException(what + " takes a color like color.red, not " + ColorDescriptor.What(v));
+
+        /// <summary>
+        /// A list of places: positions, or tables with <c>place</c> and <c>roll</c>. Equal places once. Anything else is a
+        /// script error; a place out of range is the refusal. Stops reading once there are more than can ever stand.
+        /// </summary>
+        internal static List<PieceAt> PlaceList(string what, DynValue value, out string refusal)
+        {
+            refusal = null;
+            if (value.Type != DataType.Table)
+                throw new ScriptRuntimeException(what + " must be a list, got " + ColorDescriptor.What(value));
+            var table = value.Table;
+            int length = table.Length, entries = 0;
+            foreach (var pair in table.Pairs)
+                if (!pair.Value.IsNil()) entries++;
+            // With a gap Length may reach past it, and the gap is then an entry that is wrong.
+            if (entries > length) throw new ScriptRuntimeException(what + " must be a list");
+            var places = new List<PieceAt>();
+            var seen = new HashSet<(long, long, long, long, long)>();
+            for (int i = 1; i <= length && places.Count <= Limits.MaxPieces; i++)
+            {
+                var at = Place(what + "[" + i + "]", table.Get(i));
+                if (!at.InRange) refusal = Reasons.OutOfRange;
+                else if (seen.Add(at.Spot)) places.Add(at);
+            }
+            return places;
+        }
+
+        private static PieceAt Place(string what, DynValue v)
+        {
+            var roll = DynValue.Nil;
+            if (v.Type == DataType.Table)
+            {
+                var entry = v.Table;
+                foreach (var pair in entry.Pairs)
+                {
+                    var key = pair.Key.Type == DataType.String ? pair.Key.String : null;
+                    if (key != "place" && key != "roll" && !pair.Value.IsNil())
+                        throw new ScriptRuntimeException(what + ": unknown key " +
+                            Texts.Cut(pair.Key.ToPrintString(), Limits.TraceNameChars));
+                }
+                v = entry.Get("place");
+                roll = entry.Get("roll");
+            }
+            if (!(v.UserData?.Object is PositionRef position))
+                throw new ScriptRuntimeException(what + ": " + (
+                    v.UserData?.Object is PlayerRef ? "a position, not a player: use player.position" :
+                    v.UserData?.Object is ObjectRef ? "a position, not an object: use object.position" :
+                    "a position, got " + ColorDescriptor.What(v)));
+            if (!roll.IsNil() && roll.Type != DataType.Number) throw new ScriptRuntimeException(what + ": roll must be a number");
+            var at = position.At;
+            return new PieceAt
+            {
+                X = at.X, Y = at.Y, Z = at.Z, Yaw = position.Faces ? at.Yaw : 0, Roll = roll.IsNil() ? 0 : roll.Number,
+                Faces = position.Faces,
+            };
         }
 
         private static bool Flag(CallCtx c, string key, DynValue value) =>

@@ -134,25 +134,14 @@ namespace WobblyScript
         // Both moments: the answer comes at least a frame later, and the area may have arrived by then.
         private string WhyFailed(Entry entry) => entry.Loading || OnItsWay(entry.Position) ? "loading" : "failed";
 
-        // The game counts that part of the map as loaded, but its scene isn't ready.
         private bool OnItsWay(Vector3 at)
         {
-            try { return Coming(at); }
+            try { return MapLoading.Coming(at); }
             catch (Exception e)
             {
                 Failed("area", e);
                 return false;
             }
-        }
-
-        // The game's question is the one ModWorld.LoadedSquares asks, for one square.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool Coming(Vector3 at)
-        {
-            if (ModWorld.AreaAt(at) != null || !UnitySingleton<WorldManager>.InstanceExists) return false;
-            var world = UnitySingleton<WorldManager>.Instance;
-            var square = WorldManager.WorldToChunkSpace(at);
-            return world.IsChunkValid(square) && world.IsChunkLoaded(square);
         }
 
         // It didn't work: forgotten, removed, and the answer given.

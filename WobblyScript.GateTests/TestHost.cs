@@ -590,6 +590,98 @@ namespace WobblyScript.GateTests
 
         public int AliveObjects => Objects.Values.Count(o => o.Alive);
 
+        public sealed class TestPiece
+        {
+            public long Key;
+            public SpawnRow Row;
+            public PieceAt At;
+            public Rgb? Color;
+            public bool Alive = true, Pending;
+        }
+
+        /// <summary>Every piece SpawnPiece made, gone ones included.</summary>
+        public readonly Dictionary<long, TestPiece> Pieces = new Dictionary<long, TestPiece>();
+        /// <summary>One answer per spawn (null, "loading" or "failed"); with none left the answer is null.</summary>
+        public readonly Queue<string> PieceAnswers = new Queue<string>();
+        /// <summary>Asked for each spawn: why no piece can appear there, or null.</summary>
+        public Func<PieceAt, string> PieceRule;
+        /// <summary>Spawns are answered by <see cref="AnswerPieces"/>, not before SpawnPiece returns.</summary>
+        public bool HoldPieces, PiecesTakeNoColor, RefusePieceRemoves;
+        /// <summary>What each call takes on a fake clock.</summary>
+        public double PieceMs;
+        public int PieceSpawns, PieceMoves, PieceRemoves, PiecePaints;
+        private readonly List<Action> heldPieces = new List<Action>();
+
+        private void PieceCall()
+        {
+            if (PieceMs > 0) Clock.Advance(PieceMs);
+        }
+
+        public int PieceCalls => PieceSpawns + PieceMoves + PieceRemoves + PiecePaints;
+        public List<TestPiece> AlivePieces => Pieces.Values.Where(p => p.Alive).ToList();
+
+        public long SpawnPiece(SpawnRow row, PieceAt at, Rgb? color, Action<string> done)
+        {
+            PieceCall();
+            PieceSpawns++;
+            var piece = new TestPiece { Key = ++keys, Row = row, At = at, Color = PiecesTakeNoColor ? null : color, Pending = true };
+            Pieces[piece.Key] = piece;
+            var why = PieceAnswers.Count > 0 ? PieceAnswers.Dequeue() : null;
+            why = PieceRule?.Invoke(at) ?? why;
+            Action answer = () =>
+            {
+                piece.Pending = false;
+                if (why != null) piece.Alive = false;
+                done(why);      // even for one removed meanwhile: the runtime has to ignore it
+            };
+            if (HoldPieces) heldPieces.Add(answer);
+            else answer();
+            return piece.Key;
+        }
+
+        /// <summary>Answers the first so many held spawns.</summary>
+        public void AnswerPieces(int most = int.MaxValue)
+        {
+            var due = heldPieces.Take(most).ToList();
+            heldPieces.RemoveRange(0, due.Count);
+            foreach (var answer in due) answer();
+        }
+
+        private TestPiece LivePiece(long key) => Pieces.TryGetValue(key, out var p) && p.Alive && !p.Pending ? p : null;
+
+        public bool MovePiece(long key, PieceAt at)
+        {
+            PieceCall();
+            var piece = LivePiece(key);
+            if (piece == null) return false;
+            PieceMoves++;
+            piece.At = at;
+            return true;
+        }
+
+        public bool PaintPiece(long key, Rgb color)
+        {
+            PieceCall();
+            var piece = LivePiece(key);
+            if (piece == null) return false;
+            PiecePaints++;
+            if (PiecesTakeNoColor) return false;
+            piece.Color = color;
+            return true;
+        }
+
+        public bool HasPiece(long key) => LivePiece(key) != null;
+
+        public bool RemovePiece(long key)
+        {
+            PieceCall();
+            PieceRemoves++;
+            if (!Pieces.TryGetValue(key, out var piece)) return true;
+            if (RefusePieceRemoves) return false;
+            piece.Alive = false;
+            return true;
+        }
+
         public readonly List<Vec3> FreeSpots = new List<Vec3>();
         public int SpotCalls, SpotsAsked;
         public bool SpotsThrow;

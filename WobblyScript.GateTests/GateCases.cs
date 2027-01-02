@@ -106,6 +106,7 @@ namespace WobblyScript.GateTests
             Manifest13Cases(list);
             Modes13Cases(list);
             World13Cases(list);
+            Pieces13Cases(list);
             TrafficSwitch(list);
             Cheats13Cases(list);
             return list;

@@ -215,6 +215,7 @@ namespace WobblyScript
                 long began = Stopwatch.GetTimestamp();
                 Scheduler.Tick();
                 Host.Objects.Pump();
+                Host.Pieces.Pump();
                 Host.Cameras.Pump();
                 Host.PumpVehicles();
                 LastTickMs = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency;
@@ -271,6 +272,7 @@ namespace WobblyScript
                 case FlowAction.Stop:
                     ModSafe.Run(this, "stop packs", () => Scheduler.StopAll(Flow.StopReason, false));
                     Host.Objects.Orphan();
+                    Host.Pieces.Orphan();
                     break;
             }
         }
@@ -347,6 +349,7 @@ namespace WobblyScript
             Logger.LogInfo("reloading the script packs: " + why);
             ModSafe.Run(this, "stop packs", () => Scheduler.UnloadAll("reload"));
             Host.Objects.Orphan();
+            Host.Pieces.Orphan();
             Rescan(newWorld: true);
             SetModeSetting("none");
             diff.Reset();
@@ -360,6 +363,7 @@ namespace WobblyScript
             Scheduler.Packs.Clear();
             Host.ClearVehicles();
             Host.Objects.Clear();
+            Host.Pieces.Clear();
             Host.Cameras.Clear();
             reloadRequested = false;
             Host.DropFeed();

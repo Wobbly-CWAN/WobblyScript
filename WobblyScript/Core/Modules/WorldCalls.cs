@@ -8,6 +8,7 @@ namespace WobblyScript.Core
         internal static void Define(ModuleDef world)
         {
             world.Functions["spawn"] = new ModuleFn(Arguments.Spawn, max: ModuleFn.ByReader);
+            world.Functions["pieces"] = new ModuleFn(Arguments.Pieces, max: ModuleFn.ByReader);
             world.Functions["objects"] = new ModuleFn(c => c.Pack.Scheduler.Objects.Objects(c), max: 0);
             world.Functions["set_hour"] = new ModuleFn(c => c.Pack.Scheduler.World.SetHour(c), max: 2);
             world.Functions["weathers"] = new ModuleFn(c => c.Pack.Scheduler.World.Weathers(c), max: 0);

@@ -290,7 +290,11 @@ namespace WobblyScript.Core
         public const int OutfitTries = 5;
         /// <summary>Spawned things alive or on the way, per pack and over all packs; vehicles have their own.</summary>
         public const int MaxObjects = 150, MaxObjectsAll = 300, MaxVehicles = 32, MaxVehiclesAll = 48;
-        /// <summary>Live objects one joined player's cmd may have made, per pack.</summary>
+        /// <summary>Pieces over all packs; new ones a frame; the time all work on them may take in a frame, at least one step;
+        /// how long after the call <c>done</c> says no; and how often it is looked at whether they are still there.</summary>
+        public const int MaxPieces = 600, PiecesPerFrame = 16;
+        public const double PiecesFrameMs = 2, PiecesDoneSeconds = 10, PiecesLookSeconds = 1;
+        /// <summary>Live objects and places of pieces one joined player's cmd may have made, per pack.</summary>
         public const int RemoteObjects = 8;
         public const int SpawnBurst = 32, SpawnsPerSecond = 10, MovesPerSecond = 16;
         public const int MaxAreas = 128;

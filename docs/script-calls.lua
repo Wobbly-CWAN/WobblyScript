@@ -183,7 +183,7 @@ function player:release() end
 --- Makes a vehicle and puts the player at its wheel; returns true, or false and why.
 ---@param kind string
 ---@param place? position
----@param options? { done?: (fun(player: player, ok: boolean, why?: string): any?, any?) }
+---@param options? { done?: (fun(player: player, ok: boolean, why?: string): any?, any?), keep_speed?: boolean }
 ---@return boolean
 ---@return string? why
 function player:drive(kind, place, options) end

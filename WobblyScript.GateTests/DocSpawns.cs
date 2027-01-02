@@ -23,7 +23,7 @@ namespace WobblyScript.GateTests
 
         // Rows that the Sandbox catalogue lacks and that aren't number boards. ST1 passes over their scripts; they were read
         // from the game's files by hand.
-        private static readonly string[] OutsideCatalog = { "building_fence_with_sign", "hard_hat_fence" };
+        private static readonly string[] OutsideCatalog = { "building_fence_with_sign", "game_2", "hard_hat_fence" };
 
         /// <summary>The table's rows as id, kind, group, prefab, label, and its "left out" lines as id, prefab, why.</summary>
         private static (List<string[]> Rows, List<string[]> Left) SpawnTsv(string resource)
@@ -40,8 +40,8 @@ namespace WobblyScript.GateTests
             Add(list, "ST1", () =>
             {
                 var (rows, left) = SpawnTsv("spawnables.tsv");
-                Check.Equal(215, rows.Count, "rows");
-                Check.Equal(130, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
+                Check.Equal(216, rows.Count, "rows");
+                Check.Equal(131, rows.Count(r => r[1] == SpawnRow.PropKind), "props");
                 Check.Equal(81, rows.Count(r => r[1] == SpawnRow.VehicleKind), "vehicles");
                 Check.Equal(4, rows.Count(r => r[1] == SpawnRow.BoardKind), "number boards");
                 Check.Equal(90, left.Count, "left out");
@@ -90,7 +90,7 @@ namespace WobblyScript.GateTests
                 return before.Count + " ids of the baseline, all as they were";
             });
 
-            // Map Overlay has the two fences under the same ids and prefabs.
+            // Map Overlay has the two fences and the cassette under the same ids and prefabs.
             Add(list, "ST4", () =>
             {
                 var rows = SpawnTsv("spawnables.tsv").Rows;
@@ -98,9 +98,10 @@ namespace WobblyScript.GateTests
                 {
                     "hard_hat_fence|prop|construction|9b7c58e99dd111a4d8e6eccbfee11934|Hard Hat Fence",
                     "building_fence_with_sign|prop|construction|556a6030a6d609d4fa8b40d7b38642c9|Building Fence with Sign",
+                    "game_2|prop|toys|29f1573c479c8cc479e91fb41aa0cdb4|Game 2",
                 })
                     Check.Equal(want, string.Join("|", rows.Single(r => r[0] == want.Substring(0, want.IndexOf('|')))), "the row");
-                return "both fences";
+                return "both fences and the cassette";
             });
         }
     }

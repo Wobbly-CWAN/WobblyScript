@@ -17,6 +17,8 @@
 - `players.status` and `player:status` take the options `ends_at`, `started_at` and `details`. See [Script calls](docs/script-calls.md#playersstatustext-string--nil-options-ends_at-number-started_at-number-details-string---boolean-string).
 - Setting the same status text again no longer moves it in front of another pack's text.
 - `world.set_traffic(on)` turns the game's traffic off and back on. It works for friends without mods too.
+- `world.pieces(kind, places)` builds up to 600 props without collision and handles them as one thing, to write a sign or to draw a line on the ground. Friends without mods see them; whether they can walk through them on their own screen isn't tried in a game.
+- There is a new kind, `game_2`, a small cassette.
 - The manifest's modes take `short_name`, `players`, `without_map`, `needs`, `maps` and `leave_on` (no effect yet). `modes.all()` gives them back, except `leave_on`. They are for the host's scripts, and change nothing for friends without mods.
 - `modes.start` takes `{ map = "..." }`, and `on_start` gets it in a table. Friends without mods see only what your mode does with it.
 - In a pack that says `"wobblyscript": "1.3"`, `on_start` can also refuse with `return false, "why"` after a wait. Friends without mods see the mode end.

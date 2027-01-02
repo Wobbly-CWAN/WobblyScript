@@ -350,6 +350,14 @@ world = {}
 ---@return string? why
 function world.spawn(kind, place, options) end
 
+--- Builds many props of one kind, without collision, that are handled as one thing; returns them, or nil and why.
+---@param kind string
+---@param places table
+---@param options? { color?: color, done?: (fun(pieces: pieces, ok: boolean, why?: string): any?, any?) }
+---@return pieces?
+---@return string? why
+function world.pieces(kind, places, options) end
+
 --- Lists the things your pack spawned that are in the world now, oldest first.
 ---@return object[]
 function world.objects() end
@@ -382,6 +390,16 @@ function world.weathers() end
 ---@return boolean
 ---@return string? why
 function world.set_traffic(on) end
+
+--- What one `world.pieces` call built.
+---@class pieces
+---@field places table Where the pieces belong; reading gives a copy, and setting moves, adds and removes only what differs.
+---@field color color? The colour of the pieces, or nil if none was set; setting it paints them all.
+---@field is_valid boolean True from the call until the pieces are removed, or their mode or script ends. (read-only)
+local pieces = {}
+
+--- Removes all the pieces, over a few frames.
+function pieces:remove() end
 
 --- One thing that your pack spawned: a prop, a vehicle or a number board.
 ---@class object

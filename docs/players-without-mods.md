@@ -90,6 +90,7 @@ Calls marked **modkit-only** need ModdingToolkit on the player's own PC. Scripts
 | Call | For a player without mods | How we know |
 |---|---|---|
 | `world.spawn` | they see the thing, also when they join later. They can push a loose one; an anchored one stays put. Vehicles can't be anchored | tried, 1.2.0. The two building site fences: read from the code, not tried |
+| `world.pieces`, `pieces.places`, `pieces.color`, `pieces:remove` | they see the pieces appear, move, change colour and disappear, also when they join later. Collision is switched off on the host's PC only, so they may bump into a piece on their own screen | read from the code, not tried |
 | `object:teleport`, `object:remove` | they see the thing move or disappear | tried, 1.2.0 |
 | `object:anchor`, `object:release` | an anchored thing stays put for them; a released one they can push again | read from the code, not tried (things spawned with `anchored = true` were tried) |
 

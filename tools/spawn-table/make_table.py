@@ -67,6 +67,8 @@ for colour, guid in (('blue', '849370c6112e3f74ea4abdbf0fc92c41'), ('green', '9f
 for fence, guid, shown in (('hard_hat_fence', '9b7c58e99dd111a4d8e6eccbfee11934', 'Hard Hat Fence'),
                            ('building_fence_with_sign', '556a6030a6d609d4fa8b40d7b38642c9', 'Building Fence with Sign')):
     out.append((fence, 'prop', 'construction', guid, shown, None))
+# Nor the cassette, which world.pieces writes with: Map Overlay has it under the same id.
+out.append(('game_2', 'prop', 'toys', '29f1573c479c8cc479e91fb41aa0cdb4', 'Game 2', None))
 dup = [k for k, n in collections.Counter(x[0] for x in out).items() if n > 1]
 dupg = [k for k, n in collections.Counter(x[3] for x in out).items() if n > 1]
 bad = [x[0] for x in out if not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', x[0])]

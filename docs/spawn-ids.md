@@ -12,6 +12,7 @@ console for the same list. The names in the Label column are the game's own asse
 - `ice_cream_truck` sells ice creams: a player who buys one pays for it.
 - Vehicles can't be anchored.
 - `hard_hat_fence` and `building_fence_with_sign` are 6.4 m wide, 4.3 m high and 0.34 m thick, and their position is the bottom middle. They are thin, so do not count on them to stop a fast car. Friends without mods see them too. Not tried in a game.
+- `game_2` is a small cassette, 0.385 x 0.068 x 0.437 m, and its position is the middle of its underside.
 - `rocket_bike` is missing from the older game version 0.9.6.5, where `world.spawn` answers `not in this game version`.
 - What a spawned thing makes by itself isn't your pack's: spells from `spell_book` and ice creams from `ice_cream_truck` aren't counted and aren't removed with it.
 - Money, things that unlock something or write to a player's save, and things a mission or a job asks for are left out.
@@ -259,6 +260,7 @@ console for the same list. The names in the Label column are the game's own asse
 | `balloon_snake` | prop | toys | Baloon Snake |
 | `balloon_sword` | prop | toys | Baloon Sword |
 | `bouncy_castle` | prop | toys | Bouncy Castle |
+| `game_2` | prop | toys | Game 2 |
 | `horse_on_stick` | prop | toys | Horse on Stick |
 | `rocking_horse` | prop | toys | Rocking Horse |
 | `toy_helicopter` | prop | toys | Toy Helicopter |

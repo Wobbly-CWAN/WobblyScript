@@ -25,6 +25,11 @@ call areas.box PO7
 library world WO1
 call world.spawn PM1
 call world.objects PL1
+call world.pieces PI1
+fact pieces.places PI1
+fact pieces.color PI1
+fact pieces.is_valid PI4
+method pieces.remove PI4
 call world.set_hour WH1
 call world.weathers WW1
 call world.set_weather WW1

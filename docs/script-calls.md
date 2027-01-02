@@ -1494,6 +1494,45 @@ end
 put_flag(position.new(300, 32, -11), 20)
 ```
 
+### world.pieces(kind: string, places: table, options?: {color?: color, done?: function(pieces: pieces, ok: boolean, why?: string)}) -> pieces?, string?
+- since: 1.3.0
+- works for: everyone
+- needs: world.spawn
+
+Builds many props of one kind, without collision, that are handled as one thing; returns them, or nil and why.
+
+`kind` is a prop from [Kinds you can spawn](spawn-ids.md), such as `"game_2"` or `"bowling_ball"`. Vehicles and number boards can't be pieces. Use them to write a sign or to draw a line on the ground.
+
+`places` is a list, and each entry is one of these:
+
+- a position: the prop stands there, facing the way the position faces;
+- `{ place = position, roll = 90 }`: also tilted by `roll` degrees, counter-clockwise for somebody who looks the way the place faces.
+
+Two equal places count once. The list may be empty.
+
+`color` paints every piece; some props take no colour and stay as they are. `done` runs once: with `true` when all pieces of the newest places stand, or with `false` and the reason when some still don't 10 seconds after the call. The pieces that stand stay, and the others are still tried.
+
+Pieces appear over a few frames, also after a change. They aren't objects: `world.objects()` and areas don't see them, and they don't count among the 150 things of `world.spawn`. A piece that the game takes away comes back. What a mode built goes when the mode ends.
+
+Limits: 600 pieces for all packs together. From a joined player's command each place counts among the 8 things that player's commands can have.
+
+Players without mods: they see the pieces. Collision is switched off on the host's PC, and whether friends can walk through the pieces on their own screen isn't tried in a game.
+
+Why it can fail: `not allowed`, `not the host`, `position out of range`, `too many at once`, `not in this game version`, `not available right now`, `still busy, try again in a moment`, `the mode or script has ended`. `done` can get `the area isn't there yet` or `the game didn't do it`.
+
+#### Example
+
+```lua
+local places = {}
+for i = 0, 11 do
+  local angle = i * 30
+  places[#places + 1] = position.new(300 + 3 * math.cos(math.rad(angle)), 32, -11 + 3 * math.sin(math.rad(angle)))
+end
+local ring, why = world.pieces("bowling_ball", places, { color = color.red })
+if not ring then return warn("no ring: " .. why) end
+task.delay(5, function() ring.color = color.yellow end)
+```
+
 ### world.objects() -> object[]
 - since: 1.1.0
 - works for: host
@@ -1676,6 +1715,78 @@ modes.register{ on_start = function()
   local ok, why = world.set_traffic(false)
   if not ok then print("the traffic stays: " .. why) end
 end }
+```
+
+### class pieces
+- since: 1.3.0
+
+What one `world.pieces` call built.
+
+It prints as `pieces`. The method is called with `:`. Reading a name that it doesn't have is an error.
+
+### pieces.places -> table
+- since: 1.3.0
+- works for: everyone
+- set: everyone
+
+Where the pieces belong; reading gives a copy, and setting moves, adds and removes only what differs.
+
+Set a whole list, in the same shape as for `world.pieces`. A piece that already stands on one of the new places stays, the nearest others are moved, and only what is left over is removed or built. If the new list would be more than the limit allows, or has a place outside the world, the pieces stay as they were and the log says so. Setting it after the pieces are gone is an error.
+
+#### Example
+
+```lua
+local line = world.pieces("game_2", { position.new(300, 32, -11) })
+if not line then return end
+line.places = { position.new(300, 32, -11), position.new(301, 32, -11) }
+```
+
+### pieces.color -> color?
+- since: 1.3.0
+- works for: everyone
+- set: everyone
+
+The colour of the pieces, or nil if none was set; setting it paints them all.
+
+Setting it after the pieces are gone is an error.
+
+#### Example
+
+```lua
+local line = world.pieces("game_2", { position.new(300, 32, -11) })
+if not line then return end
+line.color = color.green
+```
+
+### pieces.is_valid -> boolean
+- since: 1.3.0
+- works for: host
+
+True from the call until the pieces are removed, or their mode or script ends.
+
+It doesn't say that all pieces stand yet: the `done` option of `world.pieces` does that.
+
+#### Example
+
+```lua
+local line = world.pieces("game_2", { position.new(300, 32, -11) })
+if line then print(line.is_valid) end
+```
+
+### pieces:remove()
+- since: 1.3.0
+- works for: everyone
+
+Removes all the pieces, over a few frames.
+
+Calling it again does nothing. `done` doesn't run after it.
+
+#### Example
+
+```lua
+local line = world.pieces("game_2", { position.new(300, 32, -11) })
+if not line then return end
+task.delay(5, function() line:remove() end)
 ```
 
 ### class object

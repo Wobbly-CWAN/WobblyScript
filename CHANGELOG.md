@@ -4,7 +4,7 @@
 
 ### For players
 
-- Needs ModdingToolkit 0.9.0 or newer.
+- Needs ModdingToolkit 0.10.0 or newer.
 - While a game mode runs, players' cheats are off, and Cheats Menu steps back until it ends. Scripts can still use cheats. Other mods follow with their own updates: they step back once they have a version that listens to ModdingToolkit's game mode switch, and until then they carry on. Build Mode closes during a game mode from Build Mode 0.6.0 on.
 - Status lines can show a clock, and a second line with details, in packs that use it. With ModdingToolkit 0.9.0 or newer they are at the top of your view and the clock counts every second. Vanilla players (vanilla, the game without mods) see the time left in banners: when the text changes, at 1 minute and at 10 seconds. Friends with an older ModdingToolkit see banners until they update.
 - Vote Kick: everyone, vanilla players too, can start a vote with two thumbs down. This is the default now, and the choice "Anyone with the console" is gone. If you had picked it, "Anyone (two thumbs down)" applies. "Host only" stays.

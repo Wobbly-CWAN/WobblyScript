@@ -24,7 +24,7 @@ x_cwan_network: host
 depends:
   - name: BepInEx
   - name: ModdingToolkit
-    min_version: 0.9.0
+    min_version: 0.10.0
 # Optional: Host Tools offers script calls to packs. Neither needs the other.
 suggests:
   - name: HostTools

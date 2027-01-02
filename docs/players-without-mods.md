@@ -8,7 +8,7 @@ In a vote of the bundled Vote Kick pack, which needs Host Tools on the host, the
 
 ## What the host needs
 
-- BepInEx, ModdingToolkit 0.9.0 or newer, and WobblyScript.
+- BepInEx, ModdingToolkit 0.10.0 or newer, and WobblyScript.
 - To host from the "Custom Multiplayer Game" window (Play World, then Custom Game). A game started with the game's own Host button runs no packs.
 - Nothing else. Vanilla players install nothing, and they don't need the pack's files.
 

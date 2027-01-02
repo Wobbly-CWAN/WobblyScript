@@ -2,7 +2,7 @@
 
 Lua script packs for [Wobbly Life](https://store.steampowered.com/app/1211020/Wobbly_Life/): game modes and other additions that the host runs. A pack is a folder of `.lua` files with a small manifest. Only the host needs the mod: the host's PC runs the scripts and the game, so vanilla players can join (vanilla, the game without mods). [What was tested](#what-was-tested) says how far that has been checked. [Vanilla players](docs/players-without-mods.md) says what they see and can't do.
 
-Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.9.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.3.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.3.0.zip` instead. Tag and Vote Kick are built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
+Needs BepInEx and [ModdingToolkit](https://github.com/Wobbly-CWAN/ModdingToolkit) 0.10.0 or newer, on game version 1.2 (Steam or PC Game Pass). Install it with CWAN, or unzip `WobblyScript-1.3.0.zip` into `BepInEx/plugins/`. To unzip by hand on PC Game Pass, use `WobblyScript-IL2CPP-1.3.0.zip` instead. Tag and Vote Kick are built in. Other packs go in `CWAN/scripts/<id>/` in the game folder.
 
 The scripting engine is [MoonSharp](https://github.com/moonsharp-devs/moonsharp). Scripts run in a sandbox with no file, network or .NET access, and every call into a script has limits on instructions, time, stack and memory. An error in a script ends the function that made it, and the pack goes on. A pack that keeps running over its limits is faulted and stays off until you go back to the main menu (or join someone else's game), even if the world reloads.
 

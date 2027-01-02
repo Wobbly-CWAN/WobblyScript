@@ -105,20 +105,54 @@ namespace WobblyScript.GateTests
             return BannerRefusal ?? "Queued";
         }
 
+        /// <summary>Each card and each taking away (a null text), with the line as the display read it at that moment, such as
+        /// "1:20 left   Tag" and the details below. The display counts the clock on by itself: see <see cref="Screen"/>.</summary>
         public readonly List<(double At, uint Id, string Text)> Statuses = new List<(double, uint, string)>();
+        /// <summary>The same calls as <see cref="Statuses"/>, as the toolkit got them.</summary>
+        public readonly List<(double At, uint Id, string Text, string Details, double? Left, double? Passed)> Cards =
+            new List<(double, uint, string, string, double?, double?)>();
+        /// <summary>Players whose PC can't show the display, and those who can't say yet.</summary>
         public readonly HashSet<uint> NoToolkit = new HashSet<uint>(), NotReady = new HashSet<uint>();
 
+        /// <summary>Calls of Hud.</summary>
         public int StatusCalls;
         public string StatusRefusal, BannerRefusal;
 
-        public string Status(uint id, string text)
+        public string HudReach(uint id) => NoToolkit.Contains(id) ? "No" : NotReady.Contains(id) ? "NotYet" : "Yes";
+
+        public string Hud(uint id, string text, string details, double? left, double? passed)
         {
             StatusCalls++;
-            if (NoToolkit.Contains(id)) return "NoToolkit";
+            if (text != null && NoToolkit.Contains(id)) return "NoToolkit";
             if (NotReady.Contains(id)) return "NotReadyYet";
             if (StatusRefusal != null) return StatusRefusal;
-            Statuses.Add((Time, id, text));
+            Cards.Add((Time, id, text, details, left, passed));
+            Statuses.Add((Time, id, text == null ? null : Reads(text, details, left, passed)));
             return "Queued";
+        }
+
+        /// <summary>What this player's display reads now, null without a card.</summary>
+        public string Screen(uint id)
+        {
+            var i = Cards.FindLastIndex(c => c.Id == id);
+            if (i < 0 || Cards[i].Text == null) return null;
+            var c = Cards[i];
+            return Reads(c.Text, c.Details, c.Left - (Time - c.At), c.Passed + (Time - c.At));
+        }
+
+        private static string Reads(string text, string details, double? left, double? passed)
+        {
+            if (left.HasValue) text = ClockText(left.Value, true) + " left   " + text;
+            else if (passed.HasValue) text = ClockText(passed.Value, false) + "   " + text;
+            return details == null ? text : text + "\n" + details;
+        }
+
+        // m:ss, from an hour h:mm:ss, as the toolkit writes it.
+        private static string ClockText(double time, bool down)
+        {
+            long n = StatusClock.Seconds(time, down);
+            return n < 3600 ? n / 60 + ":" + (n % 60).ToString("00")
+                : n / 3600 + ":" + (n / 60 % 60).ToString("00") + ":" + (n % 60).ToString("00");
         }
 
         public void Feed(string text) => Feeds.Add(text);

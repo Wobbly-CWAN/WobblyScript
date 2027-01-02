@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using WobblyScript.Core;
@@ -17,7 +18,7 @@ namespace WobblyScript.GateTests
             return (rig, pack, scope);
         }
 
-        // What the toolkit's lines got, as id and text.
+        // What the toolkit's displays got, as id and line.
         private static string Drawn(Rig rig) =>
             string.Join(" ", rig.Host.Statuses.Select(s => s.Id + ":" + (s.Text ?? "nil")));
 
@@ -198,9 +199,10 @@ namespace WobblyScript.GateTests
                 In(rig, pack, s, "players.status('one')");
                 Play(rig, 5);
                 rig.Host.NoToolkit.Remove(2);      // their hello arrives
+                Play(rig, 1);
                 In(rig, pack, s, "players.status('two')");
                 Play(rig, 5);
-                Check.Equal("1:one 1:two 2:two / 2:one", Drawn(rig) + " / " + Sent(rig), "a line from the next change on");
+                Check.Equal("1:one 2:one 1:two 2:two / 2:one", Drawn(rig) + " / " + Sent(rig), "the line as soon as their PC can");
                 return "";
             });
 
@@ -329,6 +331,7 @@ namespace WobblyScript.GateTests
                 Check.Equal(6, rig.Host.StatusCalls, "line tries in 2.5 s, two players");
                 Play(rig, 10);
                 Check.Equal(10, rig.Host.StatusCalls, "and then no more");
+                Check.Equal("1:x 2:x", Sent(rig), "banners instead");
 
                 (rig, pack, s) = Status2(false);
                 rig.Host.BannerRefusal = "SendFailed";
@@ -347,16 +350,7 @@ namespace WobblyScript.GateTests
         private static List<string> Got(Rig rig, uint id) => rig.Host.Banners.Where(b => b.Target == id).Select(b => b.Text).ToList();
         private static string Texts3(IEnumerable<string> texts) => string.Join(" | ", texts);
 
-        // The clock's texts on the way down from n seconds to 0, by the schedule, the first one included.
-        private static List<string> Down(int n, string text)
-        {
-            var at = new List<int> { n };
-            for (int t = n - 1; t >= 0; t--)
-                if (t < 10 || t <= 60 && t % 5 == 0 || t % 10 == 0) at.Add(t);
-            return at.Select(t => t / 60 + ":" + (t % 60).ToString("00") + " left   " + text).ToList();
-        }
-
-        // Options of players.status: the clock in steps for the toolkit, three banners at most without it.
+        // Options of players.status: one card with a clock that counts by itself, three banners at most without the toolkit.
         private static void StatusClocks(List<GateCase> list)
         {
             Add(list, "CLK1", () =>
@@ -364,9 +358,9 @@ namespace WobblyScript.GateTests
                 var (rig, pack, s) = Status2();
                 In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 65 })");
                 Play(rig, 80);
-                Check.Equal(Texts3(Down(65, "Go")), Texts3(Lines(rig, 2)), "lines");
+                Check.Equal("1:05 left   Go", Texts3(Lines(rig, 2)), "lines");
                 Check.Equal("", Sent(rig), "banners");
-                return Lines(rig, 2).Count + " lines";
+                return "";
             });
 
             Add(list, "CLK2", () =>
@@ -377,7 +371,7 @@ namespace WobblyScript.GateTests
                 In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 120, details = 'more' })");
                 Play(rig, 140);
                 Check.Equal("Go\n2 minutes left | Go\n1 minute left | Go\n10 seconds left", Texts3(Got(rig, 2)), "banners");
-                Check.Equal(2, rig.Host.StatusCalls, "calls for two players");
+                Check.Equal(0, rig.Host.StatusCalls, "no call for a display that isn't there");
                 return "3 banners";
             });
 
@@ -421,8 +415,7 @@ namespace WobblyScript.GateTests
                 Play(rig, 32);
                 In(rig, pack, s, "players.status('two', { ends_at = e })");
                 Play(rig, 1);
-                Check.Equal("2:20 left   one | 2:10 left   one | 2:00 left   one | 1:50 left   one | 1:48 left   two",
-                    Texts3(Lines(rig, 1)), "the clock goes on");
+                Check.Equal("2:20 left   one | 1:48 left   two", Texts3(Lines(rig, 1)), "the clock goes on");
                 Check.Equal("one\n2 minutes left | two\n2 minutes left", Texts3(Got(rig, 2)), "banners");
                 return "";
             });
@@ -433,13 +426,14 @@ namespace WobblyScript.GateTests
                 rig.Host.NoToolkit.Add(2);
                 In(rig, pack, s, "players.status('Lap', { started_at = time.now() })");
                 Play(rig, 75);
-                Check.Equal("0:00   Lap | 0:10   Lap | 0:20   Lap | 0:30   Lap | 0:40   Lap | 0:50   Lap | 1:00   Lap | 1:10   Lap",
-                    Texts3(Lines(rig, 1)), "counting up");
+                Check.Equal("0:00   Lap", Texts3(Lines(rig, 1)), "counting up");
+                Check.That(rig.Host.Screen(1) == "1:14   Lap" || rig.Host.Screen(1) == "1:15   Lap", "on screen: " + rig.Host.Screen(1));
                 Check.Equal("Lap", Texts3(Got(rig, 2)), "no time and no warnings");
                 rig.Host.Statuses.Clear();
                 In(rig, pack, s, "players.status('Soon', { started_at = time.now() + 5 })");
                 Play(rig, 16);
-                Check.Equal("0:00   Soon | 0:10   Soon", Texts3(Lines(rig, 1)), "a start that is still to come");
+                Check.Equal("Soon | 0:00   Soon", Texts3(Lines(rig, 1)), "a start that is still to come has no clock before it");
+                Check.That(rig.Host.Screen(1) == "0:10   Soon" || rig.Host.Screen(1) == "0:11   Soon", "on screen: " + rig.Host.Screen(1));
                 return "";
             });
 
@@ -583,31 +577,33 @@ namespace WobblyScript.GateTests
 
             Add(list, "CLK14", () =>
             {
-                Check.Equal("0:00 0:01 0:00 1:00 1:00 0:59 1:00:00 1:00:00 0:00 0:00 1:01:01", string.Join(" ",
-                    StatusClock.Clock(0, true), StatusClock.Clock(0.4, true), StatusClock.Clock(0.4, false), StatusClock.Clock(59.6, true),
-                    StatusClock.Clock(60, true), StatusClock.Clock(59.6, false), StatusClock.Clock(3599.5, true),
-                    StatusClock.Clock(3600, false), StatusClock.Clock(-3, true), StatusClock.Clock(-3, false),
-                    StatusClock.Clock(3661, true)), "clock");
                 Check.Equal("1 minute left|2 minutes left|2 minutes left|3 minutes left|1 minute left|49 seconds left|1 second left",
                     string.Join("|", new[] { 89, 90, 149, 150, 50, 49, 1 }.Select(n => StatusClock.InWords(n))), "words");
-                Check.Equal("170 60 55 10 9 0 - 10 20", string.Join(" ",
-                    new[] { 180.0, 65, 60, 15, 10, 1, 0 }.Select(n => StatusClock.NextStep(n, true)?.ToString() ?? "-")) + " " +
-                    StatusClock.NextStep(0, false) + " " + StatusClock.NextStep(10, false), "the schedule");
+                Check.Equal("180 2 1 0", string.Join(" ",
+                    new[] { 180.0, 1.2, 0.2, -3 }.Select(n => StatusClock.Seconds(n, true))), "seconds left");
                 return "";
             });
 
-            // Each message is a log line on both PCs.
+            // No clock in steps: a card goes out once, however long the clock runs, and the display counts every second.
             Add(list, "CLK15", () =>
             {
-                var (rig, pack, s) = Status2();
-                rig.Host.StatusCalls = 0;
-                In(rig, pack, s, "players.status('Tag', { ends_at = time.now() + 180 })");
-                Play(rig, 200);
-                var lines = Lines(rig, 2);
-                Check.Equal(Texts3(Down(180, "Tag")), Texts3(lines), "lines");
-                Check.Equal(33, lines.Count, "messages of a 3-minute round: 1 at the start, 12 to one minute, 10 to ten seconds, 10 more");
-                Check.Equal(66, rig.Host.StatusCalls, "calls for two players");
-                return lines.Count + " messages";
+                foreach (var up in new[] { false, true })
+                foreach (var loop in new[] { false, true })
+                {
+                    var (rig, pack, s) = Status2();
+                    rig.Host.StatusCalls = 0;
+                    var call = "players.status('Tag', { " + (up ? "started_at" : "ends_at") + " = e, details = 'd' })";
+                    In(rig, pack, s, "e = time.now()" + (up ? " " : " + 600 ") +
+                        (loop ? "task.every(0.05, function() " + call + " end)" : call));
+                    var name = (up ? "up" : "down") + (loop ? ", called in a loop" : "");
+                    Play(rig, 37.5);
+                    Check.Equal(up ? "0:37   Tag\nd" : "9:23 left   Tag\nd", rig.Host.Screen(2), name + ", on screen");
+                    Play(rig, 600);
+                    Check.Equal(2, rig.Host.StatusCalls, name + ": one call for each player in 10 minutes");
+                    var card = rig.Host.Cards.Last();
+                    Check.That(Math.Abs((up ? card.Passed : card.Left).Value - (up ? 0 : 600)) < 0.6, name + ": the seconds of the card");
+                }
+                return "";
             });
 
             Add(list, "CLK16", () =>
@@ -665,6 +661,111 @@ namespace WobblyScript.GateTests
                 In(rig, pack, s, "players.find('2'):status('x', { banner = false }) players.find('3'):status('x')");
                 Play(rig, 12);
                 Check.Equal("3:x", Sent(rig), "one banner");
+                return "";
+            });
+
+            // A PC that stops answering: its card is taken away, and banners take over with the time that is left.
+            Add(list, "CLK20", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 200 })");
+                Play(rig, 50);
+                rig.Host.NoToolkit.Add(2);
+                Play(rig, 160);
+                Check.Equal("3:20 left   Go | nil", Texts3(Lines(rig, 2)), "the card goes");
+                Check.Equal("Go\n3 minutes left | Go\n1 minute left | Go\n10 seconds left", Texts3(Got(rig, 2)), "banners");
+                Check.Equal("3:20 left   Go", Texts3(Lines(rig, 1)), "the other player keeps theirs");
+                return "";
+            });
+
+            // And one that answers again gets one card and no banner beside it.
+            Add(list, "CLK21", () =>
+            {
+                var (rig, pack, s) = Status2(false);
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 200 })");
+                Play(rig, 50);
+                rig.Host.NoToolkit.Remove(2);
+                Play(rig, 100);
+                var card = rig.Host.Cards.Single(c => c.Id == 2);
+                var first = rig.Host.Cards.First(c => c.Id == 1);
+                Check.That(Math.Abs(card.Left.Value - (first.Left.Value - (card.At - first.At))) < 0.2,
+                    "the seconds of that moment: " + card.Left);
+                Play(rig, 60);
+                Check.Equal(1, Lines(rig, 2).Count, "cards");
+                Check.Equal("Go\n3 minutes left", Texts3(Got(rig, 2)), "no further banner");
+                rig.Host.NoToolkit.Add(2);
+                Play(rig, 10);
+                Check.Equal("Go\n3 minutes left | Go", Texts3(Got(rig, 2)), "and the text again without the card");
+                return "";
+            });
+
+            // A banner is the whole PC's, and somebody who reads the display got none.
+            Add(list, "CLK22", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.NoToolkit.Add(3);
+                rig.Host.OnPc(2, 7);
+                rig.Host.OnPc(3, 7);
+                Play(rig, 6);
+                In(rig, pack, s, "players.status('Go', { ends_at = time.now() + 100 })");
+                Play(rig, 110);
+                Check.Equal("", Texts3(Got(rig, 2)), "none for the display");
+                Check.Equal("Go\n2 minutes left | Go\n1 minute left | Go\n10 seconds left", Texts3(Got(rig, 3)), "all for the other");
+
+                (rig, pack, s) = Status2();
+                rig.Host.AddPlayer(3, "P3", false);
+                rig.Host.OnPc(2, 7);
+                rig.Host.OnPc(3, 7);
+                Play(rig, 6);
+                In(rig, pack, s, "players.status('Go')");
+                Play(rig, 5);
+                rig.Host.NoToolkit.Add(2);
+                rig.Host.NoToolkit.Add(3);
+                Play(rig, 10);
+                Check.Equal("2:Go", Sent(rig), "one banner when both turn to banners");
+                return "";
+            });
+
+            // A display that takes no card: banners, until the next change.
+            Add(list, "CLK23", () =>
+            {
+                var (rig, pack, s) = Status2();
+                rig.Host.StatusRefusal = "Failed";
+                rig.Host.StatusCalls = 0;
+                In(rig, pack, s, "players.status('a', { ends_at = time.now() + 100 })");
+                Play(rig, 110);
+                Check.Equal("a\n1 minute left | a\n10 seconds left", Texts3(Got(rig, 2).Skip(1)), "the warnings");
+                Check.Equal(3, Got(rig, 2).Count, "banners");
+                Check.Equal(10, rig.Host.StatusCalls, "five tries for each player");
+                rig.Host.StatusRefusal = null;
+                In(rig, pack, s, "players.status('b')");
+                Play(rig, 2);
+                Check.Equal("b", Texts3(Lines(rig, 2)), "the display again");
+                return "";
+            });
+
+            // A card that can't be taken away yet: no banner beside it.
+            Add(list, "CLK24", () =>
+            {
+                var (rig, pack, s) = Status2();
+                In(rig, pack, s, "players.status('Go')");
+                Play(rig, 3);
+                rig.Host.NoToolkit.Add(2);
+                rig.Host.NotReady.Add(2);
+                Play(rig, 1);
+                rig.Host.NoToolkit.Remove(2);
+                rig.Host.NotReady.Remove(2);
+                Play(rig, 3);
+                Check.Equal("", Sent(rig), "no banner");
+                rig.Host.NoToolkit.Add(2);
+                rig.Host.StatusRefusal = "SendFailed";
+                Play(rig, 2.5);
+                Check.Equal("", Sent(rig), "none while the card may be up");
+                rig.Host.StatusRefusal = null;
+                Play(rig, 3);
+                Check.Equal("Go | nil", Texts3(Lines(rig, 2)), "the card goes");
+                Check.Equal("2:Go", Sent(rig), "then the banner");
                 return "";
             });
         }

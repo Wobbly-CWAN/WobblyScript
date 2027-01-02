@@ -6,8 +6,9 @@ namespace WobblyScript.Core
 {
     /// <summary>
     /// The line of text a script keeps on a player's screen. A player's own text wins over the one for everyone, and of each
-    /// kind the one changed last shows. Players whose machine has no toolkit get a banner when the text changes, and for a
-    /// countdown one more at a minute and one at 10 seconds.
+    /// kind the one changed last shows. Each player gets it one way: on the toolkit's display, which counts a clock by
+    /// itself, or, where their PC can't show that, as a banner when the text changes, and for a countdown one more at a
+    /// minute and one at 10 seconds.
     /// </summary>
     internal sealed class StatusLines
     {
@@ -22,27 +23,31 @@ namespace WobblyScript.Core
 
         private sealed class Entry { public Scope Scope; public uint? Id; public string Text; public Options With; }
 
-        /// <summary>Where a player's line goes: the toolkit's line, or banners.</summary>
-        private enum Route { None, Text, Banner }
+        /// <summary>Where a player's line goes: the toolkit's display, or banners.</summary>
+        private enum Route { None, Card, Banner }
 
         private sealed class Line
         {
             public double SeenAt;
-            /// <summary>The text that should show, as the last look found it; what the toolkit's line shows now.</summary>
-            public string Text, Drawn;
+            /// <summary>The text that should show, as the last look found it.</summary>
+            public string Text;
+            /// <summary>What the toolkit's display was last given, while it has a card of ours.</summary>
+            public (string Text, string Details, double? EndsAt, double? StartedAt)? Shown;
             public Options With;
             public Route Route;
-            /// <summary>When the clock in the toolkit's line moves next.</summary>
-            public double NextStep = double.PositiveInfinity;
+            /// <summary>When a clock that is still to start counting up is put on the card.</summary>
+            public double ClockFrom = double.PositiveInfinity;
             /// <summary>The end the two warnings belong to, and which of them are over.</summary>
             public double? WarnFor;
             public bool MinuteDone, TenDone;
-            /// <summary>The toolkit's line, or else a banner, still has to take up <see cref="Text"/>.</summary>
+            /// <summary>The toolkit's display, or else a banner, still has to take up <see cref="Text"/>.</summary>
             public bool Due, BannerDue;
             public string LastBanner;
-            /// <summary>Not before these: the next call for the toolkit's line, and for the banner.</summary>
+            /// <summary>Not before these: the next call for the toolkit's display, and for the banner.</summary>
             public double NextLine = double.NegativeInfinity, NextBanner = double.NegativeInfinity;
             public int Failures;
+            /// <summary>The display took none of the tries: banners until the next change.</summary>
+            public bool CardFailed;
         }
 
         // Newest last.
@@ -109,16 +114,22 @@ namespace WobblyScript.Core
         {
             if (!host.IsAuthority) return;
             double now = host.RealTime;
+            // Every player's route first, then the banners: who of a PC gets one depends on the others' routes.
             foreach (var pair in players)
             {
                 var line = pair.Value;
                 Look(pair.Key, line);
-                if (line.Route == Route.Text && now >= line.NextStep)
+                if (now >= line.ClockFrom)
                 {
-                    line.NextStep = double.PositiveInfinity;
+                    line.ClockFrom = double.PositiveInfinity;
                     line.Due = true;
                 }
+                if (!line.Due && line.Text != null && OtherWay(pair.Key, line)) line.Due = true;
                 if (line.Due && now >= line.NextLine) Send(pair.Key, line);
+            }
+            foreach (var pair in players)
+            {
+                var line = pair.Value;
                 if (line.BannerDue && now >= line.NextBanner && now - line.SeenAt >= Limits.StatusFirstBannerSeconds
                     && banners.IsFree(pair.Key))
                     Banner(pair.Key, line);
@@ -126,6 +137,13 @@ namespace WobblyScript.Core
                     && banners.IsFree(pair.Key))
                     Warn(pair.Key, line);
             }
+        }
+
+        // Whether the player's PC has stopped showing the display, or has begun to: a PC can stop answering, and answer again.
+        private bool OtherWay(uint id, Line line)
+        {
+            if (line.Route == Route.Card) return host.HudReach(id) == "No";
+            return line.Route == Route.Banner && !line.CardFailed && host.HudReach(id) == "Yes";
         }
 
         private Entry Wanted(uint id) => entries.FindLast(e => e.Id == id) ?? entries.FindLast(e => e.Id == null);
@@ -149,7 +167,8 @@ namespace WobblyScript.Core
             line.With = with;
             line.Due = true;
             line.Failures = 0;
-            line.NextStep = double.PositiveInfinity;
+            line.CardFailed = false;
+            line.ClockFrom = double.PositiveInfinity;
             if (news)
             {
                 line.BannerDue = false;
@@ -165,57 +184,99 @@ namespace WobblyScript.Core
             return true;
         }
 
-        // The toolkit's line is tried first each time: a toolkit that answers late gets it from the next change on.
+        // The toolkit's display is tried first each time. A clock goes out once, as the seconds of this moment: the display
+        // counts them itself, so nothing is sent because time has passed.
         private void Send(uint id, Line line)
         {
             line.Due = false;
-            if (line.Text == null) line.LastBanner = null;      // taken away: the same text is news again
+            if (line.Text == null)
+            {
+                line.LastBanner = null;      // taken away: the same text is news again
+                if (line.Shown == null || TakeAway(id, line)) line.Route = Route.None;
+                return;
+            }
+            var reach = host.HudReach(id);
+            if (reach == "NotYet") Later(line);
+            else if (reach == "Yes") Show(id, line);
+            else ToBanners(id, line);
+        }
+
+        private void Show(uint id, Line line)
+        {
             double now = host.RealTime;
             var with = line.With;
-            var drawn = line.Text == null ? null
-                : StatusClock.Line(Texts.PlainText(line.Text), with.Details, with.EndsAt, with.StartedAt, now);
-            line.NextStep = NextStep(with, now);
-            if (drawn == line.Drawn) return;
+            // The display can't wait at 0:00 for a start that is still to come: the clock is put on the card when it starts.
+            bool toCome = with.StartedAt > now;
+            line.ClockFrom = toCome ? with.StartedAt.Value : double.PositiveInfinity;
+            var startedAt = toCome ? null : with.StartedAt;
+            var card = (Text: Texts.PlainText(line.Text), with.Details, with.EndsAt, StartedAt: startedAt);
+            if (line.Route == Route.Card && line.Shown.HasValue && line.Shown.Value.Equals(card)) return;
             line.NextLine = now + Limits.StatusGapSeconds;
-            var result = host.Status(id, drawn);
-            switch (result)
+            var result = host.Hud(id, card.Text, card.Details, Seconds(card.EndsAt - now), Seconds(now - card.StartedAt));
+            if (result == "RanHere" || result == "Queued")
             {
-                case "RanHere":
-                case "Queued":
-                    line.Drawn = drawn;
-                    line.Route = drawn == null ? Route.None : Route.Text;
-                    line.Failures = 0;
-                    break;
-                case "NotReadyYet":
-                    line.Due = true;
-                    line.NextLine = now + Limits.StatusRetrySeconds;
-                    break;
-                case "NoToolkit":
-                case "NoChannel":
-                case "PeerTooOld":
-                    line.Drawn = null;
-                    line.Route = Route.Banner;
-                    line.BannerDue = line.Text != null && !with.Quiet && line.Text != line.LastBanner;
-                    // Nobody saw this one as a banner, so the one before is news again.
-                    if (with.Quiet) line.LastBanner = null;
-                    break;
-                default:
-                    line.NextLine = now + Limits.StatusRetrySeconds;
-                    line.Due = Again(line, result);
-                    break;
+                line.Shown = card;
+                line.Route = Route.Card;
+                line.Failures = 0;
+                // The card has it: a banner would be the same a second time, and later the text is news again.
+                line.BannerDue = false;
+                line.LastBanner = null;
+            }
+            else if (result == "NotReadyYet") Later(line);
+            else
+            {
+                line.NextLine = now + Limits.StatusRetrySeconds;
+                line.Due = Again(line, result);
+                if (line.Due) return;
+                line.CardFailed = true;
+                line.Failures = 0;
+                ToBanners(id, line);
             }
         }
 
-        private static double NextStep(Options with, double now)
+        // The seconds as the display takes them: never below 0 or above the clock's limit.
+        private static double? Seconds(double? seconds) =>
+            seconds.HasValue ? Math.Max(0, Math.Min(seconds.Value, Limits.StatusClockHours * 3600)) : (double?)null;
+
+        private void Later(Line line)
         {
-            if (with.EndsAt.HasValue)
+            line.Due = true;
+            line.NextLine = host.RealTime + Limits.StatusRetrySeconds;
+        }
+
+        // This player reads banners from here on.
+        private void ToBanners(uint id, Line line)
+        {
+            // A card left behind would come back beside the banners when the PC answers again.
+            if (line.Shown != null && !TakeAway(id, line)) return;
+            line.Route = Route.Banner;
+            line.ClockFrom = double.PositiveInfinity;
+            line.BannerDue = line.Text != null && !line.With.Quiet && line.Text != line.LastBanner;
+            // Nobody saw this one as a banner, so the one before is news again.
+            if (line.With.Quiet) line.LastBanner = null;
+        }
+
+        // False while another try is to come.
+        private bool TakeAway(uint id, Line line)
+        {
+            line.NextLine = host.RealTime + Limits.StatusGapSeconds;
+            var result = host.Hud(id, null, null, null, null);
+            if (result == "NotReadyYet")
             {
-                var left = StatusClock.NextStep(with.EndsAt.Value - now, true);
-                return left.HasValue ? with.EndsAt.Value - left.Value : double.PositiveInfinity;
+                Later(line);
+                return false;
             }
-            return with.StartedAt.HasValue
-                ? with.StartedAt.Value + StatusClock.NextStep(now - with.StartedAt.Value, false).Value
-                : double.PositiveInfinity;
+            if (result != "RanHere" && result != "Queued" && result != "NoToolkit" && result != "NoChannel" && result != "PeerTooOld")
+            {
+                line.NextLine = host.RealTime + Limits.StatusRetrySeconds;
+                if (Again(line, result))
+                {
+                    line.Due = true;
+                    return false;
+                }
+            }
+            line.Shown = null;
+            return true;
         }
 
         private void Banner(uint id, Line line)
@@ -289,6 +350,8 @@ namespace WobblyScript.Core
             foreach (var p in host.Players())
             {
                 if (p.Pc != pc || p.Id >= id) continue;
+                // Somebody who reads the display got no banner.
+                if (!players.TryGetValue(p.Id, out var theirs) || theirs.Route != Route.Banner) continue;
                 var other = Wanted(p.Id);
                 // A quiet text was never shown to them as a banner.
                 if (newText && other != null && other.With.Quiet) continue;

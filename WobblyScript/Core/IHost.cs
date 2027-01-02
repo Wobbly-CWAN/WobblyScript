@@ -120,9 +120,13 @@ namespace WobblyScript.Core
         /// <summary>A banner to one player, or to everyone when the target is null.</summary>
         /// <returns>The ModSendResult name.</returns>
         string Banner(uint? target, string text);
-        /// <summary>The toolkit's line under the top edge of a player's screen; null takes it away.</summary>
+        /// <summary>Whether this player's PC can show the toolkit's display.</summary>
+        /// <returns>The ModHudReach name: "Yes", "NotYet" or "No".</returns>
+        string HudReach(uint id);
+        /// <summary>The card on a player's display, with a clock that counts by itself from these seconds: down from
+        /// <paramref name="left"/> or up from <paramref name="passed"/>. A null text takes the card away.</summary>
         /// <returns>The ModSendResult name.</returns>
-        string Status(uint id, string text);
+        string Hud(uint id, string text, string details, double? left, double? passed);
         void Feed(string text);
         /// <returns>null when the game can't say or the player left.</returns>
         bool? State(uint id, PlayerState what);

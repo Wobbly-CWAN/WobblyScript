@@ -50,9 +50,6 @@ namespace WobblyScript
         public bool CheatsOn => ModCheats.On;
         public SessionKind Session => plugin.Flow.Kind ?? SessionKind.Vanilla;
 
-        // ModdingToolkit 0.9.0's WorldKind.Empty; 0.7.2, which this builds against, has no name for it.
-        private const WorldKind EmptyWorld = (WorldKind)7;
-
         public MapKind Map
         {
             get
@@ -63,7 +60,7 @@ namespace WobblyScript
                     case WorldKind.Space: return MapKind.Space;
                     case WorldKind.ArcadeLobby: return MapKind.ArcadeLobby;
                     case WorldKind.Arcade: return MapKind.Arcade;
-                    case EmptyWorld: return MapKind.Empty;
+                    case WorldKind.Empty: return MapKind.Empty;
                     default: return MapKind.Other;
                 }
             }
@@ -412,12 +409,17 @@ namespace WobblyScript
         public string Banner(uint? target, string text) =>
             (target.HasValue ? ModNotify.Banner(plugin, Net.PlayerById(target.Value), text) : ModNotify.BannerToAll(plugin, text)).ToString();
 
-        public string Status(uint id, string text)
+        public string HudReach(uint id) => ModHud.CanShow(Net.PlayerById(id)).ToString();
+
+        public string Hud(uint id, string text, string details, double? left, double? passed)
         {
             var player = Net.PlayerById(id);
             return (text == null
-                ? ModNotify.Clear(plugin, player, ModNotifyPlace.UpperCenter)
-                : ModNotify.Show(plugin, player, ModNotifyPlace.UpperCenter, text, new ModNotifyOptions { Seconds = 0 })).ToString();
+                ? ModHud.Clear(plugin, player)
+                : ModHud.Show(plugin, player, new ModHudCard
+                {
+                    Text = text, Details = details, SecondsLeft = (float?)left, SecondsPassed = (float?)passed,
+                })).ToString();
         }
 
         public void Feed(string text)

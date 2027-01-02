@@ -332,7 +332,7 @@ if not ok then print("no banner: " .. why) end
 
 Keeps a line of text on every player's screen, or takes it away with nil; returns true, or false and why.
 
-Players with ModdingToolkit see a line at the top of the screen that stays until you change it. The line is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that writes in the same place, such as Map Overlay, replaces your line until it is sent again: when you change it, or when its clock next moves. Your line goes away when your mode or pack ends.
+Players with ModdingToolkit see it on the toolkit's display at the top of their view, and it stays until you change it. It is shown without colours. A player's own line, set with `player:status`, shows instead of this one. When several packs set a line, the one that changed last shows; saying the same again doesn't count as a change. Another mod that uses the toolkit's display can replace your line until you change it. Your line goes away when your mode or pack ends.
 
 Put things here that change now and then, such as the score. For a clock, use the options, which came with WobblyScript 1.3.0:
 
@@ -352,9 +352,9 @@ end
 players.status(nil)
 ```
 
-An `ends_at` in the past shows 0:00, and so does a `started_at` that is still to come. The options belong to that one call. If the next call has no `ends_at`, the clock is gone. `players.status(nil)` takes away text, clock and details.
+An `ends_at` in the past shows 0:00. With a `started_at` that is still to come, there is no clock until that moment. The options belong to that one call. If the next call has no `ends_at`, the clock is gone. `players.status(nil)` takes away text, clock and details.
 
-With ModdingToolkit the clock stands in front of the text, such as "2:10 left   Find the flag", and moves in steps. A countdown moves every 10 seconds, every 5 seconds in the last minute and every second in the last 10. A clock that counts up moves every 10 seconds. A change of the text, the details or the moment shows at once, with the exact time. The clock, the text and the details together are cut at 200 characters, with "…".
+With ModdingToolkit the clock stands beside the text, such as "2:10 left  Find the flag", and counts every second by itself. `details` is a smaller line below. Your script sends nothing while the clock runs. If a player's PC stops answering, they get banners as vanilla players do until it answers again.
 
 Limits: 200 characters, not counting colour tags, and 1,000 bytes with them. Longer text is an error, not cut as in a banner. Line breaks become spaces. An empty text is an error. `details` has 80 characters, without colours. `ends_at` and `started_at` can't both be set, and neither can be more than 24 hours away. An option that isn't listed here is an error, and so are options without a text.
 
